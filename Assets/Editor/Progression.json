@@ -9528,5 +9528,25 @@
     "implementation": "Generic registry-driven generatedF2OffsetY adds one top-origin screen pixel to Gold Key generated F2 only. Default zero preserves other entries. Existing X, dimensions, scaling, palette, F1 and F3 unchanged.",
     "reference": "Level 1 (0,1) South: latest Unity F2 visible Y94 vs DOS Y95; target +1 screen pixel.",
     "limitations": "Static patch validation only; Unity compilation and live test pending. Based on delivered D22H and D22G, not local unsent edits."
+  },
+  "floor_item_cyan_inspection_D22J_20261128-230304": {
+    "timestamp": "2026-11-28T23:03:04.744247+01:00",
+    "status": "Prepared; live Unity test pending. Gold Key F1 pixel-perfect frozen; F2/F3 verification pending.",
+    "implementation": "Defer floor preview open/close to IMGUI Layout; prioritize right click inside preview before global minimap handler; inline failure status; link cursor; existing floor-item blitter retains distance palette before global lighting.",
+    "preserved": "No changes to artwork registry, geometry, sampling, depth palette, global lighting, gameplay or approved renderers.",
+    "limitations": "Static review only; causes of prior failed click not runtime confirmed. Preview shows cropped visible footprint without pile displacement; Unity compile/live test pending."
+  },
+  "floor_item_cyan_inspection_D22K_20261128-232845": {
+    "timestamp": "2026-11-28T23:28:45.105210+01:00",
+    "status": "Prepared; D22J preview visible in user screenshot but too small; enlarged inspection pending live verification.",
+    "implementation": "Inspection UI only: adaptive integer point zoom up to 16x (256x144 image target), cyan 8px border, existing click area and native-size clipboard bitmap retained. Gold Key 9x3 displayed at 144x48 plus border.",
+    "preserved": "Existing blitter, artwork registry, floor-item geometry, palettes, GameView, all approved renderers and gameplay unchanged.",
+    "limitations": "Static patch only; no Unity compilation/live test. Palette verification remains pending. Menu audit limited to supplied D22J source and architecture snapshot."
+  },
+  "floor_item_gameview_trace_D22L_20261128-235917": {
+    "timestamp": "2026-11-28T23:59:17.059666+01:00",
+    "status": "Gold Key F1 frozen; F2 GameView missing reported; isolated comparison is not live rendering approval.",
+    "implementation": "Selected floor item diagnostic: visibility, enabled state, texture, pile offset, changed pixel bounds and retention after composition before lighting. Click caption to refresh. No console output.",
+    "limitations": "Static patch only; Unity compile/live test pending. Counts measure changed pixels, not identical-color writes. No renderer or registry changes."
   }
 }

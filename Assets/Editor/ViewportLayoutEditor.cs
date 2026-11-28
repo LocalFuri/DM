@@ -2262,6 +2262,8 @@ public class ViewportLayoutEditor : EditorWindow
 
   private void OnDisable()
   {
+    pendingFloorArtworkInspection = null;
+    pendingFloorArtworkClose = false;
     CloseFloorArtworkInspection();
     CancelDosDoorButtonPress(false);
     genericThrowsInFlight.Clear();
@@ -2568,9 +2570,16 @@ public class ViewportLayoutEditor : EditorWindow
       return;
 
 
+    // Resolve inspection changes before building the IMGUI layout tree.
+    if (Event.current.type == EventType.Layout)
+      ApplyPendingFloorArtworkInspection();
+    if (HandleFloorArtworkInspectionRightClick())
+      return;
     if (HandleViewEditRightClick())
       return;
 
+    if (Event.current.type == EventType.Repaint)
+      floorArtworkInspectionRectValid = false;
     selectionChangedThisFrame = false;
 
     if (Application.isPlaying
@@ -19581,7 +19590,11 @@ private static void HandleGameViewPointerDown(
     // All floor features and wall ornaments are composed only after the full
     // map/wall/door image pass has finished. This keeps feature artwork out of
     // the geometry painter order and gives it one explicit post-map layer.
+    floorTrace = floorArtworkInspectionKey == null ? null : "Selected item not reached in floor pass.";
+    floorTraceAfter = null;
+    floorTraceIndices = null;
     BlitPostMapFeaturesAndOrnamentsIntoPreview(pixels);
+    FinishFloorTrace(pixels);
     // Apply the selected original-DM light palette to the completed dungeon
     // scene before any HUD/debug redraws.  This is a pure in-place colour
     // remap of the already composed 224x136 dungeon viewport; it does not
@@ -28884,20 +28897,27 @@ private static void HandleGameViewPointerDown(
     for (int i = 0; i < items.Length; i++)
     {
       FloorItemPlacement item = items[i];
+      bool trace = TraceFloorItem(item);
       if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool isRight))
       {
+        if (trace) floorTrace = "Projection rejected";
         continue;
       }
       if (!IsPreviewFeatureEnabled(GetFloorItemFeatureKey(item)))
       {
+        if (trace) floorTrace = "Feature disabled";
         continue;
       }
 
       Texture2D texture = GetFloorItemTexture(item);
       if (texture == null)
-        continue; // GetFloorItemTexture has logged the exact missing asset.
+      {
+        if (trace) floorTrace = "Missing texture";
+        continue;
+      }
       if (!texture.isReadable || texture.width <= 0 || texture.height <= 0)
       {
+        if (trace) floorTrace = "Invalid texture";
         ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath,
             !texture.isReadable ? "texture is not readable" : "texture has invalid dimensions");
         continue;
@@ -28914,6 +28934,7 @@ private static void HandleGameViewPointerDown(
           && !TryGetPileAlignedOffset(item, items, depth, indexInPile,
               out pileOffset))
       {
+        if (trace) floorTrace = "Pile offset rejected, index=" + indexInPile;
         continue;
       }
       bool flying = false;
@@ -28922,10 +28943,29 @@ private static void HandleGameViewPointerDown(
         { flying = true; break; }
       if (!flying)
       {
+        Color32[] before = trace ? (Color32[])pixels.Clone() : null;
         BlitProjectedFloorItem(pixels, item, texture, depth, isRight, pileOffset);
+        if (trace)
+        {
+          floorTraceIndices = new List<int>();
+          int minX = PreviewWidth, maxX = -1, minY = PreviewHeight, maxY = -1;
+          for (int k = 0; k < pixels.Length; k++)
+          {
+            if (pixels[k].Equals(before[k])) continue;
+            floorTraceIndices.Add(k);
+            int x = k % PreviewWidth, y = PreviewHeight - 1 - k / PreviewWidth;
+            minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
+            minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+          }
+          floorTraceAfter = (Color32[])pixels.Clone();
+          floorTrace = "Blitter called | pile=" + indexInPile + " offset=" + pileOffset
+              + " | changed=" + floorTraceIndices.Count
+              + (maxX < 0 ? "" : " | screen X=" + minX + ".." + maxX + " Y=" + minY + ".." + maxY);
+        }
       }
       else
       {
+        if (trace) floorTrace = "Flying-object path";
         // Flying items are centered at 50% of GameView height (Y=100 in
         // 320x200 screen coordinates). ViewEdit Y offset fine-tunes this flight
         // height without moving the item's verified landing/floor anchors.
@@ -30670,6 +30710,60 @@ private static void HandleGameViewPointerDown(
   // The crop is the visible sprite footprint, not the padded source dimensions.
   private Texture2D floorArtworkInspection;
   private string floorArtworkInspectionKey;
+  private FloorItemPlacement pendingFloorArtworkInspection;
+  private string pendingFloorArtworkInspectionKey;
+  private bool pendingFloorArtworkClose;
+  private string floorArtworkInspectionStatus;
+  private string floorTrace;
+  private Color32[] floorTraceAfter;
+  private List<int> floorTraceIndices;
+  private bool TraceFloorItem(FloorItemPlacement item)
+  {
+    return floorArtworkInspectionKey != null && floorArtworkInspectionKey == FloorArtworkInspectionKey(item);
+  }
+  private void FinishFloorTrace(Color32[] pixels)
+  {
+    if (floorTraceAfter == null || floorTraceIndices == null) return;
+    int retained = 0;
+    foreach (int i in floorTraceIndices)
+      if (pixels[i].Equals(floorTraceAfter[i])) retained++;
+    floorTrace += " | retained before lighting=" + retained + "/" + floorTraceIndices.Count;
+    floorTraceAfter = null;
+    floorTraceIndices = null;
+  }
+  private Rect floorArtworkInspectionScreenRect;
+  private bool floorArtworkInspectionRectValid;
+  private void ApplyPendingFloorArtworkInspection()
+  {
+    if (pendingFloorArtworkClose)
+    {
+      pendingFloorArtworkClose = false;
+      pendingFloorArtworkInspection = null;
+      CloseFloorArtworkInspection();
+    }
+    if (pendingFloorArtworkInspection == null) return;
+    FloorItemPlacement item = pendingFloorArtworkInspection;
+    pendingFloorArtworkInspection = null;
+    if (pendingFloorArtworkInspectionKey == FloorArtworkInspectionKey(item)
+        && TryProjectFloorItem(item, out FloorItemDepth depth, out bool isRight))
+    {
+      OpenFloorArtworkInspection(item, depth, isRight);
+      floorTrace = "No GameView trace yet (Edit mode required).";
+      RefreshEditModePreview();
+      RepaintGameViews();
+    }
+  }
+  private bool HandleFloorArtworkInspectionRightClick()
+  {
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || e.button != 1 ||
+        !floorArtworkInspectionRectValid || floorArtworkInspection == null ||
+        !floorArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition)))
+      return false;
+    pendingFloorArtworkClose = true;
+    e.Use(); Repaint();
+    return true;
+  }
   private string FloorArtworkInspectionKey(FloorItemPlacement item)
   {
     return previewDungeonLevel + ":" + previewX + ":" + previewY + ":" + previewFacing
@@ -30680,12 +30774,19 @@ private static void HandleGameViewPointerDown(
     if (floorArtworkInspection != null) DestroyImmediate(floorArtworkInspection);
     floorArtworkInspection = null;
     floorArtworkInspectionKey = null;
+    floorArtworkInspectionStatus = null;
+    floorArtworkInspectionRectValid = false;
   }
   private void OpenFloorArtworkInspection(FloorItemPlacement item, FloorItemDepth depth, bool isRight)
   {
     CloseFloorArtworkInspection();
+    floorArtworkInspectionKey = FloorArtworkInspectionKey(item);
     Texture2D source = GetFloorItemTexture(item);
-    if (source == null || !source.isReadable) return;
+    if (source == null || !source.isReadable)
+    {
+      floorArtworkInspectionStatus = "Preview unavailable: F1 artwork missing or unreadable.";
+      return;
+    }
     var buffer = new Color32[PreviewWidth * PreviewHeight];
     BlitProjectedFloorItem(buffer, item, source, depth, isRight, Vector2Int.zero);
     int left = PreviewWidth, right = -1, bottom = PreviewHeight, top = -1;
@@ -30694,7 +30795,11 @@ private static void HandleGameViewPointerDown(
         if (buffer[y * PreviewWidth + x].a != 0)
         { left = Mathf.Min(left, x); right = Mathf.Max(right, x);
           bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y); }
-    if (right < left || top < bottom) return;
+    if (right < left || top < bottom)
+    {
+      floorArtworkInspectionStatus = "Preview unavailable: floor renderer produced no visible pixels.";
+      return;
+    }
     int w = right - left + 1, h = top - bottom + 1;
     var crop = new Color32[w * h];
     for (int y = 0; y < h; y++)
@@ -30713,20 +30818,39 @@ private static void HandleGameViewPointerDown(
   }
   private void DrawFloorArtworkInspection(FloorItemPlacement item)
   {
-    if (floorArtworkInspection == null || floorArtworkInspectionKey != FloorArtworkInspectionKey(item)) return;
-    const int zoom = 4;
+    if (floorArtworkInspectionKey != FloorArtworkInspectionKey(item)) return;
+    if (!string.IsNullOrEmpty(floorTrace))
+      EditorGUILayout.LabelField(floorTrace, EditorStyles.wordWrappedLabel);
+    if (floorArtworkInspection == null)
+    {
+      if (!string.IsNullOrEmpty(floorArtworkInspectionStatus))
+        GUILayout.Label(floorArtworkInspectionStatus, EditorStyles.miniLabel);
+      return;
+    }
+    // Inspection only: enlarge tiny distant sprites without resampling the texture.
+    int zoom = Mathf.Max(1, Mathf.Min(16, 256 / floorArtworkInspection.width,
+        144 / floorArtworkInspection.height));
+    const int padding = 8;
     EditorGUILayout.BeginHorizontal();
-    Rect r = GUILayoutUtility.GetRect(floorArtworkInspection.width * zoom,
-        floorArtworkInspection.height * zoom, GUILayout.ExpandWidth(false));
-    GUI.DrawTexture(r, floorArtworkInspection, ScaleMode.StretchToFill, false);
-    GUILayout.Label(floorArtworkInspection.width + "x" + floorArtworkInspection.height,
-        EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+    Rect r = GUILayoutUtility.GetRect(floorArtworkInspection.width * zoom + padding * 2,
+        floorArtworkInspection.height * zoom + padding * 2, GUILayout.ExpandWidth(false));
+    Rect imageRect = new Rect(r.x + padding, r.y + padding,
+        floorArtworkInspection.width * zoom, floorArtworkInspection.height * zoom);
+    EditorGUI.DrawRect(r, Color.cyan);
+    GUI.DrawTexture(imageRect, floorArtworkInspection, ScaleMode.StretchToFill, false);
+    if (Event.current.type == EventType.Repaint)
+    {
+      floorArtworkInspectionScreenRect = new Rect(GUIUtility.GUIToScreenPoint(r.position), r.size);
+      floorArtworkInspectionRectValid = true;
+    }
+    GUILayout.Label(floorArtworkInspection.width + "x" + floorArtworkInspection.height
+        + " | Before dungeon lighting", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
     EditorGUILayout.EndHorizontal();
     Event e = Event.current;
     if (e.type != EventType.MouseDown || !r.Contains(e.mousePosition)) return;
     if (e.button == 1)
     {
-      CloseFloorArtworkInspection();
+      pendingFloorArtworkClose = true;
       e.Use(); Repaint();
     }
     else if (e.button == 0)
@@ -30825,6 +30949,8 @@ private static void HandleGameViewPointerDown(
       float floorItemCaptionWidth = GetViewEditItemCaptionWidth(pickableLabelStyle, floorItemCaption);
       bool inspectFloorItem = GUILayout.Button(floorItemCaption, pickableLabelStyle,
           GUILayout.Width(floorItemCaptionWidth));
+      if (Event.current.type == EventType.Repaint)
+        EditorGUIUtility.AddCursorRect(GUILayoutUtility.GetLastRect(), MouseCursor.Link);
 
       bool enabledBefore = IsPreviewFeatureEnabled(key);
       bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
@@ -30875,7 +31001,11 @@ private static void HandleGameViewPointerDown(
       EditorGUILayout.EndHorizontal();
 
       if (inspectFloorItem)
-        OpenFloorArtworkInspection(item, depth, isRight);
+      {
+        pendingFloorArtworkInspection = item;
+        pendingFloorArtworkInspectionKey = FloorArtworkInspectionKey(item);
+        Repaint();
+      }
       DrawFloorArtworkInspection(item);
 
       // Always-visible diagnostic: avoids Console filtering and one-shot logs.
