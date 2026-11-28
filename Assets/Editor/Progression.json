@@ -9500,5 +9500,33 @@
     "preserved": "All pickup/drop operations, genuine warnings, cyan missing asset diagnostics, artwork registry and approved rendering unchanged.",
     "test": "Pick up and drop Gold Key and other floor items; verify no success messages and unchanged interaction.",
     "limitations": "Static source inspection only; Unity compilation not performed."
+  },
+  "gold_key_distant_D22F_20261128-220142": {
+    "timestamp": "2026-11-28T22:01:42.623537+01:00",
+    "status": "Gold Key F1 approved by user; F2/F3 absent reported; D22F prepared, live test pending.",
+    "cause": "BlitProjectedFloorItem automatic F2/F3 path was Apple-only.",
+    "implementation": "Registry generateDistantFromF1 opt-in for Apple and Gold Key. Existing native distance assets take priority; unchanged existing F2/F3 blitters, palette and geometry. No per-item name check in this dispatch.",
+    "limitations": "Static review only; existing CSBwin-based floor projection not newly DOS verified; Unity compile/live test pending. Menu audit limited to current file and architecture snapshot."
+  },
+  "gold_key_f2_D22G_20261128-222313": {
+    "timestamp": "2026-11-28T22:23:13.295607+01:00",
+    "status": "Gold Key F1 pixel-perfect approved; F2 geometry candidate pending live test. F3 deferred.",
+    "reference": "Level 1 (0,1) South screenshots: DOS yellow bounds x80–88 y95–97 viewport relative; Unity x85–94 y127–129 screen (viewport top 32).",
+    "implementation": "Generic registry-driven generated F2 dimensions widthF2=9 heightF2=3 and mirrored far-corner X correction -5 for Gold Key. Existing sampling and palette unchanged. Apple unchanged.",
+    "limitations": "Measured visible bounds, not independently verified DOS geometry formula; opposite corner mirrored offset provisional. Unity compile/live test pending."
+  },
+  "floor_item_cyan_inspection_D22H_20261128-223003": {
+    "timestamp": "2026-11-28T22:30:03.651715+01:00",
+    "status": "Prepared; Unity compile/live test pending. Gold Key F1 pixel-perfect approved; F2 geometry not yet approved.",
+    "implementation": "Clickable green floor item caption; isolated existing BlitProjectedFloorItem buffer, cyan visible footprint crop, 4x point preview, left click copies native-size cyan bitmap via Windows clipboard and Click06 on success; right click inside closes.",
+    "preserved": "No modification of existing blitters, artwork registry, geometry, gameplay or existing ornament/door rows.",
+    "limitations": "Old cyan inspection implementation absent from D22G source inspected. Restored for floor item rows only; visible cropped dimensions, excludes pile displacement and global lighting, snapshot on click. Windows clipboard and Unity runtime not tested."
+  },
+  "gold_key_f2_y_D22I_20261128-223924": {
+    "timestamp": "2026-11-28T22:39:24.819739+01:00",
+    "status": "Prepared; F1 pixel-perfect frozen; F2 comparison pending. D22H cyan preview reported not working; unresolved.",
+    "implementation": "Generic registry-driven generatedF2OffsetY adds one top-origin screen pixel to Gold Key generated F2 only. Default zero preserves other entries. Existing X, dimensions, scaling, palette, F1 and F3 unchanged.",
+    "reference": "Level 1 (0,1) South: latest Unity F2 visible Y94 vs DOS Y95; target +1 screen pixel.",
+    "limitations": "Static patch validation only; Unity compilation and live test pending. Based on delivered D22H and D22G, not local unsent edits."
   }
 }

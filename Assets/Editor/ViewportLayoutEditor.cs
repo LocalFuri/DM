@@ -2262,6 +2262,7 @@ public class ViewportLayoutEditor : EditorWindow
 
   private void OnDisable()
   {
+    CloseFloorArtworkInspection();
     CancelDosDoorButtonPress(false);
     genericThrowsInFlight.Clear();
     // Return an in-flight champion item before Unity serializes this window.
@@ -28677,6 +28678,9 @@ private static void HandleGameViewPointerDown(
     public string groundF1Path;
     public int width;
     public int height;
+    public bool generateDistantFromF1;
+    public int generatedF2FarLeftOffsetX;
+    public int generatedF2OffsetY;
     public string groundF2Path;
     public int widthF2;
     public int heightF2;
@@ -29279,31 +29283,32 @@ private static void HandleGameViewPointerDown(
       Color32[] pixels, FloorItemPlacement item, Texture2D texture,
       FloorItemDepth depth, bool isRight, Vector2Int pileOffset)
   {
-    // First opt-in for automatic F2/F3 artwork generation: Apple only.
-    // Use its explicitly registered F1 source with the existing CSBwin
-    // perspective renderer; do not demand dedicated F2/F3 PNGs.
-    // Other item types, including verified native Scroll artwork, are untouched.
-    if (item != null && string.Equals(item.type, "Apple",
-            System.StringComparison.OrdinalIgnoreCase))
+    // Explicit registry opt-in: reuse the existing perspective renderer.
+    // Native registered F2/F3 artwork continues to take priority.
+    GroundArtworkEntry projectionArtwork = item == null ? null :
+        GetRegisteredGroundArtwork(item.type);
+    if (projectionArtwork != null && projectionArtwork.generateDistantFromF1)
     {
-      string appleBand = GetViewEditFloorItemDistance(item);
-      if (string.Equals(appleBand, "F2", System.StringComparison.Ordinal))
+      string generatedBand = GetViewEditFloorItemDistance(item);
+      if (string.Equals(generatedBand, "F2", System.StringComparison.Ordinal)
+          && string.IsNullOrEmpty(projectionArtwork.groundF2Path))
       {
         if (texture == null || !texture.isReadable)
         {
           ReportFloorItemTextureProblem(item.type, "registered F1 texture",
-              "cannot generate Apple F2 from a missing or unreadable F1 texture");
+              "cannot generate F2 from a missing or unreadable F1 texture");
           return;
         }
         BlitCsbF2Item(pixels, item, texture, pileOffset);
         return;
       }
-      if (string.Equals(appleBand, "F3", System.StringComparison.Ordinal))
+      if (string.Equals(generatedBand, "F3", System.StringComparison.Ordinal)
+          && string.IsNullOrEmpty(projectionArtwork.groundF3Path))
       {
         if (texture == null || !texture.isReadable)
         {
           ReportFloorItemTextureProblem(item.type, "registered F1 texture",
-              "cannot generate Apple F3 from a missing or unreadable F1 texture");
+              "cannot generate F3 from a missing or unreadable F1 texture");
           return;
         }
         BlitCsbF3Item(pixels, item, texture, pileOffset);
@@ -30203,6 +30208,20 @@ private static void HandleGameViewPointerDown(
         height = targetHeight;
       }
     }
+    // Explicit measured DOS geometry for generated F2 artwork only.
+    // Native art and entries without measured dimensions retain their existing path.
+    GroundArtworkEntry generatedGeometry = GetRegisteredGroundArtwork(item.type);
+    if (mediumDistance && generatedGeometry != null
+        && generatedGeometry.generateDistantFromF1
+        && string.IsNullOrEmpty(generatedGeometry.groundF2Path)
+        && generatedGeometry.widthF2 > 0 && generatedGeometry.heightF2 > 0)
+    {
+      width = generatedGeometry.widthF2;
+      height = generatedGeometry.heightF2;
+      rect.y += generatedGeometry.generatedF2OffsetY;
+      if (screenCorner == 0) rect.x += generatedGeometry.generatedF2FarLeftOffsetX;
+      else if (screenCorner == 1) rect.x -= generatedGeometry.generatedF2FarLeftOffsetX;
+    }
     Color32[] originalPalette = DungeonViewportLightPalettes[0];
     Color32[] src = texture.GetPixels32();
     var scaled = new Color32[width * height];
@@ -30647,6 +30666,130 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // Editor-only inspection: reuse the existing blitter on an isolated buffer.
+  // The crop is the visible sprite footprint, not the padded source dimensions.
+  private Texture2D floorArtworkInspection;
+  private string floorArtworkInspectionKey;
+  private string FloorArtworkInspectionKey(FloorItemPlacement item)
+  {
+    return previewDungeonLevel + ":" + previewX + ":" + previewY + ":" + previewFacing
+        + ":" + GetFloorItemInstanceId(item);
+  }
+  private void CloseFloorArtworkInspection()
+  {
+    if (floorArtworkInspection != null) DestroyImmediate(floorArtworkInspection);
+    floorArtworkInspection = null;
+    floorArtworkInspectionKey = null;
+  }
+  private void OpenFloorArtworkInspection(FloorItemPlacement item, FloorItemDepth depth, bool isRight)
+  {
+    CloseFloorArtworkInspection();
+    Texture2D source = GetFloorItemTexture(item);
+    if (source == null || !source.isReadable) return;
+    var buffer = new Color32[PreviewWidth * PreviewHeight];
+    BlitProjectedFloorItem(buffer, item, source, depth, isRight, Vector2Int.zero);
+    int left = PreviewWidth, right = -1, bottom = PreviewHeight, top = -1;
+    for (int y = 0; y < PreviewHeight; y++)
+      for (int x = 0; x < DungeonViewportWidth; x++)
+        if (buffer[y * PreviewWidth + x].a != 0)
+        { left = Mathf.Min(left, x); right = Mathf.Max(right, x);
+          bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y); }
+    if (right < left || top < bottom) return;
+    int w = right - left + 1, h = top - bottom + 1;
+    var crop = new Color32[w * h];
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+      {
+        Color32 c = buffer[(bottom + y) * PreviewWidth + left + x];
+        crop[y * w + x] = c.a == 0 ? new Color32(0, 255, 255, 255) : c;
+      }
+    floorArtworkInspection = new Texture2D(w, h, TextureFormat.RGBA32, false);
+    floorArtworkInspection.hideFlags = HideFlags.HideAndDontSave;
+    floorArtworkInspection.filterMode = FilterMode.Point;
+    floorArtworkInspection.SetPixels32(crop);
+    floorArtworkInspection.Apply(false, false);
+    floorArtworkInspectionKey = FloorArtworkInspectionKey(item);
+    Repaint();
+  }
+  private void DrawFloorArtworkInspection(FloorItemPlacement item)
+  {
+    if (floorArtworkInspection == null || floorArtworkInspectionKey != FloorArtworkInspectionKey(item)) return;
+    const int zoom = 4;
+    EditorGUILayout.BeginHorizontal();
+    Rect r = GUILayoutUtility.GetRect(floorArtworkInspection.width * zoom,
+        floorArtworkInspection.height * zoom, GUILayout.ExpandWidth(false));
+    GUI.DrawTexture(r, floorArtworkInspection, ScaleMode.StretchToFill, false);
+    GUILayout.Label(floorArtworkInspection.width + "x" + floorArtworkInspection.height,
+        EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+    EditorGUILayout.EndHorizontal();
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || !r.Contains(e.mousePosition)) return;
+    if (e.button == 1)
+    {
+      CloseFloorArtworkInspection();
+      e.Use(); Repaint();
+    }
+    else if (e.button == 0)
+    {
+#if UNITY_EDITOR_WIN
+      if (CopyFloorInspectionBitmap(floorArtworkInspection))
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
+      else LogMissingArtworkCyan("ViewEdit floor inspection: clipboard unavailable.");
+#endif
+      e.Use();
+    }
+  }
+#if UNITY_EDITOR_WIN
+  [DllImport("user32.dll", EntryPoint = "OpenClipboard")] private static extern bool FloorClipboardOpen(System.IntPtr owner);
+  [DllImport("user32.dll", EntryPoint = "CloseClipboard")] private static extern bool FloorClipboardClose();
+  [DllImport("user32.dll", EntryPoint = "EmptyClipboard")] private static extern bool FloorClipboardEmpty();
+  [DllImport("user32.dll", EntryPoint = "SetClipboardData")] private static extern System.IntPtr FloorClipboardSet(uint format, System.IntPtr data);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalAlloc")] private static extern System.IntPtr FloorClipboardAlloc(uint flags, System.UIntPtr bytes);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalLock")] private static extern System.IntPtr FloorClipboardLock(System.IntPtr memory);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalUnlock")] private static extern bool FloorClipboardUnlock(System.IntPtr memory);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalFree")] private static extern System.IntPtr FloorClipboardFree(System.IntPtr memory);
+  private static bool CopyFloorInspectionBitmap(Texture2D texture)
+  {
+    // CF_DIB, 24-bit BGR, bottom-up rows with 4-byte alignment.
+    int w = texture.width, h = texture.height, stride = (w * 3 + 3) & ~3;
+    byte[] bytes = new byte[40 + stride * h];
+    using (var stream = new MemoryStream(bytes))
+    using (var writer = new BinaryWriter(stream))
+    {
+      writer.Write(40); writer.Write(w); writer.Write(h);
+      writer.Write((ushort)1); writer.Write((ushort)24);
+      writer.Write(0); writer.Write(stride * h);
+    }
+    Color32[] pixels = texture.GetPixels32();
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+      {
+        Color32 c = pixels[y * w + x]; int i = 40 + y * stride + x * 3;
+        bytes[i] = c.b; bytes[i + 1] = c.g; bytes[i + 2] = c.r;
+      }
+    System.IntPtr mem = FloorClipboardAlloc(2, new System.UIntPtr((uint)bytes.Length));
+    if (mem == System.IntPtr.Zero) return false;
+    try
+    {
+      System.IntPtr ptr = FloorClipboardLock(mem);
+      if (ptr == System.IntPtr.Zero) return false;
+      try { Marshal.Copy(bytes, 0, ptr, bytes.Length); }
+      finally { FloorClipboardUnlock(mem); }
+      // A real owner window is needed when EmptyClipboard assigns ownership.
+      System.IntPtr owner = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+      if (owner == System.IntPtr.Zero || !FloorClipboardOpen(owner)) return false;
+      try
+      {
+        if (!FloorClipboardEmpty() || FloorClipboardSet(8, mem) == System.IntPtr.Zero) return false;
+        mem = System.IntPtr.Zero; // Windows owns the memory after success.
+        return true;
+      }
+      finally { FloorClipboardClose(); }
+    }
+    finally { if (mem != System.IntPtr.Zero) FloorClipboardFree(mem); }
+  }
+#endif
+
   private void DrawFloorItemRows()
   {
     EnsurePreviewMiniMapLoaded();
@@ -30680,7 +30823,7 @@ private static void HandleGameViewPointerDown(
           + (isRight ? "Right" : "Left") + " " + item.cell;
       // Keep Set immediately after each item caption, regardless of item type.
       float floorItemCaptionWidth = GetViewEditItemCaptionWidth(pickableLabelStyle, floorItemCaption);
-      GUILayout.Label(floorItemCaption, pickableLabelStyle,
+      bool inspectFloorItem = GUILayout.Button(floorItemCaption, pickableLabelStyle,
           GUILayout.Width(floorItemCaptionWidth));
 
       bool enabledBefore = IsPreviewFeatureEnabled(key);
@@ -30730,6 +30873,10 @@ private static void HandleGameViewPointerDown(
         }
       }
       EditorGUILayout.EndHorizontal();
+
+      if (inspectFloorItem)
+        OpenFloorArtworkInspection(item, depth, isRight);
+      DrawFloorArtworkInspection(item);
 
       // Always-visible diagnostic: avoids Console filtering and one-shot logs.
       // This is informational only; it does not alter saved values or rendering.
