@@ -22,7 +22,7 @@
     "limitation": "This protocol applies once Progression.json is supplied/read; a rule inside the file alone cannot trigger loading an absent file.",
     "recommended_new_session_message": "Dungeon Master — read the complete Progression.json, apply all permanent rules, and continue from the latest checkpoint."
   },
-  "date": "2026-11-28",
+  "date": "2026-11-29",
   "todo_manacles_dos_f1_s2_20261109": {
     "category": "To do List",
     "priority": 0,
@@ -61,7 +61,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D22D: Gold Key ground mapping corrected to DOS graphic 561; visual verification pending.",
+  "checkpoint": "Gold Key F1/F2/F3 owner-approved; palette development and Claude floor-item palette research postponed. Next: HALK outer D3 special wall-ornament palette.",
   "verified_today": [
     {
       "champion": "ZED",
@@ -117,6 +117,8 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
+    "Resume HALK outer D3 special wall-ornament palette research.",
+    "Keep Gold Key F1/F2/F3 approved; postpone floor-item palette research and custom palette development.",
     "Test blocked movement in all four directions at a closed or moving door, then verify passage once fully open.",
     "Confirm closed door blocks movement again after closing; verify Portcullis sensor regression.",
     "Wooden Door lateral verification deferred at user request."
@@ -10003,5 +10005,27 @@
     "status": "Prepared; Unity compilation pending",
     "change": "Shared placement-based diagnostic displays stored champion name instead of ChampionMirror for champion mirrors, both automatic and manual diagnostics. Other ornament names unchanged. Automatic once-per-failure message after reload is intentional.",
     "preserved": "Rendering, palette rejection, coordinates, cyan color and deduplication unchanged."
+  },
+  "custom_floor_depth_palette_D23T_20261129-171330": {
+    "timestamp": "2026-11-29T17:13:30.109347+01:00",
+    "status": "Prepared; Unity compilation and live verification pending",
+    "change": "Reference/Custom toolbar beside L1–L6. Reference default; Custom loads validated F2/F3 arrays from Assets/Editor/CustomDepthPalette.json each time selected. Initial values identical to existing CSBwin-derived reference. Invalid/missing JSON leaves Reference active and reports cyan diagnostic. Existing generated F2/F3 floor item paths only; F1, lighting, doors, wall ornaments, pre-authored artwork, thrown and dropped torch paths unchanged. No DOS verification claimed.",
+    "research": "Claude floor-item audit and palette matrix 20261129: 10x3 6-bit Gold Key candidate remains unverified; no sampling or calibration changes. HALK outer D3 special palette remains pending.",
+    "validation": "Static diff, JSON maps and ZIP integrity; Unity unavailable."
+  },
+  "custom_floor_palette_editor_D23U_20261129-172126": {
+    "timestamp": "2026-11-29T17:21:26.667051+01:00",
+    "status": "Prepared; Unity compilation and live verification pending",
+    "change": "Inline Edit Palette panel, F2/F3 source/destination indexed L1 swatches, live custom preview, Save to existing JSON, reset both bands to cloned reference arrays. Unsaved draft retained when toggling Reference/Custom within window; Save before closing or recompilation. No F1, lighting, scaling, geometry or other rendering changes. Existing D23T generated item path scope unchanged.",
+    "validation": "Static source diff, preserved menu declarations, ZIP integrity; Unity unavailable. Baseline D23T delivered archive; user screenshot confirms selector present."
+  },
+  "gold_key_all_front_approval_20261129-172818": {
+    "timestamp": "2026-11-29T17:28:18.831108+01:00",
+    "status": "Owner-approved F1, F2 and F3",
+    "owner_statement": "we will postpone the palette thingy, i accept golden key f1, f2 and f3",
+    "approval_scope": "Current visual rendering; not a verification of all DOS palette indices or generic sampling rules.",
+    "preserve": "Current Gold Key artwork, geometry, sampling, offsets and reference palette. No further Gold Key changes unless explicitly authorized.",
+    "deferred": "Custom palette development and Claude floor-item palette research; retain existing D23U controls and data.",
+    "next_task": "Resume HALK at Level 0 (4,10) East; mirror (7,8) South, DOS view 0, clipped X=16 Y=37 W=15 H=15; missing verified special D3 palette. No fallback."
   }
 }

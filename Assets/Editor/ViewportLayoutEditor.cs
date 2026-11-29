@@ -12293,6 +12293,42 @@ private static void HandleGameViewPointerDown(
     }
 
     GUILayout.Space(8f);
+    int requestedDepthPalette = GUILayout.Toolbar(useCustomFloorDepthPalette ? 1 : 0,
+        new[] { "Reference", "Custom" }, GUILayout.Width(145f));
+    if (requestedDepthPalette == 0 && useCustomFloorDepthPalette)
+    {
+      useCustomFloorDepthPalette = false;
+      RefreshEditModePreview();
+      RepaintGameViews();
+      Repaint();
+    }
+    else if (requestedDepthPalette == 1 && !useCustomFloorDepthPalette)
+    {
+      if ((customFloorPaletteDirty && customFloorDepthPalette != null) || TryLoadCustomFloorDepthPalette())
+      {
+        useCustomFloorDepthPalette = true;
+        RefreshEditModePreview();
+        RepaintGameViews();
+      }
+      Repaint();
+    }
+    NoteContentRight();
+    if (GUILayout.Button("Edit Palette", GUILayout.Width(90f)))
+    {
+      showCustomFloorPaletteEditor = !showCustomFloorPaletteEditor;
+      if (showCustomFloorPaletteEditor && !useCustomFloorDepthPalette)
+      {
+        if ((customFloorPaletteDirty && customFloorDepthPalette != null) || TryLoadCustomFloorDepthPalette())
+        {
+          useCustomFloorDepthPalette = true;
+          RefreshCustomFloorPalettePreview();
+        }
+        else showCustomFloorPaletteEditor = false;
+      }
+      Repaint();
+    }
+    NoteContentRight();
+    GUILayout.Space(8f);
     bool delayOn = NavigationDelayEnabled;
     GUIStyle delayButtonStyle = new GUIStyle(GUI.skin.button);
     delayButtonStyle.normal.textColor = delayOn ? Color.green : Color.yellow;
@@ -12310,6 +12346,9 @@ private static void HandleGameViewPointerDown(
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
 
+
+    if (showCustomFloorPaletteEditor && useCustomFloorDepthPalette)
+      DrawCustomFloorPaletteEditor();
 
     // Explicit ViewEdit redraw: allows diagnostic capture at the current pose
     // without walking to another tile, turning, or recompiling scripts.
@@ -30172,8 +30211,7 @@ private static void HandleGameViewPointerDown(
     int tileDistance = (item.x - previewX) * fwdX
         + (item.y - previewY) * fwdY;
     bool thirdTileNear = tileDistance == 3 && relCorner >= 2;
-    int[] f3ColorMap = relCorner < 2 || thirdTileNear
-        ? CsbFloorFarPalette : CsbFloorMediumPalette;
+    int[] f3ColorMap = GetFloorDepthPalette(relCorner < 2 || thirdTileNear);
     Color32[] source = texture.GetPixels32();
     Color32[] originalPalette = DungeonViewportLightPalettes[0];
     Color32[] scaled = new Color32[width * height];
@@ -30328,6 +30366,148 @@ private static void HandleGameViewPointerDown(
   private static readonly int[] CsbFloorMediumPalette =
       { 0, 1, 2, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 13, 14, 15 };
 
+  // Experimental collectible floor-item distance palettes. Reference arrays
+  // remain untouched, including their separate use by the door-button renderer.
+  [System.Serializable]
+  private sealed class CustomFloorDepthPaletteData
+  {
+    public int[] F2;
+    public int[] F3;
+  }
+  private bool useCustomFloorDepthPalette;
+  private CustomFloorDepthPaletteData customFloorDepthPalette;
+
+  private static bool IsValidFloorDepthMap(int[] map)
+  {
+    if (map == null || map.Length != 16) return false;
+    foreach (int index in map)
+      if (index < 0 || index > 15) return false;
+    return true;
+  }
+
+  private bool TryLoadCustomFloorDepthPalette()
+  {
+    try
+    {
+      string path = Path.Combine(Application.dataPath, "Editor", "CustomDepthPalette.json");
+      CustomFloorDepthPaletteData loaded = JsonUtility.FromJson<CustomFloorDepthPaletteData>(File.ReadAllText(path));
+      if (loaded == null || !IsValidFloorDepthMap(loaded.F2) || !IsValidFloorDepthMap(loaded.F3))
+        throw new System.IO.InvalidDataException("F2 and F3 each require 16 indices in the range 0–15.");
+      customFloorDepthPalette = loaded;
+      return true;
+    }
+    catch (System.Exception ex)
+    {
+      Debug.Log("<color=#00DBDB>Custom depth palette: " + ex.Message + "; Reference remains selected.</color>");
+      return false;
+    }
+  }
+
+  private bool showCustomFloorPaletteEditor;
+  private int customFloorPaletteBand;
+  private int customFloorPaletteSource = 4;
+  private bool customFloorPaletteDirty;
+
+  private void RefreshCustomFloorPalettePreview()
+  {
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+  }
+
+  private int DrawFloorPaletteSwatches(int selected)
+  {
+    // Show original L1 indices regardless of the current GameView lighting.
+    for (int row = 0; row < 2; row++)
+    {
+      EditorGUILayout.BeginHorizontal();
+      for (int col = 0; col < 8; col++)
+      {
+        int index = row * 8 + col;
+        Rect r = GUILayoutUtility.GetRect(30f, 27f, GUILayout.Width(30f));
+        EditorGUI.DrawRect(r, index == selected ? Color.cyan : Color.gray);
+        Rect inner = new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
+        Color32 c = DungeonViewportLightPalettes[0][index];
+        EditorGUI.DrawRect(inner, c);
+        GUIStyle style = new GUIStyle(EditorStyles.miniLabel);
+        style.alignment = TextAnchor.MiddleCenter;
+        style.normal.textColor = (c.r * 299 + c.g * 587 + c.b * 114 > 128000)
+            ? Color.black : Color.white;
+        GUI.Label(inner, index.ToString(), style);
+        if (Event.current.type == EventType.MouseDown && Event.current.button == 0
+            && r.Contains(Event.current.mousePosition))
+        {
+          selected = index;
+          Event.current.Use();
+          Repaint();
+        }
+      }
+      NoteContentRight();
+      GUILayout.FlexibleSpace();
+      EditorGUILayout.EndHorizontal();
+    }
+    return selected;
+  }
+
+  private void DrawCustomFloorPaletteEditor()
+  {
+    if (customFloorDepthPalette == null) return;
+    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+    EditorGUILayout.BeginHorizontal();
+    GUILayout.Label("Custom depth palette", EditorStyles.boldLabel);
+    customFloorPaletteBand = GUILayout.Toolbar(customFloorPaletteBand,
+        new[] { "F2", "F3" }, GUILayout.Width(80f));
+    GUILayout.FlexibleSpace();
+    EditorGUILayout.EndHorizontal();
+    int[] map = customFloorPaletteBand == 0 ? customFloorDepthPalette.F2 : customFloorDepthPalette.F3;
+    GUILayout.Label("Source index");
+    customFloorPaletteSource = DrawFloorPaletteSwatches(customFloorPaletteSource);
+    GUILayout.Label("Destination: " + customFloorPaletteSource + " -> " + map[customFloorPaletteSource]);
+    int destination = DrawFloorPaletteSwatches(map[customFloorPaletteSource]);
+    if (destination != map[customFloorPaletteSource])
+    {
+      map[customFloorPaletteSource] = destination;
+      customFloorPaletteDirty = true;
+      RefreshCustomFloorPalettePreview();
+    }
+    EditorGUILayout.BeginHorizontal();
+    if (GUILayout.Button("Reset to Reference", GUILayout.Width(130f)))
+    {
+      customFloorDepthPalette.F2 = (int[])CsbFloorMediumPalette.Clone();
+      customFloorDepthPalette.F3 = (int[])CsbFloorFarPalette.Clone();
+      customFloorPaletteDirty = true;
+      RefreshCustomFloorPalettePreview();
+    }
+    using (new EditorGUI.DisabledScope(!customFloorPaletteDirty))
+    {
+      if (GUILayout.Button("Save", GUILayout.Width(60f)))
+      {
+        try
+        {
+          File.WriteAllText(Path.Combine(Application.dataPath, "Editor", "CustomDepthPalette.json"),
+              JsonUtility.ToJson(customFloorDepthPalette, true));
+          customFloorPaletteDirty = false;
+        }
+        catch (System.Exception ex)
+        {
+          Debug.Log("<color=#00DBDB>Custom depth palette save: " + ex.Message + "</color>");
+        }
+      }
+    }
+    GUILayout.Label(customFloorPaletteDirty ? "Unsaved changes" : "Saved", EditorStyles.miniLabel);
+    NoteContentRight();
+    GUILayout.FlexibleSpace();
+    EditorGUILayout.EndHorizontal();
+    EditorGUILayout.EndVertical();
+  }
+
+  private int[] GetFloorDepthPalette(bool far)
+  {
+    if (useCustomFloorDepthPalette)
+      return far ? customFloorDepthPalette.F3 : customFloorDepthPalette.F2;
+    return far ? CsbFloorFarPalette : CsbFloorMediumPalette;
+  }
+
   // CSBwin Graphics.cpp ShrinkBLT: quantize the 16.16 sampling step
   // to six fractional-bit increments and start each axis at half a step.
   private static long CsbShrinkFixedStep(int source, int destination)
@@ -30416,6 +30596,7 @@ private static void HandleGameViewPointerDown(
       if (screenCorner == 0) rect.x += generatedGeometry.generatedF2FarLeftOffsetX;
       else if (screenCorner == 1) rect.x -= generatedGeometry.generatedF2FarLeftOffsetX;
     }
+    int[] mediumColorMap = GetFloorDepthPalette(false);
     Color32[] originalPalette = DungeonViewportLightPalettes[0];
     Color32[] src = texture.GetPixels32();
     var scaled = new Color32[width * height];
@@ -30479,7 +30660,7 @@ private static void HandleGameViewPointerDown(
               + " (" + item.instanceId + "). F2 requires original DM palette colors.");
           return; // No guessed nearest-colour fallback.
         }
-        scaled[y * width + x] = originalPalette[CsbFloorMediumPalette[paletteIndex]];
+        scaled[y * width + x] = originalPalette[mediumColorMap[paletteIndex]];
       }
     // Preview pixels use bottom-origin indexing; CSBwin table coordinates are
     // top-origin. Clip against the 224x136 viewport to avoid the HUD.
