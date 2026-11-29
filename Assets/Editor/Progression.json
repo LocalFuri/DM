@@ -10036,5 +10036,71 @@
     "status": "Pending Unity visual verification; preserve earlier F2 approval and Gold Key F1/F2/F3 approval.",
     "palette": "Reference/Custom unchanged; palette research remains postponed.",
     "next": "Test Bread at (4,11) East; resume HALK special D3 palette research."
+  },
+  "bread_generated_f2_calibration_D23W_20261129-181016": {
+    "timestamp": "2026-11-29T18:10:16.910803+01:00",
+    "status": "Prepared; Unity compilation and live verification pending",
+    "cause": "Generated F2 blitter ignored ordinary item calibration and UI predicted pre-adjustment rectangle.",
+    "change": "Share final F2 geometry calculation between UI and renderer. Generated F2 X/Y drafts and Apply use separate F2Generated key in existing FloorItemRenderingCalibration.json; no stale native calibration activated. Apply X/Y after sizing and before pile offset. No new item-specific hardcoded offsets.",
+    "comparison": "Level 0 (4,11) East. Brown pixel bounds DOS x72..88 y88..97; Unity x79..94 y87..96 in 224x136 viewport crops. Suggested manual delta X=-7 Y=+1 to align left/top; size difference not changed.",
+    "preserved": "Existing generated dimensions, sampling, palettes, automatic mirroring, native calibration paths and approved Gold Key default position. No calibration data shipped or overwritten.",
+    "validation": "Static diff, JSON and archive integrity; Unity not available."
+  },
+  "floor_calibration_text_only_D23X_20261129-181347": {
+    "timestamp": "2026-11-29T18:13:47.060868+01:00",
+    "status": "Prepared; Unity compilation and live verification pending",
+    "change": "Use GUI.contentColor instead of GUI.color for floor calibration draft highlighting in generic/dedicated F2, generic F3 and existing Samurai calibration UI. Preserve normal control backgrounds; red text only. Restore previous content tint after each group.",
+    "preserved": "No rendering, calibration data, offset, geometry, palette or menu changes. D23W baseline; Gold Key approvals preserved.",
+    "validation": "Static diff restricted to GUI tint property; ZIP integrity and five available ViewEdit MenuItem declarations checked."
+  },
+  "outer_d3_shared_dos_palette_D23Y_20261129-182910": {
+    "timestamp": "2026-11-29T18:29:10.718379+01:00",
+    "status": "Implemented in supplied patch; Unity compile and visual comparison pending",
+    "baseline": "D23X latest delivered source and progression, not independently re-exported from installed Unity project",
+    "test": "Level 0 (4,10) East; HALK wall (7,8) South; DOS view 0, viewport X16 Y37 W15 H15; view 1 counterpart also pending visual test",
+    "research": {
+      "files": [
+        "DOS_D3_Special_Wall_Ornament_Palette_20261129.json",
+        "DOS_D3_Special_Wall_Ornament_Palette_Research_20261129.md"
+      ],
+      "destination": "C:\\Unity\\DM\\Research_Results",
+      "source": "Claude read-only FIRES_UNPACKED.EXE research, not independently disassembled here",
+      "DS": "2B67",
+      "load_image_offset": "0x27A37",
+      "exe_file_offset": "0x2A237",
+      "palette": [
+        0,
+        0,
+        12,
+        3,
+        4,
+        3,
+        0,
+        6,
+        3,
+        9,
+        10,
+        11,
+        0,
+        1,
+        0,
+        2
+      ],
+      "branch": "0x1DA3A",
+      "shrink": "0x23858",
+      "views": [
+        0,
+        1
+      ],
+      "scale_xy": [
+        30,
+        14
+      ],
+      "transparent_index": 10,
+      "evidence_limit": "No live DOS trace or native graphic 345 pixel comparison; binary not supplied in current workspace. Claude did not read every Progression entry."
+    },
+    "change": "Both D3 and D3 special cases use existing WallOrnamentFarColorMap, checked identical to reported raw bytes. This is the verified shared palette, not a fallback. Preserve resolver group validation and unknown-group rejection.",
+    "preserved": "No other C# changes, no geometry, sampling, clipping, mirroring, artwork, floor-item palettes or calibration changes. Gold Key F1/F2/F3 approvals retained. Bread final approval not yet recorded; generic floor-item positioning research pending.",
+    "validation": "Exact single-block source replacement; table matches JSON and raw hexadecimal; five available ViewportLayoutEditor MenuItem declarations flat and unique; progression historical entries preserved; ZIP CRC and timestamps checked. Unity unavailable."
   }
 }

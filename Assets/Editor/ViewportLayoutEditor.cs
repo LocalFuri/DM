@@ -21421,10 +21421,11 @@ private static void HandleGameViewPointerDown(
         {
           case "native": palette = DosNativeOrnamentColorMap; break;
           case "D2": palette = WallOrnamentMediumColorMap; break;
-          case "D3": palette = WallOrnamentFarColorMap; break;
+          case "D3":
           case "D3 special":
-            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS D3 special palette (16 indices)", entry.Value);
-            continue;
+            // FIRES DS:2B67: views 0/1 and 2..6 use the same D3 palette.
+            // Outer D3 differs in scale (30/14), not in palette.
+            palette = WallOrnamentFarColorMap; break;
           default:
             ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS palette group", entry.Value);
             continue;
@@ -29809,15 +29810,15 @@ private static void HandleGameViewPointerDown(
     int x = current != null ? current.x : 0;
     int y = current != null ? current.y : 0;
     bool mirror = current != null && current.mirror;
-    Color normal = GUI.color;
+    Color normal = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = accepted != null && x != accepted.x ? Color.red : normal;
+    GUI.contentColor = accepted != null && x != accepted.x ? Color.red : normal;
     bool changedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = accepted != null && y != accepted.y ? Color.red : normal;
+    GUI.contentColor = accepted != null && y != accepted.y ? Color.red : normal;
     bool changedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f, ViewEditCoordinateInputWidth);
     EditorGUIUtility.labelWidth = previousLabelWidth;
-    GUI.color = normal;
+    GUI.contentColor = normal;
     EditorGUI.BeginChangeCheck();
     mirror = EditorGUILayout.ToggleLeft("Mirror", mirror, GUILayout.Width(56f));
     bool changedMirror = EditorGUI.EndChangeCheck();
@@ -29845,17 +29846,27 @@ private static void HandleGameViewPointerDown(
     int corner = GetFloorScreenCorner(item);
     if (corner < 0) return;
     // Compute the uncalibrated prediction without changing the renderer.
-    if (!TryGetCsbF2RectBase(item, texture, out Rect predicted, out bool predictedMirror)) return;
-    string key = FloorCalibrationKey(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry accepted = FindSavedFloorProjectionCalibration(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry current = FindFloorProjectionCalibration(item.type, "F2", corner);
+    bool generated = UsesGeneratedF2Artwork(item);
+    Rect predicted;
+    bool predictedMirror;
+    if (generated)
+    {
+      if (!TryGetGeneratedF2Geometry(item, texture, out predicted, out predictedMirror,
+          out _, out _)) return;
+    }
+    else if (!TryGetCsbF2RectBase(item, texture, out predicted, out predictedMirror)) return;
+    string view = generated ? GeneratedF2CalibrationView : "F2";
+    string key = FloorCalibrationKey(item.type, view, corner);
+    FloorProjectionCalibrationEntry accepted = FindSavedFloorProjectionCalibration(item.type, view, corner);
+    FloorProjectionCalibrationEntry current = FindFloorProjectionCalibration(item.type, view, corner);
     if (current == null)
       current = new FloorProjectionCalibrationEntry { itemType = item.type,
-          view = "F2", corner = corner, x = Mathf.RoundToInt(predicted.x),
+          view = view, corner = corner, x = Mathf.RoundToInt(predicted.x),
           y = Mathf.RoundToInt(predicted.y), width = Mathf.RoundToInt(predicted.width),
           height = Mathf.RoundToInt(predicted.height), mirror = predictedMirror };
     int x = current.x, y = current.y, w = current.width, h = current.height;
     bool m = current.mirror;
+    if (generated) { w = Mathf.RoundToInt(predicted.width); h = Mathf.RoundToInt(predicted.height); m = predictedMirror; }
     // Red indicates values differing from the last accepted calibration (or
     // the uncalibrated projection when no saved calibration exists).
     int baseX = accepted != null ? accepted.x : Mathf.RoundToInt(predicted.x);
@@ -29863,27 +29874,28 @@ private static void HandleGameViewPointerDown(
     int baseW = accepted != null ? accepted.width : Mathf.RoundToInt(predicted.width);
     int baseH = accepted != null ? accepted.height : Mathf.RoundToInt(predicted.height);
     bool baseMirror = accepted != null ? accepted.mirror : predictedMirror;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     Color changedColor = Color.red;
     EditorGUI.BeginChangeCheck();
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? changedColor : normalColor;
+    GUI.contentColor = x != baseX ? changedColor : normalColor;
     bool steppedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? changedColor : normalColor;
+    GUI.contentColor = y != baseY ? changedColor : normalColor;
     bool steppedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f, ViewEditCoordinateInputWidth);
     EditorGUIUtility.labelWidth = previousLabelWidth;
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     // Image dimensions are determined by artwork, not edited in ViewEdit.
-    GUI.color = m != baseMirror ? changedColor : normalColor;
-    m = EditorGUILayout.ToggleLeft("Mirror", m, GUILayout.Width(56f));
-    GUI.color = normalColor;
+    GUI.contentColor = m != baseMirror ? changedColor : normalColor;
+    using (new EditorGUI.DisabledScope(generated))
+      m = EditorGUILayout.ToggleLeft("Mirror", m, GUILayout.Width(56f));
+    GUI.contentColor = normalColor;
     bool changed = EditorGUI.EndChangeCheck() || steppedX || steppedY;
     bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
     if (changed || apply)
     {
       var updated = new FloorProjectionCalibrationEntry { itemType = item.type,
-          view = "F2", corner = corner, x = x, y = y, width = w,
+          view = view, corner = corner, x = x, y = y, width = w,
           height = h, mirror = m, verified = false };
       if (changed && w > 0 && h > 0)
       { floorProjectionDrafts[key] = updated; RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
@@ -30515,11 +30527,12 @@ private static void HandleGameViewPointerDown(
     return (((long)source << 10) / destination & 0xffffL) << 6;
   }
 
-  private void BlitCsbF2Item(Color32[] pixels, FloorItemPlacement item,
-      Texture2D texture, Vector2Int pileOffset)
+  private bool TryGetGeneratedF2Geometry(FloorItemPlacement item, Texture2D texture,
+      out Rect rect, out bool mirror, out bool mediumDistance, out bool hasOriginalPaddedGraphic)
   {
-    if (!TryGetCsbF2Rect(item, texture, out Rect rect, out bool mirror))
-      return;
+    mediumDistance = false;
+    hasOriginalPaddedGraphic = false;
+    if (!TryGetCsbF2Rect(item, texture, out rect, out mirror)) return false;
     int width = Mathf.RoundToInt(rect.width);
     int height = Mathf.RoundToInt(rect.height);
     // CSBwin Code51a4.cpp: cell 6 far corners (0,1) use distance 1
@@ -30537,16 +30550,16 @@ private static void HandleGameViewPointerDown(
         + (item.y - previewY) * fwdY;
     // Near corners in cell 3 are still F2-sized. Do not reuse the native
     // image path reserved for near corners of cell 6.
-    bool mediumDistance = mapTilesAhead == 2 || screenCorner < 2;
+    mediumDistance = mapTilesAhead == 2 || screenCorner < 2;
     // The registry is the single authoritative link between a floor item and
     // its CSBwin padded artwork; do not search filenames or silently substitute.
-    bool hasOriginalPaddedGraphic = false;
+    hasOriginalPaddedGraphic = false;
     if (mediumDistance)
     {
       GroundArtworkEntry artwork = GetRegisteredGroundArtwork(item.type);
       if (artwork == null)
       {
-        return; // Registry loader already reports missing mappings.
+        return false; // Registry loader already reports missing mappings.
       }
       string registeredPath = artwork.groundF1Path ?? string.Empty;
       string registeredName = System.IO.Path.GetFileNameWithoutExtension(registeredPath);
@@ -30565,7 +30578,7 @@ private static void HandleGameViewPointerDown(
             || !texture.isReadable || texture.width % 16 != 0)
         {
           ReportCsbF2Issue("Invalid registered CSBwin padded graphic: " + registeredPath);
-          return;
+          return false;
         }
         hasOriginalPaddedGraphic = true;
         int sourceUnits = texture.width / 2;
@@ -30575,7 +30588,7 @@ private static void HandleGameViewPointerDown(
         if (targetWidth < 1 || targetHeight < 1)
         {
           ReportCsbF2Issue("Invalid CSBwin scaled dimensions: " + registeredPath);
-          return;
+          return false;
         }
         rect.x -= targetWidth - width;
         width = targetWidth;
@@ -30595,6 +30608,39 @@ private static void HandleGameViewPointerDown(
       rect.y += generatedGeometry.generatedF2OffsetY;
       if (screenCorner == 0) rect.x += generatedGeometry.generatedF2FarLeftOffsetX;
       else if (screenCorner == 1) rect.x -= generatedGeometry.generatedF2FarLeftOffsetX;
+    }
+    rect.width = width;
+    rect.height = height;
+    return true;
+  }
+
+  // Separate generated-art calibration namespace: do not activate stale
+  // native-art rectangles or previously ignored calibration records.
+  private const string GeneratedF2CalibrationView = "F2Generated";
+  private bool UsesGeneratedF2Artwork(FloorItemPlacement item)
+  {
+    GroundArtworkEntry entry = item == null ? null : GetRegisteredGroundArtwork(item.type);
+    return entry != null && entry.generateDistantFromF1
+        && string.IsNullOrEmpty(entry.groundF2Path)
+        && GetViewEditFloorItemDistance(item) == "F2";
+  }
+
+  private void BlitCsbF2Item(Color32[] pixels, FloorItemPlacement item,
+      Texture2D texture, Vector2Int pileOffset)
+  {
+    if (!TryGetGeneratedF2Geometry(item, texture, out Rect rect, out bool mirror,
+        out bool mediumDistance, out bool hasOriginalPaddedGraphic)) return;
+    int width = Mathf.RoundToInt(rect.width);
+    int height = Mathf.RoundToInt(rect.height);
+    if (UsesGeneratedF2Artwork(item))
+    {
+      FloorProjectionCalibrationEntry position = FindFloorProjectionCalibration(
+          item.type, GeneratedF2CalibrationView, GetFloorScreenCorner(item));
+      if (position != null)
+      {
+        rect.x = position.x;
+        rect.y = position.y;
+      }
     }
     int[] mediumColorMap = GetFloorDepthPalette(false);
     Color32[] originalPalette = DungeonViewportLightPalettes[0];
@@ -30777,14 +30823,14 @@ private static void HandleGameViewPointerDown(
     int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
     int x = current != null ? current.x : baseX;
     int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? Color.red : normalColor;
+    GUI.contentColor = x != baseX ? Color.red : normalColor;
     bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? Color.red : normalColor;
+    GUI.contentColor = y != baseY ? Color.red : normalColor;
     bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     EditorGUIUtility.labelWidth = previousLabelWidth;
     bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
     bool showAnchor = GUILayout.Toggle(showSamuraiSwordF3Anchor, "Anchor", GUILayout.Width(75f));
@@ -30826,20 +30872,20 @@ private static void HandleGameViewPointerDown(
     int x = current != null ? current.x : 0;
     int y = current != null ? current.y : 32;
     bool mirror = current != null && current.mirror;
-    Color oldColor = GUI.color;
+    Color oldColor = GUI.contentColor;
     float oldLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = accepted != null && x != accepted.x ? Color.red : oldColor;
+    GUI.contentColor = accepted != null && x != accepted.x ? Color.red : oldColor;
     bool changedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f,
         ViewEditCoordinateInputWidth);
-    GUI.color = accepted != null && y != accepted.y ? Color.red : oldColor;
+    GUI.contentColor = accepted != null && y != accepted.y ? Color.red : oldColor;
     bool changedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f,
         ViewEditCoordinateInputWidth);
-    GUI.color = accepted != null && mirror != accepted.mirror ? Color.red : oldColor;
+    GUI.contentColor = accepted != null && mirror != accepted.mirror ? Color.red : oldColor;
     EditorGUI.BeginChangeCheck();
     mirror = EditorGUILayout.ToggleLeft("Mirror", mirror, GUILayout.Width(56f));
     bool changedMirror = EditorGUI.EndChangeCheck();
-    GUI.color = oldColor;
+    GUI.contentColor = oldColor;
     EditorGUIUtility.labelWidth = oldLabelWidth;
     bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
     GroundArtworkEntry entry = GetRegisteredGroundArtwork(item.type);
@@ -30901,14 +30947,14 @@ private static void HandleGameViewPointerDown(
     int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
     int x = current != null ? current.x : baseX;
     int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? Color.red : normalColor;
+    GUI.contentColor = x != baseX ? Color.red : normalColor;
     bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? Color.red : normalColor;
+    GUI.contentColor = y != baseY ? Color.red : normalColor;
     bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     EditorGUIUtility.labelWidth = previousLabelWidth;
     // Keep the F1 item row visually consistent; mirroring is not editable here.
     using (new EditorGUI.DisabledScope(true))
@@ -30992,14 +31038,14 @@ private static void HandleGameViewPointerDown(
     int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
     int x = current != null ? current.x : baseX;
     int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? Color.red : normalColor;
+    GUI.contentColor = x != baseX ? Color.red : normalColor;
     bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? Color.red : normalColor;
+    GUI.contentColor = y != baseY ? Color.red : normalColor;
     bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     EditorGUIUtility.labelWidth = previousLabelWidth;
     bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
     if (changedX || changedY || apply)
