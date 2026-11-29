@@ -9602,5 +9602,12 @@
     "implementation": "Left-click on cyan feature or floor-item preview handled before scroll view via existing screen rectangle; shared native CF_DIB clipboard callback, Click06 only on success. Windows owner uses active window, same-process foreground window, then main window. Right-click still closes only inside preview.",
     "preserved": "Native bitmap size and cyan background; no changes to artwork, geometry, calibration, palette or GameView.",
     "limitations": "Static review only; Windows clipboard not testable here."
+  },
+  "feature_cyan_clipboard_feedback_D23E_20261129-134213": {
+    "timestamp": "2026-11-29T13:42:13.987055+01:00",
+    "status": "Prepared; Unity live test pending.",
+    "implementation": "Shared CopyInspectionArtwork success path shows native EditorWindow notification \"Copied to clipboard\" for 2 seconds and preserves Click06 sound. No notification on failure. Applies to feature and floor-item previews.",
+    "preserved": "Clipboard bitmap, cyan background, preview interactions, calibration and GameView unchanged.",
+    "validation": "Static review; five MenuItem declarations under Tools, no duplicates. Unity runtime not available."
   }
 }

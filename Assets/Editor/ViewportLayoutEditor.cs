@@ -31013,7 +31013,10 @@ private static void HandleGameViewPointerDown(
   {
 #if UNITY_EDITOR_WIN
     if (CopyFloorInspectionBitmap(texture))
+    {
+      ShowNotification(new GUIContent("Copied to clipboard"), 2.0);
       PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
+    }
     else LogMissingArtworkCyan("ViewEdit artwork inspection: clipboard unavailable.");
 #else
     LogMissingArtworkCyan("ViewEdit artwork inspection: Windows bitmap clipboard unavailable.");
