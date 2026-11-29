@@ -184,6 +184,7 @@ public class DungeonFeatureEditor : EditorWindow
     }
   }
 
+  private const string PressurePadF1AssetPath = "Assets/Art/Ornaments/Square_Pressure_Pad_F1_62x21.png";
   private const int HallOfChampionsLevel = 0;
   private const int MaxDungeonLevel = 13;
   private const string MossF1AssetName = "Moss_F1_56x19";
@@ -329,6 +330,7 @@ public class DungeonFeatureEditor : EditorWindow
   // (6,8) South is not a random face bit, so it is added explicitly.
   private OriginalWallOrnamentMarker[] resolvedWallOrnaments =
       new OriginalWallOrnamentMarker[0];
+  private readonly HashSet<int> resolvedPressurePadFloors = new HashSet<int>();
   private readonly HashSet<int> resolvedPuddleFloors = new HashSet<int>();
   private readonly HashSet<int> resolvedMossFloors = new HashSet<int>();
 
@@ -1190,6 +1192,7 @@ public class DungeonFeatureEditor : EditorWindow
   private Texture2D grateMapIcon;
   private Texture2D manaclesMapIcon;
   private Texture2D fullTorchHolderMapIcon;
+  private Texture2D pressurePadMapIcon;
   private Texture2D puddleMapIcon;
   private Texture2D mossMapIcon;
   private Texture2D stairDownMapIcon;
@@ -1229,6 +1232,7 @@ public class DungeonFeatureEditor : EditorWindow
     grateMapIcon = null;
     manaclesMapIcon = null;
     fullTorchHolderMapIcon = null;
+    pressurePadMapIcon = null;
     puddleMapIcon = null;
     mossMapIcon = null;
     stairDownMapIcon = null;
@@ -1301,6 +1305,7 @@ public class DungeonFeatureEditor : EditorWindow
       mapLoadError = null;
 
       resolvedWallOrnaments = new OriginalWallOrnamentMarker[0];
+      resolvedPressurePadFloors.Clear();
       resolvedPuddleFloors.Clear();
       resolvedMossFloors.Clear();
       LoadFloorItemMapLayer();
@@ -1329,6 +1334,7 @@ public class DungeonFeatureEditor : EditorWindow
       map = previousMap;
       currentDungeonLevel = previousLevel;
       resolvedWallOrnaments = new OriginalWallOrnamentMarker[0];
+      resolvedPressurePadFloors.Clear();
       resolvedPuddleFloors.Clear();
       resolvedMossFloors.Clear();
       resolvedFloorItems.Clear();
@@ -1630,6 +1636,11 @@ public class DungeonFeatureEditor : EditorWindow
             && (FeatureNameMatches(DoorName(door), query)
                 || FeatureNameMatches("Door", query)))
           matched.Add(key);
+        if (resolvedPressurePadFloors.Contains(key)
+            && (FeatureNameMatches("Pressure Pad", query)
+                || FeatureNameMatches("Pressure Plate", query)
+                || FeatureNameMatches("SquarePressurePad", query)))
+          matched.Add(key);
         if ((FeatureNameMatches("Puddle", query) && resolvedPuddleFloors.Contains(key))
             || (FeatureNameMatches("Moss", query) && resolvedMossFloors.Contains(key)))
           matched.Add(key);
@@ -1875,6 +1886,7 @@ public class DungeonFeatureEditor : EditorWindow
     // orange count must never obscure inspection or double-click navigation.
     HandleGridClick(mapRect);
     DrawStairDownIcons(mapRect);
+    DrawPressurePadFloorIcons(mapRect);
     DrawPuddleFloorIcons(mapRect);
     DrawMossFloorIcons(mapRect);
     DrawFloorItemMapIcons(mapRect);
@@ -2679,6 +2691,27 @@ public class DungeonFeatureEditor : EditorWindow
     }
   }
 
+  private void DrawPressurePadFloorIcons(Rect mapRect)
+  {
+    if (resolvedPressurePadFloors.Count == 0) return;
+    EnsureOrnamentTexturesResolved();
+    if (pressurePadMapIcon == null)
+    {
+      ReportMissingMapIcon(PressurePadF1AssetPath, "pressure pad map icon");
+      return;
+    }
+    float size = Mathf.Max(1f, CellSize - 2f * mapZoom);
+    for (int y = 0; y < map.Height; y++)
+      for (int x = 0; x < map.Width; x++)
+      {
+        if (!resolvedPressurePadFloors.Contains(PackFloorFeatureTile(x, y))) continue;
+        Rect cell = new Rect(mapRect.x + x * CellSize, mapRect.y + y * CellSize, CellSize, CellSize);
+        Rect icon = new Rect(cell.center.x - size * .5f, cell.center.y - size * .5f, size, size);
+        GUI.DrawTexture(icon, pressurePadMapIcon, ScaleMode.ScaleToFit, true);
+        GUI.Label(icon, new GUIContent(string.Empty, "Pressure Pad " + x + "," + y));
+      }
+  }
+
   private void DrawPuddleFloorIcons(Rect mapRect)
   {
     if (resolvedPuddleFloors.Count == 0)
@@ -2778,6 +2811,7 @@ public class DungeonFeatureEditor : EditorWindow
 
       List<OriginalWallOrnamentMarker> wallMarkers =
           new List<OriginalWallOrnamentMarker>();
+      resolvedPressurePadFloors.Clear();
       resolvedPuddleFloors.Clear();
       resolvedMossFloors.Clear();
 
@@ -2798,6 +2832,12 @@ public class DungeonFeatureEditor : EditorWindow
                 "Floor",
                 System.StringComparison.OrdinalIgnoreCase))
         {
+          if (string.Equals(placement.resolved.type, "SquarePressurePad",
+                  System.StringComparison.OrdinalIgnoreCase))
+          {
+            resolvedPressurePadFloors.Add(PackFloorFeatureTile(
+                placement.normalisedX, placement.normalisedY));
+          }
           if (string.Equals(
                   placement.resolved.type,
                   "Puddle",
@@ -3243,6 +3283,7 @@ public class DungeonFeatureEditor : EditorWindow
     grateMapIcon = FindBestOrnamentTexture("Grate");
     manaclesMapIcon = FindExactTextureByName("Manacles_F1");
     fullTorchHolderMapIcon = FindExactTextureByName("Torch_Lit_16x16");
+    pressurePadMapIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(PressurePadF1AssetPath);
     puddleMapIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(
         PuddleF1AssetPath);
     mossMapIcon = FindExactTextureByName(MossF1AssetName);
@@ -3956,6 +3997,8 @@ public class DungeonFeatureEditor : EditorWindow
           return marker.Type;
 
     int key = PackFloorFeatureTile(x, y);
+    if (resolvedPressurePadFloors.Contains(key))
+      return "Pressure Pad";
     if (resolvedPuddleFloors.Contains(key))
       return "Puddle";
     if (resolvedMossFloors.Contains(key))
