@@ -10137,5 +10137,13 @@
     "change": "Replace Reset Doors UI action with Toggle Doors. Toggle every stationary normal door on the current preview level, independent of button/sensor. State 0 closes, states 1–4 open; moving and special/destroyed states unchanged. Vertical doors reuse existing animation and sound scheduler; horizontal doors toggle instantly because horizontal animation is not implemented. Retain original reset API for other callers.",
     "preserved": "No wall/door rendering, timing, audio, map data, calibration or palette changes. Existing gameplay button and sensor logic unchanged.",
     "validation": "Static source changes and JSON/ZIP integrity checked; Unity runtime unavailable."
+  },
+  "viewedit_wall_ornament_set_D24C_20261129-191757": {
+    "timestamp": "2026-11-29T19:17:57.730405+01:00",
+    "baseline": "D24B",
+    "status": "Source patch prepared; Unity compilation and live verification pending",
+    "change": "Remove Revert from strict yellow wall ornament rows and add Set using the existing feature visibility toggle. Disabled projections retain their calibration row with empty hit bounds; no pixels drawn. Preserve individual feature toggles for multiple instances of the same projection. Existing green collectible and magenta floor/door rows already have Set controls.",
+    "preserved": "No palette, sampling, geometry, stored calibration, door timing or artwork changes.",
+    "validation": "Static diff, JSON and ZIP CRC; Unity unavailable."
   }
 }

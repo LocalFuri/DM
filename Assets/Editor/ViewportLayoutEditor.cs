@@ -21345,9 +21345,7 @@ private static void HandleGameViewPointerDown(
       // Champion map placements are authoritative for mirror identity/state.
       if (ornament != null && string.Equals(ornament.type, "ChampionMirror",
           System.StringComparison.OrdinalIgnoreCase)) continue;
-      if (ornament == null || !IsPreviewFeatureEnabled(
-          MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall))
-          || !IsSharedWallFeatureVisible(ornament.x, ornament.y, ornament.wall,
+      if (ornament == null || !IsSharedWallFeatureVisible(ornament.x, ornament.y, ornament.wall,
               ornament.wallTilePlacement)) continue;
       if (!TryGetStrictDosStandardView(ornament, out int view))
       {
@@ -21362,7 +21360,6 @@ private static void HandleGameViewPointerDown(
     foreach (ChampionMirrorPlacement mirror in previewChampionMirrors)
     {
       if (mirror == null || string.IsNullOrEmpty(mirror.champion)
-          || !IsPreviewFeatureEnabled(MakePreviewFeatureKey("ChampionMirror", mirror.x, mirror.y, mirror.wall))
           || !IsChampionMirrorVisibleFromPlayerSide(mirror)) continue;
       var placement = new WallOrnamentPlacement {
         type = "ChampionMirror", champion = mirror.champion, x = mirror.x, y = mirror.y,
@@ -21400,6 +21397,15 @@ private static void HandleGameViewPointerDown(
             + " | W=" + r.Width + " H=" + r.Height;
         if (!r.ClippedX.HasValue || !r.ClippedY.HasValue || !r.SourceX.HasValue || !r.SourceY.HasValue)
           continue; // Fully clipped by original layout.
+        // Retain a calibration row when Set is off, without drawing or hit-testing it.
+        if (!IsPreviewFeatureEnabled(GetStrictDosWallFeatureKey(entry.Value, family)))
+        {
+          renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
+            placement = entry.Value, family = family, view = entry.Key,
+            screenBounds = Rect.zero, width = r.Width, height = r.Height, dx = dx, dy = dy
+          });
+          continue;
+        }
         if (!TryLoadStrictDosOrnamentSource(family, registration, r, entry.Value, out Texture2D source))
           continue;
         // F1 unrecruited: composite the portrait inside the native mirror frame.
@@ -25085,7 +25091,14 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  // Rows are sourced from the actual rendered frame, not a separate visibility test.
+  private static string GetStrictDosWallFeatureKey(WallOrnamentPlacement placement, string family)
+  {
+    string featureFamily = string.Equals(family, "ChampionMirror", System.StringComparison.OrdinalIgnoreCase)
+        ? "ChampionMirror" : "Ornament";
+    return MakePreviewFeatureKey(featureFamily, placement.x, placement.y, placement.wall);
+  }
+
+  // Rows are sourced from the actual frame's projection list, including unchecked ornaments.
   private void DrawStrictDosWallOrnamentRows()
   {
     if (championSheetVisible || editModePreviewTexture == null
@@ -25100,7 +25113,8 @@ private static void HandleGameViewPointerDown(
     foreach (var row in rows)
     {
       string key = GetStrictDosOffsetKey(row.family, row.view, out _);
-      if (!seen.Add(key)) continue;
+      string featureKey = GetStrictDosWallFeatureKey(row.placement, row.family);
+      if (!seen.Add(key + "|" + featureKey)) continue;
       string projection = key.Substring(("OrnamentProjection:" + row.family + ":").Length);
       Vector2Int current = new Vector2Int(row.dx, row.dy);
       bool dirty = dosOrnamentOffsetDrafts.TryGetValue(key, out Vector2Int draft);
@@ -25113,24 +25127,26 @@ private static void HandleGameViewPointerDown(
       string caption = displayName + " " + ShortProjectionLabel(projection) + " " + row.placement.x + "," + row.placement.y
           + " " + ShortDirectionLabel(row.placement.wall);
       GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f));
+      bool enabled = IsPreviewFeatureEnabled(featureKey);
+      bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       int dx = current.x, dy = current.y;
       DrawIntStepperInline("X", ref dx, 1, dirty, true, 19f, 34f);
       DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
       if (row.family != "ChampionMirror")
         GUILayout.Label(row.width + "x" + row.height, GUILayout.Width(48f));
       bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-      bool revert = GUILayout.Button("Revert", GUILayout.Width(52f));
       NoteContentRight();
       EditorGUILayout.EndHorizontal();
       // Offsets are in top-down screen coordinates: +X right, +Y down.
       var next = new Vector2Int(Mathf.Clamp(dx, -PreviewWidth, PreviewWidth),
           Mathf.Clamp(dy, -PreviewHeight, PreviewHeight));
-      if (revert)
+      if (enabled != nextEnabled)
       {
-        dosOrnamentOffsetDrafts.Remove(key);
+        SetPreviewFeatureEnabled(featureKey, nextEnabled);
+        previewEnabledChangedThisFrame = true;
         refresh = true;
       }
-      else if (next != current)
+      if (next != current)
       {
         changedKey = key;
         hadPreviousDraft = dirty;
@@ -33302,6 +33318,7 @@ private static void HandleGameViewPointerDown(
     for (int i = renderedDosWallOrnaments.Count - 1; i >= 0; --i)
     {
       RenderedDosWallOrnament hit = renderedDosWallOrnaments[i];
+      if (!IsPreviewFeatureEnabled(GetStrictDosWallFeatureKey(hit.placement, hit.family))) continue;
       if (!hit.screenBounds.Contains(point)) continue;
       if (hit.view != 14 || !string.Equals(hit.family, family,
           System.StringComparison.OrdinalIgnoreCase)) return false;
