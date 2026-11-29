@@ -10027,5 +10027,14 @@
     "preserve": "Current Gold Key artwork, geometry, sampling, offsets and reference palette. No further Gold Key changes unless explicitly authorized.",
     "deferred": "Custom palette development and Claude floor-item palette research; retain existing D23U controls and data.",
     "next_task": "Resume HALK at Level 0 (4,10) East; mirror (7,8) South, DOS view 0, clipped X=16 Y=37 W=15 H=15; missing verified special D3 palette. No fallback."
+  },
+  "bread_generic_projection_D23V_20261129-180020": {
+    "timestamp": "2026-11-29T18:00:20.436509+01:00",
+    "test": "Level 0 (4,11) East",
+    "cause": "Bread registry lacks native F2 path and generateDistantFromF1 opt-in. D23U BlitProjectedFloorItem rejects unregistered distant art.",
+    "change": "Enable existing generateDistantFromF1 flag for Bread only; shared F2/F3 generation when native artwork absent. No geometry overrides or C# changes.",
+    "status": "Pending Unity visual verification; preserve earlier F2 approval and Gold Key F1/F2/F3 approval.",
+    "palette": "Reference/Custom unchanged; palette research remains postponed.",
+    "next": "Test Bread at (4,11) East; resume HALK special D3 palette research."
   }
 }

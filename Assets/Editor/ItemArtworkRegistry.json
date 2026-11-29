@@ -305,7 +305,8 @@
       "itemType": "Bread",
       "groundF1Path": "Assets/Art/Food/Bread_F1_32x16.png",
       "width": 32,
-      "height": 16
+      "height": 16,
+      "generateDistantFromF1": true
     },
     {
       "itemType": "Cheese",
