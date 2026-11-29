@@ -89,9 +89,38 @@ internal sealed class DosOrnamentGeometryResolver
         r.PaletteGroup=view<=1?"D3 special":view<=6?"D3":view<=11?"D2":"native";
         r.Width=Scaled(r.NativeWidth,r.ScaleX); r.Height=Scaled(r.NativeHeight,r.ScaleY);
         if(r.Width<=0 || r.Height<=0) throw new InvalidDataException("Invalid scaled dimensions");
+        ResolveZone(r,0,0,dx,dy);
+        return r;
+    }
+    // FIRES G2030/G2028/G0217/G0223; native floor objects use resource 696.
+    public Result ResolveFloor(int graphic,int depth,int lane,int cell,int absoluteCell,int pileOrder,bool flipOnRight)
+    {
+        if(graphic<0 || graphic>=widths.Length || cell<0 || cell>3 || absoluteCell<0 || absoluteCell>3 || pileOrder<0)
+            throw new ArgumentOutOfRangeException("floor object arguments");
+        int square=-1;
+        if(depth==0 && lane==0 && cell<2) square=11;
+        else if(depth==1 && lane>=-1 && lane<=1) square=lane==0?8:lane<0?9:10;
+        else if(depth==2 && lane>=-1 && lane<=1) square=lane==0?5:lane<0?6:7;
+        else if(depth==3 && cell>=2 && lane>=-2 && lane<=2) square=lane==0?0:lane==-1?1:lane==1?2:lane==-2?3:4;
+        if(square<0) return null;
+        int[] scales={27,21,18,14,12};
+        int idx=depth==0?-1:depth*2-1-(cell>>1), set=(idx+1)>>1;
+        int scale=idx<0?32:scales[idx];
+        int[,] pairs={{2,5},{0,6},{5,7},{3,0},{7,1},{1,2},{6,3},{3,3},{5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}};
+        int[,] shifts={{0,1,2,3,0,-3,-2,-1},{0,1,1,2,0,-2,-1,-1},{0,1,1,1,0,-1,-1,-1}};
+        int pile=(((absoluteCell&1)<<3)+pileOrder)&15;
+        var r=new Result{Graphic=graphic,Zone=2500+4*square+cell,NativeWidth=widths[graphic],NativeHeight=heights[graphic],ScaleX=scale,ScaleY=scale,PaletteGroup=set==0?"native":set==1?"D2":"D3",Mirrored=flipOnRight&&(lane>=1||(lane==0&&(cell==1||cell==2)))};
+        r.Width=idx<0?r.NativeWidth:Scaled(r.NativeWidth,scale);
+        r.Height=idx<0?r.NativeHeight:Scaled(r.NativeHeight,scale);
+        if(r.Width<=0 || r.Height<=0) throw new InvalidDataException("Invalid floor bitmap dimensions");
+        ResolveZone(r,shifts[set,pairs[pile,0]],shifts[set,pairs[pile,1]],0,0);
+        return r;
+    }
+    private void ResolveZone(Result r,int shiftX,int shiftY,int dx,int dy)
+    {
         Record child=records[r.Zone]; int kind=child.Kind;
         if(kind<0 || kind>8) throw new NotSupportedException("Unsupported child kind "+kind);
-        int x=child.A,y=child.B,cl=0,ct=0,cw=20000,ch=20000;
+        int x=child.A+shiftX,y=child.B+shiftY,cl=0,ct=0,cw=20000,ch=20000;
         var seen=new HashSet<int>{r.Zone};
         while(child.Parent!=0)
         {
@@ -111,6 +140,6 @@ internal sealed class DosOrnamentGeometryResolver
         x=checked(x+dx); y=checked(y+dy); r.X=x;r.Y=y;
         int left=Math.Max(x,cl),top=Math.Max(y,ct),rr=Math.Min(x+r.Width,cl+cw),bb=Math.Min(y+r.Height,ct+ch);
         if(rr>left && bb>top){r.ClippedX=left;r.ClippedY=top;r.ClippedWidth=rr-left;r.ClippedHeight=bb-top;r.SourceX=left-x;r.SourceY=top-y;}
-        return r;
+
     }
 }

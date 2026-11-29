@@ -10145,5 +10145,70 @@
     "change": "Remove Revert from strict yellow wall ornament rows and add Set using the existing feature visibility toggle. Disabled projections retain their calibration row with empty hit bounds; no pixels drawn. Preserve individual feature toggles for multiple instances of the same projection. Existing green collectible and magenta floor/door rows already have Set controls.",
     "preserved": "No palette, sampling, geometry, stored calibration, door timing or artwork changes.",
     "validation": "Static diff, JSON and ZIP CRC; Unity unavailable."
+  },
+  "dos_floor_item_native_bread_verification_D24D_20261129-192834": {
+    "timestamp": "2026-11-29T19:28:34.852685+01:00",
+    "status": "Offline reconstruction independently verified: 118/118 opaque pixels match DOS capture; Unity integration pending",
+    "baseline": "D24C delivered archive; current installed local files not independently re-exported",
+    "research": "Claude six-band floor-item research, confirmed using supplied DosOrnamentGeometry.bytes and indexed graphic 524 embedded in DOS catalogue index.html",
+    "test": "Level 0 (4,11) East; D1C far-left cell 0; absolute cell 1; first object",
+    "native_graphic": 524,
+    "native_size": [
+      27,
+      16
+    ],
+    "scale": 21,
+    "zone": 2532,
+    "zone_record": [
+      7,
+      4,
+      83,
+      99
+    ],
+    "pile_shift": [
+      -2,
+      -2
+    ],
+    "rect_viewport": [
+      72,
+      88,
+      18,
+      10
+    ],
+    "screen_origin_y": 33,
+    "palette": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      3,
+      6,
+      7,
+      5,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "transparent_index": 10,
+    "opaque_pixels": 118,
+    "matches": 118,
+    "mismatches": 0,
+    "comparison": "image(20261129-171922).png, viewport crop 224x136; compared remapped RGB at all nontransparent sampled positions; background and runtime occlusion not tested",
+    "artwork": "Bread_F1_27x16.png extracted unchanged indexed pixels from catalogue; PNG transparency index 10 applied. Destination C:\\Unity\\DM\\Assets\\Art\\Food\\",
+    "preserved": "No C# or registry changes; Gold Key approvals and Reference/Custom palettes unchanged. Prior Bread calibration not removed.",
+    "next": "Integrate generic six-band DOS resolver and native artwork mapping after regression planning; do not use old offsets in new renderer."
+  },
+  "generic_native_floor_pilot_D24E_20261129-194036": {
+    "timestamp": "2026-11-29T19:40:36.982530+01:00",
+    "status": "Prepared, Unity compilation and live regression pending",
+    "baseline": "User uploaded ViewportLayoutEditor(20261129-183600).zip plus D24D progression checkpoint",
+    "change": "Generic DOS native graphic registration, six depth scales, shared resource 696 zone walk and six-bit sampler, verified pile tables, Y33 shared clipped blitter. Bread graphic 524 27x16 registered, remove obsolete Bread calibration; other items remain on prior path during migration. Native rows show read-only DOS geometry rather than obsolete controls.",
+    "limitations": "Existing floor visibility and draw ordering retained for pilot; full lateral visibility, pickup/throw paths and other item migration require regression. Unity unavailable.",
+    "test": "Level 0 (4,11) East, Bread zone 2532 viewport X72 Y88 W18 H10, Reference palette."
   }
 }

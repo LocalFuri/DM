@@ -28915,6 +28915,8 @@ private static void HandleGameViewPointerDown(
     public int width;
     public int height;
     public bool generateDistantFromF1;
+    public int dosNativeGraphic;
+    public bool dosFlipOnRight;
     public int generatedF2FarLeftOffsetX;
     public int generatedF2OffsetY;
     public string groundF2Path;
@@ -29153,7 +29155,8 @@ private static void HandleGameViewPointerDown(
       bool dedicatedF2 = projectionBand == "F2" && HasDedicatedF2Artwork(item.type);
       bool dedicatedF3 = projectionBand == "F3" && HasDedicatedF3Artwork(item.type);
       Vector2Int pileOffset = Vector2Int.zero;
-      if (!dedicatedF2 && !dedicatedF3
+      bool nativeDos = IsNativeDosFloorItem(item);
+      if (!nativeDos && !dedicatedF2 && !dedicatedF3
           && !TryGetPileAlignedOffset(item, items, depth, indexInPile,
               out pileOffset))
       {
@@ -29167,7 +29170,7 @@ private static void HandleGameViewPointerDown(
       if (!flying)
       {
         Color32[] before = trace ? (Color32[])pixels.Clone() : null;
-        BlitProjectedFloorItem(pixels, item, texture, depth, isRight, pileOffset);
+        BlitProjectedFloorItem(pixels, item, texture, depth, isRight, pileOffset, indexInPile);
         if (trace)
         {
           floorTraceIndices = new List<int>();
@@ -29193,7 +29196,7 @@ private static void HandleGameViewPointerDown(
         // 320x200 screen coordinates). ViewEdit Y offset fine-tunes this flight
         // height without moving the item's verified landing/floor anchors.
         Color32[] itemPixels = new Color32[pixels.Length];
-        BlitProjectedFloorItem(itemPixels, item, texture, depth, isRight, pileOffset);
+        BlitProjectedFloorItem(itemPixels, item, texture, depth, isRight, pileOffset, indexInPile);
         int minY = PreviewHeight;
         int maxY = -1;
         for (int py = 0; py < PreviewHeight; py++)
@@ -29542,10 +29545,76 @@ private static void HandleGameViewPointerDown(
 
   // Cleanup stage: render only the generic near-floor projection.
   // Distant items remain in the source data, but await CSBwin projection.
+  // Explicit native DOS registration; never use legacy offsets for a migrated item.
+  private bool IsNativeDosFloorItem(FloorItemPlacement item)
+  {
+    var a = item == null ? null : GetRegisteredGroundArtwork(item.type);
+    return a != null && a.dosNativeGraphic > 0;
+  }
+
+  private DosOrnamentGeometryResolver.Result ResolveNativeDosFloorItem(FloorItemPlacement item, int pileOrder)
+  {
+    var a = GetRegisteredGroundArtwork(item.type);
+    if (a == null || a.dosNativeGraphic <= 0 || !TryGetStrictDosGeometry(out var resolver)) return null;
+    GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
+    int dx = item.x-previewX, dy = item.y-previewY;
+    return resolver.ResolveFloor(a.dosNativeGraphic, dx*fx+dy*fy, dx*rx+dy*ry,
+        GetFloorScreenCorner(item), CsbFloorAbsoluteCorner(item.cell), pileOrder, a.dosFlipOnRight);
+  }
+
+  private int GetNativeDosInspectionPile(FloorItemPlacement item)
+  {
+    int pile = 0;
+    foreach (var other in GetCurrentFloorItems())
+    {
+      if (GetFloorItemInstanceId(other) == GetFloorItemInstanceId(item)) break;
+      if (other.x == item.x && other.y == item.y && other.cell == item.cell && IsPreviewFeatureEnabled(GetFloorItemFeatureKey(other))) pile++;
+    }
+    return pile;
+  }
+
+  private void BlitNativeDosFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture, int pileOrder)
+  {
+    Texture2D scaled = null;
+    try
+    {
+      var r = ResolveNativeDosFloorItem(item, pileOrder);
+      if (r == null) return;
+      if (texture == null || !texture.isReadable || texture.width != r.NativeWidth || texture.height != r.NativeHeight)
+      {
+        ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, "DOS native graphic dimensions mismatch: " + r.NativeWidth + "x" + r.NativeHeight);
+        return;
+      }
+      byte[] map = new byte[16];
+      int[] active = r.PaletteGroup == "native" ? null : GetFloorDepthPalette(r.PaletteGroup == "D3");
+      if (active == null && r.PaletteGroup != "native") throw new InvalidDataException("Missing floor palette");
+      for (int i=0;i<16;i++) map[i]=(byte)(active==null?i:active[i]);
+      // Reject unexpected opaque RGB instead of nearest-colour guessing.
+      foreach (Color32 c in texture.GetPixels32())
+      {
+        if (c.a==0) continue;
+        bool exact=false;
+        foreach (Color32 col in DungeonViewportLightPalettes[0])
+          if(c.r==col.r && c.g==col.g && c.b==col.b) {exact=true;break;}
+        if(!exact) throw new InvalidDataException("Non-DOS native artwork colour");
+      }
+      scaled=GenerateDmScaledWallDecoration(texture,r.Width,r.Height,map,"DOS floor "+item.type);
+      if(scaled==null) throw new InvalidDataException("DOS sampling failed");
+      BlitStrictDosOrnamentRect(pixels,scaled,r,out _);
+    }
+    catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
+    finally { if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled); }
+  }
+
   private void BlitProjectedFloorItem(
       Color32[] pixels, FloorItemPlacement item, Texture2D texture,
-      FloorItemDepth depth, bool isRight, Vector2Int pileOffset)
+      FloorItemDepth depth, bool isRight, Vector2Int pileOffset, int pileOrder = 0)
   {
+    if (IsNativeDosFloorItem(item))
+    {
+      BlitNativeDosFloorItem(pixels, item, texture, pileOrder);
+      return;
+    }
     // Explicit registry opt-in: reuse the existing perspective renderer.
     // Native registered F2/F3 artwork continues to take priority.
     GroundArtworkEntry projectionArtwork = item == null ? null :
@@ -31289,7 +31358,7 @@ private static void HandleGameViewPointerDown(
       return;
     }
     var buffer = new Color32[PreviewWidth * PreviewHeight];
-    BlitProjectedFloorItem(buffer, item, source, depth, isRight, Vector2Int.zero);
+    BlitProjectedFloorItem(buffer, item, source, depth, isRight, Vector2Int.zero, IsNativeDosFloorItem(item) ? GetNativeDosInspectionPile(item) : 0);
     int left = PreviewWidth, right = -1, bottom = PreviewHeight, top = -1;
     for (int y = 0; y < PreviewHeight; y++)
       for (int x = 0; x < DungeonViewportWidth; x++)
@@ -31478,7 +31547,16 @@ private static void HandleGameViewPointerDown(
 
       bool enabledBefore = IsPreviewFeatureEnabled(key);
       bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
-      if (enabledAfter)
+      if (enabledAfter && IsNativeDosFloorItem(item))
+      {
+        try
+        {
+          var r = ResolveNativeDosFloorItem(item, GetNativeDosInspectionPile(item));
+          if (r != null) GUILayout.Label("X="+r.X+" Y="+r.Y+" "+r.Width+"x"+r.Height+" DOS", GUILayout.Width(180f));
+        }
+        catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
+      }
+      else if (enabledAfter)
       {
         // All visible F1 floor items share the same anchor and X/Y + Apply
         // controls, including near subtiles located one map tile ahead.

@@ -303,10 +303,11 @@
     },
     {
       "itemType": "Bread",
-      "groundF1Path": "Assets/Art/Food/Bread_F1_32x16.png",
-      "width": 32,
+      "groundF1Path": "Assets/Art/Food/Bread_F1_27x16.png",
+      "width": 27,
       "height": 16,
-      "generateDistantFromF1": true
+      "dosNativeGraphic": 524,
+      "dosFlipOnRight": false
     },
     {
       "itemType": "Cheese",
