@@ -12372,9 +12372,9 @@ private static void HandleGameViewPointerDown(
     }
     using (new EditorGUI.DisabledScope(Application.isPlaying || previewMiniMap == null))
     {
-      if (GUILayout.Button("Reset Doors", GUILayout.Width(90f)))
+      if (GUILayout.Button("Toggle Doors", GUILayout.Width(90f)))
       {
-        previewMiniMap.ResetDoorsToInitialState();
+        previewMiniMap.ToggleDoorsForPreview();
         doorPreviewMeasuring = false;
         doorPreviewUpdateCount = 0;
         lastDoorVisualSignature = GetDoorVisualSignature();

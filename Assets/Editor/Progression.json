@@ -10129,5 +10129,13 @@
     },
     "next_research": "Generic DOS floor-item scaling, sampling, bitmap dimensions and anchoring; Bread F2 at Level 0 (4,11) East, seven-pixel initial X discrepancy. Preserve approved Gold Key F1/F2/F3 and current renderer until evidence and authorization. Palette research postponed.",
     "baseline": "D24A delivered archive; user confirmed cosmetic change works. No C# changes in this delivery."
+  },
+  "door_preview_toggle_D24B_20261129-191024": {
+    "timestamp": "2026-11-29T19:10:24.269151+01:00",
+    "status": "Implemented; Unity compilation and live verification pending",
+    "baseline": "D24A delivered ViewEdit source, latest Claude-policy Progression.json, user-uploaded DungeonMap(5).zip",
+    "change": "Replace Reset Doors UI action with Toggle Doors. Toggle every stationary normal door on the current preview level, independent of button/sensor. State 0 closes, states 1–4 open; moving and special/destroyed states unchanged. Vertical doors reuse existing animation and sound scheduler; horizontal doors toggle instantly because horizontal animation is not implemented. Retain original reset API for other callers.",
+    "preserved": "No wall/door rendering, timing, audio, map data, calibration or palette changes. Existing gameplay button and sensor logic unchanged.",
+    "validation": "Static source changes and JSON/ZIP integrity checked; Unity runtime unavailable."
   }
 }

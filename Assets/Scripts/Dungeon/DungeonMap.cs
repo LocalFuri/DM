@@ -83,6 +83,31 @@ namespace DM.Dungeon
       return true;
     }
 
+    // Editor research toggle: independent of native buttons and sensors.
+    // Preserve destroyed/special states and leave moving doors alone.
+    public bool ToggleDoorsForPreview()
+    {
+      bool changed = false;
+      foreach (var door in _doors.Values)
+      {
+        if (door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4) continue;
+        bool close = door.CurrentState == 0;
+        door.OpeningElapsedSeconds = 0;
+        if (door.OpensVertically)
+        {
+          door.Closing = close;
+          door.Opening = !close;
+        }
+        else
+        {
+          // Horizontal door animation is not implemented yet.
+          door.CurrentState = close ? 4 : 0;
+        }
+        changed = true;
+      }
+      return changed;
+    }
+
     // Editor test reset: restore map-defined states, not a forced closed state.
     public void ResetDoorsToInitialState()
     {
