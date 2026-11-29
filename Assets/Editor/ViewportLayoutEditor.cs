@@ -7969,7 +7969,7 @@ private static void HandleGameViewPointerDown(
       return false;
     if (HeroDatabase.GetByName(mirror.champion) == null)
     {
-      ReportStrictOrnamentMissing("ChampionMirror", "F1", "champion definition: " + mirror.champion);
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "champion definition: " + mirror.champion, mirror);
       return false;
     }
     championName = mirror.champion;
@@ -18939,6 +18939,8 @@ private static void HandleGameViewPointerDown(
     if (renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
         || renderedDosY != previewY || renderedDosFacing != previewFacing)
       dosDoorFrameOffsetDrafts.Clear();
+    dosCurrentOrnamentFailures.Clear();
+    dosCurrentOrnamentGeometry = "";
     renderedDosWallOrnaments.Clear();
     renderedDosMonsterRows.Clear();
     renderedDosFloorRows.Clear();
@@ -21270,85 +21272,26 @@ private static void HandleGameViewPointerDown(
       window.ReportDosOrnamentVisibilityDiagnostic();
   }
 
-  // On-demand inspection only: no calibration, pose, map or drawing changes.
+  // D23R: report real failures from the most recent preview composition,
+  // independently of the automatic once-per-location Console suppression.
+  private readonly List<string> dosCurrentOrnamentFailures = new List<string>();
+  private string dosCurrentOrnamentGeometry = "";
   private void ReportDosOrnamentVisibilityDiagnostic()
   {
-    var report = new System.Text.StringBuilder();
-    report.AppendLine("DOS TRACE: Level " + previewDungeonLevel + " (" + previewX + "," + previewY + ") " + previewFacing);
-    report.AppendLine("V17 active=" + IsViewport17WallAuthorityActive()
-        + ", map loaded=" + (previewMiniMap != null) + ", character sheet=" + championSheetVisible
-        + ", total wall ornaments=" + (previewWallOrnaments == null ? -1 : previewWallOrnaments.Length));
-    report.AppendLine("Drawn wall families: " + string.Join(" | ", v17DrawnWalls.ToArray()));
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    report.AppendLine("Front tile is wall=" + PreviewTileIsWall(previewX + fx, previewY + fy));
-    int nearby = 0;
-    if (previewWallOrnaments != null)
-    foreach (var ornament in previewWallOrnaments)
+    if (editModePreviewTexture == null || renderedDosLevel != previewDungeonLevel
+        || renderedDosX != previewX || renderedDosY != previewY || renderedDosFacing != previewFacing
+        || championSheetVisible || !IsViewport17WallAuthorityActive())
     {
-      if (ornament == null || Mathf.Abs(ornament.x - previewX) > 4
-          || Mathf.Abs(ornament.y - previewY) > 4) continue;
-      nearby++;
-      bool enabled = IsPreviewFeatureEnabled(MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall));
-      bool projected = TryGetStandardWallOrnamentProjectionInCurrentPose(ornament, 3, 3, out _, out _, out _);
-      bool drawn = IsV17DrawnWallFeatureFace(ornament.x, ornament.y, ornament.wall, ornament.wallTilePlacement);
-      bool mapped = TryGetStrictDosStandardView(ornament, out int view);
-      string family = GetCurrentDosWallOrnamentFamily(ornament);
-      bool registered = DosWallOrnamentRegistry.ContainsKey(family);
-      report.AppendLine(family + " (" + ornament.x + "," + ornament.y + ") " + ornament.wall
-          + " physical=" + ornament.wallTilePlacement + " ordinal=" + ornament.ornamentOrdinal
-          + " enabled=" + enabled + " projection=" + projected + " drawnWall=" + drawn
-          + " DOSview=" + (mapped ? view.ToString() : "NONE") + " registered=" + registered);
+      LogMissingArtworkCyan("DOS ornament diagnostic: open or refresh the dungeon preview first.");
+      return;
     }
-    report.AppendLine("Nearby placement records=" + nearby);
-    report.AppendLine("Champion placements=" + (previewChampionMirrors == null ? -1 : previewChampionMirrors.Length));
-    if (DosWallOrnamentRegistry.TryGetValue("ChampionMirror", out var mirrorRegistration))
+    if (dosCurrentOrnamentFailures.Count == 0)
     {
-      foreach (string path in new[] { mirrorRegistration.frontPath, mirrorRegistration.sidePath })
-      {
-        var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        report.AppendLine("Mirror artwork " + path + ": " + (texture == null ? "MISSING" :
-            texture.width + "x" + texture.height + " readable=" + texture.isReadable));
-      }
+      LogMissingArtworkCyan("DOS ornament diagnostic: no reported rendering failures in the current preview.");
+      return;
     }
-    else report.AppendLine("ChampionMirror registry MISSING");
-    // D23M: expose each shared visibility gate separately, without changing
-    // any visibility or rendering decision. Include the blocked center lane.
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    for (int d = 1; d <= 3; d++)
-    {
-      int cx = previewX + d * fx, cy = previewY + d * fy;
-      report.AppendLine("Center depth " + d + " (" + cx + "," + cy + ") open="
-          + PreviewTileIsOpen(cx, cy) + " wall=" + PreviewTileIsWall(cx, cy));
-    }
-    if (previewChampionMirrors != null)
-    foreach (var mirror in previewChampionMirrors)
-    {
-      if (mirror == null) continue;
-      int dx = mirror.x - previewX, dy = mirror.y - previewY;
-      int depth = dx * fx + dy * fy, lane = dx * rx + dy * ry;
-      var placement = new WallOrnamentPlacement { type = "ChampionMirror", x = mirror.x,
-          y = mirror.y, wall = mirror.wall, wallTilePlacement = true };
-      bool enabled = IsPreviewFeatureEnabled(MakePreviewFeatureKey("ChampionMirror", mirror.x, mirror.y, mirror.wall));
-      bool candidate = TryGetStandardWallOrnamentProjectionInCurrentPose(placement, 3, 3, out _, out _, out _);
-      bool drawn = IsV17DrawnWallFeatureFace(mirror.x, mirror.y, mirror.wall, true);
-      bool visible = IsChampionMirrorVisibleFromPlayerSide(mirror);
-      bool mapped = TryGetStrictDosStandardView(placement, out int view);
-      string reason = string.IsNullOrEmpty(mirror.champion) ? "missing champion name"
-          : !enabled ? "disabled" : !candidate ? "projection rejected"
-          : !drawn ? "V17 wall face rejected" : !visible ? "visibility rejected"
-          : !mapped ? "DOS mapping rejected" : "eligible for shared renderer";
-      report.AppendLine("Champion " + mirror.champion + " wall (" + mirror.x + "," + mirror.y + ") " + mirror.wall
-          + " floor=" + (mirror.hasViewingFloor ? "(" + mirror.viewingFloorX + "," + mirror.viewingFloorY + ") " + mirror.viewingFloorDirection : "not recorded")
-          + " depth=" + depth + " lane=" + lane + " taken=" + IsPreviewChampionTaken(mirror.champion)
-          + " enabled=" + enabled + " projection=" + candidate + " drawnWall=" + drawn + " visible=" + visible
-          + " DOSview=" + (mapped ? view.ToString() : "NONE") + " result=" + reason);
-    }
-    foreach (var row in renderedDosWallOrnaments)
-      if (row.family == "ChampionMirror")
-        report.AppendLine("Rendered mirror (" + row.placement.x + "," + row.placement.y + ") "
-            + row.placement.wall + " view=" + row.view + " bounds=" + row.screenBounds);
-
-    LogMissingArtworkCyan(report.ToString());
+    foreach (string failure in dosCurrentOrnamentFailures)
+      LogMissingArtworkCyan(failure);
   }
 
   private void BlitStrictDosWallOrnaments(Color32[] pixels)
@@ -21369,7 +21312,7 @@ private static void HandleGameViewPointerDown(
               ornament.wallTilePlacement)) continue;
       if (!TryGetStrictDosStandardView(ornament, out int view))
       {
-        ReportStrictOrnamentMissing(ornament.type, "wall face", "verified DOS view mapping");
+        ReportStrictOrnamentMissing(ornament.type, "wall face", "verified DOS view mapping", ornament);
         continue;
       }
       pending.Add(new KeyValuePair<int, WallOrnamentPlacement>(view, ornament));
@@ -21388,7 +21331,7 @@ private static void HandleGameViewPointerDown(
       };
       if (!TryGetStrictDosStandardView(placement, out int mirrorView))
       {
-        ReportStrictOrnamentMissing(placement.type, "wall face", "verified DOS view mapping");
+        ReportStrictOrnamentMissing(placement.type, "wall face", "verified DOS view mapping", placement);
         continue;
       }
       pending.Add(new KeyValuePair<int, WallOrnamentPlacement>(mirrorView, placement));
@@ -21401,7 +21344,7 @@ private static void HandleGameViewPointerDown(
       string family = GetCurrentDosWallOrnamentFamily(entry.Value);
       if (!DosWallOrnamentRegistry.TryGetValue(family, out DosWallOrnamentRegistration registration))
       {
-        ReportStrictOrnamentMissing(family, "view " + entry.Key, "verified native DOS registration");
+        ReportStrictOrnamentMissing(family, "view " + entry.Key, "verified native DOS registration", entry.Value);
         continue;
       }
       Texture2D scaled = null;
@@ -21413,9 +21356,12 @@ private static void HandleGameViewPointerDown(
         if (dosOrnamentOffsetDrafts.TryGetValue(draftKey, out Vector2Int draft))
         { dx = draft.x; dy = draft.y; }
         DosOrnamentGeometryResolver.Result r = resolver.Resolve(registration.type, entry.Key, dx, dy);
+        dosCurrentOrnamentGeometry = " | DOS view " + entry.Key
+            + " | clipped X=" + r.ClippedX + " Y=" + r.ClippedY
+            + " | W=" + r.Width + " H=" + r.Height;
         if (!r.ClippedX.HasValue || !r.ClippedY.HasValue || !r.SourceX.HasValue || !r.SourceY.HasValue)
           continue; // Fully clipped by original layout.
-        if (!TryLoadStrictDosOrnamentSource(family, registration, r, out Texture2D source))
+        if (!TryLoadStrictDosOrnamentSource(family, registration, r, entry.Value, out Texture2D source))
           continue;
         // F1 unrecruited: composite the portrait inside the native mirror frame.
         // Keep the same resolved frame canvas, clipping and calibration.
@@ -21423,12 +21369,12 @@ private static void HandleGameViewPointerDown(
             && !IsPreviewChampionTaken(entry.Value.champion))
         {
           if (!TryBuildStrictDosChampionPortraitCanvas(entry.Value.champion,
-              source, out portraitCanvas)) continue;
+              source, entry.Value, out portraitCanvas)) continue;
           source = portraitCanvas;
         }
         if ((entry.Key == 0 || entry.Key == 1) && r.PaletteGroup != "D3 special")
         {
-          ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS outer D3 palette group; resolver returned " + r.PaletteGroup);
+          ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS outer D3 palette group; resolver returned " + r.PaletteGroup, entry.Value);
           continue;
         }
         byte[] palette;
@@ -21438,10 +21384,10 @@ private static void HandleGameViewPointerDown(
           case "D2": palette = WallOrnamentMediumColorMap; break;
           case "D3": palette = WallOrnamentFarColorMap; break;
           case "D3 special":
-            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS D3 special palette (16 indices)");
+            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS D3 special palette (16 indices)", entry.Value);
             continue;
           default:
-            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS palette group");
+            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS palette group", entry.Value);
             continue;
         }
         // The mirror composite is native F1 artwork, not a distance-scaled graphic.
@@ -21453,7 +21399,7 @@ private static void HandleGameViewPointerDown(
               "DOS ornament " + r.Graphic + " view " + r.View);
         if (scaled == null)
         {
-          ReportStrictOrnamentMissing(family, r.ViewName, "scaled DOS artwork");
+          ReportStrictOrnamentMissing(family, r.ViewName, "scaled DOS artwork", entry.Value);
           continue;
         }
         if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds))
@@ -21464,10 +21410,11 @@ private static void HandleGameViewPointerDown(
       }
       catch (System.Exception ex)
       {
-        ReportStrictOrnamentMissing(family, "view " + entry.Key, "valid DOS draw data: " + ex.Message);
+        ReportStrictOrnamentMissing(family, "view " + entry.Key, "valid DOS draw data: " + ex.Message, entry.Value);
       }
       finally
       {
+        dosCurrentOrnamentGeometry = "";
         if (scaled != null && scaled != portraitCanvas) UnityEngine.Object.DestroyImmediate(scaled);
         if (portraitCanvas != null) UnityEngine.Object.DestroyImmediate(portraitCanvas);
       }
@@ -21527,16 +21474,16 @@ private static void HandleGameViewPointerDown(
     if (selected != null) { dx = selected.dx; dy = selected.dy; }
   }
 
-  private static bool TryLoadStrictDosOrnamentSource(string family,
+  private bool TryLoadStrictDosOrnamentSource(string family,
       DosWallOrnamentRegistration registration, DosOrnamentGeometryResolver.Result r,
-      out Texture2D source)
+      WallOrnamentPlacement placement, out Texture2D source)
   {
     string sourcePath = (r.Graphic - 259) % 2 == 1 ? registration.frontPath : registration.sidePath;
     source = AssetDatabase.LoadAssetAtPath<Texture2D>(sourcePath);
     if (source != null && source.isReadable && source.width == r.NativeWidth
         && source.height == r.NativeHeight) return true;
     ReportStrictOrnamentMissing(family, r.ViewName,
-        "readable native graphic " + r.Graphic + " (" + r.NativeWidth + "x" + r.NativeHeight + ") at " + sourcePath);
+        "readable native graphic " + r.Graphic + " (" + r.NativeWidth + "x" + r.NativeHeight + ") at " + sourcePath, placement);
     return false;
   }
 
@@ -21570,20 +21517,20 @@ private static void HandleGameViewPointerDown(
     { "ZED", "Zed.png" },
   };
 
-  private static bool TryBuildStrictDosChampionPortraitCanvas(string champion,
-      Texture2D frame, out Texture2D canvas)
+  private bool TryBuildStrictDosChampionPortraitCanvas(string champion,
+      Texture2D frame, WallOrnamentPlacement placement, out Texture2D canvas)
   {
     canvas = null;
     if (!StrictDosChampionPortraitFiles.TryGetValue(NormalizeChampionAssetKey(champion), out string file))
     {
-      ReportStrictOrnamentMissing("ChampionMirror", "F1", "registered portrait for " + champion);
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "registered portrait for " + champion, placement);
       return false;
     }
     string path = ChampionArtFolder + "/" + file;
     Texture2D portrait = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     if (portrait == null || !portrait.isReadable || portrait.width != 32 || portrait.height != 29)
     {
-      ReportStrictOrnamentMissing("ChampionMirror", "F1", "readable native portrait (32x29) at " + path);
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "readable native portrait (32x29) at " + path, placement);
       return false;
     }
     // Derive the portrait aperture from the native frame's opaque cyan glass.
@@ -21600,7 +21547,7 @@ private static void HandleGameViewPointerDown(
     }
     if (right - left + 1 != portrait.width || top - bottom + 1 != portrait.height)
     {
-      ReportStrictOrnamentMissing("ChampionMirror", "F1", "native portrait aperture matching " + path);
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "native portrait aperture matching " + path, placement);
       return false;
     }
     // Preserve the native frame and its cyan surface wherever the portrait
@@ -25204,7 +25151,7 @@ private static void HandleGameViewPointerDown(
 
       if (IsPreviewFeatureEnabled(MakePreviewFeatureKey("Moss", x, y, null)))
         ReportStrictOrnamentMissing("Moss", "F" + depth,
-            "verified native DOS floor ornament projection");
+            "verified native DOS floor ornament projection", x, y);
     }
 
     // Stairs use the renderer's exact projection geometry. The current
@@ -28758,7 +28705,7 @@ private static void HandleGameViewPointerDown(
   // All original validity checks and no-fallback returns stay unchanged.
   private static void LogMissingArtworkCyan(string message)
   {
-    Debug.Log("<color=cyan>CYAN | " + message + "</color>");
+    Debug.Log("<color=cyan>" + message + "</color>");
   }
 
   // Strict ornament rendering: one cyan message for each unavailable native
@@ -28766,13 +28713,30 @@ private static void HandleGameViewPointerDown(
   private static readonly HashSet<string> StrictOrnamentMissingDiagnostics =
       new HashSet<string>(System.StringComparer.Ordinal);
 
-  private static void ReportStrictOrnamentMissing(string family, string projection,
-      string requirement)
+  private void ReportStrictOrnamentMissing(string family, string projection,
+      string requirement, int? ornamentX = null, int? ornamentY = null, string wall = null)
   {
-    string message = "DOS ORNAMENT " + family + " " + projection
+    string message = family + " " + projection
         + ": missing " + requirement + "; not drawn (no fallback)";
-    if (StrictOrnamentMissingDiagnostics.Add(message))
-      LogMissingArtworkCyan(message);
+    string location = ornamentX.HasValue && ornamentY.HasValue
+        ? ornamentX.Value + "," + ornamentY.Value
+            + (string.IsNullOrEmpty(wall) ? "" : " " + wall.Substring(0, 1).ToUpperInvariant())
+        : "Registry";
+    string key = (ornamentX.HasValue ? previewDungeonLevel + ":" : "") + location + " | " + message;
+    string currentFailure = location + " | " + message + dosCurrentOrnamentGeometry;
+    if (!dosCurrentOrnamentFailures.Contains(currentFailure))
+      dosCurrentOrnamentFailures.Add(currentFailure);
+    if (StrictOrnamentMissingDiagnostics.Add(key))
+      Debug.Log("<color=cyan>" + location + " | " + message + "</color>");
+  }
+
+  private void ReportStrictOrnamentMissing(string family, string projection,
+      string requirement, WallOrnamentPlacement placement)
+  {
+    string displayName = string.Equals(family, "ChampionMirror", System.StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrEmpty(placement.champion) ? placement.champion : family;
+    ReportStrictOrnamentMissing(displayName, projection, requirement,
+        placement.x, placement.y, placement.wall);
   }
 
   private void ReportFloorItemTextureProblem(string itemName, string assetPath, string reason)
@@ -29289,7 +29253,7 @@ private static void HandleGameViewPointerDown(
   {
     string key = FloorCalibrationKey(item.type, "F2", corner);
     if (missingDedicatedF2Calibrations.Add(key))
-      Debug.Log("<color=cyan>CYAN | ViewEdit F2 CALIBRATION MISSING | " + key
+      Debug.Log("<color=cyan>ViewEdit F2 CALIBRATION MISSING | " + key
           + " | Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.</color>");
   }
 
@@ -29308,7 +29272,7 @@ private static void HandleGameViewPointerDown(
   {
     string key = FloorCalibrationKey(item.type, "F3", corner);
     if (missingDedicatedF3Calibrations.Add(key))
-      Debug.Log("<color=cyan>CYAN | ViewEdit F3 CALIBRATION MISSING | " + key
+      Debug.Log("<color=cyan>ViewEdit F3 CALIBRATION MISSING | " + key
           + " | Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.</color>");
   }
 
@@ -29316,7 +29280,7 @@ private static void HandleGameViewPointerDown(
   {
     string key = FloorCalibrationKey(item.type, view, GetFloorScreenCorner(item));
     if (missingDedicatedProjectionArtwork.Add(key))
-      Debug.Log("<color=cyan>CYAN | ViewEdit " + view + " ARTWORK MISSING | " + item.type
+      Debug.Log("<color=cyan>ViewEdit " + view + " ARTWORK MISSING | " + item.type
           + " requires registered native " + view + " artwork. Old CSBwin render is disabled.</color>");
   }
 
@@ -33115,11 +33079,11 @@ private static void HandleGameViewPointerDown(
 
   // Never move an item until the opposite holder state has valid native art
   // and can be resolved by the same DOS geometry / calibration mechanism.
-  private bool CanDrawStrictDosFrontOrnament(string family)
+  private bool CanDrawStrictDosFrontOrnament(string family, WallOrnamentPlacement placement)
   {
     if (!DosWallOrnamentRegistry.TryGetValue(family, out DosWallOrnamentRegistration registration))
     {
-      ReportStrictOrnamentMissing(family, "F1", "verified native DOS registration");
+      ReportStrictOrnamentMissing(family, "F1", "verified native DOS registration", placement);
       return false;
     }
     if (!TryGetStrictDosGeometry(out DosOrnamentGeometryResolver resolver)
@@ -33132,24 +33096,24 @@ private static void HandleGameViewPointerDown(
       if (!r.ClippedX.HasValue || !r.ClippedY.HasValue || !r.SourceX.HasValue
           || !r.SourceY.HasValue || r.ClippedWidth <= 0 || r.ClippedHeight <= 0)
       {
-        ReportStrictOrnamentMissing(family, "F1", "visible clipped DOS geometry");
+        ReportStrictOrnamentMissing(family, "F1", "visible clipped DOS geometry", placement);
         return false;
       }
-      if (!TryLoadStrictDosOrnamentSource(family, registration, r, out Texture2D source)) return false;
+      if (!TryLoadStrictDosOrnamentSource(family, registration, r, placement, out Texture2D source)) return false;
       if (r.PaletteGroup != "native")
       {
-        ReportStrictOrnamentMissing(family, "F1", "verified DOS native palette");
+        ReportStrictOrnamentMissing(family, "F1", "verified DOS native palette", placement);
         return false;
       }
       scaled = GenerateDmScaledWallDecoration(source, r.Width, r.Height,
           DosNativeOrnamentColorMap, "DOS ornament " + r.Graphic + " view " + r.View);
       if (scaled != null) return true;
-      ReportStrictOrnamentMissing(family, "F1", "scaled DOS artwork");
+      ReportStrictOrnamentMissing(family, "F1", "scaled DOS artwork", placement);
       return false;
     }
     catch (System.Exception ex)
     {
-      ReportStrictOrnamentMissing(family, "F1", "valid DOS draw data: " + ex.Message);
+      ReportStrictOrnamentMissing(family, "F1", "valid DOS draw data: " + ex.Message, placement);
       return false;
     }
     finally
@@ -33499,7 +33463,7 @@ private static void HandleGameViewPointerDown(
     if (!string.Equals(ornament.type, "FullTorchHolder", System.StringComparison.OrdinalIgnoreCase)
         || id != previewHeldTorchId || !previewRemovedTorchHolderKeys.Contains(id))
       return true; // Empty but unrelated fixture: consume the click, do not drop/throw.
-    if (!CanDrawStrictDosFrontOrnament("FullTorchHolder")) return true;
+    if (!CanDrawStrictDosFrontOrnament("FullTorchHolder", ornament)) return true;
     if (!previewItemInstances.TryGetValue(id, out ItemInstance returnedTorchInstance)
         || returnedTorchInstance.Location != "Cursor")
     {
@@ -33529,7 +33493,7 @@ private static void HandleGameViewPointerDown(
     if (previewRemovedTorchHolderKeys.Contains(id)) return true;
     // Do not allocate or transfer the torch if its empty-holder state or
     // cursor artwork is unavailable. Use the registered native geometry.
-    if (!CanDrawStrictDosFrontOrnament("EmptyTorchHolder")) return true;
+    if (!CanDrawStrictDosFrontOrnament("EmptyTorchHolder", ornament)) return true;
     Texture2D cursorImage = FindExactTorchTexture("Torch_Unlit_16x16.png", 16, 16);
     if (cursorImage == null) return true;
     ItemInstance heldTorchInstance = EnsureWorldItemInstance(id, "Torch",

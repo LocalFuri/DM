@@ -9975,5 +9975,33 @@
       "Obtain DOS D3 special 16-entry palette and current geometry resolver source; verify view 0/1 output and occlusion; Unity compile and visual comparison."
     ],
     "preserved": "Existing standard view mappings, palettes, wall pixels, floor items and F1 portrait composition unchanged."
+  },
+  "ornament_console_pose_D23O_20261129-164605": {
+    "timestamp": "2026-11-29T16:46:05.226535+01:00",
+    "status": "Prepared; Unity compilation pending",
+    "change": "Shared strict ornament missing diagnostic replaces CYAN | DOS ORNAMENT with current player X,Y and cardinal initial; retains cyan color and once-per-failure deduplication. Three helper methods are instance methods to access player pose. Other diagnostic families unchanged.",
+    "preserved": "All rendering, special palette rejection and no fallback unchanged."
+  },
+  "ornament_console_location_D23P_20261129-164911": {
+    "timestamp": "2026-11-29T16:49:11.659332+01:00",
+    "status": "Prepared; Unity compilation pending",
+    "change": "Strict missing ornament diagnostics use stored ornament placement coordinates and wall face initial, not player pose. Floor moss uses tile coordinates only. Global registry diagnostics use Registry; deduplication includes level and placement. All rendering and no-fallback behavior unchanged.",
+    "example": "7,8 S | ChampionMirror D3 far-left right: missing verified DOS D3 special palette (16 indices); not drawn (no fallback)"
+  },
+  "console_cyan_prefix_D23Q_20261129-165200": {
+    "timestamp": "2026-11-29T16:52:00.052927+01:00",
+    "status": "Prepared; Unity compilation pending",
+    "change": "Removed four literal CYAN | prefixes from ViewEdit console logging, including shared DOS visibility diagnostic logger and dedicated floor item diagnostics. Cyan rich text color, trace pose header, ornament location diagnostics and rendering unchanged."
+  },
+  "ornament_diagnostic_D23R_20261129-165502": {
+    "timestamp": "2026-11-29T16:55:02.838491+01:00",
+    "status": "Prepared; Unity compilation pending",
+    "change": "Replaced verbose single multiline visibility report with individual cyan Console entries from actual strict ornament failure records of current preview, independent of automatic deduplication. Capture resolved view and clipped coordinates plus full size for wall renderer failures; clear per composition. No rendering or palette changes. Reports detected failures only, not silently rejected placements."
+  },
+  "champion_diagnostic_name_D23S_20261129-165801": {
+    "timestamp": "2026-11-29T16:58:01.132476+01:00",
+    "status": "Prepared; Unity compilation pending",
+    "change": "Shared placement-based diagnostic displays stored champion name instead of ChampionMirror for champion mirrors, both automatic and manual diagnostics. Other ornament names unchanged. Automatic once-per-failure message after reload is intentional.",
+    "preserved": "Rendering, palette rejection, coordinates, cyan color and deduplication unchanged."
   }
 }
