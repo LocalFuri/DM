@@ -9609,5 +9609,32 @@
     "implementation": "Shared CopyInspectionArtwork success path shows native EditorWindow notification \"Copied to clipboard\" for 2 seconds and preserves Click06 sound. No notification on failure. Applies to feature and floor-item previews.",
     "preserved": "Clipboard bitmap, cyan background, preview interactions, calibration and GameView unchanged.",
     "validation": "Static review; five MenuItem declarations under Tools, no duplicates. Unity runtime not available."
+  },
+  "door_top_frame_lateral_F2_D23F_20261129-135025": {
+    "timestamp": "2026-11-29T13:50:25+01:00",
+    "status": "Prepared; Unity compilation and visual verification pending.",
+    "reference": "User confirmed the Door Top Frame F2 artwork must also appear at Level 0 (7,10) West above the lateral F2 Right closed portcullis.",
+    "root_cause": "BlitDosDoorTopFrameAtDepth was only invoked from the front-door frame pass. The D23/D23A lateral F2 panel path never drew the F2 top frame.",
+    "implementation": "Added a lane-aware overload of BlitDosDoorTopFrameAtDepth. The lateral F2 door-panel pass now draws the same verified F2 top-frame artwork after the moving panel for lanes Left/Right, using the same 112 px pitch as the lateral F2 panel and separate calibration keys DoorTopFrameProjection:F2:Left and :Right.",
+    "render_order": "Panel first, then top frame, then the nearer F1 wall naturally occludes both. No new artwork, no clipping rectangle, no map-specific exception.",
+    "preserved": "Existing front F1/F2 door top frame behavior, source artwork, animation lift, panel geometry, lateral occlusion hierarchy, clipboard preview tools and Gold Key palette investigation.",
+    "next": "Compile; test Level 0 (7,10) West and verify the visible top frame fragment over the portcullis. Calibrate lateral F2 top-frame X/Y if needed and compare against DOS. Optionally verify left-side symmetry.",
+    "limitations": "Static source review only; no live Unity compile or screenshot comparison available in this session.",
+    "menu_audit": "Supplied ViewportLayoutEditor.cs only: 5 unique top-level Tools menu declarations; no nested paths."
+  },
+  "door_top_frame_lateral_F2_D23G_20261129-142725": {
+    "timestamp": "2026-11-29T14:27:25.569247+01:00",
+    "status": "User accepted minor DOS pixel difference and requested removal of lateral F2 top frame; candidate rollback of D23F, live verification pending.",
+    "reference": "Level 0 (7,10) West",
+    "implementation": "Restore exact D23E C# source, removing D23F lateral top-frame calls and calibration rows for both lateral lanes; retain center top frames, lateral portcullis panels and depth occlusion.",
+    "preserved": "All D23E behavior, saved local panel calibration, clipboard feedback; no artwork or calibration file edits.",
+    "limitations": "Any saved lateral top-frame calibration entries on local PC are unused; no Unity compilation performed.",
+    "menu_audit": [
+      "Tools/Check Original Ground Items",
+      "Tools/Restore Original Ground Items",
+      "Tools/Audio Settings",
+      "Tools/ViewEdit &v",
+      "Tools/DOS Ornament Visibility Diagnostic"
+    ]
   }
 }
