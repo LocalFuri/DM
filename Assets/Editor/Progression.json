@@ -16,7 +16,8 @@
       "Do not silently override approved algorithms, rules, or data; explain conflicting instructions before changing protected work.",
       "MANDATORY: For each delivered file, explicitly state its full Windows destination path unless its destination directory is C:\\Unity\\DM\\Assets\\Editor\\, which is the default. For ZIPs with mixed destinations, identify the destination of each non-default file individually. Never leave the user to guess a destination.",
       "MANDATORY: External research is strictly read-only; it may audit and recommend changes but must not modify, create, delete, rename or revert project files or Progression.json. ChatGPT prepares changes for the user to install.",
-      "Before each delivery audit all available Editor C# MenuItem declarations for nested Tools paths and duplicate menu commands; report audit scope and correct violations without altering tool functionality."
+      "Before each delivery audit all available Editor C# MenuItem declarations for nested Tools paths and duplicate menu commands; report audit scope and correct violations without altering tool functionality.",
+      "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only."
     ],
     "limitation": "This protocol applies once Progression.json is supplied/read; a rule inside the file alone cannot trigger loading an absent file.",
     "recommended_new_session_message": "Dungeon Master — read the complete Progression.json, apply all permanent rules, and continue from the latest checkpoint."
@@ -9548,5 +9549,12 @@
     "status": "Gold Key F1 frozen; F2 GameView missing reported; isolated comparison is not live rendering approval.",
     "implementation": "Selected floor item diagnostic: visibility, enabled state, texture, pile offset, changed pixel bounds and retention after composition before lighting. Click caption to refresh. No console output.",
     "limitations": "Static patch only; Unity compile/live test pending. Counts measure changed pixels, not identical-color writes. No renderer or registry changes."
+  },
+  "cursor_unavailable_20261129": {
+    "timestamp": "2026-11-29 12:40:03 CET",
+    "status": "unavailable, user-reported",
+    "unavailable_since": "2026-11-28 19:00 CET",
+    "rule": "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only.",
+    "pending_research": "DOS generic floor-item F2/F3 palette remapping and sampling; preserve verified F1 artwork and F2 geometry; no item-specific exceptions."
   }
 }
