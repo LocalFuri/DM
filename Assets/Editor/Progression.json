@@ -9588,5 +9588,12 @@
     "implementation": "Door panel preview captions omit leading Door and abbreviate lateral Left/Right to L/R. Example Portcullis F2 R.",
     "preserved": "All calibration keys, feature keys, existing geometry, occlusion, artwork, palettes and animation unchanged. Local calibration JSON not supplied or overwritten.",
     "limitations": "Static validation only; Unity compile/live test pending."
+  },
+  "feature_cyan_inspection_D23C_20261129-133552": {
+    "timestamp": "2026-11-29T13:35:52.812736+01:00",
+    "status": "Prepared; Unity compilation and live verification pending.",
+    "implementation": "Clickable magenta door panels, door frames, native puddle and pressure pad F1/F2/F3/S1 captions show shared isolated native artwork below all feature rows. Cyan replaces transparent pixels only in inspection; mirror and panel lift/bottom clipping reflected; integer zoom, native clipboard with Click06, right-click closes within rectangle. Preview before global lighting and scene occlusion. Existing floor-item inspector unchanged.",
+    "preserved": "No palette, artwork, geometry, calibration key, animation or GameView compositor changes. Other legacy magenta captions (e.g. stairs) not yet wired.",
+    "limitations": "Static review only; source based on D23B, local edits not supplied."
   }
 }

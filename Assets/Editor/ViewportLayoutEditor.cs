@@ -2265,6 +2265,8 @@ public class ViewportLayoutEditor : EditorWindow
     pendingFloorArtworkInspection = null;
     pendingFloorArtworkClose = false;
     CloseFloorArtworkInspection();
+    CloseFeatureArtworkInspection();
+    pendingFeatureArtworkSource = null;
     CancelDosDoorButtonPress(false);
     genericThrowsInFlight.Clear();
     // Return an in-flight champion item before Unity serializes this window.
@@ -2572,14 +2574,21 @@ public class ViewportLayoutEditor : EditorWindow
 
     // Resolve inspection changes before building the IMGUI layout tree.
     if (Event.current.type == EventType.Layout)
+    {
       ApplyPendingFloorArtworkInspection();
+      ApplyPendingFeatureArtworkInspection();
+    }
+    if (HandleFeatureArtworkInspectionRightClick()) return;
     if (HandleFloorArtworkInspectionRightClick())
       return;
     if (HandleViewEditRightClick())
       return;
 
     if (Event.current.type == EventType.Repaint)
+    {
       floorArtworkInspectionRectValid = false;
+      featureArtworkInspectionRectValid = false;
+    }
     selectionChangedThisFrame = false;
 
     if (Application.isPlaying
@@ -2790,6 +2799,7 @@ public class ViewportLayoutEditor : EditorWindow
       // for the current pose. X/Y come first and the temporary Enabled switch
       // stays on the far right, so ViewEdit can be used as a visual checklist.
       DrawCurrentPoseFeatureRows();
+      DrawFeatureArtworkInspection();
 
       bool editorChanged = EditorGUI.EndChangeCheck();
       if ((editorChanged || changed)
@@ -20208,9 +20218,9 @@ private static void HandleGameViewPointerDown(
       if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) continue;
       // F2 adjacent lane pitch: 112 px, from the DOS 32-pixel edge crop.
       var reference = new Vector2Int(view.x + lane * (DungeonViewportWidth / 2), view.y);
-      renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
-      { caption = (view.caption.StartsWith("Door ", System.StringComparison.Ordinal) ? view.caption.Substring(5) : view.caption) + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset });
-      if (!IsPreviewFeatureEnabled(feature)) continue;
+      var inspectionRow = new DosDoorFramePreviewRow
+      { caption = (view.caption.StartsWith("Door ", System.StringComparison.Ordinal) ? view.caption.Substring(5) : view.caption) + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionBottomClip = view.sourceBottomClipRows };
+      renderedDosDoorFrameRows.Add(inspectionRow);
       Vector2Int dest = reference + offset;
       int lift = 0;
       double fraction = GetQuantizedDoorFraction(door);
@@ -20225,6 +20235,8 @@ private static void HandleGameViewPointerDown(
           lift = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(lift, nextLift, (float)fraction)), 0, view.height);
         }
       }
+      inspectionRow.inspectionTopClip = lift;
+      if (!IsPreviewFeatureEnabled(feature)) continue;
       Color32[] art = source.GetPixels32();
       bool hasVisiblePixel = false;
       foreach (Color32 pixel in art) if (pixel.a != 0) { hasVisiblePixel = true; break; }
@@ -20267,6 +20279,9 @@ private static void HandleGameViewPointerDown(
   {
     public string caption, featureKey, offsetKey;
     public Vector2Int reference, offset;
+    public Texture2D inspectionSource;
+    public bool inspectionMirror;
+    public int inspectionTopClip, inspectionBottomClip;
   }
   private readonly List<DosDoorFramePreviewRow> renderedDosDoorFrameRows =
       new List<DosDoorFramePreviewRow>();
@@ -20397,7 +20412,8 @@ private static void HandleGameViewPointerDown(
       renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
       {
         caption = caption,
-        featureKey = feature, offsetKey = key, reference = reference, offset = offset
+        featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+        inspectionSource = source, inspectionMirror = mirror
       });
       if (!IsPreviewFeatureEnabled(feature)) return;
       Vector2Int dest = reference + offset;
@@ -20533,7 +20549,7 @@ private static void HandleGameViewPointerDown(
     if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
     var reference = new Vector2Int(view.x, view.y);
     renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
-    { caption = "Door Top Frame F" + depth, featureKey = feature, offsetKey = key, reference = reference, offset = offset });
+    { caption = "Door Top Frame F" + depth, featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source });
     if (!IsPreviewFeatureEnabled(feature)) return;
     Vector2Int dest = reference + offset;
     Color32[] art = source.GetPixels32();
@@ -20564,8 +20580,8 @@ private static void HandleGameViewPointerDown(
       EditorGUILayout.BeginHorizontal();
       var style = new GUIStyle(EditorStyles.boldLabel);
       style.normal.textColor = Color.magenta;
-      GUILayout.Label(row.caption, style,
-          GUILayout.Width(style.CalcSize(new GUIContent(row.caption)).x + 3f));
+      DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror,
+          row.inspectionTopClip, row.inspectionBottomClip);
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       bool dirty = dosDoorFrameOffsetDrafts.ContainsKey(row.offsetKey);
@@ -20613,7 +20629,7 @@ private static void HandleGameViewPointerDown(
   [System.Serializable] private sealed class DosFloorPreviewView
   { public int depth, lane, graphic, zone, mode, clip, x, y, width, height; public string path; public bool mirror; }
   private sealed class DosFloorPreviewRow
-  { public string caption, featureKey, offsetKey; public Vector2Int offset; }
+  { public string caption, featureKey, offsetKey; public Vector2Int offset; public Texture2D inspectionSource; public bool inspectionMirror; }
   private sealed class DosFloorPixelTrace
   {
     public string key, description;
@@ -20678,7 +20694,7 @@ private static void HandleGameViewPointerDown(
         Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
         if (sprite == null || !sprite.isReadable || sprite.width != view.width || sprite.height != view.height)
         { ReportDosFloorPreview("missing or invalid readable native artwork " + view.path); continue; }
-        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + projection + " " + x + "," + y + " " + previewFacing, featureKey = feature, offsetKey = key, offset = offset });
+        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + projection + " " + x + "," + y + " " + previewFacing, featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
         bool enabled = IsPreviewFeatureEnabled(feature);
         int left = view.x - (view.mode == 8 ? 0 : view.mode == 6 ? sprite.width - 1 : ((sprite.width + 1) >> 1)) + offset.x;
         int top = view.y - ((sprite.height + 1) >> 1) + offset.y;
@@ -20722,7 +20738,7 @@ private static void HandleGameViewPointerDown(
     {
       EditorGUILayout.BeginHorizontal();
       var style = new GUIStyle(EditorStyles.boldLabel); style.normal.textColor = Color.magenta;
-      GUILayout.Label(row.caption, style, GUILayout.Width(style.CalcSize(new GUIContent(row.caption)).x + 3f));
+      DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror, 0, 0, true);
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       bool dirty = dosOrnamentOffsetDrafts.ContainsKey(row.offsetKey);
@@ -25497,7 +25513,8 @@ private static void HandleGameViewPointerDown(
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
     string caption = GetPressurePadViewEditCaption("F1", 1, 0);
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F1_62x21.png"), pressurePadF1Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -25669,7 +25686,8 @@ private static void HandleGameViewPointerDown(
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
     string caption = GetPressurePadViewEditCaption("F2", 2, 0);
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F2_42x11.png"), pressurePadF2Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -25841,7 +25859,8 @@ private static void HandleGameViewPointerDown(
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
     string caption = GetPressurePadViewEditCaption("F3", 3, 0);
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F3_26x6.png"), pressurePadF3Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -26014,7 +26033,8 @@ private static void HandleGameViewPointerDown(
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
     string caption = GetPressurePadViewEditCaption("S1:Left", 2, -1);
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_S1_60x11.png"), pressurePadS1Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -30747,6 +30767,99 @@ private static void HandleGameViewPointerDown(
 
   // Editor-only inspection: reuse the existing blitter on an isolated buffer.
   // The crop is the visible sprite footprint, not the padded source dimensions.
+  // D23C: shared native artwork inspection, separate from scene composition.
+  private Texture2D featureArtworkInspection, pendingFeatureArtworkSource;
+  private string featureArtworkCaption, pendingFeatureArtworkCaption;
+  private bool pendingFeatureArtworkMirror, pendingFeatureArtworkClose, pendingFeatureOpaqueOnly;
+  private int pendingFeatureTopClip, pendingFeatureBottomClip;
+  private int featureInspectionLevel, featureInspectionX, featureInspectionY;
+  private DungeonFacing featureInspectionFacing;
+  private Rect featureArtworkInspectionScreenRect;
+  private bool featureArtworkInspectionRectValid;
+  private void DrawFeatureInspectionCaption(string caption, GUIStyle style, Texture2D source,
+      bool mirror, int topClip = 0, int bottomClip = 0, bool opaqueOnly = false)
+  {
+    if (GUILayout.Button(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f)))
+    {
+      if (source == null || !source.isReadable)
+      { LogMissingArtworkCyan("ViewEdit inspection: missing or unreadable artwork " + caption); return; }
+      pendingFeatureArtworkSource = source;
+      pendingFeatureArtworkCaption = caption;
+      pendingFeatureArtworkMirror = mirror;
+      pendingFeatureTopClip = topClip;
+      pendingFeatureBottomClip = bottomClip;
+      pendingFeatureOpaqueOnly = opaqueOnly;
+      Repaint();
+    }
+  }
+  private void CloseFeatureArtworkInspection()
+  {
+    if (featureArtworkInspection != null) DestroyImmediate(featureArtworkInspection);
+    featureArtworkInspection = null;
+    featureArtworkInspectionRectValid = false;
+  }
+  private void ApplyPendingFeatureArtworkInspection()
+  {
+    if (pendingFeatureArtworkClose || (featureArtworkInspection != null &&
+        (featureInspectionLevel != previewDungeonLevel || featureInspectionX != previewX ||
+         featureInspectionY != previewY || featureInspectionFacing != previewFacing)))
+    { pendingFeatureArtworkClose = false; CloseFeatureArtworkInspection(); }
+    if (pendingFeatureArtworkSource == null) return;
+    var source = pendingFeatureArtworkSource;
+    pendingFeatureArtworkSource = null;
+    CloseFeatureArtworkInspection();
+    int w = source.width, h = source.height - pendingFeatureTopClip - pendingFeatureBottomClip;
+    if (h <= 0) return;
+    var art = source.GetPixels32();
+    var result = new Color32[w * h];
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+      {
+        var c = art[(y + pendingFeatureBottomClip) * w + (pendingFeatureArtworkMirror ? w - 1 - x : x)];
+        result[y*w+x] = c.a == 0 || (pendingFeatureOpaqueOnly && c.a != 255)
+            ? new Color32(0,255,255,255) : new Color32(c.r,c.g,c.b,255);
+      }
+    featureArtworkInspection = new Texture2D(w,h,TextureFormat.RGBA32,false);
+    featureArtworkInspection.hideFlags = HideFlags.HideAndDontSave;
+    featureArtworkInspection.filterMode = FilterMode.Point;
+    featureArtworkInspection.SetPixels32(result);
+    featureArtworkInspection.Apply(false,false);
+    featureArtworkCaption = pendingFeatureArtworkCaption;
+    featureInspectionLevel = previewDungeonLevel; featureInspectionX = previewX;
+    featureInspectionY = previewY; featureInspectionFacing = previewFacing;
+  }
+  private bool HandleFeatureArtworkInspectionRightClick()
+  {
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || e.button != 1 || !featureArtworkInspectionRectValid ||
+        featureArtworkInspection == null || !featureArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition))) return false;
+    pendingFeatureArtworkClose = true; e.Use(); Repaint(); return true;
+  }
+  private void DrawFeatureArtworkInspection()
+  {
+    if (featureArtworkInspection == null) return;
+    var t = featureArtworkInspection;
+    int zoom = Mathf.Max(1, Mathf.Min(16, 320 / t.width, 180 / t.height));
+    const int padding = 8;
+    GUILayout.Label(featureArtworkCaption + " | " + t.width + "x" + t.height + " | Before dungeon lighting", EditorStyles.miniLabel);
+    Rect r = GUILayoutUtility.GetRect(t.width*zoom+2*padding,t.height*zoom+2*padding,GUILayout.ExpandWidth(false));
+    EditorGUI.DrawRect(r, Color.cyan);
+    GUI.DrawTexture(new Rect(r.x+padding,r.y+padding,t.width*zoom,t.height*zoom), t, ScaleMode.StretchToFill,false);
+    if (Event.current.type == EventType.Repaint)
+    { featureArtworkInspectionScreenRect = new Rect(GUIUtility.GUIToScreenPoint(r.position),r.size); featureArtworkInspectionRectValid = true; }
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || !r.Contains(e.mousePosition)) return;
+    if (e.button == 1) { pendingFeatureArtworkClose = true; e.Use(); Repaint(); }
+    else if (e.button == 0)
+    {
+#if UNITY_EDITOR_WIN
+      if (CopyFloorInspectionBitmap(t))
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
+      else LogMissingArtworkCyan("ViewEdit feature inspection: clipboard unavailable.");
+#endif
+      e.Use();
+    }
+  }
   private Texture2D floorArtworkInspection;
   private string floorArtworkInspectionKey;
   private FloorItemPlacement pendingFloorArtworkInspection;
