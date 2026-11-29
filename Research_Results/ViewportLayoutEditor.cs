@@ -70,8 +70,48 @@ public class ViewportLayoutEditor : EditorWindow
     set { EditorPrefs.SetBool(PrefsNavigationDelayKey, value); }
   }
 
-  private static bool CanExecuteNavigation(bool isTurn)
+  // D21/D22: temporary collision feedback only; never inflict party damage.
+  private const bool DoorMotionBlockedSoundEnabled = true;
+  private const bool WallBlockedSoundEnabled = true;
+  private const string NavigationBlockedSoundPath = "Assets/Audio/Party_Damaged.wav";
+  private bool doorMotionBlockedSoundPlayed;
+  private bool navigationBlockedSoundMissingReported;
+  private double nextWallBlockedSoundTime;
+
+  private void PlayNavigationBlockedSound(bool wallCollision)
   {
+    if (wallCollision ? !WallBlockedSoundEnabled : !DoorMotionBlockedSoundEnabled)
+      return;
+    double now = EditorApplication.timeSinceStartup;
+    if (wallCollision && now < nextWallBlockedSoundTime) return;
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(NavigationBlockedSoundPath);
+    if (clip != null)
+    {
+      navigationBlockedSoundMissingReported = false;
+      if (wallCollision)
+        nextWallBlockedSoundTime = now + System.Math.Max(0.2, clip.length);
+      PlayEditorPreviewClip(clip);
+    }
+    else if (!navigationBlockedSoundMissingReported)
+    {
+      navigationBlockedSoundMissingReported = true;
+      LogMissingArtworkCyan("NAVIGATION SOUND: missing " + NavigationBlockedSoundPath + " (no fallback)");
+    }
+  }
+
+  private bool CanExecuteNavigation(bool isTurn)
+  {
+    // Check before stairs transitions or navigation cooldowns. No queued move.
+    if (previewMiniMap != null && previewMiniMap.HasMovingDoors)
+    {
+      if (!doorMotionBlockedSoundPlayed)
+      {
+        doorMotionBlockedSoundPlayed = true;
+        PlayNavigationBlockedSound(false);
+      }
+      return false;
+    }
+    doorMotionBlockedSoundPlayed = false;
     if (!NavigationDelayEnabled) return true;
     double now = EditorApplication.timeSinceStartup;
     if (isTurn)
@@ -130,20 +170,12 @@ public class ViewportLayoutEditor : EditorWindow
       "Assets/Data/Features/DungeonFeaturePlacements.json";
   private const int PreviewDungeonLevel = 0;
 
-  // Hall of Champions special entrance Black Door. Regular Door tiles elsewhere
-  // in the map must never select the Black Door renderer.
-  private const int HallOfChampionsBlackDoorX = 1;
-  private const int HallOfChampionsBlackDoorY = 2;
 
   private const string PrefsPreviewLevelKey =
       "ViewportLayoutEditor.PreviewLevel";
 
   private const string ChampionArtFolder =
       "Assets/Art/Champions";
-  private const string ChampionMirrorSideAssetPath =
-      "Assets/Art/Champions/Champion_Mirror_Side_16x35.png";
-  private const string ChampionMirrorFrontAssetPath =
-      "Assets/Art/Champions/Champion_Mirror_Front_64x43.png";
   private const string CharacterSheetAssetPath =
       "Assets/Art/Interface/CharacterSheet_224x136.png";
   private const string ChampionsBackgroundAssetPath =
@@ -159,8 +191,6 @@ public class ViewportLayoutEditor : EditorWindow
   private const string ChampionFoodLabelAssetFileName = "Food_Label_48x9.png";
   private const string ChampionWaterLabelAssetFileName = "Water_Label_48x9.png";
 
-  private const string OrnamentArtFolder =
-      "Assets/Art/Ornaments";
 
   // Compact read-only X/Y boxes for floor-item rows in ViewEdit. Sized for
   // a single visible digit so ground items do not waste horizontal space.
@@ -170,260 +200,72 @@ public class ViewportLayoutEditor : EditorWindow
   // under it, so Enabled starts on the same x for every feature row.
   private const float FeatureDescriptionWidth = 210f;
 
-  // Original DOS Hall of Champions VI Altar: native 96x56 graphic.
-  // Adjusted 5 px down: screen top-left (64,69), framebuffer bottom-left (64,75).
-  // The texture is located by name/dimensions so either
-  // Altar_of_Vi_96,56.png or Altar_of_Vi_96x56.png works.
-  private const int ViAltarD1FrontX = 64;
-  private const int ViAltarD1FrontY = 75;
-  private const int ViAltarS1RightX = 168;
-  private const int ViAltarS1Y = 81;
+  // Verified DOS type identity and exact native source paths only.
+  // Dimensions, coordinate sets, scaling and placement come from the resolver.
+  private sealed class DosWallOrnamentRegistration
+  {
+    internal readonly int type;
+    internal readonly string frontPath, sidePath;
+    internal DosWallOrnamentRegistration(int type, string frontPath, string sidePath)
+    {
+      this.type = type;
+      this.frontPath = frontPath;
+      this.sidePath = sidePath;
+    }
+  }
 
-  // Vi Altar S2 uses the pixel-exact reference asset directly at 1:1.
-  // Verified native S2 side image. Used generically for every Vi Altar that
-  // resolves to an S2 left/right side projection; this is not pose-specific.
-  private const string ViAltarS2AssetPath =
-      "Assets/Art/Ornaments/Altar_of_Vi_S2_Ref_12x31.png";
-  private const int ViAltarS2RightX = 148;
-  private const int ViAltarS2Y = 98;
+  private static readonly Dictionary<string, DosWallOrnamentRegistration>
+      DosWallOrnamentRegistry =
+      new Dictionary<string, DosWallOrnamentRegistration>(System.StringComparer.OrdinalIgnoreCase)
+      {
+        { "Hook", new DosWallOrnamentRegistration(4,
+            "Assets/Art/Ornaments/Hook_F1_DOS_28x28.png",
+            "Assets/Art/Ornaments/Hook_S1_14x19.png") },
+        { "Manacles", new DosWallOrnamentRegistration(36,
+            "Assets/Art/Ornaments/Manacles_F1.png",
+            "Assets/Art/Ornaments/Manacles_S1.png") },
+        { "EmptyTorchHolder", new DosWallOrnamentRegistration(38,
+            "Assets/Art/Ornaments/Torch_Holder_Empty_F1_24x54.png",
+            "Assets/Art/Ornaments/Torch_Holder_Empty_S1_20x40.png") },
+        { "FullTorchHolder", new DosWallOrnamentRegistration(46,
+            "Assets/Art/Ornaments/Torch_Holder_Full_F1_24x53.png",
+            "Assets/Art/Ornaments/Torch_Holder_Full_S1_24x48.png") },
+        { "Grate", new DosWallOrnamentRegistration(34,
+            "Assets/Art/Ornaments/Grate_F1_32x20.png",
+            "Assets/Art/Ornaments/Grate_S1_16x19.png") },
+        { "WoodRing", new DosWallOrnamentRegistration(6,
+            "Assets/Art/Ornaments/Wood_Ring_Front_28x26.png",
+            "Assets/Art/Ornaments/Wood_Ring_Side_14x19.png") },
+        { "Slime", new DosWallOrnamentRegistration(33,
+            "Assets/Art/Ornaments/Slime_F1_22x16.png",
+            "Assets/Art/Ornaments/Slime_S1_16x10.png") },
+        { "ViAltar", new DosWallOrnamentRegistration(2,
+            "Assets/Art/Ornaments/Altar_of_Vi_96,56.png",
+            "Assets/Art/Ornaments/Altar_of_Vi_S1_20x48.png") },
+        { "ChampionMirror", new DosWallOrnamentRegistration(43,
+            "Assets/Art/Champions/Champion_Mirror_F1_48x43.png",
+            "Assets/Art/Champions/Champion_Mirror_S1_16x35.png") }
+      };
 
-  // Vi Altar S3 uses the exact 6x19 reference crop from the original.
-  // The 1,17 East / anchor 4,17 East pose calibrated this generic S3 slot.
-  // Apply the same S3 projection to every visible Vi Altar resolved at depth 3;
-  // there is no player-coordinate or altar-coordinate special case here.
-  // Original-screen top-left is X=140, Y=81, so framebuffer Y is 108.
-  private const string ViAltarS3AssetPath =
-      "Assets/Art/Ornaments/Altar_of_Vi_S3_Ref_6x19.png";
-  private const int ViAltarS3RightX = 140;
-  private const int ViAltarS3Y = 108;
+  private static readonly byte[] DosNativeOrnamentColorMap =
+      { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+  private DosOrnamentGeometryResolver dosOrnamentGeometry;
+  private System.DateTime dosOrnamentGeometryWriteTime;
+  private sealed class RenderedDosWallOrnament
+  {
+    public WallOrnamentPlacement placement;
+    public string family;
+    public int view;
+    public Rect screenBounds;
+    public int width, height, dx, dy;
+  }
+  private readonly Dictionary<string, Vector2Int> dosOrnamentOffsetDrafts =
+      new Dictionary<string, Vector2Int>(System.StringComparer.OrdinalIgnoreCase);
+  private readonly List<RenderedDosWallOrnament> renderedDosWallOrnaments =
+      new List<RenderedDosWallOrnament>();
+  private int renderedDosLevel, renderedDosX, renderedDosY;
+  private DungeonFacing renderedDosFacing;
 
-  // F2 and F3 are scaled from the 96x56 F1 graphic. These are the
-  // measured destination slots, not separate captured pictures.
-
-  // Engine-slot test sizes. F2 is the original 64x37 center slot.
-  // F3 uses the measured 42x24 slot that matches the original crop.
-  // Framebuffer Y is bottom-left in the 200-tall preview.
-  private const int ViAltarEngineF2Width = 64;
-  private const int ViAltarEngineF2Height = 37;
-  private const int ViAltarEngineF2FrontX = 80;
-  private const int ViAltarEngineF2FrontY = 93;
-  private const int ViAltarEngineF3Width = 42;
-  private const int ViAltarEngineF3Height = 24;
-  private const int ViAltarEngineF3FrontX = 91;
-  private const int ViAltarEngineF3FrontY = 105;
-  private const string HookFrontAssetPath =
-      "Assets/Art/Ornaments/Hook_F1_32x28.png";
-  // Native PC DOS image, used solely for the approved Hook F2 experiment.
-  // F1/F3 and all other ornaments continue to use their existing assets.
-  private const string HookDosF2AssetPath =
-      "Assets/Art/Ornaments/Hook_F1_DOS_28x28.png";
-  private const string ManaclesF1AssetPath =
-      "Assets/Art/Ornaments/Manacles_F1.png";
-  private const string ManaclesS1AssetPath =
-      "Assets/Art/Ornaments/Manacles_S1.png";
-  // Side S3 artwork is generated from S1 at the exact CSBwin decoration
-  // table size. The table also controls its absolute screen placement.
-
-  // D1 side manacles use the native 32x42 S1 graphic 1:1.
-  // Measured on the original (4,10) North left wall, then shifted
-  // +2 px on X: screen top-left (30, 74), framebuffer bottom-left
-  // Y = 200 - 74 - 42 = 84.
-  // The right slot mirrors that across the 224px viewport.
-  private const int ManaclesD1SideWidth = 32;
-  private const int ManaclesD1SideHeight = 42;
-  private const int ManaclesD1SideLeftX = 30;
-  private const int ManaclesD1SideRightX =
-      DungeonViewportWidth - ManaclesD1SideLeftX - ManaclesD1SideWidth;
-  private const int ManaclesD1SideY = 84;
-
-  // D2 side manacles are scaled from Manacles_S1 with the medium palette.
-  // Measured on the original (4,11) North left wall, then shifted
-  // +2 px on X: screen top-left (57, 73), size 20x26, framebuffer
-  // bottom-left Y = 200 - 73 - 26 = 101.
-  private const int ManaclesD2SideWidth = 20;
-  private const int ManaclesD2SideHeight = 26;
-  private const int ManaclesD2SideLeftX = 57;
-  private const int ManaclesD2SideRightX =
-      DungeonViewportWidth - ManaclesD2SideLeftX - ManaclesD2SideWidth;
-  private const int ManaclesD2SideY = 101;
-
-  // Front F2 Manacles: temporary DOS screenshot-fit experiment only.
-  // Current candidate 60x35 at viewport top-left (82,40), half-step sampling.
-  // Do not approve or generalize without complete DOS comparison.
-
-  // F3 manacles are generated from the same 92x52 F1 source.
-  // Measured on the original (6,9) West view: screen top-left (93, 73),
-  // size 40x22, framebuffer bottom-left Y = 200 - 72 - 22 = 106.
-  private const int ManaclesD3FrontX = 92;
-  private const int ManaclesD3FrontY = 106;
-  private const int ManaclesD3FrontWidth = 40;
-  private const int ManaclesD3FrontHeight = 22;
-  private const string GrateFrontAssetPath =
-      "Assets/Art/Ornaments/Grate_F1_32x28.png";
-  // Dedicated Atari F2 front image, drawn 1:1.
-  private const string GrateF2FrontAssetPath =
-      "Assets/Art/Ornaments/Grate_F2_21x13.png";
-  // Preserve the pre-existing generated F3 path until a dedicated F3 front asset is supplied.
-  private const string GrateDistantScalingSourceAssetPath =
-      "Assets/Art/Ornaments/Grate_Front_32x28.png";
-  private const string GrateSide1AssetPath =
-      "Assets/Art/Ornaments/Grate_Side1_16x19.png";
-  // User-extracted original S2 artwork, drawn 1:1 (no scaling or palette conversion).
-  private const string GrateS2AssetPath =
-      "Assets/Art/Ornaments/Grate_S2_6x11.png";
-  // User-extracted original S3 artwork, drawn 1:1.
-  private const string GrateS3AssetPath =
-      "Assets/Art/Ornaments/Grate_S3_4x6.png";
-  // Dedicated right-hand corner artwork; independent of the verified S2/S3 art.
-  private const string GrateF2SideAssetPath =
-      "Assets/Art/Ornaments/Grate_F2_Side_20x13.png";
-  // Independent F3 corner art; native 14x8, never rescaled.
-  private const string GrateF3SideAssetPath =
-      "Assets/Art/Ornaments/Grate_F3_Side_14x8.png";
-  private const string HookSideAssetPath =
-      "Assets/Art/Ornaments/Hook_Side_16x19.png";
-  private const string HookS3AssetPath =
-      "Assets/Art/Ornaments/Hook_S3_3x5.png";
-  private const string SlimeSide1AssetPath =
-      "Assets/Art/Ornaments/Slime_Side_16x10.png";
-  private const string PuddleF1AssetPath =
-      "Assets/Art/Ornaments/Puddle_F1.png";
-  private const string PuddleF1SideAssetPath =
-      "Assets/Art/Ornaments/Puddle_F1_Side_9x7.png";
-  private const string PuddleF2AssetPath =
-      "Assets/Art/Ornaments/Puddle_F2.png";
-  private const string PuddleF3AssetPath =
-      "Assets/Art/Ornaments/Puddle_F3.png";
-  private const string PuddleS1AssetPath =
-      "Assets/Art/Ornaments/Puddle_S1.png";
-  private const string PuddleS2AssetPath =
-      "Assets/Art/Ornaments/Puddle_S2.png";
-
-  // Moss is a floor ornament resolved from DungeonFeaturePlacements.json.
-  // F1 and F3 are imported original artwork. F2 is generated from F1.
-  // F3 screen top is measured from the 4,5 North original: the 8x2 graphic
-  // sits at viewport X=108, screen Y=105 (dungeon view begins at Y=33).
-  private const string MossF1AssetPath =
-      "Assets/Art/Ornaments/Moss_F1_56x19.png";
-  private const string MossF3AssetPath =
-      "Assets/Art/Ornaments/Moss_F3_8x2.png";
-  private const int MossF1ScreenTop = 132;
-  private const int MossF2ScreenTop = 108;
-  private const int MossF3ScreenTop = 105;
-  private const int MossF2Width = 37;
-  private const int MossF2Height = 13;
-
-  // Blue floor puddle. Hall of Champions puddles are resolved from the
-  // original deterministic random floor-ornament rule (local ordinal 2).
-  // Puddle_F1 is the D1 center graphic. D1-left/right use the dedicated
-  // Puddle_F1_Side_9x7 source; the left placement keeps the verified +1 px
-  // right / +1 px up adjustment from the original comparison.
-  private const int PuddleF1ScreenTop = 132;
-  private const int PuddleF2ScreenTop = 108;
-  private const int PuddleF3ScreenTop = 94;
-  private const int PuddleS2ScreenTop = 102;
-  private const int PuddleS2LeftScreenX = 66;
-
-  // Original DOS Hook front placement on the wall immediately in front of
-  // the party. Measured from the supplied 320x200 original screenshot:
-  // source = 28x28, screen top-left ~= (98,72), therefore framebuffer
-  // bottom-left Y = 200 - 72 - 28 = 100.
-  private const int HookD1FrontX = 98;
-  private const int HookD1FrontY = 100;
-
-  // Hook / coordinate-set-0 front at distance 2.
-  // CSBwin F2 front-wall descriptor uses a 22x18 destination for the
-  // original 32x28 source. Keep the existing F2 X/Y until the visual test.
-  private const int HookD2FrontX = 103;
-  private const int HookD2FrontY = 108;
-  private const int HookD2FrontWidth = 22;
-  private const int HookD2FrontHeight = 18;
-
-  // Original DOS 224x136 viewport: 18x18 Hook at (103,38) top-down.
-  // Unity preview uses 200-pixel, bottom-up Y: 200-(32+38+18)=112.
-  // Keep HookD2Front* unchanged: Wood Ring shares that CSBwin profile.
-  private const int HookDosF2X = 103;
-  private const int HookDosF2Width = 18;
-  private const int HookDosF2Height = 18;
-  // DOS reference is measured inside the 224x136 dungeon viewport.
-  // The viewport begins at full-screen row 33 (not row 32).
-  // Derive bottom-up placement from the scaled bitmap height, rather than
-  // introducing an independent one-pixel calibration offset.
-  private const int HookDosF2ViewportTop = 33;
-  private const int HookDosF2ViewportY = 38;
-  private const int HookDosF2Y = PreviewHeight
-      - (HookDosF2ViewportTop + HookDosF2ViewportY)
-      - HookDosF2Height;
-
-  // Coordinate-set-0 front at distance 3. The original box is 16x12.
-  // The 28-wide F1 crop drops one pixel on each side, so the drawn
-  // result is 14x12. Screen top-left (105, 75), framebuffer bottom-left
-  // Y = 200 - 75 - 12 = 113.
-  private const int HookD3FrontX = 105;
-  private const int HookD3FrontY = 113;
-  private const int HookD3FrontWidth = 14;
-  private const int HookD3FrontHeight = 12;
-
-  // Original DOS Grate front placement on the wall immediately in front of
-  // the party. Measured from the supplied 320x200 original screenshot:
-  // source = 32x28, screen top-left = (96,125), therefore framebuffer
-  // bottom-left Y = 200 - 125 - 28 = 47.
-  private const int GrateD1FrontX = 96;
-  private const int GrateD1FrontY = 47;
-
-  // Original DOS Grate front at distance 2. In the supplied (16,8) West
-  // screenshot Grate_Front2_21x13.png is an exact pixel match at screen
-  // top-left (102,113). The wall is two steps ahead, (14,8) East.
-  // Framebuffer Y = 200 - 113 - 13 = 74.
-  private const int GrateD2FrontX = 102;
-  private const int GrateD2FrontY = 74;
-
-  // Original DOS Grate front at distance 3. In the supplied (17,8) West
-  // screenshot Grate_Front3_14x9.png is an exact pixel match at screen
-  // top-left (105,99). The wall is three steps ahead, (14,8) East.
-  // Framebuffer Y = 200 - 99 - 9 = 92.
-  private const int GrateD3FrontX = 105;
-  private const int GrateD3FrontY = 92;
-
-  // Original DOS Grate D1 side placement. In the supplied (14,9) West
-  // original screenshot Grate_Side1_16x19.png occupies the left D1 side
-  // slot with framebuffer bottom-left X=47, Y=63. The right slot is the
-  // exact dungeon-viewport mirror of the same 16x19 sprite.
-  private const int GrateD1SideLeftX = 47;
-  private const int GrateD1SideRightX =
-      224 - GrateD1SideLeftX - 16;
-  private const int GrateD1SideY = 63;
-
-  // Original DOS Grate D2 side placement. In the supplied (15,9) West
-  // original screenshot Grate_Side2_6x11.png occupies the left D2 side
-  // slot at screen top-left (66,106). Texture2D framebuffer Y is therefore
-  // 200 - 106 - 11 = 83. The right slot is the exact 224px viewport mirror.
-  private const int GrateD2SideLeftX = 66;
-  private const int GrateD2SideRightX =
-      DungeonViewportWidth - GrateD2SideLeftX - 6;
-  private const int GrateD2SideY = 83;
-
-  // Original DOS Grate D3 side. In the supplied (16,9) West screenshot
-  // Grate_Side3_4x4.png occupies the left D3 side slot at screen top-left
-  // (81,96). That face is wall tile (13,10) North. The art is the left-wall
-  // perspective, so only the right blit is mirrored.
-  // Framebuffer Y = 200 - 96 - 4 = 100.
-  // Initial right-edge location, adjustable with the independent ViewEdit Apply row.
-  private const int GrateF2SideCornerX = DungeonViewportWidth - 10;
-  private const int GrateF2SideCornerY = 83;
-  private const int GrateF3SideCornerX = DungeonViewportWidth - 7;
-  private const int GrateF3SideCornerY = 98;
-
-  private const int GrateD3SideLeftX = 81;
-  private const int GrateD3SideRightX =
-      DungeonViewportWidth - GrateD3SideLeftX - 4;
-  private const int GrateD3SideY = 100;
-
-  // Original DOS coordinate-set-0 D1 side placement (Hook / Wood Ring family).
-  // The original D1 side box is 16x19 at left screen X=48 (right = 224-48-16).
-  // Hook now uses native Hook_Side_16x19.png 1:1 in that box.
-  // Wood Ring still uses the 14x19 cutout centered one pixel inside it.
-  // Texture2D framebuffer Y = 200 - 74 - 19 = 107.
   // Dungeon viewport is X=0..223. Every left/right wall-ornament pair is the
   // same sprite mirrored around that width: rightX = 224 - leftX - spriteWidth.
   private const int DungeonViewportWidth = 224;
@@ -735,91 +577,6 @@ public class ViewportLayoutEditor : EditorWindow
     }
   };
 
-  private const int HookD1SideLeftX = 48;
-  private const int HookD1SideRightX =
-      DungeonViewportWidth - HookD1SideLeftX - 16;
-  private const int HookD1SideY = 107;
-  private const int WoodRingD1SideLeftX = 49;
-  private const int WoodRingD1SideRightX =
-      DungeonViewportWidth - WoodRingD1SideLeftX - 14;
-  private const int WoodRingD1SideY = 108;
-
-  // Original DOS D1 side Slime placement. In the supplied (4,6) North
-  // original screenshot the mirrored right-wall Slime_Side_16x10 sprite
-  // is an exact pixel match at screen top-left (161,127). Left slot is
-  // that same 16px box mirrored. Framebuffer Y = 200 - 127 - 10 = 63.
-  private const int SlimeD1SideLeftX = 47;
-  private const int SlimeD1SideRightX =
-      DungeonViewportWidth - SlimeD1SideLeftX - 16;
-  private const int SlimeD1SideY = 63;
-
-  // Original DOS Wood Ring side2 placement at D2. The supplied native
-  // Wood_Ring_Side2_5x10.png matches the original (4,6) North screenshot
-  // exactly at screen top-left (66,73). Framebuffer Y = 200 - 73 - 10.
-  private const int WoodRingD2SideLeftX = 66;
-  private const int WoodRingD2SideRightX =
-      DungeonViewportWidth - WoodRingD2SideLeftX - 5;
-  private const int WoodRingD2SideY = 117;
-
-  // Original DOS D2 side Slime placement. The supplied (4,7) North original
-  // uses native Slime_Side_4x3.png as an exact right-wall crop at screen
-  // top-left (154,114). Store the mirrored left slot; the 4x3 PNG is already
-  // the right-wall facing, so only the left blit is flipped.
-  // Framebuffer Y = 200 - 114 - 3 = 83.
-  private const int SlimeD2SideLeftX = 66;
-  private const int SlimeD2SideRightX =
-      DungeonViewportWidth - SlimeD2SideLeftX - 4;
-  private const int SlimeD2SideY = 83;
-
-  // F3 front is generated from the native 22x16 Slime front. Width stays
-  // half the F1 source. Height is shorter than that half so the far-distance
-  // palette does not stretch the dark vertical drip into a long black column.
-  // Placement matches the accepted OrnamentProjection:Slime:F3 reference.
-  private const int SlimeD3FrontWidth = 11;
-  private const int SlimeD3FrontHeight = 5;
-  private const int SlimeD3FrontX = 106;
-  private const int SlimeD3FrontY = 93;
-
-  // Original DOS Wood Ring distant side placement at D3. The supplied native
-  // Wood_Ring_Side_3x5.png is an exact pixel match in the original
-  // (4,7) North screenshot at screen top-left (82,73).
-  // Framebuffer Y = 200 - 73 - 5 = 122.
-  private const int WoodRingD3SideLeftX = 82;
-  private const int WoodRingD3SideRightX =
-      DungeonViewportWidth - WoodRingD3SideLeftX - 3;
-  private const int WoodRingD3SideY = 122;
-
-  // Original DOS S2 Hook layout: the unpadded 14x19 side artwork is
-  // rendered as a 9x12 bitmap at x=66 (left) / x=149 (right).
-  // The framebuffer uses bottom-up Y; Y=116 is display Y=39 for 12px.
-  // Keep Hook S3 and the Wood Ring S2 rectangle unchanged.
-  private const int HookD2SideWidth = 9;
-  private const int HookD2SideHeight = 12;
-  private const int HookD2SideLeftX = WoodRingD2SideLeftX;
-  private const int HookD2SideRightX =
-      DungeonViewportWidth - HookD2SideLeftX - HookD2SideWidth;
-  private const int HookD2SideY = 116;
-  // Original CSBwin Hook S3: native, unscaled 3x5 artwork.
-  private const int HookD3SideWidth = 3;
-  private const int HookD3SideHeight = 5;
-  private const int HookD3SideLeftX = WoodRingD3SideLeftX;
-  private const int HookD3SideRightX =
-      DungeonViewportWidth - HookD3SideLeftX - HookD3SideWidth;
-  private const int HookD3SideY = WoodRingD3SideY;
-
-  // Original DOS Champion front-mirror placement for a D1 center wall.
-  // Measured from the original 320x200 (10,5) South ZED view:
-  // screen top-left = (88,62), source = 48x43, therefore framebuffer Y=95.
-  private const int ChampionMirrorD1FrontX = 88;
-  private const int ChampionMirrorD1FrontY = 95;
-  private const int ChampionMirrorD1FrontWidth = 48;
-  private const int ChampionMirrorD1FrontHeight = 43;
-
-  // The 32x29 Champion portrait occupies the mirror's inner opening.
-  // In the 48x43 source the opening is X=8..39, top Y=6..34.
-  // In framebuffer coordinates that is +8 from the frame bottom.
-  private const int ChampionPortraitD1FrontOffsetX = 8;
-  private const int ChampionPortraitD1FrontOffsetY = 8;
 
   private const string DefaultViewportLayoutPath =
       "Assets/Dungeon Master/ViewportLayout.asset";
@@ -839,7 +596,6 @@ public class ViewportLayoutEditor : EditorWindow
     "Right",
     "LeftD3",
     "RightD3",
-    "Black Door",
     "Active",
   };
 
@@ -871,12 +627,6 @@ public class ViewportLayoutEditor : EditorWindow
     ("Champion Status Slot 2", true),
     ("Champion Status Slot 3", true),
     ("Champion Status Slot 4", true),
-    // Door Enabled is pose-authored; kit default is off.
-    ("Black Door Frame Left F1", false),
-    ("Black Door Frame Left F2", false),
-    ("Black Door Frame Right F1", false),
-    ("Black Door Frame Right F2", false),
-    ("BlackDoorF1", false),
   };
 
   [System.NonSerialized]
@@ -971,19 +721,6 @@ public class ViewportLayoutEditor : EditorWindow
   private bool fitWidthToContent;
   private float fittedContentRight;
 
-  // TEMPORARY Hook-only virtual-camera Y projection. Never serialized to
-  // calibration JSON or EditorPrefs; off is the safe default after reload.
-  private bool hookProjectionExperimentEnabled;
-  private float hookProjectionHorizonTopY = 72f;
-  private float hookProjectionVerticalFov = 65f;
-  private float hookProjectionMountHeight = 0f;
-  private float hookProjectionS1Distance = 1.5f;
-  private float hookProjectionDistanceStep = 1f;
-  // Independent, opt-in second-category trial. Never replaces saved positions.
-  private bool manaclesProjectionExperimentEnabled;
-  // Full 320x200 Game View coordinates: CSBwin viewport Y=38 + viewport top Y=33.
-  private float manaclesProjectionHorizonTopY = 71f;
-  private float manaclesProjectionMountHeight = 0f;
 
   private bool hookedViewEditGlobalNavigation;
 
@@ -1010,41 +747,6 @@ public class ViewportLayoutEditor : EditorWindow
   private static bool s_gameViewPointerUpdateAdded;
   private static double s_lastGameViewClickTime;
 
-  // BlackDoorF1 layout Enabled is initialized once for the verified 1,3 North pose.
-  // After initialization, the visible BlackDoorF1 checkbox remains authoritative.
-
-  // ViewEdit-only BlackDoorF2 card controls. Do not write layout/pose and
-  // do not drive rendering; F2 still uses the existing pose exception.
-  private bool blackDoorF2CardInitialized;
-  private bool blackDoorF2CardEnabled;
-  private bool blackDoorF2CardMirror;
-  private DungeonGraphicType blackDoorF2CardGraphic =
-      DungeonGraphicType.BlackDoor;
-
-  private bool blackDoorF3CardInitialized;
-  private bool blackDoorF3CardEnabled;
-  private bool blackDoorF3CardMirror;
-  private DungeonGraphicType blackDoorF3CardGraphic =
-      DungeonGraphicType.BlackDoor;
-  private int blackDoorF3CardX;
-  private int blackDoorF3CardY;
-
-  private bool blackDoorFrameLeftF3EnabledInitialized;
-  private bool blackDoorFrameRightF3EnabledInitialized;
-  private bool blackDoorFrameLeftF3CardEnabled = true;
-  private bool blackDoorFrameLeftF3CardMirror;
-  private int blackDoorFrameLeftF3CardX;
-  private int blackDoorFrameLeftF3CardY;
-
-  private bool blackDoorFrameRightF3CardEnabled = true;
-  private int blackDoorFrameRightF3CardX;
-  private int blackDoorFrameRightF3CardY;
-
-  private Texture2D blackDoorFrameF3SourceTexture;
-  private Texture2D blackDoorFrameLeftF1SourceTexture;
-  private Texture2D blackDoorF1SourceTexture;
-  private Texture2D blackDoorF3SourceTexture;
-  private Texture2D blackDoorF2SourceTexture;
   private Texture2D right2SSourceTexture;
   [System.NonSerialized]
   private Texture2D cachedRight2SReadableCopy;
@@ -1240,6 +942,7 @@ public class ViewportLayoutEditor : EditorWindow
   private sealed class WallOrnamentPlacement
   {
     public string type;
+    public string champion; // Identity for ChampionMirror artwork selection only.
 
     // IMPORTANT: for explicit DUNGEON.DAT Sensor mechanisms this is the
     // LEVEL-LOCAL 1-based wall ornament ordinal, not the global ornament ID.
@@ -1339,63 +1042,11 @@ public class ViewportLayoutEditor : EditorWindow
           @"\{\s*""x""\s*:\s*(?<x>-?\d+)\s*,\s*""y""\s*:\s*(?<y>-?\d+)\s*,\s*""raw""\s*:\s*(?<raw>\d+)\s*,[^{}]*?""type""\s*:\s*""Wall""",
           RegexOptions.CultureInvariant);
 
-  // Hall of Champions ornament fallback content currently covers the current
-  // D1 front cases already verified from the original data:
-  //
-  // 1) Explicit Sensor seen from passable cell (6,9), North, local ordinal 4.
-  //    For map/editor placement we normalize it onto the physical solid wall
-  //    tile immediately north: (6,8), South face. The level WallOrnate table
-  //    resolves local ordinal 4 to global ID 6 = Wood Ring.
-  // 2) Random wall-decoration flag on solid wall tile (13,8), South face.
-  //    This one is the Hook seen from player pose (13,9) North.
-  //
-  // Neither entry is a camera-pose rendering exception; both describe map
-  // content and are projected by the ornament overlay renderer.
-  private static readonly WallOrnamentPlacement[]
-      FallbackHallOfChampionsWallOrnaments =
-      {
-        new WallOrnamentPlacement
-        {
-          type = "WoodRing",
-          ornamentOrdinal = 4,
-          x = 6,
-          y = 8,
-          wall = "South",
-          wallTilePlacement = true
-        },
-        new WallOrnamentPlacement
-        {
-          type = "Hook",
-          ornamentOrdinal = -1,
-          x = 13,
-          y = 8,
-          wall = "South",
-          wallTilePlacement = true
-        },
-        new WallOrnamentPlacement
-        {
-          type = "WoodRing",
-          ornamentOrdinal = -1,
-          x = 3,
-          y = 4,
-          wall = "East",
-          wallTilePlacement = true
-        },
-        new WallOrnamentPlacement
-        {
-          type = "Slime",
-          ornamentOrdinal = -1,
-          x = 5,
-          y = 5,
-          wall = "West",
-          wallTilePlacement = true
-        }
-      };
 
   private ChampionMirrorPlacement[] previewChampionMirrors =
       new ChampionMirrorPlacement[0];
   private WallOrnamentPlacement[] previewWallOrnaments =
-      FallbackHallOfChampionsWallOrnaments;
+      new WallOrnamentPlacement[0];
   private readonly HashSet<int> previewPuddleFloors = new HashSet<int>();
   private readonly HashSet<int> previewMossFloors = new HashSet<int>();
   private readonly HashSet<int> previewPressurePadFloors = new HashSet<int>();
@@ -1466,48 +1117,6 @@ public class ViewportLayoutEditor : EditorWindow
         + "." + suffix;
   }
 
-  private static bool TryGetBackedUpOrnamentReference(
-      string projectionKey,
-      out AcceptedOrnamentReference value)
-  {
-    value = new AcceptedOrnamentReference(0, 0, false, 0);
-    if (string.IsNullOrEmpty(projectionKey))
-      return false;
-
-    string xKey = GetAppliedOrnamentReferencePrefsKey(projectionKey, "X");
-    string yKey = GetAppliedOrnamentReferencePrefsKey(projectionKey, "Y");
-    string mirrorKey =
-        GetAppliedOrnamentReferencePrefsKey(projectionKey, "Mirror");
-
-    if (!EditorPrefs.HasKey(xKey)
-        || !EditorPrefs.HasKey(yKey)
-        || !EditorPrefs.HasKey(mirrorKey))
-    {
-      return false;
-    }
-
-    string revisionKey =
-        GetAppliedOrnamentReferencePrefsKey(projectionKey, "Revision");
-
-    long revision = 0L;
-    if (EditorPrefs.HasKey(revisionKey))
-    {
-      string rawRevision = EditorPrefs.GetString(revisionKey, "0");
-      long.TryParse(
-          rawRevision,
-          System.Globalization.NumberStyles.Integer,
-          System.Globalization.CultureInfo.InvariantCulture,
-          out revision);
-    }
-
-    value = new AcceptedOrnamentReference(
-        EditorPrefs.GetInt(xKey, 0),
-        EditorPrefs.GetInt(yKey, 0),
-        EditorPrefs.GetBool(mirrorKey, false),
-        revision);
-    return true;
-  }
-
   private static void SaveBackedUpOrnamentReference(
       string projectionKey,
       AcceptedOrnamentReference value)
@@ -1527,42 +1136,9 @@ public class ViewportLayoutEditor : EditorWindow
             System.Globalization.CultureInfo.InvariantCulture));
   }
 
-  private static long GetBackedUpOrnamentReferenceRevision(
-      string projectionKey)
-  {
-    string key =
-        GetAppliedOrnamentReferencePrefsKey(projectionKey, "Revision");
-    if (!EditorPrefs.HasKey(key))
-      return 0L;
-
-    string raw = EditorPrefs.GetString(key, "0");
-    if (long.TryParse(
-            raw,
-            System.Globalization.NumberStyles.Integer,
-            System.Globalization.CultureInfo.InvariantCulture,
-            out long revision))
-    {
-      return revision;
-    }
-    return 0L;
-  }
-
   // BEGIN APPLIED ORNAMENT REFERENCES
   // REF Inscription:1548:F1|80|117|false|639294981993770953
   // REF Inscription:85:F1|76|118|false|639294110666408029
-  // REF OrnamentClass:1:ChampionMirror:CornerFrontF2:Left|-23|104|false|639290675739537233
-  // REF OrnamentProjection:ChampionMirror:ExtendedLaneF3:Left|12|117|false|639293308574207999
-  // REF OrnamentProjection:ChampionMirror:ExtendedLaneF3:Right|202|116|true|639292495819863123
-  // REF OrnamentProjection:ChampionMirror:F1|80|95|false|639291298300178415
-  // REF OrnamentProjection:ChampionMirror:S1:Left|41|101|false|639291362147754849
-  // REF OrnamentProjection:ChampionMirror:S1:Right|167|101|true|639291359095917323
-  // REF OrnamentProjection:ChampionMirror:S2:Left|66|110|false|639291379156807561
-  // REF OrnamentProjection:ChampionMirror:S2:Right|148|110|true|639291389334906649
-  // REF OrnamentProjection:ChampionMirror:S3:Left|84|116|false|639293326829241417
-  // REF OrnamentProjection:ChampionMirror:S3:Right|138|116|true|639291392277477819
-  // REF OrnamentProjection:CornerFrontF2:Left|-9|106|false|639290419138660499
-  // REF OrnamentProjection:Hook:S2:Left|66|116|false|639299399669516077
-  // REF OrnamentProjection:Manacles:S3:Left|79|108|false|639299448141357825
   // END APPLIED ORNAMENT REFERENCES
 
   private static readonly Dictionary<string, AcceptedOrnamentReference>
@@ -1705,65 +1281,14 @@ public class ViewportLayoutEditor : EditorWindow
                 out revision);
           }
 
+          if (!IsNonOrnamentReferenceKey(parts[0])) continue;
           cachedAcceptedOrnamentReferences[parts[0]] =
               new AcceptedOrnamentReference(x, y, mirror, revision);
         }
       }
     }
 
-    // Probe every generic ornament family/slot. This also migrates references
-    // saved by the earlier EditorPrefs-only Apply implementation.
-    // Ordinary wall/floor ornament references are sourced from the current
-    // code and explicit future Apply writes, not restored from old EditorPrefs.
-    // Champion mirror backups remain supported below.
-    bool recoveredAnything = false;
 
-    // Recover all shared champion mirror projection calibrations as well.
-    // Previously only ordinary ornament family keys were probed here, so
-    // replacing this .cs could silently lose newly Applied S2/S3 Left/Right
-    // positions even though their EditorPrefs backups still existed.
-    string[] mirrorProjectionKeys =
-    {
-      "OrnamentProjection:ChampionMirror:F1",
-      "OrnamentProjection:ChampionMirror:F2",
-      "OrnamentProjection:ChampionMirror:F3",
-      "OrnamentProjection:ChampionMirror:S1:Left",
-      "OrnamentProjection:ChampionMirror:S1:Right",
-      "OrnamentProjection:ChampionMirror:S2:Left",
-      "OrnamentProjection:ChampionMirror:S2:Right",
-      "OrnamentProjection:ChampionMirror:S3:Left",
-      "OrnamentProjection:ChampionMirror:S3:Right",
-      // Extended F3 lanes use the same Apply/EditorPrefs backup mechanism.
-      // Include both sides so replacing this C# file cannot silently lose
-      // their applied X/Y/Mirror values.
-      "OrnamentProjection:ChampionMirror:ExtendedLaneF3:Left",
-      "OrnamentProjection:ChampionMirror:ExtendedLaneF3:Right"
-    };
-    for (int i = 0; i < mirrorProjectionKeys.Length; ++i)
-    {
-      string projectionKey = mirrorProjectionKeys[i];
-      if (!TryGetBackedUpOrnamentReference(
-              projectionKey, out AcceptedOrnamentReference backup))
-        continue;
-      long backupRevision =
-          GetBackedUpOrnamentReferenceRevision(projectionKey);
-      backup.revision = backupRevision;
-      if (!cachedAcceptedOrnamentReferences.TryGetValue(
-              projectionKey, out AcceptedOrnamentReference sourceValue)
-          || (backupRevision > 0 && backupRevision > sourceValue.revision))
-      {
-        cachedAcceptedOrnamentReferences[projectionKey] = backup;
-        recoveredAnything = true;
-      }
-    }
-
-    if (recoveredAnything)
-    {
-      WriteAcceptedOrnamentReferencesBlock(assetPath, true);
-      Debug.Log(
-          "ViewEdit: restored newer/missing ornament calibration references "
-          + "from the Apply backup into " + assetPath);
-    }
   }
 
   // A wall's mirror choice belongs to a particular viewing pose. Persisting
@@ -1798,26 +1323,6 @@ public class ViewportLayoutEditor : EditorWindow
         out int ignoredX, out int ignoredY, out mirror);
   }
 
-  private static bool IsDistanceDerivedManaclesSideProjectionKey(
-      string projectionKey)
-  {
-    return string.Equals(
-            projectionKey,
-            "OrnamentProjection:Manacles:S2:Left",
-            System.StringComparison.Ordinal)
-        || string.Equals(
-            projectionKey,
-            "OrnamentProjection:Manacles:S2:Right",
-            System.StringComparison.Ordinal)
-        || string.Equals(
-            projectionKey,
-            "OrnamentProjection:Manacles:S3:Left",
-            System.StringComparison.Ordinal)
-        || string.Equals(
-            projectionKey,
-            "OrnamentProjection:Manacles:S3:Right",
-            System.StringComparison.Ordinal);
-  }
 
   private void ApplyAcceptedOrnamentReference(
       string projectionKey,
@@ -1825,55 +1330,9 @@ public class ViewportLayoutEditor : EditorWindow
       ref int y,
       ref bool mirror)
   {
-    if (string.IsNullOrEmpty(projectionKey))
+    if (!IsNonOrnamentReferenceKey(projectionKey))
       return;
 
-    if (IsDistanceDerivedManaclesSideProjectionKey(projectionKey))
-      return;
-
-    if (IsOrnamentClassCalibrationKey(projectionKey))
-    {
-      if (TryGetOrnamentClassJson(projectionKey,
-          out AcceptedOrnamentReference jsonCalibration))
-      {
-        x = jsonCalibration.x;
-        y = jsonCalibration.y;
-        mirror = jsonCalibration.mirror;
-      }
-      else if (projectionKey.StartsWith("OrnamentClass:Puddle:",
-          System.StringComparison.Ordinal))
-      {
-        // Preserve existing Puddle calibrations saved by the older
-        // source-embedded Apply mechanism until a JSON Apply replaces them.
-        string legacyKey = "OrnamentProjection:Puddle:"
-            + projectionKey.Substring("OrnamentClass:Puddle:".Length);
-        EnsureAcceptedOrnamentReferencesLoaded();
-        if (cachedAcceptedOrnamentReferences.TryGetValue(
-            legacyKey, out AcceptedOrnamentReference legacy))
-        {
-          x = legacy.x;
-          y = legacy.y;
-          mirror = legacy.mirror;
-        }
-      }
-      return;
-    }
-    // Hook S1 Left is calibrated through the JSON store, not by rewriting
-    // this editor script (which causes a domain reload during Apply).
-    // Preserve the previously approved source-embedded value as a fallback
-    // until the first successful JSON Apply.
-    if (string.Equals(projectionKey, "OrnamentProjection:Hook:S1:Left",
-        System.StringComparison.Ordinal))
-    {
-      if (TryGetOrnamentClassJson(projectionKey,
-          out AcceptedOrnamentReference hookJson))
-      {
-        x = hookJson.x;
-        y = hookJson.y;
-        mirror = hookJson.mirror;
-        return;
-      }
-    }
     EnsureAcceptedOrnamentReferencesLoaded();
     if (cachedAcceptedOrnamentReferences.TryGetValue(
             projectionKey, out AcceptedOrnamentReference accepted))
@@ -1892,10 +1351,8 @@ public class ViewportLayoutEditor : EditorWindow
   {
     if (string.IsNullOrEmpty(projectionKey))
       return false;
-    if (IsOrnamentClassCalibrationKey(projectionKey)
-        || string.Equals(projectionKey, "OrnamentProjection:Hook:S1:Left",
-            System.StringComparison.Ordinal))
-      return SaveOrnamentClassJson(projectionKey, x, y, mirror);
+    if (!IsNonOrnamentReferenceKey(projectionKey))
+      return false;
 
     string assetPath = GetThisEditorSourceAssetPath();
     if (string.IsNullOrEmpty(assetPath) || !File.Exists(assetPath))
@@ -1933,96 +1390,10 @@ public class ViewportLayoutEditor : EditorWindow
     return true;
   }
 
-  [System.NonSerialized]
-  private Texture2D cachedChampionMirrorSideTexture;
-  private Texture2D cachedChampionMirrorS2Texture;
-  private Texture2D cachedChampionMirrorS3Texture;
-  private Texture2D cachedChampionMirrorFrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedViAltarFrontTexture;
-  private Texture2D cachedViAltarS1Texture;
-  private Texture2D cachedViAltarS2Texture;
-  private Texture2D cachedViAltarS3Texture;
-  [System.NonSerialized]
-  private Texture2D cachedViAltarEngineF2TestTexture;
-  private Texture2D cachedViAltarEngineF3TestTexture;
 
   // Separate ViewEdit test. Builds F2/F3 from the 96x56 extract at the
   // engine slot sizes instead of the measured 63x37 and 42x24 slots.
   private int previewDungeonLightStage = 1;
-  [System.NonSerialized]
-  private Texture2D cachedHookFrontTexture;
-  private Texture2D cachedManaclesF1Texture;
-  [System.NonSerialized]
-  private Texture2D cachedManaclesS1Texture;
-  [System.NonSerialized]
-  private Texture2D cachedManaclesGeneratedD2SideTexture;
-  [System.NonSerialized]
-  private Texture2D cachedManaclesGeneratedD3SideTexture;
-  [System.NonSerialized]
-  private Texture2D cachedManaclesGeneratedF2FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedManaclesGeneratedF3FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedHookGeneratedF2FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedHookGeneratedF3FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateFrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateFront2Texture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateFront3Texture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateSide1Texture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateSide2Texture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateSide3Texture;
-  [System.NonSerialized]
-  private Texture2D cachedGrateF2SideTexture;
-  private Texture2D cachedGrateF3SideTexture;
-  [System.NonSerialized]
-  private Texture2D cachedHookSideTexture;
-  [System.NonSerialized]
-  private Texture2D cachedHookSide2Texture;
-  [System.NonSerialized]
-  private Texture2D cachedHookSide3Texture;
-  [System.NonSerialized]
-  private Texture2D cachedWoodRingFrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedWoodRingGeneratedF2FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedWoodRingGeneratedF3FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedWoodRingSideTexture;
-  [System.NonSerialized]
-  private Texture2D cachedWoodRingSide2Texture;
-  [System.NonSerialized]
-  private Texture2D cachedWoodRingSide3Texture;
-  [System.NonSerialized]
-  private Texture2D cachedSlimeFrontTexture;
-  private Texture2D cachedSlimeGeneratedF2FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedSlimeGeneratedF3FrontTexture;
-  [System.NonSerialized]
-  private Texture2D cachedSlimeSide1Texture;
-  [System.NonSerialized]
-  private Texture2D cachedSlimeSide2Texture;
-  [System.NonSerialized]
-  private Texture2D cachedPuddleF1Texture;
-  private Texture2D cachedPuddleF1SideTexture;
-  [System.NonSerialized]
-  private Texture2D cachedPuddleF2Texture;
-  [System.NonSerialized]
-  private Texture2D cachedPuddleF3Texture;
-  [System.NonSerialized]
-  private Texture2D cachedPuddleS1Texture;
-  [System.NonSerialized]
-  private Texture2D cachedPuddleS2Texture;
-  private Texture2D cachedMossF1Texture;
-  private Texture2D cachedMossF2Texture;
-  private Texture2D cachedMossF3Texture;
   private Texture2D cachedCharacterSheetTexture;
   private Texture2D cachedChampionsBackgroundTexture;
   private Texture2D cachedChampionInventoryTexture;
@@ -2032,8 +1403,6 @@ public class ViewportLayoutEditor : EditorWindow
   private Texture2D cachedChampionFoodLabelTexture;
   private Texture2D cachedChampionWaterLabelTexture;
   [System.NonSerialized]
-  private readonly Dictionary<string, Texture2D> cachedChampionPortraitTextures =
-      new Dictionary<string, Texture2D>(System.StringComparer.OrdinalIgnoreCase);
   private readonly Dictionary<string, Texture2D> cachedReadableChampionPortraits =
       new Dictionary<string, Texture2D>(System.StringComparer.OrdinalIgnoreCase);
   private readonly Dictionary<string, Texture2D> cachedChampionInventoryItemTextures =
@@ -2234,7 +1603,7 @@ public class ViewportLayoutEditor : EditorWindow
     if (cursor == null || !cursor.isReadable
         || cursor.width != 16 || cursor.height != 16)
     {
-      Debug.LogError("APPLE VIDEO COMPARISON: missing readable Apple 16x16 "
+      LogMissingArtworkCyan("APPLE VIDEO COMPARISON: missing readable Apple 16x16 "
           + "inventory sprite; original Apple stays on the floor.");
       return;
     }
@@ -2490,12 +1859,6 @@ public class ViewportLayoutEditor : EditorWindow
   {
     float enabledWidth =
         EditorStyles.label.CalcSize(new GUIContent("Set")).x + 18f;
-    float mirrorWidth =
-        EditorStyles.label.CalcSize(new GUIContent("Mirror")).x + 18f;
-
-    // Black Door frame header: 180 name + 135 graphic + Enabled + Mirror.
-    float frameHeader =
-        180f + 135f + enabledWidth + 10f + mirrorWidth + 10f;
 
     // FrontF1 row: Width popup + X stepper + Y stepper + Ref.
     const float StepperWidth = 12f + 36f + 36f + 36f;
@@ -2512,7 +1875,6 @@ public class ViewportLayoutEditor : EditorWindow
       mapWidth = 18f + previewMiniMap.Width * 14f;
 
     float content = Mathf.Max(
-        frameHeader,
         frontF1Row,
         toolbarRow,
         featureRow,
@@ -2875,6 +2237,9 @@ public class ViewportLayoutEditor : EditorWindow
     ApplyCurrentPoseVisibilityToLayout();
     EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
     EditorApplication.update += UpdateChampionEatAnimation;
+    EditorApplication.update -= UpdateDoorOpeningPreview;
+    EditorApplication.update += UpdateDoorOpeningPreview;
+    lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     EditorApplication.update -= UpdateSuspendedThrowLandings;
     EditorApplication.update += UpdateSuspendedThrowLandings;
     RecordGroundRegistryFileStamp();
@@ -2897,6 +2262,12 @@ public class ViewportLayoutEditor : EditorWindow
 
   private void OnDisable()
   {
+    pendingFloorArtworkInspection = null;
+    pendingFloorArtworkClose = false;
+    CloseFloorArtworkInspection();
+    CloseFeatureArtworkInspection();
+    pendingFeatureArtworkSource = null;
+    CancelDosDoorButtonPress(false);
     genericThrowsInFlight.Clear();
     // Return an in-flight champion item before Unity serializes this window.
     ResetChampionEquipmentCursorAfterReload();
@@ -2917,6 +2288,8 @@ public class ViewportLayoutEditor : EditorWindow
 
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
+    EditorApplication.update -= UpdateDoorOpeningPreview;
+    ClearGeneratedDoorPanels();
     EditorApplication.update -= UpdateSuspendedThrowLandings;
     EditorApplication.update -= UpdateChampionAutoHighlights;
 
@@ -2938,18 +2311,6 @@ public class ViewportLayoutEditor : EditorWindow
       cachedRight2SReadableCopy = null;
     }
 
-    if (cachedViAltarEngineF2TestTexture != null)
-    {
-      DestroyImmediate(cachedViAltarEngineF2TestTexture);
-      cachedViAltarEngineF2TestTexture = null;
-    }
-    if (cachedViAltarEngineF3TestTexture != null)
-    {
-      DestroyImmediate(cachedViAltarEngineF3TestTexture);
-      cachedViAltarEngineF3TestTexture = null;
-    }
-    cachedViAltarS2Texture = null;
-    cachedViAltarS3Texture = null;
 
     RepaintGameViews();
   }
@@ -3079,17 +2440,16 @@ public class ViewportLayoutEditor : EditorWindow
   }
 
   /// <summary>
-  /// Pressing the rear thumb/side mouse button (XButton1 / IMGUI button 3)
-  /// anywhere in ViewEdit opens Dungeon Features and maximizes that editor
-  /// window. The previous left-button double-click shortcut is intentionally
-  /// disabled.
+  /// Either thumb mouse button (IMGUI button 3 or 4) opens Dungeon Features
+  /// from ViewEdit and focuses its Search item field after maximization.
+  /// The previous left-button double-click shortcut remains disabled.
   /// </summary>
   private bool HandleViewEditRearMouseButton()
   {
     Event current = Event.current;
     if (current == null
         || current.type != EventType.MouseDown
-        || current.button != 3)
+        || (current.button != 3 && current.button != 4))
     {
       return false;
     }
@@ -3157,6 +2517,17 @@ public class ViewportLayoutEditor : EditorWindow
       candidate.Focus();
       if (!candidate.maximized)
         candidate.maximized = true;
+
+      // The window has now been opened and maximized. Request keyboard focus
+      // from DungeonFeatureEditor itself; IMGUI must first register its text
+      // control on a Repaint before FocusTextInControl can take effect.
+      MethodInfo focusMethod = candidate.GetType().GetMethod(
+          "FocusSearchItem", BindingFlags.Public | BindingFlags.Instance,
+          null, System.Type.EmptyTypes, null);
+      if (focusMethod != null)
+        focusMethod.Invoke(candidate, null);
+      else
+        Debug.LogWarning("ViewEdit: Dungeon Features Search item focus method is missing.");
       return;
     }
   }
@@ -3164,6 +2535,7 @@ public class ViewportLayoutEditor : EditorWindow
   /// <summary>
   /// Right-clicking anywhere inside ViewEdit toggles the minimap on/off.
   /// </summary>
+
   private bool HandleViewEditRightClick()
   {
     Event current = Event.current;
@@ -3199,9 +2571,24 @@ public class ViewportLayoutEditor : EditorWindow
     if (HandleViewEditRearMouseButton())
       return;
 
+
+    // Resolve inspection changes before building the IMGUI layout tree.
+    if (Event.current.type == EventType.Layout)
+    {
+      ApplyPendingFloorArtworkInspection();
+      ApplyPendingFeatureArtworkInspection();
+    }
+    if (HandleFeatureArtworkInspectionClick()) return;
+    if (HandleFloorArtworkInspectionClick())
+      return;
     if (HandleViewEditRightClick())
       return;
 
+    if (Event.current.type == EventType.Repaint)
+    {
+      floorArtworkInspectionRectValid = false;
+      featureArtworkInspectionRectValid = false;
+    }
     selectionChangedThisFrame = false;
 
     if (Application.isPlaying
@@ -3412,6 +2799,7 @@ public class ViewportLayoutEditor : EditorWindow
       // for the current pose. X/Y come first and the temporary Enabled switch
       // stays on the far right, so ViewEdit can be used as a visual checklist.
       DrawCurrentPoseFeatureRows();
+      DrawFeatureArtworkInspection();
 
       bool editorChanged = EditorGUI.EndChangeCheck();
       if ((editorChanged || changed)
@@ -3546,37 +2934,13 @@ public class ViewportLayoutEditor : EditorWindow
       return true;
     }
 
-    // Black Door handling in ViewEdit:
-    // - In normal/needed-only mode, show only Black Door pieces required by
-    //   the current pose.
-    // - In All Walls mode, expose the Black Door FRAME wall components so
-    //   oblique/side scenes can be inspected and adjusted manually.
-    // - Keep the solid BlackDoorF1/F2/F3 front images out of All Walls; they
-    //   remain available only in their actual front-door poses.
-    if (IsBlackDoorEditorPiece(piece))
-    {
-      bool blackDoorFrontImage = IsBlackDoorFrontImagePiece(piece);
-
-      if (!showOnlyWallsNeededForCurrentPose)
-      {
-        if (blackDoorFrontImage)
-          return true;
-        // Frame components stay available in All Walls, including after a
-        // temporary Enabled=OFF click at the current pose.
-      }
-      else if (!IsWallNeededForCurrentPose(piece))
-      {
-        return true;
-      }
-    }
 
     // Manual inspection cards may remain reachable only while the user is in
     // Show All Walls mode on the current pose. In the normal geometry-filtered
     // mode (including immediately after any pose change), disabled walls must
     // not leak into the ViewEdit list.
     if (!showOnlyWallsNeededForCurrentPose
-        && (IsBlackDoorF1ManualSideWallCandidate(piece)
-            || piece.Name == "LeftS3"))
+        && piece.Name == "LeftS3")
       return false;
 
     if (showOnlyWallsNeededForCurrentPose && showWallsActivFilter
@@ -3595,7 +2959,7 @@ public class ViewportLayoutEditor : EditorWindow
     }
 
     if (showOnlyWallsNeededForCurrentPose
-        && (IsWallEditorPiece(piece) || IsBlackDoorEditorPiece(piece)))
+        && IsWallEditorPiece(piece))
     {
       // Edit Mode: show walls required by the preview geometry.
       // Play Mode: show the walls the runtime renderer has actually enabled.
@@ -3635,7 +2999,7 @@ public class ViewportLayoutEditor : EditorWindow
     {
       ViewportPiece piece = layout.Pieces[i];
       if (piece == null
-          || (!IsWallEditorPiece(piece) && !IsBlackDoorEditorPiece(piece)))
+          || !IsWallEditorPiece(piece))
         continue;
 
       bool needed = IsWallNeededForCurrentPose(piece);
@@ -3682,41 +3046,9 @@ public class ViewportLayoutEditor : EditorWindow
         || name == "Wall D3L2"
         || name == "Wall D3R2"
         || name == "WallD3L2"
-        || name == "WallD3R2"
-        || name == "Black Door Frame Left F1"
-        || name == "Black Door Frame Right F1"
-        || name == "Black Door Frame Left F2"
-        || name == "Black Door Frame Right F2"
-        || name == "BlackDoorF1";
+        || name == "WallD3R2";
   }
 
-  private static bool IsBlackDoorFrontImagePiece(ViewportPiece piece)
-  {
-    if (piece == null)
-      return false;
-
-    string name = piece.Name ?? string.Empty;
-    return name == "BlackDoorF1"
-        || name == "BlackDoorF2"
-        || name == "BlackDoorF3";
-  }
-
-  private static bool IsBlackDoorEditorPiece(ViewportPiece piece)
-  {
-    if (piece == null)
-      return false;
-
-    string name = piece.Name ?? string.Empty;
-    return name == "BlackDoorF1"
-        || name == "BlackDoorF2"
-        || name == "BlackDoorF3"
-        || name == "Black Door Frame Left F1"
-        || name == "Black Door Frame Right F1"
-        || name == "Black Door Frame Left F2"
-        || name == "Black Door Frame Right F2"
-        || name == "Black Door Frame Left F3"
-        || name == "Black Door Frame Right F3";
-  }
 
   private bool IsViewport17NearCenterStairsDown()
   {
@@ -3727,41 +3059,6 @@ public class ViewportLayoutEditor : EditorWindow
     // Generic relative-cell rule: a down-stair directly ahead occupies the
     // D2 center opening. Map coordinates never participate in this decision.
     return SampleViewport17Cell(0, 1).IsStairsDown;
-  }
-
-  /// <summary>
-  /// True only for the Hall of Champions special entrance Black Door.
-  /// Regular Door tiles elsewhere must use their normal door renderer and must
-  /// never activate the BlackDoorF1/F2/F3 family.
-  /// </summary>
-  private bool IsHallOfChampionsBlackDoorCell(Viewport17Cell cell)
-  {
-    return cell.IsInside
-        && previewDungeonLevel == PreviewDungeonLevel
-        && cell.MapX == HallOfChampionsBlackDoorX
-        && cell.MapY == HallOfChampionsBlackDoorY
-        && previewDoorTiles.Contains(new Vector2Int(cell.MapX, cell.MapY));
-  }
-
-  /// <summary>
-  /// Player-relative center test for the special Black Door.
-  /// Depth 1 = F1, 2 = F2, 3 = F3.
-  /// </summary>
-  private bool IsDoorAtViewportCenterDepth(int depth)
-  {
-    if (depth < 1)
-      return false;
-
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null)
-      return false;
-
-    // A wall in front of the door hides it. From 4,2 West the door at 1,2
-    // is three steps ahead, but 3,2 and 2,2 are walls, so this is not F3.
-    if (!IsCenterSightLineOpenBefore(depth))
-      return false;
-
-    return IsHallOfChampionsBlackDoorCell(SampleViewport17Cell(0, depth));
   }
 
   private bool IsCenterSightLineOpenBefore(int depth)
@@ -3776,37 +3073,6 @@ public class ViewportLayoutEditor : EditorWindow
     return true;
   }
 
-  private bool IsDoorF1FrontView()
-  {
-    return IsDoorAtViewportCenterDepth(1);
-  }
-
-  private bool IsDoorF2FrontView()
-  {
-    return IsDoorAtViewportCenterDepth(2);
-  }
-
-  private bool IsDoorF3FrontView()
-  {
-    return IsDoorAtViewportCenterDepth(3);
-  }
-
-  /// <summary>
-  /// Player-relative D3-right oblique test for the special Black Door.
-  /// It occupies the cell one lane right and three cells forward.
-  /// </summary>
-  private bool IsDoorF3RightObliqueView()
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null)
-      return false;
-
-    // The D3-right door is only visible down an open center corridor.
-    if (!IsCenterSightLineOpenBefore(4))
-      return false;
-
-    return IsHallOfChampionsBlackDoorCell(SampleViewport17Cell(1, 3));
-  }
 
 
   private bool IsWallNeededForCurrentPose(ViewportPiece piece)
@@ -3821,18 +3087,6 @@ public class ViewportLayoutEditor : EditorWindow
       return true;
 
     string name = piece.Name ?? string.Empty;
-    bool doorAtF1 = IsDoorF1FrontView();
-    bool doorAtF2 = IsDoorF2FrontView();
-    bool doorAtF3 = IsDoorF3FrontView();
-
-    // A door directly ahead occupies the F1 center opening, so the normal
-    // FrontF2 wall behind it is not needed. Player-relative; no map coordinate.
-    if (IsDoorF1FrontView()
-        && (IsFrontWallF2Card(piece)
-            || FrontWallF2Logic.IsFrontWallF2Graphic(piece.Graphic)))
-    {
-      return false;
-    }
 
     // Generic stairs-down rule: a down-stair in the near-center relative
     // cell occupies the FrontF2 center band, so FrontF2 is not needed.
@@ -3843,41 +3097,6 @@ public class ViewportLayoutEditor : EditorWindow
       return false;
     }
 
-    // Black Door editor cards must be decided BEFORE the generic normal-wall
-    // resolver. Some Black Door pieces are classified as normal wall pieces,
-    // so the old ordering returned their resolved Enabled=false before these
-    // dedicated door-pose rules were ever reached.
-    if (IsBlackDoorEditorPiece(piece))
-    {
-      if (doorAtF1)
-      {
-        return name == "Black Door Frame Left F1"
-            || name == "Black Door Frame Right F1"
-            || name == "BlackDoorF1";
-      }
-
-      if (doorAtF2)
-      {
-        return name == "Black Door Frame Left F2"
-            || name == "Black Door Frame Right F2"
-            || name == "BlackDoorF2";
-      }
-
-      if (doorAtF3)
-      {
-        return name == "Black Door Frame Left F3"
-            || name == "Black Door Frame Right F3"
-            || name == "BlackDoorF3";
-      }
-
-      if (IsDoorF3RightObliqueView())
-      {
-        return name == "Black Door Frame Right F3"
-            || name == "BlackDoorF3";
-      }
-
-      return false;
-    }
 
     if (IsNormalWallPiece(piece)
         && TryGetResolvedNormalWallState(
@@ -3967,8 +3186,6 @@ public class ViewportLayoutEditor : EditorWindow
 
     if (IsFrontWallF3Card(piece))
     {
-      if (IsDoorF2FrontView())
-        return false;
 
       return !f1CenterWall && !f2CenterWall && f3CenterWall;
     }
@@ -3994,15 +3211,6 @@ public class ViewportLayoutEditor : EditorWindow
       return false;
     }
 
-    // Other Black Door cards are hidden unless one of the exact views above needs them.
-    if (name == "Black Door Frame Left F1"
-        || name == "Black Door Frame Right F1"
-        || name == "Black Door Frame Left F2"
-        || name == "Black Door Frame Right F2"
-        || name == "BlackDoorF1")
-    {
-      return false;
-    }
 
     return true;
   }
@@ -4015,6 +3223,25 @@ public class ViewportLayoutEditor : EditorWindow
   {
     if (layout == null || layout.Pieces == null)
       return;
+    // One-way layout migration: delete obsolete dedicated door cards.
+    // These names are serialization identifiers only, never rendering conditions.
+    bool removedDoorCards = false;
+    for (int i = layout.Pieces.Count - 1; i >= 0; i--)
+    {
+      var old = layout.Pieces[i];
+      if (old == null) continue;
+      string oldName = old.Name ?? string.Empty;
+      if (old.Graphic != DungeonGraphicType.BlackDoor
+          && !oldName.StartsWith("BlackDoor", System.StringComparison.Ordinal)
+          && !oldName.StartsWith("Black Door Frame ", System.StringComparison.Ordinal)) continue;
+      layout.Pieces.RemoveAt(i);
+      removedDoorCards = true;
+    }
+    if (removedDoorCards)
+    {
+      EditorUtility.SetDirty(layout);
+      ClampSelectedPieceIndex();
+    }
 
     bool hasFrontWallF1 = false;
     for (int i = 0; i < layout.Pieces.Count; i++)
@@ -4142,8 +3369,6 @@ public class ViewportLayoutEditor : EditorWindow
     if (piece == null || IsFloorOrCeiling(piece))
       return false;
 
-    if (IsBlackDoorEditorPiece(piece))
-      return IsWallNeededForCurrentPose(piece);
 
     if (!IsWallEditorPiece(piece) && !IsNormalWallPiece(piece))
       return false;
@@ -4190,12 +3415,6 @@ public class ViewportLayoutEditor : EditorWindow
         return name == "LeftD3";
       case "RightD3":
         return name == "RightD3";
-      case "Black Door":
-        return name.IndexOf("Black Door", System.StringComparison.OrdinalIgnoreCase) >= 0
-            || string.Equals(
-                name,
-                "BlackDoorF1",
-                System.StringComparison.OrdinalIgnoreCase);
       case "Active":
         return piece.Enabled;
       case "Arrows":
@@ -4648,16 +3867,6 @@ public class ViewportLayoutEditor : EditorWindow
     ("LeftS3", 0, 57),
     ("RightS3", 216, 57),
 
-    // Black Door
-    ("BlackDoorF1", 63, 47),
-    ("BlackDoorF2", 79, 27),
-    ("BlackDoorF3", 88, 63),
-    ("Black Door Frame Left F1", 44, 46),
-    ("Black Door Frame Left F2", 64, 54),
-    ("Black Door Frame Left F3", 79, 102),
-    ("Black Door Frame Right F1", 154, 46),
-    ("Black Door Frame Right F2", 140, 54),
-    ("Black Door Frame Right F3", 132, 103),
   };
 
   /// <summary>
@@ -4806,12 +4015,6 @@ public class ViewportLayoutEditor : EditorWindow
 
     switch (piece.Name)
     {
-      case "Black Door Frame Left F1": return "Door Frame Left F1";
-      case "Black Door Frame Right F1": return "Door Frame Right F1";
-      case "Black Door Frame Left F2": return "Door Frame Left F2";
-      case "Black Door Frame Right F2": return "Door Frame Right F2";
-      case "Black Door Frame Left F3": return "Door Frame Left F3";
-      case "Black Door Frame Right F3": return "Door Frame Right F3";
       default: return piece.Name ?? string.Empty;
     }
   }
@@ -4846,17 +4049,6 @@ public class ViewportLayoutEditor : EditorWindow
         IsFrontWallF1Card(piece)
         || IsFrontWallF2Card(piece)
         || IsFrontWallF3Card(piece);
-    bool compactBlackDoorFrontHeader =
-        piece.Name == "BlackDoorF1"
-        || piece.Name == "BlackDoorF2"
-        || piece.Name == "BlackDoorF3";
-    bool compactBlackDoorF1FrameHeader =
-        piece.Name == "Black Door Frame Left F1"
-        || piece.Name == "Black Door Frame Right F1"
-        || piece.Name == "Black Door Frame Left F2"
-        || piece.Name == "Black Door Frame Right F2"
-        || piece.Name == "Black Door Frame Left F3"
-        || piece.Name == "Black Door Frame Right F3";
     bool isLeftD3Card =
         piece.Name == "LeftD3"
         || piece.Name == "Wall D3L2"
@@ -4880,8 +4072,6 @@ public class ViewportLayoutEditor : EditorWindow
     bool hideNameForWall = IsWallEditorPiece(piece);
 
     if (!compactFrontWallHeader
-        && !compactBlackDoorFrontHeader
-        && !compactBlackDoorF1FrameHeader
         && !compactD3Header
         && !compactSideWallHeader)
     {
@@ -4904,7 +4094,7 @@ public class ViewportLayoutEditor : EditorWindow
     EditorGUI.BeginChangeCheck();
     EditorGUILayout.BeginHorizontal();
     float savedNameLabelWidth = EditorGUIUtility.labelWidth;
-    if (compactFrontWallHeader || compactBlackDoorFrontHeader)
+    if (compactFrontWallHeader)
     {
       string displayName = GetViewEditDisplayName(piece);
       string headerText = isSelected ? $"▶ {displayName}" : displayName;
@@ -4930,33 +4120,6 @@ public class ViewportLayoutEditor : EditorWindow
       // Front pieces use two compact rows:
       // row 1 = name + Enabled + Mirror
       // row 2 = Width (when applicable) + X + Y + Ref.
-    }
-    else if (compactBlackDoorF1FrameHeader)
-    {
-      string displayName = GetViewEditDisplayName(piece);
-      string headerText = isSelected ? $"▶ {displayName}" : displayName;
-      if (TryGetPieceFamilyLabelColor(piece, out Color familyColor))
-      {
-        EditorGUILayout.LabelField(
-            headerText,
-            GetPieceFamilyHeaderStyle(familyColor),
-            GUILayout.Width(180f));
-      }
-      else
-      {
-        EditorGUILayout.LabelField(
-            headerText,
-            EditorStyles.label,
-            GUILayout.Width(180f));
-      }
-
-      EditorGUIUtility.labelWidth = 0f;
-      piece.Graphic = (DungeonGraphicType)EditorGUILayout.EnumPopup(
-          GUIContent.none, piece.Graphic, GUILayout.Width(135f));
-
-      // Black Door elements use the same compact arrangement as the normal
-      // Left/Right wall cards: name + Enabled + Mirror on row 1,
-      // then X / Y on row 2.
     }
     else if (compactD3Header)
     {
@@ -5027,27 +4190,9 @@ public class ViewportLayoutEditor : EditorWindow
     EditorGUIUtility.labelWidth = enabledLabelWidth;
 
     bool wallViewEditPreview = IsWallRenderingPiece(piece);
-    bool isBlackDoorF1Required =
-        piece.Name == "BlackDoorF1"
-        && IsDoorF1FrontView();
-    bool isBlackDoorF1FrameRequired =
-        (piece.Name == "Black Door Frame Left F1"
-         || piece.Name == "Black Door Frame Right F1")
-        && IsDoorF1FrontView();
-    bool isBlackDoorF3Required =
-        piece.Name == "BlackDoorF3"
-        && IsDoorF3FrontView();
-    bool isBlackDoorF3FrameRequired =
-        (piece.Name == "Black Door Frame Left F3"
-         || piece.Name == "Black Door Frame Right F3")
-        && IsDoorF3FrontView();
     bool wallRenderingPreview = wallViewEditPreview;
     bool usePreviewEnabledOverride =
         wallViewEditPreview
-        || isBlackDoorF1Required
-        || isBlackDoorF1FrameRequired
-        || isBlackDoorF3Required
-        || isBlackDoorF3FrameRequired
         || (previewDisableAllWalls && wallRenderingPreview);
 
     bool enabledBefore = piece.Enabled;
@@ -5058,11 +4203,6 @@ public class ViewportLayoutEditor : EditorWindow
       enabledBefore = enabledPreviewState.Enabled;
     }
 
-    // When a door is directly ahead at F1 the center FrontF1 is replaced by the door,
-    // but the normal LeftF1/RightF1 side walls are part of the automatic view.
-    // Manual ViewEdit overrides below can still turn either side off again.
-    if (IsBlackDoorF1ManualSideWallCandidate(piece))
-      enabledBefore = true;
 
     bool viewport17LiveFields =
         IsViewport17WallAuthorityActive() && IsNormalWallPiece(piece);
@@ -5083,15 +4223,6 @@ public class ViewportLayoutEditor : EditorWindow
       // A manual ViewEdit Enabled toggle must remain visible even while V17
       // owns the automatic wall selection for this stationary pose.
       enabledBefore = manualPreviewEnabled;
-    }
-    else if (isBlackDoorF1Required || isBlackDoorF1FrameRequired
-        || isBlackDoorF3FrameRequired || isBlackDoorF3Required)
-    {
-      // (1,3) North defaults BlackDoorF1 and its frames ON.
-      // (1,5) North defaults BlackDoorF3 and its frames ON.
-      // An explicit ViewEdit toggle is stored in the temporary preview
-      // override above and can still turn any of them OFF.
-      enabledBefore = true;
     }
 
     bool enabledAfter = DrawMouseOnlyToggle(
@@ -5154,14 +4285,6 @@ public class ViewportLayoutEditor : EditorWindow
     bool normalWallMirrorPreview = wallViewEditPreview;
     bool mirrorBefore = piece.MirrorHorizontally;
 
-    // The Black Door F1 right frame is rendered from the same left-frame
-    // source mirrored horizontally. Reflect that real automatic default in
-    // ViewEdit instead of showing Mirror OFF while the renderer uses ON.
-    if (IsVerifiedBlackDoorF1Pose()
-        && piece.Name == "Black Door Frame Right F1")
-    {
-      mirrorBefore = true;
-    }
 
     if (normalWallMirrorPreview
         && TryGetResolvedNormalWallState(
@@ -5263,8 +4386,6 @@ public class ViewportLayoutEditor : EditorWindow
 
     EditorGUI.BeginChangeCheck();
     if (!compactFrontWallHeader
-        && !compactBlackDoorFrontHeader
-        && !compactBlackDoorF1FrameHeader
         && !compactD3Header
         && !compactSideWallHeader)
     {
@@ -5295,18 +4416,6 @@ public class ViewportLayoutEditor : EditorWindow
       RefreshTemporaryNormalWallPreview();
     }
 
-    if (piece.Name == "BlackDoorF1")
-    {
-      EditorGUILayout.BeginHorizontal();
-      EditorGUILayout.PrefixLabel("Size");
-      using (new EditorGUI.DisabledScope(true))
-      {
-        EditorGUILayout.IntField(96, GUILayout.Width(50));
-        EditorGUILayout.LabelField("x", GUILayout.Width(12));
-        EditorGUILayout.IntField(88, GUILayout.Width(50));
-      }
-      EditorGUILayout.EndHorizontal();
-    }
 
     if (StraightF1WallLogic.IsFloorOrCeilingGraphic(piece.Graphic))
     {
@@ -5449,16 +4558,7 @@ public class ViewportLayoutEditor : EditorWindow
         EditorStyles.label.CalcSize(new GUIContent("X")).x;
 
     bool normalWallPositionPreview = wallViewEditPreview;
-    bool blackDoorF3PositionPreview =
-        piece.Name == "BlackDoorF3"
-        && IsDoorF3FrontView();
-    bool blackDoorF3FramePositionPreview =
-        piece.Name == "Black Door Frame Left F3"
-        || piece.Name == "Black Door Frame Right F3";
-    bool temporaryPositionPreview =
-        normalWallPositionPreview
-        || blackDoorF3PositionPreview
-        || blackDoorF3FramePositionPreview;
+    bool temporaryPositionPreview = normalWallPositionPreview;
 
     int editX = piece.X;
     int editUnityY = piece.Y;
@@ -5469,17 +4569,6 @@ public class ViewportLayoutEditor : EditorWindow
       editUnityY = xyState.Y;
     }
 
-    // BlackDoorF3 is an exact exception at 1,5 North. Its default ViewEdit
-    // position is always the canonical Ref X/Y, without writing those values
-    // back into the layout asset. A manual ViewEdit X/Y override may still win.
-    if (blackDoorF3PositionPreview
-        && TryGetCanonicalReferenceXY("BlackDoorF3", out int f3RefX, out int f3RefY))
-    {
-      editX = f3RefX;
-      editUnityY = DisplayYToUnityY(
-          f3RefY,
-          GetPieceHeightForEditorY(piece));
-    }
 
     // Every wall image remains manually movable in ViewEdit even while V17
     // supplies its geometry. The manual position is a stationary-pose preview
@@ -5571,11 +4660,7 @@ public class ViewportLayoutEditor : EditorWindow
           widthAvailable ? "W " + drawnWidth : "W -",
           GUILayout.Width(48f), GUILayout.ExpandWidth(false));
     }
-
-    if (compactSideWallHeader
-        || compactFrontWallHeader
-        || compactBlackDoorFrontHeader
-        || compactBlackDoorF1FrameHeader)
+    if (compactSideWallHeader || compactFrontWallHeader)
     {
       string refLabel = hasCanonicalRef
           ? $"Ref X {canonicalRefX} / Y {canonicalRefY}"
@@ -5590,231 +4675,9 @@ public class ViewportLayoutEditor : EditorWindow
 
     EditorGUILayout.EndHorizontal();
 
-    if (piece.Name == "BlackDoorF1")
-    {
-      bool showBlackDoorF2EditorCards = IsDoorF2FrontView();
-      bool showBlackDoorF3EditorCards = IsDoorF3FrontView();
-
-      if (showBlackDoorF2EditorCards)
-      {
-        if (!blackDoorF2CardInitialized)
-        {
-          blackDoorF2CardEnabled = true;
-          blackDoorF2CardMirror = piece.MirrorHorizontally;
-          blackDoorF2CardGraphic = DungeonGraphicType.BlackDoor;
-          blackDoorF2CardInitialized = true;
-        }
-
-        EditorGUILayout.Space(4f);
-        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-
-        EditorGUILayout.BeginHorizontal();
-        EditorGUILayout.LabelField("BlackDoorF2", EditorStyles.label);
-        EditorGUILayout.EndHorizontal();
-
-        EditorGUILayout.TextField("Name", "BlackDoorF2");
-
-        EditorGUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        float f2PreviousLabelWidth = EditorGUIUtility.labelWidth;
-        EditorGUIUtility.labelWidth = 55f;
-        blackDoorF2CardEnabled = DrawMouseOnlyToggle(
-            "Set",
-            blackDoorF2CardEnabled,
-            blackDoorF2CardEnabled,
-            GUILayout.Width(72));
-        GUILayout.FlexibleSpace();
-        const string F2MirrorLabel = "Mirror Horizontally";
-        float f2MirrorLabelWidth =
-            EditorStyles.label.CalcSize(new GUIContent(F2MirrorLabel)).x;
-        EditorGUIUtility.labelWidth = f2MirrorLabelWidth;
-        blackDoorF2CardMirror = DrawMouseOnlyToggle(
-            F2MirrorLabel,
-            blackDoorF2CardMirror,
-            blackDoorF2CardEnabled,
-            GUILayout.Width(f2MirrorLabelWidth + 18f),
-            GUILayout.ExpandWidth(false));
-        EditorGUIUtility.labelWidth = f2PreviousLabelWidth;
-        EditorGUILayout.EndHorizontal();
-
-        blackDoorF2CardGraphic =
-            (DungeonGraphicType)EditorGUILayout.EnumPopup(
-                "Graphic",
-                blackDoorF2CardGraphic);
-
-        EditorGUILayout.BeginHorizontal();
-        EditorGUILayout.PrefixLabel("Size");
-        using (new EditorGUI.DisabledScope(true))
-        {
-          EditorGUILayout.IntField(63, GUILayout.Width(50));
-          EditorGUILayout.LabelField("x", GUILayout.Width(12));
-          EditorGUILayout.IntField(59, GUILayout.Width(50));
-        }
-        EditorGUILayout.EndHorizontal();
-
-        int f2X = piece.ResolvedBlackDoorF2X;
-        int f2Y = piece.ResolvedBlackDoorF2Y;
-        int f2XBefore = f2X;
-        int f2YBefore = f2Y;
-        DrawIntStepper("X", ref f2X, snap);
-        DrawIntStepper("Y", ref f2Y, snap);
-        if (f2X != f2XBefore || f2Y != f2YBefore)
-        {
-          piece.BlackDoorF2X = f2X;
-          piece.BlackDoorF2Y = f2Y;
-          changed = true;
-        }
-
-        EditorGUILayout.EndVertical();
-      }
-
-      if (showBlackDoorF3EditorCards)
-      {
-        if (!blackDoorF3CardInitialized)
-        {
-          blackDoorF3CardEnabled = false;
-          blackDoorF3CardMirror = piece.MirrorHorizontally;
-          blackDoorF3CardGraphic = DungeonGraphicType.BlackDoor;
-          blackDoorF3CardInitialized = true;
-        }
-
-        EditorGUILayout.Space(4f);
-        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-
-        EditorGUILayout.BeginHorizontal();
-        EditorGUILayout.LabelField("BlackDoorF3", EditorStyles.label);
-        EditorGUILayout.EndHorizontal();
-
-        EditorGUILayout.TextField("Name", "BlackDoorF3");
-
-        EditorGUILayout.BeginHorizontal();
-        GUILayout.FlexibleSpace();
-        float f3PreviousLabelWidth = EditorGUIUtility.labelWidth;
-        EditorGUIUtility.labelWidth = 55f;
-        blackDoorF3CardEnabled = DrawMouseOnlyToggle(
-            "Set",
-            blackDoorF3CardEnabled,
-            blackDoorF3CardEnabled,
-            GUILayout.Width(72));
-        GUILayout.FlexibleSpace();
-        const string F3MirrorLabel = "Mirror Horizontally";
-        float f3MirrorLabelWidth =
-            EditorStyles.label.CalcSize(new GUIContent(F3MirrorLabel)).x;
-        EditorGUIUtility.labelWidth = f3MirrorLabelWidth;
-        blackDoorF3CardMirror = DrawMouseOnlyToggle(
-            F3MirrorLabel,
-            blackDoorF3CardMirror,
-            blackDoorF3CardEnabled,
-            GUILayout.Width(f3MirrorLabelWidth + 18f),
-            GUILayout.ExpandWidth(false));
-        EditorGUIUtility.labelWidth = f3PreviousLabelWidth;
-        EditorGUILayout.EndHorizontal();
-
-        blackDoorF3CardGraphic =
-            (DungeonGraphicType)EditorGUILayout.EnumPopup(
-                "Graphic",
-                blackDoorF3CardGraphic);
-
-        EditorGUILayout.BeginHorizontal();
-        EditorGUILayout.PrefixLabel("Size");
-        using (new EditorGUI.DisabledScope(true))
-        {
-          EditorGUILayout.IntField(45, GUILayout.Width(50));
-          EditorGUILayout.LabelField("x", GUILayout.Width(12));
-          EditorGUILayout.IntField(39, GUILayout.Width(50));
-        }
-        EditorGUILayout.EndHorizontal();
-
-        ViewportPiece doorF3 = FindLayoutPieceByName("BlackDoorF3");
-        if (doorF3 == null)
-        {
-          doorF3 = EnsureBlackDoorF3Piece();
-          changed = true;
-        }
-        int f3X = doorF3 != null ? doorF3.X : blackDoorF3CardX;
-        int f3Y = doorF3 != null ? doorF3.Y : blackDoorF3CardY;
-        int f3XBefore = f3X;
-        int f3YBefore = f3Y;
-        DrawIntStepper("X", ref f3X, snap);
-        DrawIntStepper("Y", ref f3Y, snap);
-        blackDoorF3CardX = f3X;
-        blackDoorF3CardY = f3Y;
-        if (doorF3 != null && (f3X != f3XBefore || f3Y != f3YBefore))
-        {
-          doorF3.X = f3X;
-          doorF3.Y = f3Y;
-          changed = true;
-        }
-
-        EditorGUILayout.EndVertical();
-      }
-    }
     EditorGUILayout.EndVertical();
   }
 
-  private void DrawBlackDoorFrameF3EditorCard(
-      string name,
-      ref bool initialized,
-      ref bool enabled,
-      ref bool mirror,
-      ref int x,
-      ref int y,
-      bool defaultMirror)
-  {
-    if (!initialized)
-    {
-      enabled = false;
-      mirror = defaultMirror;
-      initialized = true;
-    }
-
-    EditorGUILayout.Space(4f);
-    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-
-    EditorGUILayout.BeginHorizontal();
-    EditorGUILayout.LabelField(name, EditorStyles.label);
-    EditorGUILayout.EndHorizontal();
-
-    EditorGUILayout.TextField("Name", name);
-
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.FlexibleSpace();
-    float previousLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 55f;
-    enabled = DrawMouseOnlyToggle(
-        "Set",
-        enabled,
-        enabled,
-        GUILayout.Width(72));
-    GUILayout.FlexibleSpace();
-    const string MirrorLabel = "Mirror Horizontally";
-    float mirrorLabelWidth =
-        EditorStyles.label.CalcSize(new GUIContent(MirrorLabel)).x;
-    EditorGUIUtility.labelWidth = mirrorLabelWidth;
-    mirror = DrawMouseOnlyToggle(
-        MirrorLabel,
-        mirror,
-        enabled,
-        GUILayout.Width(mirrorLabelWidth + 18f),
-        GUILayout.ExpandWidth(false));
-    EditorGUIUtility.labelWidth = previousLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    EditorGUILayout.BeginHorizontal();
-    EditorGUILayout.PrefixLabel("Size");
-    using (new EditorGUI.DisabledScope(true))
-    {
-      EditorGUILayout.IntField(10, GUILayout.Width(50));
-      EditorGUILayout.LabelField("x", GUILayout.Width(12));
-      EditorGUILayout.IntField(42, GUILayout.Width(50));
-    }
-    EditorGUILayout.EndHorizontal();
-
-    DrawIntStepper("X", ref x, snap);
-    DrawIntStepper("Y", ref y, snap);
-
-    EditorGUILayout.EndVertical();
-  }
 
   private ViewportPiece FindLayoutPieceByName(string name)
   {
@@ -5954,116 +4817,6 @@ public class ViewportLayoutEditor : EditorWindow
     return created;
   }
 
-  /// <summary>
-  /// Persistent Left F3 frame X/Y live on this layout piece, same as Left F2.
-  /// Hidden from the piece list; nested card edits piece.X / piece.Y.
-  /// </summary>
-  private ViewportPiece EnsureBlackDoorFrameLeftF3Piece()
-  {
-    ViewportPiece existing = FindLayoutPieceByName("Black Door Frame Left F3");
-    if (existing != null)
-      return existing;
-
-    if (layout == null || layout.Pieces == null)
-      return null;
-
-    int insertAt = layout.Pieces.Count;
-    for (int i = 0; i < layout.Pieces.Count; i++)
-    {
-      ViewportPiece piece = layout.Pieces[i];
-      if (piece != null && piece.Name == "Black Door Frame Left F2")
-      {
-        insertAt = i + 1;
-        break;
-      }
-    }
-
-    ViewportPiece created = new ViewportPiece
-    {
-      Name = "Black Door Frame Left F3",
-      Graphic = DungeonGraphicType.None,
-      X = blackDoorFrameLeftF3CardX,
-      Y = blackDoorFrameLeftF3CardY,
-      Enabled = false,
-      MirrorHorizontally = false
-    };
-    layout.Pieces.Insert(insertAt, created);
-    return created;
-  }
-
-  /// <summary>
-  /// Persistent Right F3 frame X/Y live on this layout piece, same as Left F3.
-  /// Hidden from the piece list; nested card edits piece.X / piece.Y.
-  /// </summary>
-  private ViewportPiece EnsureBlackDoorFrameRightF3Piece()
-  {
-    ViewportPiece existing = FindLayoutPieceByName("Black Door Frame Right F3");
-    if (existing != null)
-      return existing;
-
-    if (layout == null || layout.Pieces == null)
-      return null;
-
-    int insertAt = layout.Pieces.Count;
-    for (int i = 0; i < layout.Pieces.Count; i++)
-    {
-      ViewportPiece piece = layout.Pieces[i];
-      if (piece != null && piece.Name == "Black Door Frame Right F2")
-      {
-        insertAt = i + 1;
-        break;
-      }
-    }
-
-    ViewportPiece created = new ViewportPiece
-    {
-      Name = "Black Door Frame Right F3",
-      Graphic = DungeonGraphicType.None,
-      X = blackDoorFrameRightF3CardX,
-      Y = blackDoorFrameRightF3CardY,
-      Enabled = false,
-      MirrorHorizontally = false
-    };
-    layout.Pieces.Insert(insertAt, created);
-    return created;
-  }
-
-  /// <summary>
-  /// Persistent BlackDoorF3 X/Y live on this layout piece, same as F3 frames.
-  /// Hidden from the piece list; nested card edits piece.X / piece.Y.
-  /// </summary>
-  private ViewportPiece EnsureBlackDoorF3Piece()
-  {
-    ViewportPiece existing = FindLayoutPieceByName("BlackDoorF3");
-    if (existing != null)
-      return existing;
-
-    if (layout == null || layout.Pieces == null)
-      return null;
-
-    int insertAt = layout.Pieces.Count;
-    for (int i = 0; i < layout.Pieces.Count; i++)
-    {
-      ViewportPiece piece = layout.Pieces[i];
-      if (piece != null && piece.Name == "BlackDoorF1")
-      {
-        insertAt = i + 1;
-        break;
-      }
-    }
-
-    ViewportPiece created = new ViewportPiece
-    {
-      Name = "BlackDoorF3",
-      Graphic = DungeonGraphicType.None,
-      X = blackDoorF3CardX,
-      Y = blackDoorF3CardY,
-      Enabled = false,
-      MirrorHorizontally = false
-    };
-    layout.Pieces.Insert(insertAt, created);
-    return created;
-  }
   private static bool TryGetPieceFamilyLabelColor(
       ViewportPiece piece,
       out Color color)
@@ -6138,21 +4891,6 @@ public class ViewportLayoutEditor : EditorWindow
       case "LeftS3":
       case "RightS3":
         color = new Color32(0x00, 0xFF, 0xFF, 0xFF);
-        return true;
-      case "BlackDoorF1":
-      case "Black Door Frame Left F1":
-      case "Black Door Frame Right F1":
-        color = new Color32(0xFF, 0x66, 0xFF, 0xFF);
-        return true;
-      case "BlackDoorF2":
-      case "Black Door Frame Left F2":
-      case "Black Door Frame Right F2":
-        color = new Color32(0xD8, 0x3F, 0xD8, 0xFF);
-        return true;
-      case "BlackDoorF3":
-      case "Black Door Frame Left F3":
-      case "Black Door Frame Right F3":
-        color = new Color32(0x9C, 0x2B, 0x9C, 0xFF);
         return true;
       default:
         return false;
@@ -6700,7 +5438,8 @@ public class ViewportLayoutEditor : EditorWindow
   {
     Event current = Event.current;
     if (current == null
-        || (current.type != EventType.MouseDown && current.type != EventType.MouseUp)
+        || (current.type != EventType.MouseDown && current.type != EventType.MouseUp
+            && current.type != EventType.MouseDrag)
         || (current.button != 0 && current.button != 1)
         || Application.isPlaying)
     {
@@ -6716,8 +5455,18 @@ public class ViewportLayoutEditor : EditorWindow
           && DispatchGameViewChampionRightClickClose(
               gameView, current.mousePosition, current, null);
 
+    if (current.type == EventType.MouseDrag)
+    {
+      ViewportLayoutEditor owner = FindOpenViewEditWindow();
+      if (owner == null || !owner.dosDoorButtonPressActive) return false;
+      owner.UpdateDosDoorButtonPressPointer(gameView, current.mousePosition);
+      current.Use();
+      return true;
+    }
+
     if (current.type == EventType.MouseUp)
-      return DispatchGameViewSuspendedThrowRelease(gameView, current.mousePosition)
+      return DispatchDosDoorButtonRelease(gameView, current.mousePosition, current, null)
+          || DispatchGameViewSuspendedThrowRelease(gameView, current.mousePosition)
           || DispatchGameViewChampionEyeRelease(gameView, current.mousePosition, current, null);
 
     return DispatchGameViewMovementClick(
@@ -6800,6 +5549,7 @@ public class ViewportLayoutEditor : EditorWindow
     if (gameView == null)
       return;
 
+    if (DispatchDosDoorButtonRelease(gameView, evt.position, null, evt)) return;
     DispatchGameViewSuspendedThrowRelease(gameView, evt.position);
     DispatchGameViewChampionEyeRelease(
         gameView,
@@ -6989,6 +5739,15 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
+
+    if (hasLogical && window.TryBeginDosDoorButtonPress(gameView, logical.x, logical.y))
+    {
+      s_lastGameViewClickTime = now;
+      if (imguiEvent != null) imguiEvent.Use();
+      if (pointerEvent != null) pointerEvent.StopPropagation();
+      gameView.Repaint(); window.Repaint(); RepaintGameViews();
+      return true;
+    }
 
     if (hasLogical && window.TryReturnHeldTorchToVisibleHolder(logical.x, logical.y))
     {
@@ -7527,7 +6286,7 @@ private static void HandleGameViewPointerDown(
     PlayEditorPreviewClip(adjusted);
   }
 
-  private void PlayLevel0SwitchSound()
+  private void PlayPressureSwitchSound()
   {
     DungeonAudioSettings settings = GetDungeonAudioSettings();
     if (settings == null)
@@ -8590,7 +7349,7 @@ private static void HandleGameViewPointerDown(
       Texture2D icon = GetChampionInventoryItemTexture(worldWeapon.originalFloor.type);
       if (icon == null || !icon.isReadable || icon.width != 16 || icon.height != 16)
       {
-        Debug.LogError("WEAPON HAND PICKUP: Missing exact 16x16 sprite; item unchanged.");
+        LogMissingArtworkCyan("WEAPON HAND PICKUP: Missing exact 16x16 sprite; item unchanged.");
         return true;
       }
       MoveItemInstance(physical, "Cursor");
@@ -8709,7 +7468,7 @@ private static void HandleGameViewPointerDown(
             || displacedTexture.width != ChampionSheetItemSize
             || displacedTexture.height != ChampionSheetItemSize)
         {
-          Debug.LogError("CHAMPION SWAP: Missing/unreadable or invalid 16x16 "
+          LogMissingArtworkCyan("CHAMPION SWAP: Missing/unreadable or invalid 16x16 "
               + "sprite for displaced item '" + displacedName
               + "'. Inventory unchanged; no fallback.");
           return true;
@@ -8775,7 +7534,7 @@ private static void HandleGameViewPointerDown(
       Texture2D sprite = GetChampionInventoryItemTexture(name);
       if (sprite == null || !sprite.isReadable || sprite.width != 16 || sprite.height != 16)
       {
-        Debug.LogError("CHAMPION TRANSFER: Missing 16x16 sprite for '" + name + "'.");
+        LogMissingArtworkCyan("CHAMPION TRANSFER: Missing 16x16 sprite for '" + name + "'.");
         return true;
       }
       ItemInstance physical = EnsureChampionItemInstance(origin.Name,
@@ -8801,7 +7560,7 @@ private static void HandleGameViewPointerDown(
         || texture.width != ChampionSheetItemSize
         || texture.height != ChampionSheetItemSize)
     {
-      Debug.LogError("CHAMPION PICKUP: Missing/unreadable or invalid inventory "
+      LogMissingArtworkCyan("CHAMPION PICKUP: Missing/unreadable or invalid inventory "
           + "sprite for '" + itemName + "'. Item remains equipped; no fallback.");
       return true;
     }
@@ -9195,25 +7954,26 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  // Hit-test only. This method does not select an image or invoke any legacy
-  // F1 Champion action; it only identifies which visible front mirror was hit.
+  // Identify the champion from the actual rendered F1 mirror, not a second
+  // projection or a fixed screen rectangle. Empty mirrors are not selectable.
   private bool TryGetClickedChampionMirror(
       float logicalX,
       float logicalY,
       out string championName)
   {
     championName = null;
-    int frameTop =
-        PreviewHeight - ChampionMirrorD1FrontY - ChampionMirrorD1FrontHeight;
-    if (logicalX < ChampionMirrorD1FrontX
-        || logicalX >= ChampionMirrorD1FrontX + ChampionMirrorD1FrontWidth
-        || logicalY < frameTop
-        || logicalY >= frameTop + ChampionMirrorD1FrontHeight)
+    if (!TryGetRenderedDosFrontOrnamentHit("ChampionMirror", logicalX, logicalY,
+        out WallOrnamentPlacement mirror)
+        || string.IsNullOrEmpty(mirror.champion)
+        || IsPreviewChampionTaken(mirror.champion))
+      return false;
+    if (HeroDatabase.GetByName(mirror.champion) == null)
     {
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "champion definition: " + mirror.champion, mirror);
       return false;
     }
-
-    return TryGetCurrentD1FrontChampion(out championName);
+    championName = mirror.champion;
+    return true;
   }
 
   private void SaveChampionPartySession()
@@ -9841,7 +8601,7 @@ private static void HandleGameViewPointerDown(
     Texture2D art = previewHeldChampionCursor;
     if (art == null || !art.isReadable || art.width != 16 || art.height != 16)
     {
-      Debug.LogError("CHAMPION EYE: Required 16x16 readable held-item image is missing.");
+      LogMissingArtworkCyan("CHAMPION EYE: Required 16x16 readable held-item image is missing.");
       return;
     }
     // All dimensions use the full 320x200 screen, origin top-left.
@@ -9868,7 +8628,7 @@ private static void HandleGameViewPointerDown(
         continue;
       if (circlePath != null)
       {
-        Debug.LogError("CHAMPION EYE: Duplicate " + circleName
+        LogMissingArtworkCyan("CHAMPION EYE: Duplicate " + circleName
             + " assets found: " + circlePath + " and " + candidate);
         return;
       }
@@ -9876,13 +8636,13 @@ private static void HandleGameViewPointerDown(
     }
     if (circlePath == null)
     {
-      Debug.LogError("CHAMPION EYE: Missing required asset " + circleName);
+      LogMissingArtworkCyan("CHAMPION EYE: Missing required asset " + circleName);
       return;
     }
     Texture2D circle = AssetDatabase.LoadAssetAtPath<Texture2D>(circlePath);
     if (circle == null || !circle.isReadable || circle.width != 32 || circle.height != 27)
     {
-      Debug.LogError("CHAMPION EYE: " + circleName
+      LogMissingArtworkCyan("CHAMPION EYE: " + circleName
           + " must be a readable 32x27 Texture2D at " + circlePath);
       return;
     }
@@ -9929,7 +8689,7 @@ private static void HandleGameViewPointerDown(
         continue;
       if (inspectionSymbolPath != null)
       {
-        Debug.LogError("CHAMPION EYE: Duplicate " + inspectionSymbolName
+        LogMissingArtworkCyan("CHAMPION EYE: Duplicate " + inspectionSymbolName
             + " assets found: " + inspectionSymbolPath + " and " + candidate);
         return;
       }
@@ -9937,14 +8697,14 @@ private static void HandleGameViewPointerDown(
     }
     if (inspectionSymbolPath == null)
     {
-      Debug.LogError("CHAMPION EYE: Missing required asset " + inspectionSymbolName);
+      LogMissingArtworkCyan("CHAMPION EYE: Missing required asset " + inspectionSymbolName);
       return;
     }
     Texture2D inspectionSymbol = AssetDatabase.LoadAssetAtPath<Texture2D>(inspectionSymbolPath);
     if (inspectionSymbol == null || !inspectionSymbol.isReadable
         || inspectionSymbol.width != 16 || inspectionSymbol.height != 16)
     {
-      Debug.LogError("CHAMPION EYE: " + inspectionSymbolName
+      LogMissingArtworkCyan("CHAMPION EYE: " + inspectionSymbolName
           + " must be a readable 16x16 Texture2D at " + inspectionSymbolPath);
       return;
     }
@@ -10552,7 +9312,7 @@ private static void HandleGameViewPointerDown(
 
     if (match == null)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "[ViewportLayoutEditor] ERROR: No 32x29 Champion portrait asset found for "
           + championName + " in " + ChampionArtFolder + ".");
       return null;
@@ -10588,7 +9348,7 @@ private static void HandleGameViewPointerDown(
     if (readableCopy.width != ChampionSheetPortraitWidth
         || readableCopy.height != ChampionSheetPortraitHeight)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "[ViewportLayoutEditor] ERROR: Champion portrait must be exactly 32x29: "
           + match + " is " + readableCopy.width + "x" + readableCopy.height + ".");
       DestroyImmediate(readableCopy);
@@ -10718,7 +9478,7 @@ private static void HandleGameViewPointerDown(
               out int localX,
               out int localY))
       {
-        Debug.LogError(
+        LogMissingArtworkCyan(
             "[ViewportLayoutEditor] ERROR: No Champion-sheet slot mapping for "
             + hero.Name + " starting item '" + itemName + "'.");
         continue;
@@ -11512,7 +10272,7 @@ private static void HandleGameViewPointerDown(
     if (string.IsNullOrEmpty(spriteKey))
     {
       if (!suppressSpriteErrors)
-        Debug.LogError(
+        LogMissingArtworkCyan(
           "[ViewportLayoutEditor] ERROR: Starting item '" + objectType
           + "' has no canonical inventory sprite key.");
       return false;
@@ -11538,7 +10298,7 @@ private static void HandleGameViewPointerDown(
     if (texture.width != ChampionSheetItemSize
         || texture.height != ChampionSheetItemSize)
     {
-      Debug.LogError("[ViewportLayoutEditor] ERROR: Inventory sprite '"
+      LogMissingArtworkCyan("[ViewportLayoutEditor] ERROR: Inventory sprite '"
           + objectType + "' is " + texture.width + "x" + texture.height
           + "; exactly 16x16 is required. No fallback.");
       return false;
@@ -12123,7 +10883,7 @@ private static void HandleGameViewPointerDown(
         : Path.Combine(projectRoot, CharacterSheetAssetPath);
     if (!File.Exists(absolutePath))
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Character Sheet ERROR: required asset not found at exact path: "
           + absolutePath);
       return null;
@@ -12147,7 +10907,7 @@ private static void HandleGameViewPointerDown(
     if (readableCopy.width != DungeonViewportWidth
         || readableCopy.height != DungeonViewportHeight)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Character Sheet ERROR: CharacterSheet_224x136.png must be exactly "
           + DungeonViewportWidth + "x" + DungeonViewportHeight
           + " but is " + readableCopy.width + "x" + readableCopy.height
@@ -12176,7 +10936,7 @@ private static void HandleGameViewPointerDown(
         SearchOption.AllDirectories);
     if (matches == null || matches.Length == 0)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: required asset not found under Assets: "
           + ChampionEyeMovedAssetFileName);
       return null;
@@ -12193,7 +10953,7 @@ private static void HandleGameViewPointerDown(
         || readableCopy.width != 16
         || readableCopy.height != 16)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: " + ChampionEyeMovedAssetFileName
           + " must be exactly 16x16. Path: " + absolutePath);
       DestroyImmediate(readableCopy);
@@ -12220,7 +10980,7 @@ private static void HandleGameViewPointerDown(
         SearchOption.AllDirectories);
     if (matches == null || matches.Length == 0)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: required asset not found under Assets: "
           + ChampionEyeMiddleAssetFileName);
       return null;
@@ -12237,7 +10997,7 @@ private static void HandleGameViewPointerDown(
         || readableCopy.width != 16
         || readableCopy.height != 16)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: " + ChampionEyeMiddleAssetFileName
           + " must be exactly 16x16. Path: " + absolutePath);
       DestroyImmediate(readableCopy);
@@ -12354,7 +11114,7 @@ private static void HandleGameViewPointerDown(
         SearchOption.AllDirectories);
     if (matches == null || matches.Length == 0)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: required asset not found under Assets: "
           + ChampionFoodLabelAssetFileName);
       return null;
@@ -12371,7 +11131,7 @@ private static void HandleGameViewPointerDown(
         || readableCopy.width != 48
         || readableCopy.height != 9)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: " + ChampionFoodLabelAssetFileName
           + " must be exactly 48x9. Path: " + absolutePath);
       DestroyImmediate(readableCopy);
@@ -12398,7 +11158,7 @@ private static void HandleGameViewPointerDown(
         SearchOption.AllDirectories);
     if (matches == null || matches.Length == 0)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: required asset not found under Assets: "
           + ChampionWaterLabelAssetFileName);
       return null;
@@ -12415,7 +11175,7 @@ private static void HandleGameViewPointerDown(
         || readableCopy.width != 48
         || readableCopy.height != 9)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: " + ChampionWaterLabelAssetFileName
           + " must be exactly 48x9. Path: " + absolutePath);
       DestroyImmediate(readableCopy);
@@ -12450,7 +11210,7 @@ private static void HandleGameViewPointerDown(
     string absolutePath = System.IO.Path.Combine(projectRoot, assetPath);
     if (!System.IO.File.Exists(absolutePath))
     {
-      Debug.LogError("Champion eating animation ERROR: missing required asset " + assetPath);
+      LogMissingArtworkCyan("Champion eating animation ERROR: missing required asset " + assetPath);
       return null;
     }
     Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -12460,7 +11220,7 @@ private static void HandleGameViewPointerDown(
     if (!texture.LoadImage(System.IO.File.ReadAllBytes(absolutePath), false)
         || texture.width != 16 || texture.height != 16)
     {
-      Debug.LogError("Champion eating animation ERROR: expected 16x16 PNG: " + assetPath);
+      LogMissingArtworkCyan("Champion eating animation ERROR: expected 16x16 PNG: " + assetPath);
       DestroyImmediate(texture);
       return null;
     }
@@ -12495,7 +11255,7 @@ private static void HandleGameViewPointerDown(
 
     if (frame.width != mouthSize || frame.height != mouthSize)
     {
-      Debug.LogError("Champion eating animation ERROR: frame must be exactly 16x16: "
+      LogMissingArtworkCyan("Champion eating animation ERROR: frame must be exactly 16x16: "
           + frame.name);
       return;
     }
@@ -12640,7 +11400,7 @@ private static void HandleGameViewPointerDown(
         SearchOption.AllDirectories);
     if (matches == null || matches.Length == 0)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: required asset not found under Assets: "
           + ResurrectReincarnateAssetFileName);
       return null;
@@ -12657,7 +11417,7 @@ private static void HandleGameViewPointerDown(
         || readableCopy.width != 116
         || readableCopy.height != 73)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "Champion Sheet ERROR: " + ResurrectReincarnateAssetFileName
           + " must be exactly 116x73. Path: " + absolutePath);
       DestroyImmediate(readableCopy);
@@ -13241,6 +12001,7 @@ private static void HandleGameViewPointerDown(
 
   private void DestroyEditModePreviewTextureOnly()
   {
+    renderedDosWallOrnaments.Clear();
     if (editModePreviewTexture == null)
       return;
 
@@ -13532,6 +12293,42 @@ private static void HandleGameViewPointerDown(
     }
 
     GUILayout.Space(8f);
+    int requestedDepthPalette = GUILayout.Toolbar(useCustomFloorDepthPalette ? 1 : 0,
+        new[] { "Reference", "Custom" }, GUILayout.Width(145f));
+    if (requestedDepthPalette == 0 && useCustomFloorDepthPalette)
+    {
+      useCustomFloorDepthPalette = false;
+      RefreshEditModePreview();
+      RepaintGameViews();
+      Repaint();
+    }
+    else if (requestedDepthPalette == 1 && !useCustomFloorDepthPalette)
+    {
+      if ((customFloorPaletteDirty && customFloorDepthPalette != null) || TryLoadCustomFloorDepthPalette())
+      {
+        useCustomFloorDepthPalette = true;
+        RefreshEditModePreview();
+        RepaintGameViews();
+      }
+      Repaint();
+    }
+    NoteContentRight();
+    if (GUILayout.Button("Edit Palette", GUILayout.Width(90f)))
+    {
+      showCustomFloorPaletteEditor = !showCustomFloorPaletteEditor;
+      if (showCustomFloorPaletteEditor && !useCustomFloorDepthPalette)
+      {
+        if ((customFloorPaletteDirty && customFloorDepthPalette != null) || TryLoadCustomFloorDepthPalette())
+        {
+          useCustomFloorDepthPalette = true;
+          RefreshCustomFloorPalettePreview();
+        }
+        else showCustomFloorPaletteEditor = false;
+      }
+      Repaint();
+    }
+    NoteContentRight();
+    GUILayout.Space(8f);
     bool delayOn = NavigationDelayEnabled;
     GUIStyle delayButtonStyle = new GUIStyle(GUI.skin.button);
     delayButtonStyle.normal.textColor = delayOn ? Color.green : Color.yellow;
@@ -13549,73 +12346,9 @@ private static void HandleGameViewPointerDown(
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
 
-    // Safe opt-out for comparison with the historical automatic renderer.
-    // Strict mode is on by default and survives Editor recompilation.
-    bool strictBefore = StrictManualOrnamentMode;
-    bool strictAfter = EditorGUILayout.ToggleLeft(
-        "Manual ornaments only (no automatic guesses)", strictBefore);
-    if (strictAfter != strictBefore)
-    {
-      StrictManualOrnamentMode = strictAfter;
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
 
-    // TEMPORARY: shared side-wall Y-projection experiments (Hook + Manacles).
-    // No changes are saved to ViewEdit calibration or renderer assets.
-    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-    bool projectedHook = EditorGUILayout.ToggleLeft(
-        "Hook 3D Projection (temporary Y only)",
-        hookProjectionExperimentEnabled);
-    bool projectionChanged = projectedHook != hookProjectionExperimentEnabled;
-    hookProjectionExperimentEnabled = projectedHook;
-    if (hookProjectionExperimentEnabled)
-    {
-      EditorGUI.BeginChangeCheck();
-      hookProjectionHorizonTopY = EditorGUILayout.Slider(
-          "Horizon top Y", hookProjectionHorizonTopY, 0f, 199f);
-      hookProjectionVerticalFov = EditorGUILayout.Slider(
-          "Vertical FOV", hookProjectionVerticalFov, 30f, 110f);
-      hookProjectionMountHeight = EditorGUILayout.Slider(
-          "Mount height (tiles)", hookProjectionMountHeight, -1f, 1f);
-      hookProjectionS1Distance = EditorGUILayout.Slider(
-          "S1 distance (tiles)", hookProjectionS1Distance, 0.5f, 4f);
-      hookProjectionDistanceStep = EditorGUILayout.Slider(
-          "Distance step (tiles)", hookProjectionDistanceStep, 0.5f, 2f);
-      projectionChanged |= EditorGUI.EndChangeCheck();
-      EditorGUILayout.LabelField(
-          "Projected top Y: S1 " + GetHookProjectedTopY(1)
-          + "  S2 " + GetHookProjectedTopY(2)
-          + "  S3 " + GetHookProjectedTopY(3), EditorStyles.miniLabel);
-    }
-    // Second ornament trial: shared projection formula, independent anchor.
-    // The approved Manacles remain unchanged unless explicitly enabled.
-    bool projectedManacles = EditorGUILayout.ToggleLeft(
-        "Manacles S3 3D Y + ViewEdit X/Y (experimental)",
-        manaclesProjectionExperimentEnabled);
-    projectionChanged |= projectedManacles != manaclesProjectionExperimentEnabled;
-    manaclesProjectionExperimentEnabled = projectedManacles;
-    if (manaclesProjectionExperimentEnabled)
-    {
-      EditorGUI.BeginChangeCheck();
-      manaclesProjectionHorizonTopY = EditorGUILayout.Slider(
-          "Manacles screen top Y (320x200)", manaclesProjectionHorizonTopY, 0f, 199f);
-      manaclesProjectionMountHeight = EditorGUILayout.Slider(
-          "Manacles mount height (tiles)", manaclesProjectionMountHeight,
-          -1f, 1f);
-      projectionChanged |= EditorGUI.EndChangeCheck();
-      EditorGUILayout.LabelField(
-          "Manacles projected S3 top Y: " + GetWallProjectedTopY(
-              3, manaclesProjectionHorizonTopY, manaclesProjectionMountHeight)
-          + "  (S1/S2 stay unchanged)", EditorStyles.miniLabel);
-    }
-    EditorGUILayout.EndVertical();
-    if (projectionChanged)
-    {
-      // Rebuild preview from the existing calibrated state. No Apply / save.
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
+    if (showCustomFloorPaletteEditor && useCustomFloorDepthPalette)
+      DrawCustomFloorPaletteEditor();
 
     // Explicit ViewEdit redraw: allows diagnostic capture at the current pose
     // without walking to another tile, turning, or recompiling scripts.
@@ -13624,31 +12357,36 @@ private static void HandleGameViewPointerDown(
     {
       // An explicit Refresh should report Hook S2 drawing again even when
       // the render is unchanged and the Unity Console has been cleared.
-      lastHookS2DrawDiagnostic = null;
-      lastHookS3DrawDiagnostic = null;
-      Debug.Log("ViewEdit Refresh: requested at Level " + previewDungeonLevel
-          + " X=" + previewX + " Y=" + previewY
-          + " Facing=" + previewFacing);
-      // Refresh the inscription data from the same authoritative Level JSON used
-      // for the map. Refresh must not reuse a stale in-memory inscription array.
-      ReloadWallInscriptionsFromLevelJson();
       if (Application.isPlaying)
       {
         Debug.LogWarning("ViewEdit Refresh: edit-mode preview redraw is unavailable in Play mode.");
       }
       else
       {
+        ReloadViewEditArtworkForExplicitRefresh();
+        ReloadWallInscriptionsFromLevelJson();
         RefreshEditModePreview();
-        Debug.Log("INSCRIPTION REFRESH EXIT: texture=" + (editModePreviewTexture != null)
-            + " drawnWalls=" + v17DrawnWalls.Count
-            + " fontPath=" + InscriptionFontPath);
         RepaintGameViews();
         Repaint();
-        Debug.Log("ViewEdit Refresh: redraw completed (inspect LeftF2 POSE/comparison diagnostics above).");
       }
     }
+    using (new EditorGUI.DisabledScope(Application.isPlaying || previewMiniMap == null))
+    {
+      if (GUILayout.Button("Toggle Doors", GUILayout.Width(90f)))
+      {
+        previewMiniMap.ToggleDoorsForPreview();
+        doorPreviewMeasuring = false;
+        doorPreviewUpdateCount = 0;
+        lastDoorVisualSignature = GetDoorVisualSignature();
+        lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+        RefreshEditModePreview();
+        Repaint();
+      }
+    }
+    DrawDoorFrameSelector();
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
+    DrawDoorAnimationMeasurement();
   }
 
   private bool TryGetViewportRawImage(out RawImage viewportImage)
@@ -13722,6 +12460,7 @@ private static void HandleGameViewPointerDown(
   private void DrawMapPosePreviewControls()
   {
     DrawPreviewMiniMap();
+
   }
 
   // Supplemental geometry fingerprints are internal V17 recognition rules.
@@ -13764,28 +12503,6 @@ private static void HandleGameViewPointerDown(
         return false;
     }
     return true;
-  }
-
-  // Supplemental fingerprint: exposed far-left D2 outer edge, visually
-  // checked against original Atari at Level 0 (12,14) W. All coordinates below
-  // are viewer-relative, never level coordinates, and rotate with facing.
-  // D2 far-left wall bounds an open D0-D2 left lane; D2 center is a wall,
-  // while D1 center is open and D1 right is closed. Other tiles don't matter.
-  private static readonly V17FingerprintRequirement[] s_leftS3OuterD2Edge =
-  {
-    new V17FingerprintRequirement(-1, 0, V17FingerprintTile.Open),
-    new V17FingerprintRequirement(-1, 1, V17FingerprintTile.Open),
-    new V17FingerprintRequirement(-1, 2, V17FingerprintTile.Open),
-    new V17FingerprintRequirement( 0, 1, V17FingerprintTile.Open),
-    new V17FingerprintRequirement( 1, 1, V17FingerprintTile.Wall),
-    new V17FingerprintRequirement( 0, 2, V17FingerprintTile.Wall),
-    new V17FingerprintRequirement(-2, 2, V17FingerprintTile.Wall)
-  };
-
-  private static bool IsV17LeftS3OuterD2Fingerprint(
-      Viewport17Inspection inspection)
-  {
-    return MatchesV17Fingerprint(inspection, s_leftS3OuterD2Edge);
   }
 
   private enum Viewport17CellState
@@ -14176,134 +12893,116 @@ private static void HandleGameViewPointerDown(
         && IsViewport17LaneOpenAt(inspection, 1, 3);
   }
 
-  private static bool IsViewport17LeftS3D2FrontEdge(
-      Viewport17Inspection inspection)
+  // One mirrored S3 lane-end geometry rule for both handed sides.
+  // localSide = -1 (LeftS3), +1 (RightS3). The inspection cells already
+  // follow the player's facing direction (N/E/S/W).
+  // Outside stays solid per V17 boundary semantics; accessible floor does not.
+  private static bool IsViewport17S3OuterSideSolid(
+      Viewport17Inspection inspection, int localSide)
   {
-    if (inspection.Cells == null)
-      return false;
-
-    // Verified at 10,5 East: the tiny far-left strip is LeftS3 even though
-    // the D3-left lane itself is open. It is the exposed left edge of a D2
-    // C+R front block seen through a completely open D1 span. This is a
-    // geometry class, not a pose exception.
-    return IsViewport17LaneOpenAt(inspection, -1, 0)
-        && IsViewport17LaneOpenAt(inspection, -1, 1)
-        && IsViewport17LaneOpenAt(inspection, 0, 1)
-        && IsViewport17LaneOpenAt(inspection, 1, 1)
-        && IsViewport17LaneOpenAt(inspection, -1, 2)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 2))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 2));
+    return inspection.Cells != null
+        && TryFindViewport17Cell(
+            inspection.Cells, 2 * localSide, 2, out Viewport17Cell outerCell)
+        && (outerCell.State == Viewport17CellState.Wall
+            || outerCell.State == Viewport17CellState.Outside);
   }
 
-  /// <summary>
-  /// Verified original-DM LeftS3 full-D3-front edge geometry (7,13 East class).
-  /// The right side is closed at D0/D1, the center corridor remains open
-  /// through D2, and D3 is a full L+C+R front plane. Original DM exposes the
-  /// tiny LeftS3 strip at X=0/Y=57. This is a geometry rule, not a pose hack.
-  /// </summary>
-  private static bool IsViewport17LeftS3D3FullFrontEdge(
-      Viewport17Inspection inspection)
+  // Core corridor configuration WITHOUT the outer D2 tile, allowing the
+  // Console diagnostic to report ALLOW/SUPPRESS at that deciding tile.
+  private static bool IsViewport17S3LaneEndCore(
+      Viewport17Inspection inspection, int localSide)
   {
-    if (inspection.Cells == null)
-      return false;
-
-    return IsViewport17LaneOpenAt(inspection, -1, 0)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 0))
-        && IsViewport17LaneOpenAt(inspection, -1, 1)
-        && IsViewport17LaneOpenAt(inspection, 0, 1)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 1))
-        && IsViewport17LaneOpenAt(inspection, -1, 2)
-        && IsViewport17LaneOpenAt(inspection, 0, 2)
-        && IsViewport17LaneOpenAt(inspection, 1, 2)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -1, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 3));
-  }
-
-  /// <summary>
-  /// Verified original-DM LeftS3 strip beside an open left corridor and a
-  /// D3 center front (17,8 West class). The left lane stays open through D3,
-  /// so this is not the D3-left terminator. The center stays open through D2
-  /// and closes at D3. Original DM still draws the 8px strip at X=0, Y=57.
-  /// Geometry only.
-  /// </summary>
-  private static bool IsViewport17LeftS3OpenLeftD3CenterFront(
-      Viewport17Inspection inspection)
-  {
-    if (inspection.Cells == null)
-      return false;
-
-    return IsViewport17LaneOpenAt(inspection, -1, 0)
-        && IsViewport17LaneOpenAt(inspection, -1, 1)
-        && IsViewport17LaneOpenAt(inspection, -1, 2)
-        && IsViewport17LaneOpenAt(inspection, -1, 3)
-        && IsViewport17LaneOpenAt(inspection, 0, 1)
-        && IsViewport17LaneOpenAt(inspection, 0, 2)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 3));
-  }
-
-  /// <summary>
-  /// D3 full-front edge behind a near center wall, with the left lane open
-  /// through D2 (Level 0 5,11 North geometry class). The left edge remains
-  /// visible in original DM even though the D1 center is blocked.
-  /// This uses viewer-relative lanes, not absolute map axes or coordinates.
-  /// </summary>
-  private static bool IsViewport17LeftS3NearCenterFullD3Edge(
-      Viewport17Inspection inspection)
-  {
-    if (inspection.Cells == null)
-      return false;
-
-    return IsViewport17LaneOpenAt(inspection, -1, 0)
-        && IsViewport17LaneOpenAt(inspection, -1, 1)
-        && IsViewport17LaneOpenAt(inspection, -1, 2)
+    return inspection.Cells != null
         && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 1))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 1))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -1, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 3));
+        && IsViewport17LaneOpenAt(inspection, localSide, 0)
+        && IsViewport17LaneOpenAt(inspection, localSide, 1)
+        && IsViewport17LaneOpenAt(inspection, localSide, 2)
+        && IsViewport17Solid(
+            FindViewport17Cell(inspection.Cells, localSide, 3));
   }
 
-  // Original Level 0 (8,4) South geometry class: an open left lane
-  // remains visible through D3 alongside a center front wall beginning at
-  // D1 and continuing through D3. The far-left 8px LeftS3 edge is visible.
-  // This is strictly viewer-relative and applies to matching layouts in
-  // any level/facing; the verified calibration stays X=0, Y=57.
-  private static bool IsViewport17LeftS3OpenLeftNearFront(
-      Viewport17Inspection inspection)
+  private static bool IsViewport17S3LaneEnd(
+      Viewport17Inspection inspection, int localSide)
   {
-    if (inspection.Cells == null)
-      return false;
-
-    return IsViewport17LaneOpenAt(inspection, -1, 0)
-        && IsViewport17LaneOpenAt(inspection, -1, 1)
-        && IsViewport17LaneOpenAt(inspection, -1, 2)
-        && IsViewport17LaneOpenAt(inspection, -1, 3)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 1))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 2))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 1))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 2));
+    return IsViewport17S3LaneEndCore(inspection, localSide)
+        && IsViewport17S3OuterSideSolid(inspection, localSide);
   }
 
-  private static bool IsViewport17RightS3D3FrontEdge(
+  // The same outer-D2 tile decides the lane-end strip on either side.
+  // No other S3 projection recipes exist. Viewer-relative cells rotate
+  // with N/E/S/W.
+  private static bool IsViewport17S3LaneEndBlockedByFloor(
+      Viewport17Inspection inspection, int localSide)
+  {
+    return IsViewport17S3LaneEndCore(inspection, localSide)
+        && !IsViewport17S3OuterSideSolid(inspection, localSide);
+  }
+
+  // A fully open three-lane approach to a one-lane D3 passage has
+  // both D3 shoulders at the outer screen edges (DOS 15,4 West test).
+  // Classify relative geometry, never absolute map coordinates.
+  private static bool IsViewport17D3OpenApproachNarrowPassage(
       Viewport17Inspection inspection)
   {
-    if (inspection.Cells == null)
-      return false;
-
-    // Verified at 11,5 West: the tiny far-right strip is RightS3.  It is the
-    // exposed right edge of a D3 L+C front block while the right corridor lane
-    // remains open through D3.  D1-left may already be solid; that nearer left
-    // wall does not cover the far-right edge.  Geometry only, no pose exception.
-    return IsViewport17LaneOpenAt(inspection, 1, 0)
-        && IsViewport17LaneOpenAt(inspection, 1, 1)
-        && IsViewport17LaneOpenAt(inspection, 1, 2)
-        && IsViewport17LaneOpenAt(inspection, 1, 3)
-        && IsViewport17LaneOpenAt(inspection, 0, 1)
-        && IsViewport17LaneOpenAt(inspection, 0, 2)
+    if (inspection.Cells == null) return false;
+    for (int depth = 0; depth <= 2; depth++)
+      for (int lane = -1; lane <= 1; lane++)
+        if (!IsViewport17LaneOpenAt(inspection, lane, depth)) return false;
+    return IsViewport17LaneOpenAt(inspection, 0, 3)
         && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -1, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 3));
+        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 3))
+        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -2, 3))
+        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 2, 3));
+  }
+
+  private static int GetViewport17LeftF3LaneEndDisplayX(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3LaneEndBlockedByFloor(inspection, -1)
+        || IsViewport17D3OpenApproachNarrowPassage(inspection)
+        ? 0
+        : NativeD3LeftF3DestX;
+  }
+
+  private static int GetViewport17RightF3DisplayX(Viewport17Inspection inspection)
+  {
+    return IsViewport17D3OpenApproachNarrowPassage(inspection) ? 141 : 134;
+  }
+
+  private static bool IsViewport17RightS3OuterSideSolid(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3OuterSideSolid(inspection, +1);
+  }
+
+  private static bool IsViewport17RightS3LaneEndCore(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3LaneEndCore(inspection, +1);
+  }
+
+  private static bool IsViewport17RightS3RightLaneEnd(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3LaneEnd(inspection, +1);
+  }
+
+  private static bool IsViewport17LeftS3OuterSideSolid(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3OuterSideSolid(inspection, -1);
+  }
+
+  private static bool IsViewport17LeftS3LaneEndCore(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3LaneEndCore(inspection, -1);
+  }
+
+  private static bool IsViewport17LeftS3LeftLaneEnd(
+      Viewport17Inspection inspection)
+  {
+    return IsViewport17S3LaneEnd(inspection, -1);
   }
 
   /// <summary>
@@ -15069,112 +13768,30 @@ private static void HandleGameViewPointerDown(
       }
     }
 
-    // LeftS3 is selected from viewer-relative geometry classes:
-    //   1) the narrow far-left D3 terminator strip (6,4 East class),
-    //   2) the tiny exposed left edge of a D2 C+R front block behind a fully
-    //      open D1 span (10,5 East class), and
-    //   3) the tiny far-left edge beside a full D3 L+C+R front plane when the
-    //      right side is closed at D0/D1 but the center stays open through D2
-    //      (7,13 East class), and
-    //   4) the same 8px strip when the left lane stays open through D3 and
-    //      the center closes on a D3 front wall (17,8 West class).
-    bool d3FullFrontPlane =
-        IsViewport17Solid(FindViewport17Cell(inspection.Cells, -1, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 0, 3))
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 1, 3));
-    bool leftS3D3Terminator =
-        !d3FullFrontPlane
-        && IsViewport17LaneOpenAt(inspection, -1, 0)
-        && IsViewport17LaneOpenAt(inspection, -1, 1)
-        && IsViewport17LaneOpenAt(inspection, -1, 2)
-        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -1, 3));
-    bool leftS3D2FrontEdge = IsViewport17LeftS3D2FrontEdge(inspection);
-    bool leftS3OuterD2Fingerprint = IsV17LeftS3OuterD2Fingerprint(inspection);
-    bool leftS3D3FullFrontEdge =
-        IsViewport17LeftS3D3FullFrontEdge(inspection);
-    bool leftS3OpenLeftD3CenterFront =
-        IsViewport17LeftS3OpenLeftD3CenterFront(inspection);
-    bool leftS3NearCenterFullD3Edge =
-        IsViewport17LeftS3NearCenterFullD3Edge(inspection);
-    bool leftS3OpenLeftNearFront =
-        IsViewport17LeftS3OpenLeftNearFront(inspection);
-    // Verified at 12,9 West: the open-center/open-right D3 terminator still
-    // needs LeftS3 visible. FrontF3 extension may also exist, but it must not
-    // suppress the LeftS3 side-face for this geometry class.
-    if (leftS3D3Terminator
-        || leftS3D2FrontEdge
-        || leftS3OuterD2Fingerprint
-        || leftS3D3FullFrontEdge
-        || leftS3OpenLeftD3CenterFront
-        || leftS3NearCenterFullD3Edge
-        || leftS3OpenLeftNearFront)
+    // S3 is generated by exactly one shared lane-end occupancy rule.
+    // localSide=-1 LeftS3, +1 RightS3; the inspection grid is already
+    // rotated into the player's facing, so this works for N/E/S/W.
+    for (int localSide = -1; localSide <= 1; localSide += 2)
     {
-      Viewport17Cell primaryCell = leftS3D3Terminator || leftS3D3FullFrontEdge || leftS3NearCenterFullD3Edge
-          ? FindViewport17Cell(inspection.Cells, -1, 3)
-          : leftS3OpenLeftD3CenterFront
-              ? FindViewport17Cell(inspection.Cells, 0, 3)
-              : leftS3OpenLeftNearFront
-                  ? FindViewport17Cell(inspection.Cells, 0, 3)
-                  : FindViewport17Cell(inspection.Cells, 0, 2);
-      Viewport17Cell adjacentCell = leftS3D3Terminator || leftS3D3FullFrontEdge || leftS3NearCenterFullD3Edge
-          ? FindViewport17Cell(inspection.Cells, 0, 3)
-          : FindViewport17Cell(inspection.Cells, -1, 2);
-      Viewport17Surface leftS3Surface = new Viewport17Surface
-      {
-        Type = Viewport17SurfaceType.LeftSide,
-        Depth = 3,
-        LocalX = -1,
-        PrimaryCell = primaryCell,
-        AdjacentCell = adjacentCell
-      };
-      Viewport17RenderCommand leftS3Command =
-          CreateViewport17RenderCommand(
-              "LeftS3",
-              leftS3D2FrontEdge
-                  ? "LEFT S3 D2 FRONT EDGE"
-                  : leftS3OuterD2Fingerprint
-                      ? "LEFT S3 OUTER D2 FINGERPRINT"
-                  : leftS3NearCenterFullD3Edge
-                      ? "LEFT S3 NEAR CENTER FULL D3 EDGE"
-                      : leftS3D3FullFrontEdge
-                          ? "LEFT S3 D3 FULL FRONT EDGE"
-                      : leftS3OpenLeftD3CenterFront
-                          ? "LEFT S3 OPEN LEFT D3 CENTER"
-                          : leftS3OpenLeftNearFront
-                              ? "LEFT S3 OPEN LEFT NEAR FRONT"
-                              : "LEFT S3 STRIP",
-              "LEFT",
-              leftS3Surface);
-      leftS3Command.Sequence = commands.Count;
-      commands.Add(leftS3Command);
-    }
+      if (!IsViewport17S3LaneEnd(inspection, localSide))
+        continue;
 
-    // RightS3 verified at 11,5 West: exposed far-right edge of a D3 L+C
-    // front block with the right lane still open.  This is the handed
-    // counterpart family and keeps its own X/Y/mirror controls in ViewEdit.
-    bool rightS3D3FrontEdge = IsViewport17RightS3D3FrontEdge(inspection);
-    if (rightS3D3FrontEdge)
-    {
-      Viewport17Cell primaryCell =
-          FindViewport17Cell(inspection.Cells, 0, 3);
-      Viewport17Cell adjacentCell =
-          FindViewport17Cell(inspection.Cells, 1, 3);
-      Viewport17Surface rightS3Surface = new Viewport17Surface
+      Viewport17Surface s3Surface = new Viewport17Surface
       {
-        Type = Viewport17SurfaceType.RightSide,
+        Type = localSide < 0
+            ? Viewport17SurfaceType.LeftSide
+            : Viewport17SurfaceType.RightSide,
         Depth = 3,
-        LocalX = 1,
-        PrimaryCell = primaryCell,
-        AdjacentCell = adjacentCell
+        LocalX = localSide,
+        PrimaryCell = FindViewport17Cell(inspection.Cells, localSide, 3),
+        AdjacentCell = FindViewport17Cell(inspection.Cells, 2 * localSide, 2)
       };
-      Viewport17RenderCommand rightS3Command =
-          CreateViewport17RenderCommand(
-              "RightS3",
-              "RIGHT S3 D3 FRONT EDGE",
-              "RIGHT",
-              rightS3Surface);
-      rightS3Command.Sequence = commands.Count;
-      commands.Add(rightS3Command);
+      Viewport17RenderCommand s3Command = CreateViewport17RenderCommand(
+          localSide < 0 ? "LeftS3" : "RightS3",
+          localSide < 0 ? "LEFT S3 LANE END" : "RIGHT S3 LANE END",
+          localSide < 0 ? "LEFT" : "RIGHT", s3Surface);
+      s3Command.Sequence = commands.Count;
+      commands.Add(s3Command);
     }
 
     // D0 inner faces are nearest and therefore appended last.
@@ -15812,29 +14429,17 @@ private static void HandleGameViewPointerDown(
       bool rightSide = command.SurfaceType == Viewport17SurfaceType.RightSide;
       bool outerSide = IsViewport17OuterSideCommand(command);
 
-      // The verified 10,5-East LeftS3 strip is the exposed edge of the D2
-      // C+R front block. A nearer center front at D2 is exactly what creates
-      // this sliver, so the normal inner-side occlusion rule must not remove it.
+      // Sole S3 path. No historical exception may create or preserve an S3.
+      // In particular, a manual enable cannot replace a missing outer wall.
       if (command.PieceFamily == "LeftS3"
-          && (IsViewport17LeftS3D2FrontEdge(inspection)
-              || IsViewport17LeftS3D3FullFrontEdge(inspection)
-              || IsViewport17LeftS3NearCenterFullD3Edge(inspection)
-              || IsViewport17LeftS3OpenLeftD3CenterFront(inspection)
-              || IsV17LeftS3OuterD2Fingerprint(inspection)))
+          || command.PieceFamily == "RightS3")
       {
-        command.Sequence = finalCommands.Count;
-        finalCommands.Add(command);
-        continue;
-      }
-
-      // The verified 11,5-West RightS3 strip is the exposed edge of the D3
-      // L+C front block.  Preserve it before generic side occlusion removes
-      // the distant side command.
-      if (command.PieceFamily == "RightS3"
-          && IsViewport17RightS3D3FrontEdge(inspection))
-      {
-        command.Sequence = finalCommands.Count;
-        finalCommands.Add(command);
+        int localSide = command.PieceFamily == "LeftS3" ? -1 : +1;
+        if (IsViewport17S3LaneEnd(inspection, localSide))
+        {
+          command.Sequence = finalCommands.Count;
+          finalCommands.Add(command);
+        }
         continue;
       }
 
@@ -16523,6 +15128,7 @@ private static void HandleGameViewPointerDown(
   // This does not modify the persistent wall, door, or item calibrations.
   private void ResetTemporaryViewEditPoseOverrides()
   {
+    CancelDosDoorButtonPress(false);
     RevertUnappliedFrontF3Draft();
     // Restore manually overridden mirrors to their resolved geometry values.
     foreach (ViewportPiece overriddenPiece in previewMirrorOverrideByPiece.Keys)
@@ -16622,14 +15228,16 @@ private static void HandleGameViewPointerDown(
     if (previewMiniMap != null)
       previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
 
+    // Trigger original party-entry sensors only on a real navigation step.
+    if (positionChanged && previewMiniMap != null)
+    {
+      lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      if (previewMiniMap.ActivatePartyEntrySensors(previewX, previewY))
+        PlayPressureSwitchSound();
+    }
+
     if (positionChanged)
       TryPreviewStairsTransition();
-
-    // Play the pressure-switch sound only when movement enters the tile.
-    // Turning, refreshing the preview and selecting the tile in the minimap
-    // do not invoke NavigatePreviewPoseOnly with a changed tile.
-    if (positionChanged && previewDungeonLevel == 0 && previewX == 6 && previewY == 9)
-      PlayLevel0SwitchSound();
 
     // Initialize every entered pose through the normal authoritative wall/door renderer.
     ApplyCurrentPoseVisibilityToLayout();
@@ -16722,18 +15330,27 @@ private static void HandleGameViewPointerDown(
     // so explicitly allow a tile that carries stairs geometry. The destination
     // pose is entered first; NavigatePreviewPoseOnly then calls
     // TryPreviewStairsTransition(), which loads the adjacent dungeon level.
-    bool canEnterDestination = previewMiniMap.CanEnter(nextX, nextY);
+    bool canEnterDestination = previewMiniMap.CanTraverseTo(nextX, nextY);
     if (!canEnterDestination)
     {
       DungeonTile destinationTile = previewMiniMap.IsInside(nextX, nextY)
           ? previewMiniMap.GetTile(nextX, nextY)
           : null;
       canEnterDestination = destinationTile != null
+          && destinationTile.SourceType != DungeonSourceTileType.Door
           && destinationTile.TryGetStairsDirection(out _);
     }
 
     if (!canEnterDestination)
+    {
+      // Sound only for solid geometry or the map boundary, not a closed door.
+      // Evaluate after the stairs exception so valid transitions remain silent.
+      if (!previewMiniMap.IsInside(nextX, nextY)
+          || (previewMiniMap.GetTile(nextX, nextY).Type == DungeonTileType.Wall
+              && previewMiniMap.GetTile(nextX, nextY).SourceType != DungeonSourceTileType.Door))
+        PlayNavigationBlockedSound(true);
       return;
+    }
 
     NavigatePreviewPoseOnly(nextX, nextY, previewFacing);
   }
@@ -16745,14 +15362,10 @@ private static void HandleGameViewPointerDown(
     List<WallOrnamentPlacement> resolved =
         new List<WallOrnamentPlacement>();
 
-    // Preserve any explicit map records. The current JSON has none, so the
-    // fallback keeps the verified Sensor at (6,9) North plus the three older
-    // random-decoration samples as safety references. Generated random faces
-    // are de-duplicated against those samples below.
-    WallOrnamentPlacement[] baseOrnaments =
-        explicitOrnaments != null && explicitOrnaments.Length > 0
-            ? explicitOrnaments
-            : FallbackHallOfChampionsWallOrnaments;
+    // Use actual map records only; do not inject substitute ornaments.
+    if (explicitOrnaments == null)
+      LogMissingArtworkCyan("Wall ornaments: missing explicit map placement data.");
+    WallOrnamentPlacement[] baseOrnaments = explicitOrnaments ?? new WallOrnamentPlacement[0];
     for (int i = 0; i < baseOrnaments.Length; i++)
     {
       WallOrnamentPlacement ornament = baseOrnaments[i];
@@ -17554,7 +16167,8 @@ private static void HandleGameViewPointerDown(
       if (previewMiniMap == null)
       {
         previewChampionMirrors = new ChampionMirrorPlacement[0];
-        previewWallOrnaments = FallbackHallOfChampionsWallOrnaments;
+        previewWallOrnaments = new WallOrnamentPlacement[0];
+        LogMissingArtworkCyan("Wall ornaments: preview map unavailable; no substitute placements.");
         previewPuddleFloors.Clear();
         previewMossFloors.Clear();
       }
@@ -17903,12 +16517,9 @@ private static void HandleGameViewPointerDown(
 
     // CHATGPT_BUILD_F1_MINIMAP_ALGORITHM_STAGE1_20260830_AB
     // Stage 1: automatic F0/F1 wall assembly from minimap only.
-    // F2/F3/D3/Black Door remain disabled until F1 is verified.
+    // Stage-1 wall recipe; shared DOS door renderer is independent.
     ApplyF1MinimapWallRecipe();
 
-    // Apply Black Door F1/F2/F3 pose-specific Enabled states after the normal
-    // wall recipe. This routine previously existed but was never called.
-    ApplyBlackDoorEnabledFromPoseException();
 
   }
 
@@ -18697,6 +17308,7 @@ private static void HandleGameViewPointerDown(
   private static string s_v17ActualLeftS3PaintLog;
   private static string s_v17LeftEdgeSelectionLog;
   private static string s_v17LeftEdgeBlitLog;
+  private static string s_v17S3ShortConsoleKey;
 
   private void ApplyViewport17LiveDrawToResolvedWalls()
   {
@@ -18711,6 +17323,22 @@ private static void HandleGameViewPointerDown(
     List<Viewport17RenderCommand> finalCommands =
         BuildViewport17FinalDrawCommands(inspection);
 
+    // Log only the selected S3 piece(s), once per changed view/selection.
+    // Do not log suppressed geometry, tile details, or legacy rule names.
+    bool leftS3Selected = HasViewport17FinalFamily(finalCommands, "LeftS3");
+    bool rightS3Selected = HasViewport17FinalFamily(finalCommands, "RightS3");
+    string s3ConsoleKey = previewDungeonLevel + ":" + previewX + ":"
+        + previewY + ":" + previewFacing + ":"
+        + leftS3Selected + ":" + rightS3Selected;
+    if (s_v17S3ShortConsoleKey != s3ConsoleKey)
+    {
+      s_v17S3ShortConsoleKey = s3ConsoleKey;
+      if (leftS3Selected)
+        Debug.Log("<color=#FF00FF>LeftS3</color>");
+      if (rightS3Selected)
+        Debug.Log("<color=#FF00FF>RightS3</color>");
+    }
+
     // Use the same FINAL DRAW decisions as the native V17 blitters. ViewEdit
     // must be a truthful report of what Compose actually draws, not a second
     // approximation from the raw D1/D2/D3 cells.
@@ -18723,32 +17351,6 @@ private static void HandleGameViewPointerDown(
     GetViewport17FinalFrontLanes(
         finalCommands, 3,
         out bool d3FrontLeft, out bool d3FrontCenter, out bool d3FrontRight);
-
-    // Diagnostic only. Reports the real FINAL DRAW decision once per changed state.
-    if (previewDungeonLevel == 0 && previewX == 11 && previewY == 4
-        && previewFacing == DungeonFacing.West)
-    {
-      bool d3LeftSolid = IsViewport17Solid(
-          FindViewport17Cell(inspection.Cells, -1, 3));
-      bool d3CenterSolid = IsViewport17Solid(
-          FindViewport17Cell(inspection.Cells, 0, 3));
-      bool d3RightSolid = IsViewport17Solid(
-          FindViewport17Cell(inspection.Cells, 1, 3));
-      string diagnostic = "V17 LEFT EDGE SELECT (11,4 W): D3 solid L/C/R="
-          + d3LeftSolid + "/" + d3CenterSolid + "/" + d3RightSolid
-          + " D3 front L/C/R=" + d3FrontLeft + "/" + d3FrontCenter
-          + "/" + d3FrontRight
-          + " LeftS3 final=" + HasViewport17FinalFamily(finalCommands, "LeftS3")
-          + " rules D2Edge=" + IsViewport17LeftS3D2FrontEdge(inspection)
-          + " D3Full=" + IsViewport17LeftS3D3FullFrontEdge(inspection)
-          + " OpenLeftCenter=" + IsViewport17LeftS3OpenLeftD3CenterFront(inspection)
-          + " NearCenter=" + IsViewport17LeftS3NearCenterFullD3Edge(inspection);
-      if (diagnostic != s_v17LeftEdgeSelectionLog)
-      {
-        s_v17LeftEdgeSelectionLog = diagnostic;
-        Debug.LogWarning(diagnostic);
-      }
-    }
 
     bool d1LeftEnabled =
         HasViewport17FinalFamily(finalCommands, "LeftF1") || d1FrontLeft;
@@ -18765,36 +17367,6 @@ private static void HandleGameViewPointerDown(
     bool d3LeftEnabled = HasViewport17FinalFamily(finalCommands, "LeftF3");
     bool d3RightEnabled = HasViewport17FinalFamily(finalCommands, "RightF3");
 
-    // Mirror the Black Door suppression/side-wall rules used by Compose so
-    // the Enabled checkboxes and ACTIVE diagnostic remain truthful there too.
-    bool blackDoorF1Pose = IsDoorF1FrontView();
-    bool blockD2ForBlackDoor = blackDoorF1Pose;
-    bool suppressD2CenterForBlackDoor =
-        IsDoorF2FrontView();
-    bool suppressD3CenterForBlackDoor =
-        IsDoorF2FrontView()
-        || IsDoorF3FrontView();
-
-    if (blackDoorF1Pose)
-    {
-      d1LeftEnabled = true;
-      d1CenterEnabled = false;
-      d1RightEnabled = true;
-    }
-
-    if (blockD2ForBlackDoor)
-    {
-      d2LeftEnabled = false;
-      d2CenterEnabled = false;
-      d2RightEnabled = false;
-    }
-    else if (suppressD2CenterForBlackDoor)
-    {
-      d2CenterEnabled = false;
-    }
-
-    if (suppressD3CenterForBlackDoor)
-      d3FrontCenter = false;
 
     // Apply the exact same live ViewEdit overrides used by the native blitters.
     // This keeps checkbox/mirror state synchronized even during manual tests.
@@ -18870,11 +17442,11 @@ private static void HandleGameViewPointerDown(
       {
         bool rightS3Enabled =
             HasViewport17FinalFamily(finalCommands, "RightS3");
-        bool rightS3Mirror = IsViewport17RightS3D3FrontEdge(inspection)
-            ? true
-            : GetSideWallMirrorFromPose();
+        bool rightS3Mirror = GetSideWallMirrorFromPose();
+        // Retain ViewEdit mirror editing; visibility is geometry-only.
+        bool unusedRightS3Enabled = rightS3Enabled;
         ApplyViewport17NativeManualControls(
-            "RightS3", ref rightS3Enabled, ref rightS3Mirror);
+            "RightS3", ref unusedRightS3Enabled, ref rightS3Mirror);
         state.Enabled = rightS3Enabled;
         state.X = 216;
         state.Y = DisplayYToUnityY(
@@ -18886,23 +17458,13 @@ private static void HandleGameViewPointerDown(
 
       if (piece.Name == "LeftS3")
       {
-        bool leftS3D2FrontEdge =
-            IsViewport17LeftS3D2FrontEdge(inspection);
-        bool leftS3D3FullFrontEdge =
-            IsViewport17LeftS3D3FullFrontEdge(inspection);
-        bool leftS3OpenLeftD3CenterFront =
-            IsViewport17LeftS3OpenLeftD3CenterFront(inspection);
-        bool leftS3NearCenterFullD3Edge =
-            IsViewport17LeftS3NearCenterFullD3Edge(inspection);
         bool leftS3Enabled =
             HasViewport17FinalFamily(finalCommands, "LeftS3");
-        bool leftS3Mirror = leftS3D2FrontEdge || leftS3OpenLeftD3CenterFront
-            ? false
-            : (leftS3D3FullFrontEdge || leftS3NearCenterFullD3Edge)
-                ? true
-                : GetSideWallMirrorFromPose();
+        bool leftS3Mirror = GetSideWallMirrorFromPose();
+        // Retain ViewEdit mirror editing; visibility is geometry-only.
+        bool unusedLeftS3Enabled = leftS3Enabled;
         ApplyViewport17NativeManualControls(
-            "LeftS3", ref leftS3Enabled, ref leftS3Mirror);
+            "LeftS3", ref unusedLeftS3Enabled, ref leftS3Mirror);
         // Apply stores actual LeftS3 X/Y/Mirror for this pose, not just Mirror.
         // The accepted position must reach the compositor as well as ViewEdit.
         int leftS3X = 0;
@@ -18996,7 +17558,7 @@ private static void HandleGameViewPointerDown(
       if (IsWallF3LeftPiece(piece))
       {
         state.Enabled = d3LeftEnabled;
-        state.X = NativeD3LeftF3DestX;
+        state.X = GetViewport17LeftF3LaneEndDisplayX(inspection);
         state.Y = DisplayYToUnityY(58, 49);
         state.Mirror = d3LeftMirror;
         resolvedNormalWallByPiece[piece] = state;
@@ -19042,7 +17604,7 @@ private static void HandleGameViewPointerDown(
       if (IsWallF3RightPiece(piece))
       {
         state.Enabled = d3RightEnabled;
-        state.X = 134;
+        state.X = GetViewport17RightF3DisplayX(inspection);
         state.Y = DisplayYToUnityY(58, 49);
         state.Mirror = d3RightMirror;
         resolvedNormalWallByPiece[piece] = state;
@@ -19545,241 +18107,6 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  /// <summary>
-  /// Black Door ViewEdit Enabled exceptions. Does not change blit or other poses.
-  /// (1,4) North: F2 view — F1 off, F2 on.
-  /// (1,3) North: F1 view — F1 on, F2 off, F3 off.
-  /// (1,5) North: F3 view — F1 off, F2 off, F3 on.
-  /// </summary>
-  private void ApplyBlackDoorEnabledFromPoseException()
-  {
-    if (layout == null || layout.Pieces == null)
-      return;
-
-    bool doorAtF1 = IsDoorF1FrontView();
-    bool doorAtF2 = IsDoorF2FrontView();
-    bool doorAtF3 = IsDoorF3FrontView();
-
-    // Black Door state is pose-local. A door piece enabled in one valid view
-    // must never leak into an unrelated map pose (for example 4,9 East).
-    // Clear every distance family that is not required by the current pose
-    // before applying the matching F1/F2/F3 composition below.
-    for (int i = 0; i < layout.Pieces.Count; i++)
-    {
-      ViewportPiece piece = layout.Pieces[i];
-      if (piece == null)
-        continue;
-
-      if (!doorAtF1
-          && (piece.Name == "BlackDoorF1"
-              || piece.Name == "Black Door Frame Left F1"
-              || piece.Name == "Black Door Frame Right F1"))
-      {
-        piece.Enabled = false;
-      }
-
-      if (!doorAtF2
-          && (piece.Name == "BlackDoorF2"
-              || piece.Name == "Black Door Frame Left F2"
-              || piece.Name == "Black Door Frame Right F2"))
-      {
-        piece.Enabled = false;
-      }
-
-      if (!doorAtF3
-          && (piece.Name == "BlackDoorF3"
-              || piece.Name == "Black Door Frame Left F3"
-              || piece.Name == "Black Door Frame Right F3"))
-      {
-        piece.Enabled = false;
-      }
-    }
-
-    if (!doorAtF2)
-    {
-      blackDoorF2CardEnabled = false;
-      blackDoorF2CardInitialized = false;
-    }
-
-    if (!doorAtF3)
-    {
-      blackDoorF3CardEnabled = false;
-      blackDoorF3CardInitialized = false;
-      blackDoorFrameLeftF3CardEnabled = false;
-      blackDoorFrameRightF3CardEnabled = false;
-    }
-
-    // Only the Hall of Champions special entrance Black Door may activate this
-    // renderer. Ordinary Door tiles elsewhere are deliberately excluded.
-    if (IsDoorF1FrontView())
-    {
-      blackDoorF2CardEnabled = false;
-      blackDoorF2CardInitialized = true;
-      blackDoorF3CardEnabled = false;
-      blackDoorF3CardInitialized = true;
-      blackDoorFrameLeftF3CardEnabled = false;
-      blackDoorFrameRightF3CardEnabled = false;
-
-      // Verified F1 door layout, now selected by a relative door-at-F1 test.
-      // Display coordinates:
-      //   Left frame  X=44  Y=46
-      //   Right frame X=154 Y=46
-      //   Door        X=63  Y=47
-      for (int i = 0; i < layout.Pieces.Count; i++)
-      {
-        ViewportPiece piece = layout.Pieces[i];
-        if (piece == null)
-          continue;
-
-        if (piece.Name == "Black Door Frame Left F1")
-        {
-          piece.Enabled = !previewEnabledOverrideByPiece.TryGetValue(
-                  piece, out bool leftFrameEnabledOverride)
-              || leftFrameEnabledOverride;
-
-          piece.X = 44;
-          piece.Y = DisplayYToUnityY(46, 94);
-        }
-        else if (piece.Name == "Black Door Frame Right F1")
-        {
-          piece.Enabled = !previewEnabledOverrideByPiece.TryGetValue(
-                  piece, out bool rightFrameEnabledOverride)
-              || rightFrameEnabledOverride;
-
-          piece.X = 154;
-          piece.Y = DisplayYToUnityY(46, 94);
-        }
-        else if (piece.Name == "BlackDoorF1")
-        {
-          // Leaving this pose forces Enabled off. Coming back must turn the
-          // door on again. A ViewEdit override for this stationary pose still
-          // wins inside the draw.
-          piece.Enabled = !previewEnabledOverrideByPiece.TryGetValue(
-                  piece, out bool doorEnabledOverride)
-              || doorEnabledOverride;
-
-          piece.X = 63;
-          piece.Y = DisplayYToUnityY(47, 88);
-        }
-        else if (piece.Name == "LeftF1" || piece.Name == "Wall F1Left")
-        {
-          piece.Enabled = true;
-          if (resolvedNormalWallByPiece.TryGetValue(
-                  piece, out ResolvedNormalWallState leftF1State))
-          {
-            leftF1State.Enabled = true;
-            resolvedNormalWallByPiece[piece] = leftF1State;
-          }
-        }
-        else if (piece.Name == "RightF1" || piece.Name == "Wall F1Right")
-        {
-          piece.Enabled = true;
-          if (resolvedNormalWallByPiece.TryGetValue(
-                  piece, out ResolvedNormalWallState rightF1State))
-          {
-            rightF1State.Enabled = true;
-            resolvedNormalWallByPiece[piece] = rightF1State;
-          }
-        }
-
-        // An F1 door occupies the center opening.
-        // Keep the normal FrontF2 wall disabled for this dedicated door view.
-        if (IsFrontWallF2Card(piece)
-            || FrontWallF2Logic.IsFrontWallF2Graphic(piece.Graphic))
-        {
-          piece.Enabled = false;
-        }
-      }
-
-      return;
-    }
-
-    if (IsDoorF2FrontView())
-    {
-      // Initialize the ViewEdit F2 card once for this editor session.
-      // Do not force it back on every preview compose, otherwise the
-      // user's Enabled toggle is immediately overwritten.
-      if (!blackDoorF2CardInitialized)
-      {
-        blackDoorF2CardEnabled = true;
-        blackDoorF2CardInitialized = true;
-      }
-      blackDoorFrameLeftF3CardEnabled = false;
-      blackDoorFrameRightF3CardEnabled = false;
-
-      for (int i = 0; i < layout.Pieces.Count; i++)
-      {
-        ViewportPiece piece = layout.Pieces[i];
-        if (piece == null)
-          continue;
-
-        if (piece.Name == "Black Door Frame Left F2"
-            || piece.Name == "Black Door Frame Right F2")
-        {
-          piece.Enabled = true;
-        }
-
-        // Black Door F2 occupies the front view at an F2 door view. Any normal
-        // FrontF3 card/graphic must stay disabled so it cannot appear behind
-        // the dedicated door view.
-        if (IsFrontWallF3Card(piece)
-            || piece.Graphic == DungeonGraphicType.FrontWallF3)
-        {
-          piece.Enabled = false;
-        }
-      }
-
-      return;
-    }
-
-    if (!doorAtF3)
-      return;
-
-    blackDoorF2CardEnabled = false;
-    blackDoorF2CardInitialized = true;
-    blackDoorF3CardEnabled = true;
-    blackDoorF3CardInitialized = true;
-    blackDoorFrameLeftF3CardEnabled = true;
-    blackDoorFrameRightF3CardEnabled = true;
-
-    // Initialize the visible Left F3 frame layout card once. After this,
-    // its Enabled checkbox is authoritative and pose refreshes preserve it.
-    if (!blackDoorFrameLeftF3EnabledInitialized)
-    {
-      ViewportPiece leftF3Frame = FindLayoutPieceByName("Black Door Frame Left F3");
-      if (leftF3Frame != null)
-        leftF3Frame.Enabled = true;
-
-      blackDoorFrameLeftF3EnabledInitialized = true;
-    }
-
-    // Initialize the visible Right F3 frame layout card once. After this,
-    // its Enabled checkbox is authoritative and pose refreshes preserve it.
-    if (!blackDoorFrameRightF3EnabledInitialized)
-    {
-      ViewportPiece rightF3Frame = FindLayoutPieceByName("Black Door Frame Right F3");
-      if (rightF3Frame != null)
-        rightF3Frame.Enabled = true;
-
-      blackDoorFrameRightF3EnabledInitialized = true;
-    }
-
-    // A Door at F3 occupies the center front view. Keep any
-    // normal FrontF3 card/graphic disabled so it cannot render behind it.
-    for (int i = 0; i < layout.Pieces.Count; i++)
-    {
-      ViewportPiece piece = layout.Pieces[i];
-      if (piece == null)
-        continue;
-
-      if (IsFrontWallF3Card(piece)
-          || piece.Graphic == DungeonGraphicType.FrontWallF3)
-      {
-        piece.Enabled = false;
-      }
-    }
-
-  }
 
 
   private bool[] CaptureWorkingEnabledFlags()
@@ -19822,16 +18149,6 @@ private static void HandleGameViewPointerDown(
       if (piece == null)
         continue;
 
-      if (piece.Name == "BlackDoorF1"
-          || piece.Name == "BlackDoorF2"
-          || piece.Name == "BlackDoorF3"
-          || piece.Name == "Black Door Frame Left F1"
-          || piece.Name == "Black Door Frame Right F1"
-          || piece.Name == "Black Door Frame Left F2"
-          || piece.Name == "Black Door Frame Right F2"
-          || piece.Name == "Black Door Frame Left F3"
-          || piece.Name == "Black Door Frame Right F3")
-        continue;
 
       bool found = false;
       for (int b = 0; b < KitBaselineEnabled.Length; b++)
@@ -19890,6 +18207,125 @@ private static void HandleGameViewPointerDown(
     ViewportPiece temp = layout.Pieces[indexA];
     layout.Pieces[indexA] = layout.Pieces[indexB];
     layout.Pieces[indexB] = temp;
+  }
+
+  // D18B: Explicit Refresh only. Navigation and animation never reimport assets.
+  private void ReloadViewEditArtworkForExplicitRefresh()
+  {
+    var options = ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport;
+    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+    // Force door imports even when an external replacement retained its old timestamp.
+    const string doorFolder = "Assets/Art/Doors";
+    int imported = 0;
+    if (Directory.Exists(doorFolder))
+    {
+      foreach (string file in Directory.GetFiles(doorFolder, "*.png", SearchOption.AllDirectories))
+      {
+        AssetDatabase.ImportAsset(file.Replace('\\', '/'), options);
+        imported++;
+      }
+    }
+    foreach (string path in new[] { DosDoorPanelPreviewDataPath, DosDoorArtworkRulesPath,
+        DosDoorFramePreviewDataPath, DosDoorLateralFrameDataPath, DosDoorTopFramePreviewDataPath })
+      if (File.Exists(path)) AssetDatabase.ImportAsset(path, options);
+    ClearGeneratedDoorPanels();
+    // Re-emit a single cyan diagnostic if replacement artwork is still invalid.
+    DoorArtworkDiagnostics.Clear();
+    RepairRegisteredDoorPanelImports();
+    RepairDosDoorButtonImport();
+    // These are owned readable copies, not imported assets.
+    if (cachedNativeFrontF1ReadableCopy != null) DestroyImmediate(cachedNativeFrontF1ReadableCopy);
+    if (cachedNativeFrontF2ReadableCopy != null) DestroyImmediate(cachedNativeFrontF2ReadableCopy);
+    if (cachedNativeFrontF3ReadableCopy != null) DestroyImmediate(cachedNativeFrontF3ReadableCopy);
+    if (cachedRight2SReadableCopy != null) DestroyImmediate(cachedRight2SReadableCopy);
+    cachedNativeFrontF1ReadableCopy = null;
+    cachedNativeFrontF2ReadableCopy = null;
+    cachedNativeFrontF3ReadableCopy = null;
+    cachedRight2SReadableCopy = null;
+  }
+
+  // D18C: repair only rejected registered native panel imports, never the PNG itself.
+  private void RepairDosDoorButtonImport()
+  {
+    var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(DosDoorButtonF1Path);
+    if (texture == null || (texture.isReadable && texture.width == 8 && texture.height == 9)) return;
+    var importer = AssetImporter.GetAtPath(DosDoorButtonF1Path) as TextureImporter;
+    if (importer == null) return;
+    importer.isReadable = true;
+    importer.npotScale = TextureImporterNPOTScale.None;
+    importer.textureCompression = TextureImporterCompression.Uncompressed;
+    importer.mipmapEnabled = false;
+    importer.filterMode = FilterMode.Point;
+    var standalone = importer.GetPlatformTextureSettings("Standalone");
+    if (standalone.overridden)
+    {
+      standalone.format = TextureImporterFormat.RGBA32;
+      importer.SetPlatformTextureSettings(standalone);
+    }
+    importer.SaveAndReimport();
+  }
+
+  private void RepairRegisteredDoorPanelImports()
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.views == null) return;
+      var visited = new HashSet<string>(System.StringComparer.Ordinal);
+      foreach (var view in root.views)
+      {
+        if (view == null || string.IsNullOrEmpty(view.path) || !visited.Add(view.path)) continue;
+        // Generated distances are not physical PNG sources. Do not repair them.
+        var rules = JsonUtility.FromJson<DosDoorArtworkRulesRoot>(File.ReadAllText(DosDoorArtworkRulesPath));
+        if (rules == null || rules.rules == null) return;
+        DosDoorArtworkRule rule = null;
+        foreach (var candidate in rules.rules)
+          if (candidate != null && candidate.graphicSet == view.graphicSet &&
+              candidate.ornamentOrdinal == view.ornamentOrdinal &&
+              (view.ornamentOrdinal == 0 || candidate.level == view.level))
+          { rule = candidate; break; }
+        if (rule == null || (rule.mode != "NativePerDistance" &&
+            !(rule.mode == "ScaledFromF1" && view.depth == 1))) continue;
+        var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
+        if (texture != null && texture.isReadable && texture.width == view.width && texture.height == view.height)
+          continue;
+        if (!File.Exists(view.path))
+        { ReportDoorArtworkProblem("PNG file not found: " + view.path); continue; }
+        // Inspect PNG IHDR without changing the source artwork.
+        byte[] bytes = File.ReadAllBytes(view.path);
+        if (bytes.Length < 24 || bytes[0] != 137 || bytes[1] != 80 || bytes[2] != 78 || bytes[3] != 71 ||
+            bytes[12] != 73 || bytes[13] != 72 || bytes[14] != 68 || bytes[15] != 82)
+        { ReportDoorArtworkProblem("invalid PNG header: " + view.path); continue; }
+        int w = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+        int h = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+        if (w != view.width || h != view.height)
+        { ReportDoorArtworkProblem("source PNG dimensions " + w + "x" + h + " differ from registry " + view.width + "x" + view.height + ": " + view.path); continue; }
+        var importer = AssetImporter.GetAtPath(view.path) as TextureImporter;
+        if (importer == null)
+        { ReportDoorArtworkProblem("no TextureImporter: " + view.path); continue; }
+        importer.isReadable = true;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.filterMode = FilterMode.Point;
+        importer.mipmapEnabled = false;
+        importer.maxTextureSize = Mathf.Max(importer.maxTextureSize, Mathf.NextPowerOfTwo(Mathf.Max(w, h)));
+        var standalone = importer.GetPlatformTextureSettings("Standalone");
+        if (standalone.overridden)
+        {
+          standalone.maxTextureSize = Mathf.Max(standalone.maxTextureSize, Mathf.NextPowerOfTwo(Mathf.Max(w, h)));
+          standalone.format = TextureImporterFormat.RGBA32;
+          importer.SetPlatformTextureSettings(standalone);
+        }
+        importer.SaveAndReimport();
+        texture = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
+        if (texture != null && texture.isReadable && texture.width == w && texture.height == h)
+          Debug.Log("ViewEdit Refresh: repaired native door import " + view.path + " (" + w + "x" + h + ")");
+        else
+          ReportDoorArtworkProblem("native panel import still invalid after repair: " + view.path);
+      }
+    }
+    catch (System.Exception ex)
+    { ReportDoorArtworkProblem("door import repair: " + ex.Message); }
   }
 
   private void RefreshEditModePreview()
@@ -20537,6 +18973,26 @@ private static void HandleGameViewPointerDown(
 
   private void ComposeEditModePreview()
   {
+    // Unapplied door X/Y edits belong to the current preview pose only.
+    // Saved calibration is read again by the shared door renderer.
+    if (renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing)
+      dosDoorFrameOffsetDrafts.Clear();
+    dosCurrentOrnamentFailures.Clear();
+    dosCurrentOrnamentGeometry = "";
+    renderedDosWallOrnaments.Clear();
+    renderedDosMonsterRows.Clear();
+    renderedDosFloorRows.Clear();
+    renderedDosDoorFrameRows.Clear();
+    renderedDoorButtonF1 = false;
+    renderedDoorButtonF2 = false;
+    renderedDoorButtonF3 = false;
+    dosFloorPixelTrace.Clear();
+    dosMonsterPreviewStatus = "M4: dungeon composition has not reached the monster pass";
+    renderedDosLevel = previewDungeonLevel;
+    renderedDosX = previewX;
+    renderedDosY = previewY;
+    renderedDosFacing = previewFacing;
     v17DrawnWalls.Clear();
     EnsureEditModePreviewTexture();
     if (editModePreviewTexture == null)
@@ -20601,29 +19057,36 @@ private static void HandleGameViewPointerDown(
 
       int nextNormalWall = 0;
       bool viewport17NativeD3Drawn = false;
+      bool viewport17D3LateralFramesDrawn = false;
       bool viewport17NativeD2Drawn = false;
+      bool f2LateralDoorPanelsDrawn = false;
       bool viewport17NativeD1Drawn = false;
-      bool v17FarFeaturesDrawn = false;
-      bool v17MidFeaturesDrawn = false;
       // Draw the S1 floor plate once, immediately before the first near wall.
       // This is not conditional on any wall's Enabled setting.
       bool pressurePadS1Drawn = false;
-      // Black Door F2/F3 replaces only the D3 center wall. The original
-      // view still keeps the native D3 left/right side walls around the door.
-      bool suppressViewport17NativeD3CenterForBlackDoor =
-          IsDoorF2FrontView()
-          || IsDoorF3FrontView();
-      bool blockViewport17NativeD2ForBlackDoor =
-          IsDoorF1FrontView();
-      bool suppressViewport17NativeD2CenterForBlackDoorF2 =
-          IsDoorF2FrontView() || IsStairsDownS1LeftReferencePose();
-      bool blockViewport17NativeD1ForBlackDoor =
-          IsDoorF1FrontView();
       for (int i = 0; i < layout.Pieces.Count; i++)
       {
         ViewportPiece piece = layout.Pieces[i];
         if (IsNormalWallPiece(piece))
           piece = orderedNormalWalls[nextNormalWall++];
+
+        // Finish the far wall layer after its outer side faces (LeftD3/RightD3),
+        // before any nearer wall or floor plate can occlude the lateral frame.
+        if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn
+            && IsNormalWallPiece(piece) && GetNormalWallRenderDepth(piece) < 3)
+        {
+          BlitDosDoorLateralFramesAtDepth(pixels, 3);
+          viewport17D3LateralFramesDrawn = true;
+        }
+
+        // D23A: finish the F2 lateral door layer before any nearer wall.
+        // The actual nearer wall artwork occludes the panel, including X/Y drafts.
+        if (!f2LateralDoorPanelsDrawn && IsNormalWallPiece(piece)
+            && GetNormalWallRenderDepth(piece) < 2)
+        {
+          BlitDosDoorPanels(pixels, lateralF2Only: true);
+          f2LateralDoorPanelsDrawn = true;
+        }
 
         // The plate belongs behind the F1/F0 wall bands. Draw it before
         // evaluating the wall's visibility, so disabling all walls never
@@ -20633,6 +19096,7 @@ private static void HandleGameViewPointerDown(
             && GetNormalWallRenderDepth(piece) <= 1)
         {
           BlitPressurePadS1IntoPreview(pixels);
+          BlitPressurePadF1LateralIntoPreview(pixels);
           pressurePadS1Drawn = true;
         }
 
@@ -20656,18 +19120,10 @@ private static void HandleGameViewPointerDown(
             && IsNormalWallPiece(piece))
         {
           viewport17NativeD3Drawn = true;
-          // Black Door F2/F3 replaces only the D3 center wall. Keep the
-          // native D3 left/right side walls visible around the dedicated door.
           BlitViewport17NativeD3Walls(
-              pixels,
-              viewport17Inspection,
-              viewport17FinalWallCommands,
-              suppressCenter: suppressViewport17NativeD3CenterForBlackDoor);
+              pixels, viewport17Inspection, viewport17FinalWallCommands);
 
-          // A door at relative (+1, 3) belongs to this same far D3 painter
-          // stage. Draw the complete far-slot door/frame now and let the
-          // ordinary D2/D1 geometry drawn later occlude it naturally.
-          BlitDoorF3RightObliqueAtD3Stage(pixels);
+          BlitDosDoorFramesAtDepth(pixels, 3);
         }
 
         if (viewport17WallAuthorityActive
@@ -20679,14 +19135,6 @@ private static void HandleGameViewPointerDown(
           continue;
         }
 
-        // Complete far-distance wall features before nearer D2 wall surfaces.
-        if (viewport17WallAuthorityActive && !v17FarFeaturesDrawn
-            && piece != null && IsNormalWallPiece(piece)
-            && GetNormalWallRenderDepth(piece) <= 2)
-        {
-          BlitV17FarWallFeaturesAtDepth(pixels);
-          v17FarFeaturesDrawn = true;
-        }
 
         // V17 F2 cutover: wait until painter order reaches depth 2, then draw
         // the original DOS D2 L/C/R artwork once. This preserves all depth-3
@@ -20698,17 +19146,10 @@ private static void HandleGameViewPointerDown(
             && GetNormalWallRenderDepth(piece) == 2)
         {
           viewport17NativeD2Drawn = true;
-          if (!blockViewport17NativeD2ForBlackDoor)
-          {
-            // Black Door F2 replaces only the D2 center wall. Keep the
-            // normal D2 left/right side walls visible around it.
-            BlitViewport17NativeD2Walls(
-                pixels,
-                viewport17Inspection,
-                viewport17FinalWallCommands,
-                suppressCenter:
-                    suppressViewport17NativeD2CenterForBlackDoorF2);
-          }
+          BlitViewport17NativeD2Walls(
+              pixels, viewport17Inspection, viewport17FinalWallCommands,
+              suppressCenter: IsStairsDownS1LeftReferencePose());
+          BlitDosDoorFramesAtDepth(pixels, 2);
         }
 
         if (viewport17WallAuthorityActive
@@ -20720,14 +19161,6 @@ private static void HandleGameViewPointerDown(
           continue;
         }
 
-        // Complete middle-distance wall features before nearer D1 wall surfaces.
-        if (viewport17WallAuthorityActive && !v17MidFeaturesDrawn
-            && piece != null && IsNormalWallPiece(piece)
-            && GetNormalWallRenderDepth(piece) <= 1)
-        {
-          BlitV17MidWallFeaturesAtDepth(pixels);
-          v17MidFeaturesDrawn = true;
-        }
 
         // V17 F1 cutover: draw the original DOS D1 L/C/R artwork once when
         // painter order reaches depth 1.  This replaces the old 224x111
@@ -20739,22 +19172,9 @@ private static void HandleGameViewPointerDown(
             && GetNormalWallRenderDepth(piece) == 1)
         {
           viewport17NativeD1Drawn = true;
-          if (!blockViewport17NativeD1ForBlackDoor)
-          {
-            BlitViewport17NativeD1Walls(
-                pixels, viewport17Inspection, viewport17FinalWallCommands);
-          }
-          else
-          {
-            // Black Door F1 owns the D1 center opening, but the original view
-            // still uses the normal LeftF1/RightF1 side walls around it.
-            // Draw those two side walls automatically; keep FrontF1 off so the
-            // dedicated door remains the center surface. ViewEdit overrides
-            // still apply last, so either side can be disabled/mirrored live.
-            BlitViewport17NativeD1Walls(
-                pixels, viewport17Inspection, viewport17FinalWallCommands,
-                blackDoorSidesOnly: true);
-          }
+          BlitViewport17NativeD1Walls(
+              pixels, viewport17Inspection, viewport17FinalWallCommands);
+          BlitDosDoorFramesAtDepth(pixels, 1);
         }
 
         if (viewport17WallAuthorityActive
@@ -20769,15 +19189,6 @@ private static void HandleGameViewPointerDown(
         if (hasLiveFrontF3Card
             && piece != null
             && piece.Name == "Front Wall F3")
-        {
-          continue;
-        }
-
-        // A Door at F2 or F3 replaces the normal FrontF3 center wall.
-        if ((IsDoorF2FrontView() || IsDoorF3FrontView())
-            && piece != null
-            && (IsFrontWallF3Card(piece)
-                || piece.Graphic == DungeonGraphicType.FrontWallF3))
         {
           continue;
         }
@@ -20800,9 +19211,6 @@ private static void HandleGameViewPointerDown(
         bool shouldDraw = viewport17NormalWall
             ? viewport17EffectiveSelected
             : ShouldDrawPieceAtPreviewPose(piece);
-        bool blackDoorF1Exception = IsBlackDoorF1PoseException(piece);
-        bool blackDoorF2Exception = IsBlackDoorF2PoseException(piece);
-        bool blackDoorF3Exception = IsBlackDoorF3PoseException(piece);
         bool manualNormalWallEnabledForDraw =
             !viewport17NormalWall
             && IsNormalWallPiece(piece)
@@ -20831,18 +19239,11 @@ private static void HandleGameViewPointerDown(
             continue;
         }
         else if (!shouldDraw
-            && !manualNormalWallEnabledForDraw
-            && !blackDoorF1Exception
-            && !blackDoorF2Exception
-            && !blackDoorF3Exception)
+            && !manualNormalWallEnabledForDraw)
         {
           continue;
         }
 
-        if ((piece.Name == "Black Door Frame Left F2"
-                || piece.Name == "Black Door Frame Right F2")
-            && !IsDoorF2FrontView())
-          continue;
 
         if (piece.Graphic == DungeonGraphicType.MovementArrows)
           continue;
@@ -20854,23 +19255,6 @@ private static void HandleGameViewPointerDown(
         // part of wall geometry instead of a late overlay exception.
 
 
-        // F1 door frames are drawn by the dedicated F1 door composition,
-        // not in normal list order.
-        if (IsDoorF1FrontView()
-            && (piece.Name == "Black Door Frame Left F1"
-                || piece.Name == "Black Door Frame Right F1"))
-        {
-          continue;
-        }
-
-        // A door directly ahead occupies the F1 center opening.
-        // Do not draw the normal FrontF2 wall through it.
-        if (IsDoorF1FrontView()
-            && (IsFrontWallF2Card(piece)
-                || FrontWallF2Logic.IsFrontWallF2Graphic(piece.Graphic)))
-        {
-          continue;
-        }
 
         // Generic stairs-down rule: a down-stair in the near-center relative
         // cell occupies the FrontF2 band, so do not draw FrontF2 here.
@@ -21156,50 +19540,6 @@ private static void HandleGameViewPointerDown(
         else if (IsRightD3Piece(piece) && mirror)
           drawGraphic = DungeonGraphicType.WallD3L2;
 
-        // F2 door view: frames already blitted in kit order; BlackDoorF2
-        // 63×59 1:1 last so it covers overlapping inner frame pixels.
-        if (blackDoorF2Exception)
-        {
-          // Draw the two F2 frame pieces through the same live ViewEdit path
-          // used by isolated composition, then place the front door over them.
-          BlitBlackDoorF2FramesIntoPreview(pixels);
-
-          // Dedicated front F2 door. At the verified F2 door view
-          // exception pose the door is mandatory; do not gate it on the
-          // stored Enabled flag.
-          ViewportPiece doorF2 = FindLayoutPieceByName("BlackDoorF2");
-          Texture2D f2Source = GetBlackDoorF2SourceTexture();
-          if (f2Source != null)
-          {
-            int f2DoorX = piece.ResolvedBlackDoorF2X;
-            int f2DoorY = piece.ResolvedBlackDoorF2Y;
-            bool f2DoorMirror = blackDoorF2CardMirror;
-
-            // If a real BlackDoorF2 card exists, keep its live ViewEdit
-            // position/mirror values. A temporary position override wins.
-            if (doorF2 != null)
-            {
-              f2DoorX = doorF2.X;
-              f2DoorY = doorF2.Y;
-              f2DoorMirror = doorF2.MirrorHorizontally;
-
-              if (previewPositionOverrideByPiece.TryGetValue(
-                      doorF2, out Vector2Int f2DoorOverride))
-              {
-                f2DoorX = f2DoorOverride.x;
-                f2DoorY = f2DoorOverride.y;
-              }
-            }
-
-            BlitPieceIntoPreview(
-                pixels,
-                f2Source,
-                f2DoorX,
-                f2DoorY,
-                f2DoorMirror);
-          }
-          continue;
-        }
 
         Texture2D texture = graphics.GetTexture(drawGraphic);
 
@@ -21216,6 +19556,8 @@ private static void HandleGameViewPointerDown(
               resolvedX,
               resolvedY,
               mirror);
+          if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
+            RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
           continue;
         }
@@ -21233,135 +19575,6 @@ private static void HandleGameViewPointerDown(
           continue;
         }
 
-        // (1,3) North: dedicated Black Door F1 96x88 source.
-        // Keep X/Y from the existing BlackDoorF1 ViewEdit/layout piece so we
-        // can visually tune placement next without changing the asset.
-        if (blackDoorF1Exception)
-        {
-          // Original layering: draw the left/right F1 frame pieces first,
-          // then draw the front Black Door over them.
-          // The game only has one F1 frame graphic, so the right frame uses
-          // the same left-frame texture mirrored horizontally.
-          Texture2D leftFrameSource = GetBlackDoorFrameLeftF1SourceTexture();
-
-          ViewportPiece leftFramePiece =
-              FindLayoutPieceByName("Black Door Frame Left F1");
-          if (leftFrameSource != null && leftFramePiece != null)
-          {
-            // Render state must respect the pose-resolved Enabled state.
-            // A temporary ViewEdit toggle may still override it for this pose.
-            bool leftFrameEnabled =
-                !previewEnabledOverrideByPiece.TryGetValue(
-                    leftFramePiece, out bool leftFrameEnabledOverride)
-                || leftFrameEnabledOverride;
-
-            bool leftFrameMirror = leftFramePiece.MirrorHorizontally;
-            if (previewMirrorOverrideByPiece.TryGetValue(
-                    leftFramePiece, out bool leftFrameMirrorOverride))
-            {
-              leftFrameMirror = leftFrameMirrorOverride;
-            }
-
-            if (leftFrameEnabled)
-            {
-              BlitPieceIntoPreview(
-                  pixels,
-                  leftFrameSource,
-                  leftFramePiece.EffectiveX,
-                  leftFramePiece.EffectiveY,
-                  leftFrameMirror);
-            }
-          }
-
-          ViewportPiece rightFramePiece =
-              FindLayoutPieceByName("Black Door Frame Right F1");
-          if (leftFrameSource != null && rightFramePiece != null)
-          {
-            // Same rule for the right F1 frame: never draw a disabled piece.
-            bool rightFrameEnabled =
-                !previewEnabledOverrideByPiece.TryGetValue(
-                    rightFramePiece, out bool rightFrameEnabledOverride)
-                || rightFrameEnabledOverride;
-
-            // Automatic F1 right-frame default is mirrored because both sides
-            // use the same extracted left-frame source. A ViewEdit Mirror click
-            // temporarily overrides only this stationary pose.
-            bool rightFrameMirror = true;
-            if (previewMirrorOverrideByPiece.TryGetValue(
-                    rightFramePiece, out bool rightFrameMirrorOverride))
-            {
-              rightFrameMirror = rightFrameMirrorOverride;
-            }
-
-            if (rightFrameEnabled)
-            {
-              BlitPieceIntoPreview(
-                  pixels,
-                  leftFrameSource,
-                  rightFramePiece.EffectiveX,
-                  rightFramePiece.EffectiveY,
-                  rightFrameMirror);
-            }
-          }
-
-          bool doorEnabled =
-              !previewEnabledOverrideByPiece.TryGetValue(
-                  piece, out bool doorEnabledOverride)
-              || doorEnabledOverride;
-
-          if (doorEnabled)
-          {
-            Texture2D f1DoorSource = GetBlackDoorF1SourceTexture();
-            if (f1DoorSource != null)
-            {
-              BlitPieceIntoPreview(
-                  pixels,
-                  f1DoorSource,
-                  piece.EffectiveX,
-                  piece.EffectiveY,
-                  mirror);
-            }
-          }
-
-          continue;
-        }
-
-        // F3 door view: frames first, then BlackDoorF3 45×39 1:1 on top.
-        if (blackDoorF3Exception)
-        {
-          BlitBlackDoorF3FramesIntoPreview(pixels);
-          ViewportPiece doorF3 = FindLayoutPieceByName("BlackDoorF3");
-          Texture2D f3Source = GetBlackDoorF3SourceTexture();
-          int f3X = doorF3 != null ? doorF3.X : blackDoorF3CardX;
-          int f3Y = doorF3 != null ? doorF3.Y : blackDoorF3CardY;
-
-          // F3 front-door view: start from canonical Ref X/Y.
-          // A live ViewEdit position override wins so the card remains editable.
-          if (f3Source != null
-              && TryGetCanonicalReferenceXY("BlackDoorF3", out int f3RefX, out int f3RefY))
-          {
-            f3X = f3RefX;
-            f3Y = DisplayYToUnityY(f3RefY, f3Source.height);
-          }
-          if (doorF3 != null
-              && previewPositionOverrideByPiece.TryGetValue(
-                  doorF3, out Vector2Int f3DoorOverride))
-          {
-            f3X = f3DoorOverride.x;
-            f3Y = f3DoorOverride.y;
-          }
-
-          if (f3Source != null)
-          {
-            BlitPieceIntoPreview(
-                pixels,
-                f3Source,
-                f3X,
-                f3Y,
-                mirror);
-          }
-          continue;
-        }
 
         // S2 stairs sit behind the near right wall at the calibration pose.
         // Draw once immediately before RightF0, so RightF0 masks the stair
@@ -21375,6 +19588,8 @@ private static void HandleGameViewPointerDown(
             resolvedX,
             resolvedY,
             mirror);
+        if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
+          RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
         if (piece.Graphic == DungeonGraphicType.FrontWallF3)
         {
@@ -21385,16 +19600,21 @@ private static void HandleGameViewPointerDown(
         }
       }
 
-      // If a wall depth has no editor card, still render its features once.
-      // This fallback is kept inside the wall pass, never after UI overlays.
-      if (viewport17WallAuthorityActive && !v17FarFeaturesDrawn)
-        BlitV17FarWallFeaturesAtDepth(pixels);
-      if (viewport17WallAuthorityActive && !v17MidFeaturesDrawn)
-        BlitV17MidWallFeaturesAtDepth(pixels);
+
+      // Complete the D3 layer even if no nearer wall cards exist.
+      if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn)
+        BlitDosDoorLateralFramesAtDepth(pixels, 3);
+
+      // If the layout has no nearer wall cards, complete the F2 layer here.
+      if (!f2LateralDoorPanelsDrawn)
+        BlitDosDoorPanels(pixels, lateralF2Only: true);
 
       // Maps without near wall cards still draw the independently detected S1.
       if (!pressurePadS1Drawn)
+      {
         BlitPressurePadS1IntoPreview(pixels);
+        BlitPressurePadF1LateralIntoPreview(pixels);
+      }
 
       // The right S1 slot is resolved with the wall geometry above, and its
       // exact 32x91 source is emitted here as the last right-wall contribution.
@@ -21404,20 +19624,6 @@ private static void HandleGameViewPointerDown(
 
     // Native D3 L/C/R is drawn in the normal far-to-near wall pass.
 
-    // Final F2 door layering.
-    // The earlier dedicated F2 composition occurs inside the far-to-near wall
-    // pass, where native LeftF2/RightF2 can paint over the frame edges later.
-    // Recompose the F2 door here after all walls: frames first, then door.
-    if (IsDoorF2FrontView())
-    {
-      BlitBlackDoorF2FramesIntoPreview(pixels);
-      BlitBlackDoorF2DoorIntoPreview(pixels);
-    }
-
-    // Black Door frames are map geometry. Never paint isolated F2/F3 frame
-    // pieces in an unrelated pose: without a Door tile at the matching
-    // relative depth/lane there is no door and therefore no frame/pillar.
-    // F3 front/oblique doors are painted only by their valid depth-stage paths.
 
     // Stairs are map geometry, not wall ornaments. If the cell directly
     // ahead is a Stairs tile, draw the original F1 stairs front over the
@@ -21457,11 +19663,16 @@ private static void HandleGameViewPointerDown(
     // All floor features and wall ornaments are composed only after the full
     // map/wall/door image pass has finished. This keeps feature artwork out of
     // the geometry painter order and gives it one explicit post-map layer.
+    floorTrace = floorArtworkInspectionKey == null ? null : "Selected item not reached in floor pass.";
+    floorTraceAfter = null;
+    floorTraceIndices = null;
     BlitPostMapFeaturesAndOrnamentsIntoPreview(pixels);
+    FinishFloorTrace(pixels);
     // Apply the selected original-DM light palette to the completed dungeon
     // scene before any HUD/debug redraws.  This is a pure in-place colour
     // remap of the already composed 224x136 dungeon viewport; it does not
     // resize, crop, move, or blit the framebuffer.
+    CaptureDosFloorPixelTrace(pixels);
     ApplyDungeonViewportLightPalette(pixels, previewDungeonLightStage);
 
     // DIAGNOSTIC: redraw Champion Status Slot 4 once on top of the normal
@@ -21494,146 +19705,1958 @@ private static void HandleGameViewPointerDown(
     editModePreviewTexture.Apply(false);
   }
 
-  // V17 wall ornament painter stages. Keep all X/Y/manual calibration and
-  // visibility checks inside the existing individual blitters unchanged.
-  // Render only after that depth's walls but before closer walls.
-  private void BlitV17FarWallFeaturesAtDepth(Color32[] pixels)
-  {
-    BlitUnifiedChampionMirrorLeftF3Preview(pixels);
-    BlitUnifiedChampionMirrorExtendedSideLaneF3Preview(pixels);
-    BlitViAltarD3FrontIntoPreview(pixels);
-    BlitWoodRingD3SidesIntoPreview(pixels);
-    BlitHookD3SidesIntoPreview(pixels);
-    BlitGrateD3SidesIntoPreview(pixels);
-    BlitWoodRingD3FrontIntoPreview(pixels);
-    BlitHookD3FrontIntoPreview(pixels);
-    BlitManaclesD3FrontIntoPreview(pixels);
-    BlitManaclesD3SidesIntoPreview(pixels);
-    BlitSlimeD3FrontIntoPreview(pixels);
-    BlitGrateD3FrontIntoPreview(pixels);
-    BlitViAltarS3IntoPreview(pixels);
-  }
+  // Strict DOS-only ornament stages. No family-specific legacy drawing.
+  // Unregistered DOS artwork is reported in cyan, and not fabricated.
 
-  private void BlitV17MidWallFeaturesAtDepth(Color32[] pixels)
-  {
-    BlitViAltarD2FrontIntoPreview(pixels);
-    BlitSlimeD2SidesIntoPreview(pixels);
-    BlitWoodRingD2SidesIntoPreview(pixels);
-    BlitHookD2SidesIntoPreview(pixels);
-    BlitGrateD2SidesIntoPreview(pixels);
-    BlitManaclesD2SidesIntoPreview(pixels);
-    BlitWoodRingD2FrontIntoPreview(pixels);
-    BlitManaclesD2FrontIntoPreview(pixels);
-    BlitSlimeD2FrontIntoPreview(pixels);
-    BlitHookD2FrontIntoPreview(pixels);
-    BlitGrateD2FrontIntoPreview(pixels);
-    BlitViAltarS2IntoPreview(pixels);
-  }
-
-  private const string StrictManualOrnamentPref = "DM.ViewEdit.StrictManualOrnaments";
-  private static bool StrictManualOrnamentMode
-  {
-    get { return EditorPrefs.GetBool(StrictManualOrnamentPref, true); }
-    set { EditorPrefs.SetBool(StrictManualOrnamentPref, value); }
-  }
 
   /// <summary>
   /// Post-map feature layer. This method is intentionally called only after
   /// floor/ceiling/walls/doors/stairs have completed their geometry pass.
-  /// Preserve the order here because some ornaments intentionally overlap
-  /// other feature artwork at the same depth.
+  /// Preserve non-ornament gameplay draw ordering.
   /// </summary>
+  // Ordinary standard wall slots use the regression-tested DOS resolver.
+  // Champion frames and F1 portraits use the same standard slots.
+  // Special faces and floor decorations remain unresolved.
   private void BlitPostMapFeaturesAndOrnamentsIntoPreview(Color32[] pixels)
   {
-    // In non-V17 layouts, retain the legacy complete post-wall ornament pass.
-    if (!IsViewport17WallAuthorityActive())
-    {
-      BlitV17FarWallFeaturesAtDepth(pixels);
-      BlitV17MidWallFeaturesAtDepth(pixels);
-    }
-
-    // Floor features first, so wall-mounted artwork can sit above them.
-    BlitPuddlesIntoPreview(pixels);
-    BlitMossIntoPreview(pixels);
+    BlitStrictDosWallOrnaments(pixels);
+    BlitDosNativeFloorOrnaments(pixels);
     BlitDroppedTorchesIntoPreview(pixels);
-
-    // Legacy champion-mirror drawing has been removed deliberately.
-    // Mirror data and calibration controls remain for a unified renderer.
-    // Ordinary wall-ornament passes must still execute even when strict
-    // manual calibration mode is active; do not return before those passes.
-
-    // Unified mirror preview, first stage: the same front-wall geometry,
-    // calibration key and artwork selection for every champion.  It also
-    // runs before a calibration exists so ViewEdit can visually position it.
-    BlitUnifiedChampionMirrorFrontPreview(pixels);
-    BlitUnifiedChampionMirrorCornerF2Preview(pixels);
-    // BlitUnifiedChampionMirrorLeftF3Preview moved to the appropriate V17 depth stage.
-    BlitUnifiedChampionMirrorS1Preview(pixels);
-
-    // Wall decorations (ordinary ornaments retain their own rendering).
-
-    // Large wall fixtures.
-    // BlitViAltarD3FrontIntoPreview moved to the appropriate V17 depth stage.
-    // BlitViAltarD2FrontIntoPreview moved to the appropriate V17 depth stage.
-    BlitViAltarD1FrontIntoPreview(pixels);
-
-    // Hall / dungeon wall ornaments. Keep the existing verified order.
-    // BlitWoodRingD3SidesIntoPreview moved to the appropriate V17 depth stage.
-    // BlitHookD3SidesIntoPreview moved to the appropriate V17 depth stage.
-    // BlitGrateD3SidesIntoPreview moved to the appropriate V17 depth stage.
-    // BlitSlimeD2SidesIntoPreview moved to the appropriate V17 depth stage.
-    // BlitWoodRingD2SidesIntoPreview moved to the appropriate V17 depth stage.
-    // BlitHookD2SidesIntoPreview moved to the appropriate V17 depth stage.
-    // BlitGrateD2SidesIntoPreview moved to the appropriate V17 depth stage.
-    BlitGrateF2SideCornerIntoPreview(pixels);
-    BlitGrateF3SideCornerIntoPreview(pixels);
-    BlitHookStyleD1SidesIntoPreview(pixels);
-    // BlitManaclesD2SidesIntoPreview moved to the appropriate V17 depth stage.
-    BlitManaclesD1SidesIntoPreview(pixels);
-    BlitGrateD1SidesIntoPreview(pixels);
-    BlitSlimeD1SidesIntoPreview(pixels);
-    // BlitWoodRingD3FrontIntoPreview moved to the appropriate V17 depth stage.
-    // BlitWoodRingD2FrontIntoPreview moved to the appropriate V17 depth stage.
-    BlitWoodRingD1FrontIntoPreview(pixels);
-
-    BlitOrnamentCornerFrontF2IntoPreview(pixels);
-
-    // BlitManaclesD3FrontIntoPreview moved to the appropriate V17 depth stage.
-    // BlitManaclesD2FrontIntoPreview moved to the appropriate V17 depth stage.
-    BlitManaclesD1FrontIntoPreview(pixels);
-    // BlitSlimeD3FrontIntoPreview moved to the appropriate V17 depth stage.
-    // BlitSlimeD2FrontIntoPreview moved to the appropriate V17 depth stage.
-    BlitSlimeD1FrontIntoPreview(pixels);
-    // BlitHookD2FrontIntoPreview moved to the appropriate V17 depth stage.
-    BlitHookD1FrontIntoPreview(pixels);
-    // BlitGrateD3FrontIntoPreview moved to the appropriate V17 depth stage.
-    // BlitGrateD2FrontIntoPreview moved to the appropriate V17 depth stage.
-    BlitGrateD1FrontIntoPreview(pixels);
-    BlitEmptyTorchHolderF1IntoPreview(pixels);
-    BlitTorchHolderS1IntoPreview(pixels);
-    // Only invoke inscription drawing when an actual, enabled, map-derived
-    // inscription projects onto the currently visible front wall.
-    // In particular, ordinary Front F1 walls never enter the inscription pass.
-    // Repair only the measured mortar joint on the wall that carries the
-    // Altar inscription, before drawing text. Other Front F1 walls are never altered.
-    PatchAltarInscriptionMortarJoint(pixels);
     if (HasVisibleEnabledWallInscriptionAtPreviewPose())
       BlitWallInscriptionsIntoPreview(pixels);
-
-    // Vi Altar side projections. Draw far-to-near.
-    // BlitViAltarS3IntoPreview moved to the appropriate V17 depth stage.
-    // BlitViAltarS2IntoPreview moved to the appropriate V17 depth stage.
-    BlitViAltarS1IntoPreview(pixels);
-
-    // Floor items occupy the final viewport feature layer. In particular,
-    // a newly dropped item must not be covered by a subsequent feature pass.
-    // BlitFloorItemsIntoPreview retains the established original-then-moved
-    // order, CSBwin pile offsets, and independent LIFO pickup state.
     BlitFloorItemsIntoPreview(pixels);
+    BlitDosNativeMonstersIntoPreview(pixels);
+    // Preserve the approved D16A center panel order. F2 lateral panels
+    // are drawn only in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
+    BlitDosOccupiedDoorWall(pixels);
+    BlitDosDoorButtonF3(pixels);
+    BlitDosDoorButtonF2(pixels);
+    BlitDosDoorButtonF1(pixels);
+    BlitDosDoorPanels(pixels, lateralF2Only: false);
   }
 
 
+  // D13: fixed provisional DOS-reference timing; no editable timing file.
+  private static readonly int[] DoorStepMilliseconds = { 200, 271, 214, 228 };
+  // D14: four logical DOS steps, subdivided into selectable visual steps.
+  private const string DoorFramePreference = "DM.ViewEdit.DoorAnimationFrames";
+  private static readonly int[] DoorFrameOptions = { 4, 16, 24, 32, 48 };
+  private static readonly string[] DoorFrameLabels = { "4", "16", "24", "32", "48" };
+  private int DoorAnimationFrames
+  {
+    get
+    {
+      int frames = EditorPrefs.GetInt(DoorFramePreference, 4);
+      return System.Array.IndexOf(DoorFrameOptions, frames) >= 0 ? frames : 4;
+    }
+  }
+
+  private double GetQuantizedDoorFraction(DungeonMap.DoorData door)
+  {
+    int subdivisions = DoorAnimationFrames / 4;
+    if (subdivisions == 1 || !door.OpensVertically) return 0;
+    if (door.IsClosing)
+    {
+      double progress = door.GetClosingStepFraction(DoorStepMilliseconds);
+      return (subdivisions - System.Math.Min(subdivisions - 1, System.Math.Floor(progress * subdivisions))) / subdivisions;
+    }
+    double fraction = door.GetOpeningStepFraction(DoorStepMilliseconds);
+    return System.Math.Min(subdivisions - 1, System.Math.Floor(fraction * subdivisions)) / subdivisions;
+  }
+
+  private int GetDoorPresentationState(DungeonMap.DoorData door)
+  {
+    return door.IsClosing && DoorAnimationFrames > 4 ? door.CurrentState + 1 : door.CurrentState;
+  }
+
+  private void DrawDoorFrameSelector()
+  {
+    using (new EditorGUI.DisabledScope(Application.isPlaying))
+    {
+      GUILayout.Label("Door Frames", GUILayout.Width(75f));
+      int previous = DoorAnimationFrames;
+      int index = EditorGUILayout.Popup(System.Array.IndexOf(DoorFrameOptions, previous), DoorFrameLabels, GUILayout.Width(55f));
+      if (index >= 0 && index < DoorFrameOptions.Length && DoorFrameOptions[index] != previous)
+      {
+        EditorPrefs.SetInt(DoorFramePreference, DoorFrameOptions[index]);
+        doorPreviewUpdateCount = 0;
+        doorPreviewMeasuring = false;
+        lastDoorVisualSignature = null;
+        PresentEditModePreviewToGameView();
+        Repaint();
+      }
+    }
+  }
+
+  private void DrawDoorAnimationMeasurement()
+  {
+    if (doorPreviewUpdateCount > 0)
+      EditorGUILayout.LabelField("Last door preview", string.Format("{0}/{1} target steps presented / {2:F0} ms ({3:F1} updates/s)",
+          doorPreviewUpdateCount, DoorAnimationFrames, doorPreviewMeasuredSeconds * 1000.0,
+          doorPreviewMeasuredSeconds > 0 ? doorPreviewUpdateCount / doorPreviewMeasuredSeconds : 0));
+  }
+
+  private string lastDoorVisualSignature;
+  private string GetDoorVisualSignature()
+  {
+    var signature = new System.Text.StringBuilder();
+    for (int depth = 1; depth <= 3; depth++)
+    for (int lane = (depth == 2 ? -1 : 0); lane <= (depth == 2 ? 1 : 0); lane++)
+    {
+      if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
+      if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)) continue;
+      signature.Append(depth).Append(':').Append(lane).Append(':').Append(cell.MapX).Append(':').Append(cell.MapY)
+          .Append(':').Append(GetDoorPresentationState(door)).Append(':')
+          .Append((int)System.Math.Round(GetQuantizedDoorFraction(door) * (DoorAnimationFrames / 4))).Append(';');
+    }
+    return signature.ToString();
+  }
+  private double lastDoorOpeningPreviewTime;
+  private bool doorPreviewMeasuring;
+  private int doorPreviewUpdateCount;
+  private double doorPreviewMeasureStart;
+  private double doorPreviewMeasuredSeconds;
+
+  // D7D: request the native rattle at each actual door-state transition.
+  // Use the existing editor audio playback path; no separate sound timer.
+  private const string DoorRattlePreviewPath = "Assets/Audio/Door_Rattle.wav";
+  private bool doorRattleMissingReported;
+  private void PlayDoorRattlePreview()
+  {
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(DoorRattlePreviewPath);
+    if (clip == null)
+    {
+      if (!doorRattleMissingReported)
+      {
+        doorRattleMissingReported = true;
+        LogMissingArtworkCyan("DOS DOOR SOUND: missing " + DoorRattlePreviewPath + " (no fallback)");
+      }
+      return;
+    }
+    doorRattleMissingReported = false;
+    PlayEditorPreviewClip(clip);
+  }
+
+  private void UpdateDoorOpeningPreview()
+  {
+    double now = EditorApplication.timeSinceStartup;
+    double elapsed = now - lastDoorOpeningPreviewTime;
+    lastDoorOpeningPreviewTime = now;
+    if (dosDoorButtonBlockedPressGameView != null
+        && EditorWindow.focusedWindow != dosDoorButtonBlockedPressGameView)
+      dosDoorButtonBlockedPressGameView = null;
+    if (dosDoorButtonPressActive && (EditorWindow.focusedWindow != dosDoorButtonPressGameView
+        || !IsDosDoorButtonPressTargetValid())) CancelDosDoorButtonPress(true);
+    if (previewMiniMap == null || !previewMiniMap.HasMovingDoors)
+      doorMotionBlockedSoundPlayed = false;
+    if (Application.isPlaying || previewMiniMap == null) return;
+    if (lastDoorVisualSignature == null) lastDoorVisualSignature = GetDoorVisualSignature();
+    bool doorAnimationChanged = previewMiniMap.AdvanceDoorOpeningAnimations(elapsed, DoorStepMilliseconds, PlayDoorRattlePreview, DoorAnimationFrames > 4);
+    if (!previewMiniMap.HasMovingDoors) doorMotionBlockedSoundPlayed = false;
+    if (!doorAnimationChanged)
+    {
+      doorPreviewMeasuring = false;
+      lastDoorVisualSignature = null;
+      return;
+    }
+    if (!doorPreviewMeasuring)
+    {
+      doorPreviewMeasuring = true;
+      doorPreviewUpdateCount = 0;
+      doorPreviewMeasureStart = now - elapsed;
+    }
+    // Do not recompose identical quantized door positions on every editor tick.
+    string signature = GetDoorVisualSignature();
+    doorPreviewMeasuredSeconds = now - doorPreviewMeasureStart;
+    if (signature == lastDoorVisualSignature) return;
+    lastDoorVisualSignature = signature;
+    PresentEditModePreviewToGameView();
+    doorPreviewUpdateCount++;
+    doorPreviewMeasuredSeconds = EditorApplication.timeSinceStartup - doorPreviewMeasureStart;
+    Repaint();
+  }
+
+  // D19: verified DOS F1 button projection, common to every button-bearing door.
+  // Coordinates are viewport-local; GameView has a 33-pixel top HUD offset.
+  private const string DosDoorButtonF1Path = "Assets/Art/Doors/Door Button_F1_8x9.png";
+  private static readonly RectInt DosDoorButtonF1Rect = new RectInt(167, 43, 8, 9);
+  private bool renderedDoorButtonF1;
+  private Vector2Int renderedDoorButtonTile;
+  // D19G: editor-only momentary F1 interaction. F2/F3 are display-only.
+  private bool dosDoorButtonPressActive, dosDoorButtonPointerInside;
+  // D19J: a down rejected during motion cannot become a valid press until mouse-up.
+  private EditorWindow dosDoorButtonBlockedPressGameView;
+  private int dosDoorButtonPressLevel, dosDoorButtonPressX, dosDoorButtonPressY;
+  private DungeonFacing dosDoorButtonPressFacing;
+  private Vector2Int dosDoorButtonPressTile;
+  private EditorWindow dosDoorButtonPressGameView;
+
+  private void BlitDosDoorButtonF1(Color32[] pixels)
+  {
+    if (pixels == null || !TryGetFrontDoorCell(1, out Viewport17Cell cell)
+        || !previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
+        || !door.HasButton || door.CurrentState < 0 || door.CurrentState > 4) return;
+    RectInt r = DosDoorButtonF1Rect;
+    Texture2D texture = LoadDoorFrameTexture(DosDoorButtonF1Path, r.width, r.height);
+    if (texture == null) return;
+    Color32[] art = texture.GetPixels32();
+    // All 72 original button pixels match the DOS reference, including its border.
+    // Only the inner brown face is temporarily recessed; preserve the frame.
+    bool pressed = dosDoorButtonPressActive && dosDoorButtonPointerInside
+        && DosDoorButtonPressPoseMatches()
+        && dosDoorButtonPressTile == new Vector2Int(cell.MapX, cell.MapY);
+    for (int y = 0; y < r.height; y++)
+      for (int x = 0; x < r.width; x++)
+      {
+        Color32 pixel = art[(r.height - 1 - y) * r.width + x];
+        if (pressed && x >= 2 && x <= 5 && y >= 2 && y <= 6)
+        {
+          // Recess the 4x5 face by one pixel down/right inside its black socket.
+          // Use the original black and dark brown, not a new artwork file.
+          if (x == 2 || y == 2) pixel = new Color32(0, 0, 0, 255);
+          else pixel = new Color32(109, 36, 0, 255);
+        }
+        pixel.a = 255;
+        pixels[(PreviewHeight - 1 - 33 - r.y - y) * PreviewWidth + r.x + x] = pixel;
+      }
+    renderedDoorButtonTile = new Vector2Int(cell.MapX, cell.MapY);
+    renderedDoorButtonF1 = true;
+  }
+
+  // D19F: DOS-reference F2 and F3 button calibration.
+  private static readonly RectInt DosDoorButtonF2Rect = new RectInt(150, 42, 5, 6);
+  private static readonly RectInt DosDoorButtonF3Rect = new RectInt(137, 41, 3, 4);
+  // DOS screenshot-calibrated medium button index map. Unobserved indices
+  // retain D19D medium values; not a verified general-purpose DOS palette.
+  private static readonly int[] DosDoorButtonMediumPalette =
+      { 0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 2, 14, 13 };
+  private bool renderedDoorButtonF2, renderedDoorButtonF3;
+  private Vector2Int renderedDoorButtonF2Tile, renderedDoorButtonF3Tile;
+
+  private void BlitDosDoorButtonF2(Color32[] pixels)
+  {
+    renderedDoorButtonF2 = BlitDosScaledDoorButton(pixels, 2,
+        DosDoorButtonF2Rect, DosDoorButtonMediumPalette, out renderedDoorButtonF2Tile);
+  }
+
+  private void BlitDosDoorButtonF3(Color32[] pixels)
+  {
+    renderedDoorButtonF3 = BlitDosScaledDoorButton(pixels, 3,
+        DosDoorButtonF3Rect, CsbFloorFarPalette, out renderedDoorButtonF3Tile);
+  }
+
+  private bool BlitDosScaledDoorButton(Color32[] pixels, int depth, RectInt r,
+      int[] depthPalette, out Vector2Int tile)
+  {
+    tile = default;
+    if (pixels == null || !TryGetFrontDoorCell(depth, out Viewport17Cell cell)
+        || !previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
+        || !door.HasButton || door.CurrentState < 0 || door.CurrentState > 4) return false;
+    // Do not expose a distant button behind a nearer fully closed door.
+    for (int nearerDepth = 1; nearerDepth < depth; nearerDepth++)
+      if (TryGetFrontDoorCell(nearerDepth, out Viewport17Cell nearer)
+          && previewMiniMap.TryGetDoorData(nearer.MapX, nearer.MapY, out DungeonMap.DoorData nearerDoor)
+          && nearerDoor.CurrentState == 4) return false;
+    Texture2D texture = LoadDoorFrameTexture(DosDoorButtonF1Path,
+        DosDoorButtonF1Rect.width, DosDoorButtonF1Rect.height);
+    if (texture == null) return false;
+    Color32[] art = texture.GetPixels32();
+    Color32[] palette = DungeonViewportLightPalettes[0];
+    // Complete exact RGB lookup: the older ornament helper omits brown/red indices.
+    // Validate before drawing so an invalid source cannot leave a partial button.
+    Color32[] mapped = new Color32[art.Length];
+    for (int i = 0; i < art.Length; i++)
+    {
+      int index = -1;
+      for (int j = 0; j < palette.Length; j++)
+        if (art[i].r == palette[j].r && art[i].g == palette[j].g && art[i].b == palette[j].b)
+        { index = j; break; }
+      if (index < 0)
+      {
+        ReportDoorArtworkProblem("unrecognized source palette colour in " + DosDoorButtonF1Path);
+        return false;
+      }
+      mapped[i] = palette[depthPalette[index]];
+      mapped[i].a = 255;
+    }
+    int stepX = DosSixBitStep(texture.width, r.width);
+    int stepY = DosSixBitStep(texture.height, r.height);
+    for (int y = 0; y < r.height; y++)
+      for (int x = 0; x < r.width; x++)
+      {
+        int sx = DosSixBitSample(stepX, x, texture.width);
+        int sy = texture.height - 1 - DosSixBitSample(stepY, y, texture.height);
+        pixels[(PreviewHeight - 1 - 33 - r.y - y) * PreviewWidth + r.x + x] = mapped[sy * texture.width + sx];
+      }
+    tile = new Vector2Int(cell.MapX, cell.MapY);
+    return true;
+  }
+
+  private static bool IsInsideDosDoorButtonF1(float x, float y)
+  {
+    RectInt r = DosDoorButtonF1Rect;
+    return x >= r.xMin && x < r.xMax && y >= 33 + r.yMin && y < 33 + r.yMax;
+  }
+
+  private bool DosDoorButtonPressPoseMatches()
+  {
+    return previewDungeonLevel == dosDoorButtonPressLevel
+        && previewX == dosDoorButtonPressX && previewY == dosDoorButtonPressY
+        && previewFacing == dosDoorButtonPressFacing;
+  }
+
+  private bool IsDosDoorButtonPressTargetValid()
+  {
+    return !Application.isPlaying && !championSheetVisible && previewMiniMap != null
+        && DosDoorButtonPressPoseMatches() && renderedDoorButtonF1
+        && renderedDoorButtonTile == dosDoorButtonPressTile
+        && TryGetFrontDoorCell(1, out Viewport17Cell cell)
+        && cell.MapX == dosDoorButtonPressTile.x && cell.MapY == dosDoorButtonPressTile.y
+        && previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
+        && door.HasButton && !door.IsMoving && door.CurrentState >= 0 && door.CurrentState <= 4;
+  }
+
+  private bool TryBeginDosDoorButtonPress(EditorWindow gameView, float logicalX, float logicalY)
+  {
+    // A duplicated IMGUI/UI Toolkit down event must not start another press.
+    if (dosDoorButtonPressActive || dosDoorButtonBlockedPressGameView != null) return true;
+    if (championSheetVisible || previewMiniMap == null || !renderedDoorButtonF1
+        || !IsInsideDosDoorButtonF1(logicalX, logicalY)) return false;
+    dosDoorButtonPressLevel = previewDungeonLevel;
+    dosDoorButtonPressX = previewX;
+    dosDoorButtonPressY = previewY;
+    dosDoorButtonPressFacing = previewFacing;
+    dosDoorButtonPressTile = renderedDoorButtonTile;
+    // Reject the entire physical press, not just the activation event.
+    if (previewMiniMap.TryGetDoorData(dosDoorButtonPressTile.x, dosDoorButtonPressTile.y,
+        out DungeonMap.DoorData movingDoor) && movingDoor.IsMoving)
+    {
+      dosDoorButtonBlockedPressGameView = gameView;
+      return true;
+    }
+    if (!IsDosDoorButtonPressTargetValid()) return false;
+    dosDoorButtonPressGameView = gameView;
+    dosDoorButtonPressActive = true;
+    dosDoorButtonPointerInside = true;
+    PlayPressureSwitchSound();
+    PresentEditModePreviewToGameView();
+    return true;
+  }
+
+  private void UpdateDosDoorButtonPressPointer(EditorWindow gameView, Vector2 mouse)
+  {
+    if (!dosDoorButtonPressActive) return;
+    if (gameView != dosDoorButtonPressGameView || !IsDosDoorButtonPressTargetValid())
+    { CancelDosDoorButtonPress(true); return; }
+    bool inside = TryGetLogical320x200FromGameView(gameView, mouse, out Vector2 logical)
+        && IsInsideDosDoorButtonF1(logical.x, logical.y);
+    if (inside == dosDoorButtonPointerInside) return;
+    dosDoorButtonPointerInside = inside;
+    PresentEditModePreviewToGameView();
+  }
+
+  private void CancelDosDoorButtonPress(bool redraw)
+  {
+    bool wasActive = dosDoorButtonPressActive;
+    dosDoorButtonPressActive = false;
+    dosDoorButtonPointerInside = false;
+    dosDoorButtonPressGameView = null;
+    if (wasActive && redraw) PresentEditModePreviewToGameView();
+  }
+
+  private static bool DispatchDosDoorButtonRelease(EditorWindow gameView, Vector2 mouse,
+      Event imguiEvent, UnityEngine.UIElements.PointerUpEvent pointerEvent)
+  {
+    ViewportLayoutEditor owner = FindOpenViewEditWindow();
+    if (owner == null) return false;
+    if (owner.dosDoorButtonBlockedPressGameView != null)
+    {
+      owner.dosDoorButtonBlockedPressGameView = null;
+      s_lastGameViewClickTime = EditorApplication.timeSinceStartup;
+      if (imguiEvent != null) imguiEvent.Use();
+      if (pointerEvent != null) pointerEvent.StopPropagation();
+      return true;
+    }
+    if (!owner.dosDoorButtonPressActive) return false;
+    bool activate = gameView == owner.dosDoorButtonPressGameView
+        && owner.IsDosDoorButtonPressTargetValid()
+        && owner.TryGetLogical320x200FromGameView(gameView, mouse, out Vector2 logical)
+        && IsInsideDosDoorButtonF1(logical.x, logical.y);
+    Vector2Int tile = owner.dosDoorButtonPressTile;
+    // Clear first so two editor input routes cannot activate the same door twice.
+    owner.CancelDosDoorButtonPress(false);
+    if (activate && owner.previewMiniMap.TryToggleDoorFromButton(tile.x, tile.y))
+    {
+      owner.lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      owner.lastDoorVisualSignature = null;
+    }
+    owner.PresentEditModePreviewToGameView();
+    s_lastGameViewClickTime = EditorApplication.timeSinceStartup;
+    if (imguiEvent != null) imguiEvent.Use();
+    if (pointerEvent != null) pointerEvent.StopPropagation();
+    if (gameView != null) gameView.Repaint();
+    owner.Repaint();
+    RepaintGameViews();
+    return true;
+  }
+
+  // Native geometry remains registry-driven.
+  private const string DosDoorPanelPreviewDataPath = "Assets/Editor/DosDoorPanelPreviewData.json";
+  [System.Serializable] private sealed class DosDoorPanelRoot
+  { public int schemaVersion; public DosDoorPanelView[] views; }
+  [System.Serializable] private sealed class DosDoorPanelView
+  { public int graphicSet, depth, x, y, width, height, verticalLiftPerStep, ornamentOrdinal, level, sourceBottomClipRows; public string path, caption; }
+
+  // Explicit acquisition policy, independent of the installed geometry registry.
+  private const string DosDoorArtworkRulesPath = "Assets/Editor/DosDoorArtworkRules.json";
+  [System.Serializable] private sealed class DosDoorArtworkRulesRoot
+  { public int schemaVersion; public DosDoorArtworkRule[] rules; }
+  [System.Serializable] private sealed class DosDoorArtworkRule
+  { public int graphicSet, ornamentOrdinal, level; public string mode; }
+  // Door-ornament depth palettes (Graphic 558, documented in ScummVM DM
+  // drawDoorOrnament). Distinct from wall-ornament palettes. DOS PC match
+  // still requires visual confirmation. Native per-distance panels bypass these.
+  private static readonly byte[] DosDoorOrnamentMediumColorMap =
+  { 0, 1, 2, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 13, 14, 15 };
+  private static readonly byte[] DosDoorOrnamentFarColorMap =
+  { 0, 12, 1, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13 };
+  private sealed class GeneratedDoorPanel
+  { public Hash128 dependencyHash; public Texture2D texture; }
+  private readonly Dictionary<string, GeneratedDoorPanel> generatedDoorPanels =
+      new Dictionary<string, GeneratedDoorPanel>(System.StringComparer.Ordinal);
+
+  private void ClearGeneratedDoorPanels()
+  {
+    foreach (var entry in generatedDoorPanels.Values)
+      if (entry.texture != null) UnityEngine.Object.DestroyImmediate(entry.texture);
+    generatedDoorPanels.Clear();
+  }
+
+  private Texture2D ResolveDosDoorPanelArtwork(DosDoorPanelRoot root, DosDoorPanelView view)
+  {
+    var rules = JsonUtility.FromJson<DosDoorArtworkRulesRoot>(File.ReadAllText(DosDoorArtworkRulesPath));
+    if (rules == null || rules.schemaVersion != 1 || rules.rules == null)
+      throw new System.IO.InvalidDataException("invalid door artwork rules");
+    DosDoorArtworkRule rule = null;
+    foreach (var candidate in rules.rules)
+    {
+      if (candidate == null || candidate.graphicSet != view.graphicSet
+          || candidate.ornamentOrdinal != view.ornamentOrdinal
+          || (candidate.ornamentOrdinal != 0 && candidate.level != view.level)) continue;
+      if (rule != null) throw new System.IO.InvalidDataException("duplicate door artwork rule");
+      rule = candidate;
+    }
+    if (rule == null) throw new System.IO.InvalidDataException("no explicit door artwork rule for set "
+        + view.graphicSet + " ordinal " + view.ornamentOrdinal + " level " + view.level);
+    if (rule.mode == "NativePerDistance") return LoadDoorFrameTexture(view.path, view.width, view.height);
+    if (rule.mode != "ScaledFromF1") throw new System.IO.InvalidDataException("unknown door artwork mode " + rule.mode);
+    if (view.depth == 1) return LoadDoorFrameTexture(view.path, view.width, view.height);
+    DosDoorPanelView native = null;
+    foreach (var entry in root.views)
+    {
+      if (entry == null || entry.depth != 1 || entry.graphicSet != view.graphicSet
+          || entry.ornamentOrdinal != view.ornamentOrdinal
+          || (entry.ornamentOrdinal != 0 && entry.level != view.level)) continue;
+      if (native != null) throw new System.IO.InvalidDataException("duplicate F1 door artwork source");
+      native = entry;
+    }
+    if (native == null || native.width <= 0 || native.height <= 0 || string.IsNullOrEmpty(native.path))
+      throw new System.IO.InvalidDataException("missing F1 door artwork source");
+    Texture2D source = LoadDoorFrameTexture(native.path, native.width, native.height);
+    if (source == null) return null;
+    byte[] depthPalette;
+    switch (view.depth)
+    {
+      case 2: depthPalette = DosDoorOrnamentMediumColorMap; break;
+      case 3: depthPalette = DosDoorOrnamentFarColorMap; break;
+      default: throw new System.IO.InvalidDataException("unsupported generated door depth " + view.depth);
+    }
+    string key = native.path + "|F" + view.depth + "|" + view.width + "x" + view.height;
+    Hash128 hash = AssetDatabase.GetAssetDependencyHash(native.path);
+    if (generatedDoorPanels.TryGetValue(key, out GeneratedDoorPanel cached))
+    {
+      if (cached.texture != null && cached.dependencyHash.Equals(hash)) return cached.texture;
+      if (cached.texture != null) UnityEngine.Object.DestroyImmediate(cached.texture);
+      generatedDoorPanels.Remove(key);
+    }
+    // Share the DOS six-bit coordinate sampler with ornaments. Remap the
+    // sampled palette index, preserving the imported panel's alpha and opaque black.
+    Color32[] brightPalette = DungeonViewportLightPalettes[0];
+    Color32[] input = source.GetPixels32();
+    Color32[] output = new Color32[view.width * view.height];
+    int stepX = DosSixBitStep(source.width, view.width);
+    int stepY = DosSixBitStep(source.height, view.height);
+    for (int y = 0; y < view.height; y++)
+    {
+      int sy = source.height - 1 - DosSixBitSample(stepY, view.height - 1 - y, source.height);
+      for (int x = 0; x < view.width; x++)
+      {
+        Color32 sample = input[sy * source.width + DosSixBitSample(stepX, x, source.width)];
+        if (sample.a == 0)
+        {
+          output[y * view.width + x] = sample;
+          continue;
+        }
+        if (!TryGetExactDmPaletteIndex(sample, out int paletteIndex))
+          throw new System.IO.InvalidDataException("unrecognized source palette colour in " + native.path);
+        Color32 mapped = brightPalette[depthPalette[paletteIndex]];
+        mapped.a = sample.a;
+        output[y * view.width + x] = mapped;
+      }
+    }
+    var generated = new Texture2D(view.width, view.height, TextureFormat.RGBA32, false);
+    generated.name = native.path + " generated F" + view.depth;
+    generated.hideFlags = HideFlags.HideAndDontSave;
+    generated.filterMode = FilterMode.Point;
+    generated.wrapMode = TextureWrapMode.Clamp;
+    generated.SetPixels32(output);
+    generated.Apply(false, false);
+    generatedDoorPanels[key] = new GeneratedDoorPanel { dependencyHash = hash, texture = generated };
+    return generated;
+  }
+
+  private void BlitDosDoorPanels(Color32[] pixels, bool lateralF2Only)
+  {
+    if (pixels == null || previewMiniMap == null) return;
+    for (int depth = (lateralF2Only ? 2 : 3); depth >= (lateralF2Only ? 2 : 1); depth--)
+    for (int lane = (lateralF2Only ? -1 : 0); lane <= (lateralF2Only ? 1 : 0); lane++)
+    {
+      if (lateralF2Only && lane == 0) continue;
+      if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
+      if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door))
+      { ReportDoorArtworkProblem("missing original door metadata at " + cell.MapX + "," + cell.MapY); continue; }
+      int presentationState = GetDoorPresentationState(door);
+      if (presentationState == 0) continue;
+      if (presentationState < 1 || presentationState > 4
+          || (presentationState != 4 && !door.OpensVertically))
+      { ReportDoorArtworkProblem("unsupported door state for current preview projection"); continue; }
+      DosDoorPanelView view = null;
+      Texture2D source = null;
+      try
+      {
+        var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+        if (root == null || root.schemaVersion != 2 || root.views == null)
+          throw new System.IO.InvalidDataException("invalid door panel registry");
+        foreach (var entry in root.views)
+        {
+          if (entry == null || entry.graphicSet != door.GraphicSet || entry.depth != depth
+              || entry.ornamentOrdinal != door.OrnamentOrdinal
+              || (entry.ornamentOrdinal != 0 && entry.level != previewDungeonLevel)) continue;
+          if (view != null) throw new System.IO.InvalidDataException("duplicate door panel view");
+          view = entry;
+        }
+        if (view == null)
+        { ReportDoorArtworkProblem("no panel registered for level " + previewDungeonLevel
+            + " set " + door.GraphicSet + " ornament ordinal " + door.OrnamentOrdinal + " F" + depth); continue; }
+        if (view.width <= 0 || view.height <= 0 || view.x < 0 || view.y < 0
+            || view.sourceBottomClipRows < 0 || view.sourceBottomClipRows >= view.height
+            || view.x + view.width > DungeonViewportWidth || view.y + view.height > DungeonViewportHeight)
+          throw new System.IO.InvalidDataException("invalid panel geometry");
+        source = ResolveDosDoorPanelArtwork(root, view);
+      }
+      catch (System.Exception ex)
+      { ReportDoorArtworkProblem("door panel registry/artwork rules: " + ex.Message); continue; }
+      if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) continue;
+      string key = "DoorPanelProjection:Set" + door.GraphicSet
+          + (door.OrnamentOrdinal == 0 ? "" : ":L" + previewDungeonLevel + ":O" + door.OrnamentOrdinal)
+          + ":F" + depth;
+      string laneSuffix = lane == 0 ? "" : (lane < 0 ? ":Left" : ":Right");
+      key += laneSuffix;
+      string feature = MakePreviewFeatureKey("DoorPanel:" + previewDungeonLevel + ":F" + depth + laneSuffix, cell.MapX, cell.MapY, null);
+      if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) continue;
+      // F2 adjacent lane pitch: 112 px, from the DOS 32-pixel edge crop.
+      var reference = new Vector2Int(view.x + lane * (DungeonViewportWidth / 2), view.y);
+      var inspectionRow = new DosDoorFramePreviewRow
+      { caption = (view.caption.StartsWith("Door ", System.StringComparison.Ordinal) ? view.caption.Substring(5) : view.caption) + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionBottomClip = view.sourceBottomClipRows };
+      renderedDosDoorFrameRows.Add(inspectionRow);
+      Vector2Int dest = reference + offset;
+      int lift = 0;
+      double fraction = GetQuantizedDoorFraction(door);
+      if (presentationState < 4 || fraction > 0)
+      {
+        if (view.verticalLiftPerStep <= 0 || 3 * view.verticalLiftPerStep >= view.height)
+        { ReportDoorArtworkProblem("missing/invalid vertical door step for set " + door.GraphicSet + " F" + depth); continue; }
+        lift = (4 - presentationState) * view.verticalLiftPerStep;
+        if (fraction > 0)
+        {
+          int nextLift = presentationState == 1 ? view.height : lift + view.verticalLiftPerStep;
+          lift = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(lift, nextLift, (float)fraction)), 0, view.height);
+        }
+      }
+      inspectionRow.inspectionTopClip = lift;
+      if (!IsPreviewFeatureEnabled(feature)) continue;
+      Color32[] art = source.GetPixels32();
+      bool hasVisiblePixel = false;
+      foreach (Color32 pixel in art) if (pixel.a != 0) { hasVisiblePixel = true; break; }
+      if (!hasVisiblePixel)
+        ReportDoorArtworkProblem("all pixels transparent in " + view.path);
+      // Source artwork remains native-sized; optional registry clipping excludes bottom rows.
+      // Lift without scaling: skip the top source rows and clip at the closed panel's top.
+      for (int y = 0; y < source.height - view.sourceBottomClipRows - lift; y++)
+      {
+        int dy = dest.y + y;
+        if (dy < 0 || dy >= DungeonViewportHeight) continue;
+        for (int x = 0; x < source.width; x++)
+        {
+          int dx = dest.x + x;
+          if (dx < 0 || dx >= DungeonViewportWidth) continue;
+          Color32 pixel = art[(source.height - 1 - y - lift) * source.width + x];
+          if (pixel.a == 0) continue;
+          pixel.a = 255;
+          pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = pixel;
+        }
+      }
+    }
+  }
+
+  // Shared native door frames, selected by relative map geometry.
+  private const string DosDoorFramePreviewDataPath = "Assets/Editor/DosDoorFramePreviewData.json";
+  [System.Serializable]
+  private sealed class DosDoorFramePreviewRoot
+  {
+    public int schemaVersion;
+    public DosDoorFramePreviewView[] views;
+  }
+  [System.Serializable]
+  private sealed class DosDoorFramePreviewView
+  {
+    public int depth, leftX, rightX, topY, width, height;
+    public string path;
+  }
+  private sealed class DosDoorFramePreviewRow
+  {
+    public string caption, featureKey, offsetKey;
+    public Vector2Int reference, offset;
+    public Texture2D inspectionSource;
+    public bool inspectionMirror;
+    public int inspectionTopClip, inspectionBottomClip;
+  }
+  private readonly List<DosDoorFramePreviewRow> renderedDosDoorFrameRows =
+      new List<DosDoorFramePreviewRow>();
+  private readonly Dictionary<string, Vector2Int> dosDoorFrameOffsetDrafts =
+      new Dictionary<string, Vector2Int>(System.StringComparer.Ordinal);
+
+  // D23: F2 adjacent panels share the front artwork, state, lift and clipped blit.
+  // Side-lane sight check is a candidate pending DOS occlusion regression.
+  private bool TryGetDoorPanelCell(int depth, int lane, out Viewport17Cell cell)
+  {
+    if (lane == 0) return TryGetFrontDoorCell(depth, out cell);
+    cell = default;
+    if (previewMiniMap == null || depth != 2 || (lane != -1 && lane != 1)) return false;
+    if (IsViewport17Solid(SampleViewport17Cell(lane, 1))) return false;
+    cell = SampleViewport17Cell(lane, depth);
+    if (!cell.IsInside) return false;
+    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+    if (tile == null || tile.SourceType != DungeonSourceTileType.Door) return false;
+    bool northSouth = (tile.Raw & 8) != 0;
+    bool facingNorthSouth = previewFacing == DungeonFacing.North
+        || previewFacing == DungeonFacing.South;
+    return northSouth == facingNorthSouth;
+  }
+
+  private bool TryGetFrontDoorCell(int depth, out Viewport17Cell cell)
+  {
+    cell = default;
+    if (previewMiniMap == null || depth < 1 || depth > 3
+        || !IsCenterSightLineOpenBefore(depth)) return false;
+    cell = SampleViewport17Cell(0, depth);
+    if (!cell.IsInside) return false;
+    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+    if (tile == null || tile.SourceType != DungeonSourceTileType.Door) return false;
+
+    // Original door aspect: bit 3 selects the passage axis. A perpendicular
+    // view is the separate door-side aspect, not two front-facing jambs.
+    bool northSouth = (tile.Raw & 8) != 0;
+    bool facingNorthSouth = previewFacing == DungeonFacing.North
+        || previewFacing == DungeonFacing.South;
+    return northSouth == facingNorthSouth;
+  }
+
+  private bool TryGetDosDoorFrameView(int depth, out DosDoorFramePreviewView view)
+  {
+    view = null;
+    try
+    {
+      var data = JsonUtility.FromJson<DosDoorFramePreviewRoot>(
+          File.ReadAllText(DosDoorFramePreviewDataPath));
+      if (data == null || data.schemaVersion != 1 || data.views == null)
+        throw new System.IO.InvalidDataException("invalid door frame registry");
+      foreach (var candidate in data.views)
+      {
+        if (candidate == null || candidate.depth != depth) continue;
+        if (view != null) throw new System.IO.InvalidDataException("duplicate door depth " + depth);
+        view = candidate;
+      }
+      if (view == null)
+      {
+        // S2/S3 are deliberately not registered until their geometry is verified.
+        ReportDoorArtworkProblem("no verified regular door frame geometry for S" + depth);
+        return false;
+      }
+      if (view.width <= 0 || view.height <= 0 || string.IsNullOrEmpty(view.path)
+          || view.leftX < 0 || view.rightX < 0 || view.topY < 0
+          || view.leftX + view.width > DungeonViewportWidth
+          || view.rightX + view.width > DungeonViewportWidth
+          || view.topY + view.height > DungeonViewportHeight)
+        throw new System.IO.InvalidDataException("invalid door frame geometry for S" + depth);
+      return true;
+    }
+    catch (System.Exception ex)
+    {
+      view = null;
+      ReportDoorArtworkProblem(DosDoorFramePreviewDataPath + ": " + ex.Message);
+      return false;
+    }
+  }
+
+  private bool TryGetDosDoorFrameOffset(OrnamentCalibrationJsonStore calibration,
+      string key, out Vector2Int offset)
+  {
+    offset = Vector2Int.zero;
+    bool found = false;
+    foreach (var entry in calibration.offsets)
+    {
+      if (entry == null || !string.Equals(entry.key, key,
+          System.StringComparison.OrdinalIgnoreCase)) continue;
+      if (found)
+      {
+        ReportDoorArtworkProblem("duplicate calibration key " + key);
+        return false;
+      }
+      found = true;
+      offset = new Vector2Int(entry.dx, entry.dy);
+    }
+    if (dosDoorFrameOffsetDrafts.TryGetValue(key, out Vector2Int draft)) offset = draft;
+    return true;
+  }
+
+  private void BlitDosDoorFramesAtDepth(Color32[] pixels, int depth)
+  {
+    if (pixels == null || !TryGetFrontDoorCell(depth, out Viewport17Cell cell)
+        || !TryGetDosDoorFrameView(depth, out DosDoorFramePreviewView view)) return;
+    Texture2D source = LoadDoorFrameTexture(view.path, view.width, view.height);
+    if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    Color32[] art = source.GetPixels32();
+    // Draw the lintel first so the side pillars can naturally occlude its edges.
+    BlitDosDoorTopFrameAtDepth(pixels, depth, cell);
+    for (int side = 0; side < 2; side++)
+    {
+      bool mirror = side == 1;
+      string sideName = mirror ? "Right" : "Left";
+      string key = "DoorFrameProjection:S" + depth + ":" + sideName;
+      string feature = MakePreviewFeatureKey("DoorFrame:" + previewDungeonLevel
+          + ":S" + depth + ":" + sideName, cell.MapX, cell.MapY, null);
+      var reference = new Vector2Int(mirror ? view.rightX : view.leftX, view.topY);
+      BlitDosDoorFrameProjection(pixels, source, art, calibration, key, feature,
+          "Door " + ShortProjectionLabel(sideName) + " S" + depth, reference, mirror);
+    }
+  }
+
+  private void BlitDosDoorFrameProjection(Color32[] pixels, Texture2D source,
+      Color32[] art, OrnamentCalibrationJsonStore calibration, string key,
+      string feature, string caption, Vector2Int reference, bool mirror)
+  {
+      if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+      renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+      {
+        caption = caption,
+        featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+        inspectionSource = source, inspectionMirror = mirror
+      });
+      if (!IsPreviewFeatureEnabled(feature)) return;
+      Vector2Int dest = reference + offset;
+      // Native, unscaled 1:1 colour copy, horizontally mirrored for the right.
+      // Original DOS key transparency is binary: nonzero alpha is painted.
+      // The supplied F1 artwork has partially opaque pixels whose RGB values
+      // match the DOS reference exactly, so promote painted pixels to opaque.
+      for (int y = 0; y < source.height; y++)
+      {
+        int dy = dest.y + y;
+        if (dy < 0 || dy >= DungeonViewportHeight) continue;
+        for (int x = 0; x < source.width; x++)
+        {
+          int dx = dest.x + x;
+          if (dx < 0 || dx >= DungeonViewportWidth) continue;
+          int sx = mirror ? source.width - 1 - x : x;
+          Color32 pixel = art[(source.height - 1 - y) * source.width + sx];
+          if (pixel.a == 0) continue;
+          pixel.a = 255;
+          pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = pixel;
+        }
+      }
+  }
+
+  // D15: native perpendicular view while occupying an open door tile.
+  // DOS reference viewport (224x136): X=96, Y=0, 32x123.
+  // The supplied artwork is asymmetric; opposite facing still needs DOS verification.
+  private void BlitDosOccupiedDoorWall(Color32[] pixels)
+  {
+    if (pixels == null || previewMiniMap == null
+        || !previewMiniMap.IsInside(previewX, previewY)) return;
+    DungeonTile tile = previewMiniMap.GetTile(previewX, previewY);
+    if (tile == null || tile.SourceType != DungeonSourceTileType.Door) return;
+    bool northSouth = (tile.Raw & 8) != 0;
+    bool facingNorthSouth = previewFacing == DungeonFacing.North
+        || previewFacing == DungeonFacing.South;
+    if (northSouth == facingNorthSouth) return;
+    // The occupied-tile jamb is structural, not the moving panel. Do not
+    // suppress it on an animation state or missing dynamic door record.
+    const string path = "Assets/Art/Doors/Door Wall_F0_32_123.png";
+    Texture2D source = LoadDoorFrameTexture(path, 32, 123);
+    if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    string key = "DoorOccupiedWallProjection:S0";
+    string feature = MakePreviewFeatureKey("DoorOccupiedWall:" + previewDungeonLevel + ":S0",
+        previewX, previewY, null);
+    BlitDosDoorFrameProjection(pixels, source, source.GetPixels32(), calibration,
+        key, feature, "Door Wall S0", new Vector2Int(96, 0), false);
+  }
+
+  private const string DosDoorLateralFrameDataPath = "Assets/Editor/DosDoorLateralFramePreviewData.json";
+  [System.Serializable] private sealed class DosDoorLateralFrameRoot
+  { public int schemaVersion; public DosDoorLateralFrameView[] views; }
+  [System.Serializable] private sealed class DosDoorLateralFrameView
+  { public int depth, lane, leftX, rightX, y, width, height; public string path; }
+
+  private void BlitDosDoorLateralFramesAtDepth(Color32[] pixels, int depth)
+  {
+    if (pixels == null || previewMiniMap == null) return;
+    DosDoorLateralFrameRoot root;
+    try
+    {
+      root = JsonUtility.FromJson<DosDoorLateralFrameRoot>(File.ReadAllText(DosDoorLateralFrameDataPath));
+      if (root == null || root.schemaVersion != 1 || root.views == null)
+        throw new System.IO.InvalidDataException("invalid lateral door frame registry");
+    }
+    catch (System.Exception ex)
+    { ReportDoorArtworkProblem(DosDoorLateralFrameDataPath + ": " + ex.Message); return; }
+    foreach (var view in root.views)
+    {
+      if (view == null || view.depth != depth) continue;
+      if (view.lane <= 0 || view.width <= 0 || view.height <= 0 || string.IsNullOrEmpty(view.path))
+      { ReportDoorArtworkProblem("invalid lateral door frame projection"); continue; }
+      for (int side = -1; side <= 1; side += 2)
+      {
+        Viewport17Cell cell = SampleViewport17Cell(side * view.lane, depth);
+        if (!cell.IsInside) continue;
+        DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+        if (tile == null || tile.SourceType != DungeonSourceTileType.Door) continue;
+        bool northSouth = (tile.Raw & 8) != 0;
+        bool facingNorthSouth = previewFacing == DungeonFacing.North || previewFacing == DungeonFacing.South;
+        if (northSouth != facingNorthSouth) continue;
+        Texture2D source = LoadDoorFrameTexture(view.path, view.width, view.height);
+        if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) continue;
+        bool mirror = side > 0;
+        string name = mirror ? "Right" : "Left";
+        string slot = "D" + depth + ":Lane" + view.lane + ":" + name;
+        string key = "DoorLateralFrameProjection:" + slot;
+        string feature = MakePreviewFeatureKey("DoorLateralFrame:" + previewDungeonLevel + ":" + slot,
+            cell.MapX, cell.MapY, null);
+        BlitDosDoorFrameProjection(pixels, source, source.GetPixels32(), calibration,
+            key, feature, "Door " + ShortProjectionLabel(name) + " F" + depth + " Side",
+            new Vector2Int(mirror ? view.rightX : view.leftX, view.y), mirror);
+      }
+    }
+  }
+
+  // D7F: static native top frame, independent of the animated panel state.
+  private const string DosDoorTopFramePreviewDataPath = "Assets/Editor/DosDoorTopFramePreviewData.json";
+  [System.Serializable] private sealed class DosDoorTopFrameRoot
+  { public int schemaVersion; public DosDoorTopFrameView[] views; }
+  [System.Serializable] private sealed class DosDoorTopFrameView
+  { public int depth, x, y, width, height; public string path; }
+
+  private void BlitDosDoorTopFrameAtDepth(Color32[] pixels, int depth, Viewport17Cell cell)
+  {
+    // F3 has no separate top frame in the approved DOS projection.
+    if (depth == 3) return;
+    DosDoorTopFrameView view = null;
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorTopFrameRoot>(File.ReadAllText(DosDoorTopFramePreviewDataPath));
+      if (root == null || root.schemaVersion != 1 || root.views == null)
+        throw new System.IO.InvalidDataException("invalid door top frame registry");
+      foreach (var entry in root.views)
+      {
+        if (entry == null || entry.depth != depth) continue;
+        if (view != null) throw new System.IO.InvalidDataException("duplicate door top frame depth");
+        view = entry;
+      }
+      if (view == null)
+      { ReportDoorArtworkProblem("no verified door top frame geometry for F" + depth); return; }
+      if (view.width <= 0 || view.height <= 0 || view.x < 0 || view.y < 0
+          || view.x + view.width > DungeonViewportWidth || view.y + view.height > DungeonViewportHeight
+          || string.IsNullOrEmpty(view.path))
+        throw new System.IO.InvalidDataException("invalid door top frame geometry");
+    }
+    catch (System.Exception ex)
+    { ReportDoorArtworkProblem(DosDoorTopFramePreviewDataPath + ": " + ex.Message); return; }
+    Texture2D source = LoadDoorFrameTexture(view.path, view.width, view.height);
+    if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    string key = "DoorTopFrameProjection:F" + depth;
+    string feature = MakePreviewFeatureKey("DoorTopFrame:" + previewDungeonLevel + ":F" + depth, cell.MapX, cell.MapY, null);
+    if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+    var reference = new Vector2Int(view.x, view.y);
+    renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+    { caption = "Door Top Frame F" + depth, featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source });
+    if (!IsPreviewFeatureEnabled(feature)) return;
+    Vector2Int dest = reference + offset;
+    Color32[] art = source.GetPixels32();
+    for (int y = 0; y < source.height; y++)
+    {
+      int dy = dest.y + y;
+      if (dy < 0 || dy >= DungeonViewportHeight) continue;
+      for (int x = 0; x < source.width; x++)
+      {
+        int dx = dest.x + x;
+        if (dx < 0 || dx >= DungeonViewportWidth) continue;
+        Color32 pixel = art[(source.height - 1 - y) * source.width + x];
+        if (pixel.a == 0) continue;
+        pixel.a = 255;
+        pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = pixel;
+      }
+    }
+  }
+
+  private void DrawDosDoorFrameRows()
+  {
+    if (championSheetVisible || editModePreviewTexture == null
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
+    bool refresh = false;
+    foreach (var row in renderedDosDoorFrameRows.ToArray())
+    {
+      EditorGUILayout.BeginHorizontal();
+      var style = new GUIStyle(EditorStyles.boldLabel);
+      style.normal.textColor = Color.magenta;
+      DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror,
+          row.inspectionTopClip, row.inspectionBottomClip);
+      bool enabled = IsPreviewFeatureEnabled(row.featureKey);
+      bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
+      bool dirty = dosDoorFrameOffsetDrafts.ContainsKey(row.offsetKey);
+      Vector2Int current = row.reference + row.offset;
+      int x = current.x, y = current.y;
+      DrawIntStepperInline("X", ref x, 1, dirty, true, 19f, 34f);
+      DrawIntStepperInline("Y", ref y, 1, dirty, true, 19f, 34f);
+      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+      NoteContentRight();
+      EditorGUILayout.EndHorizontal();
+      if (enabled != nextEnabled)
+      {
+        SetPreviewFeatureEnabled(row.featureKey, nextEnabled);
+        previewEnabledChangedThisFrame = true;
+        refresh = true;
+      }
+      var next = new Vector2Int(Mathf.Clamp(x, -PreviewWidth, PreviewWidth),
+          Mathf.Clamp(y, -PreviewHeight, PreviewHeight)) - row.reference;
+      if (next != row.offset)
+      {
+        dosDoorFrameOffsetDrafts[row.offsetKey] = next;
+        refresh = true;
+      }
+      if (apply && SaveStrictDosOffset(row.offsetKey, next))
+      {
+        dosDoorFrameOffsetDrafts.Remove(row.offsetKey);
+        refresh = true;
+      }
+    }
+    if (refresh)
+    {
+      previewPositionChangedThisFrame = true;
+      RefreshEditModePreview();
+      RepaintGameViews();
+      Repaint();
+    }
+  }
+
+  // Native DOS floor decorations: separate artwork per perspective, no scaling.
+  private const string DosFloorPreviewDataPath = "Assets/Editor/DosFloorOrnamentPreviewData.json";
+  [System.Serializable] private sealed class DosFloorPreviewRoot
+  { public int schemaVersion; public DosFloorPreviewFamily[] families; }
+  [System.Serializable] private sealed class DosFloorPreviewFamily
+  { public string name; public DosFloorPreviewView[] views; }
+  [System.Serializable] private sealed class DosFloorPreviewView
+  { public int depth, lane, graphic, zone, mode, clip, x, y, width, height; public string path; public bool mirror; }
+  private sealed class DosFloorPreviewRow
+  { public string caption, featureKey, offsetKey; public Vector2Int offset; public Texture2D inspectionSource; public bool inspectionMirror; }
+  private sealed class DosFloorPixelTrace
+  {
+    public string key, description;
+    public readonly Dictionary<int, Color32> written = new Dictionary<int, Color32>();
+    public int retained;
+  }
+  private readonly List<DosFloorPixelTrace> dosFloorPixelTrace = new List<DosFloorPixelTrace>();
+  private void CaptureDosFloorPixelTrace(Color32[] pixels)
+  {
+    foreach (var trace in dosFloorPixelTrace)
+    {
+      trace.retained = 0;
+      foreach (var pair in trace.written)
+        if (pixels[pair.Key].Equals(pair.Value)) trace.retained++;
+    }
+  }
+  private readonly List<DosFloorPreviewRow> renderedDosFloorRows = new List<DosFloorPreviewRow>();
+  private readonly HashSet<string> dosFloorPreviewDiagnostics = new HashSet<string>();
+  private void ReportDosFloorPreview(string message)
+  {
+    if (dosFloorPreviewDiagnostics.Add(message)) LogMissingArtworkCyan("DOS FLOOR: " + message);
+  }
+  private void BlitDosNativeFloorOrnaments(Color32[] pixels)
+  {
+    if (pixels == null || previewMiniMap == null || previewPuddleFloors.Count == 0) return;
+    DosFloorPreviewRoot data;
+    try
+    {
+      data = JsonUtility.FromJson<DosFloorPreviewRoot>(File.ReadAllText(DosFloorPreviewDataPath));
+      if (data == null || data.schemaVersion != 1 || data.families == null)
+        throw new System.IO.InvalidDataException("invalid native floor data");
+    }
+    catch (System.Exception e) { ReportDosFloorPreview(e.Message); return; }
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
+    if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    for (int depth = 3; depth >= 1; depth--)
+    {
+      for (int lane = -1; lane <= 1; lane++)
+      {
+      int x = previewX + fx * depth + rx * lane, y = previewY + fy * depth + ry * lane;
+      foreach (var family in data.families)
+      {
+        if (family == null || family.name != "Puddle" || family.views == null) continue;
+        if (!IsFloorOrnamentProjectionVisibleInCurrentPose(previewPuddleFloors, x, y, depth, lane, true)) continue;
+        var view = System.Array.Find(family.views, v => v != null && v.depth == depth && v.lane == lane);
+        string projection = lane == 0 ? "F" + depth : "S" + depth + (lane < 0 ? ":Left" : ":Right");
+        if (view == null || (view.mode != 0 && view.mode != 6 && view.mode != 8) || view.clip != 4 || view.width <= 0 || view.height <= 0)
+        { ReportDosFloorPreview("missing or invalid native projection " + family.name + " " + projection); continue; }
+        string feature = MakePreviewFeatureKey(family.name, x, y, null);
+        string key = "FloorOrnamentProjection:" + family.name + ":" + projection;
+        Vector2Int offset = Vector2Int.zero;
+        bool found = false, duplicate = false;
+        foreach (var entry in calibration.offsets)
+        {
+          if (entry == null || !string.Equals(entry.key, key, System.StringComparison.OrdinalIgnoreCase)) continue;
+          if (found) { duplicate = true; break; }
+          found = true; offset = new Vector2Int(entry.dx, entry.dy);
+        }
+        if (duplicate) { ReportDosFloorPreview("duplicate offset " + key); continue; }
+        if (dosOrnamentOffsetDrafts.TryGetValue(key, out Vector2Int draft)) offset = draft;
+        Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
+        if (sprite == null || !sprite.isReadable || sprite.width != view.width || sprite.height != view.height)
+        { ReportDosFloorPreview("missing or invalid readable native artwork " + view.path); continue; }
+        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + ShortProjectionLabel(projection) + " " + x + "," + y + " " + ShortFacingLabel(previewFacing), featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
+        bool enabled = IsPreviewFeatureEnabled(feature);
+        int left = view.x - (view.mode == 8 ? 0 : view.mode == 6 ? sprite.width - 1 : ((sprite.width + 1) >> 1)) + offset.x;
+        int top = view.y - ((sprite.height + 1) >> 1) + offset.y;
+        Color32[] source = sprite.GetPixels32();
+        var trace = new DosFloorPixelTrace { key = key };
+        dosFloorPixelTrace.Add(trace);
+        int opaque = 0, partial = 0, blue = 0;
+        foreach (var c in source) { if (c.a == 255) { opaque++; if (c.b > c.r && c.b > c.g) blue++; } else if (c.a != 0) partial++; }
+        int sx0 = Mathf.Clamp(-left, 0, sprite.width), sx1 = Mathf.Clamp(DungeonViewportWidth - left, 0, sprite.width);
+        int sy0 = Mathf.Clamp(-top, 0, sprite.height), sy1 = Mathf.Clamp(DungeonViewportHeight - top, 0, sprite.height);
+        trace.description = "Set " + enabled + "; offset " + offset.x + "," + offset.y
+          + "; dest " + left + "," + top + " " + sprite.width + "x" + sprite.height
+          + "; mirror " + view.mirror + "\nsource clipped X " + (view.mirror ? sprite.width - sx1 : sx0) + ".." + (view.mirror ? sprite.width - sx0 : sx1)
+          + " Y " + sy0 + ".." + sy1 + " (end exclusive); opaque " + opaque + "; partial alpha " + partial + "; blue " + blue;
+        if (!enabled) continue;
+        for (int sy = 0; sy < sprite.height; sy++)
+        {
+          int dy = top + sy;
+          if (dy < 0 || dy >= DungeonViewportHeight) continue;
+          for (int sx = 0; sx < sprite.width; sx++)
+          {
+            int dx = left + sx;
+            if (dx < 0 || dx >= DungeonViewportWidth) continue;
+            Color32 pixel = source[(sprite.height - 1 - sy) * sprite.width + (view.mirror ? sprite.width - 1 - sx : sx)];
+            if (pixel.a != 255) continue;
+            int dst = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
+            pixels[dst] = pixel;
+            trace.written[dst] = pixel;
+          }
+        }
+      }
+      }
+    }
+  }
+  private void DrawDosNativeFloorOrnamentRows()
+  {
+    if (championSheetVisible || editModePreviewTexture == null || renderedDosLevel != previewDungeonLevel
+        || renderedDosX != previewX || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
+    bool refresh = false;
+    foreach (var row in renderedDosFloorRows.ToArray())
+    {
+      EditorGUILayout.BeginHorizontal();
+      var style = new GUIStyle(EditorStyles.boldLabel); style.normal.textColor = Color.magenta;
+      DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror, 0, 0, true);
+      bool enabled = IsPreviewFeatureEnabled(row.featureKey);
+      bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
+      bool dirty = dosOrnamentOffsetDrafts.ContainsKey(row.offsetKey);
+      int dx = row.offset.x, dy = row.offset.y;
+      DrawIntStepperInline("X", ref dx, 1, dirty, true, 19f, 34f);
+      DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
+      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+      NoteContentRight(); EditorGUILayout.EndHorizontal();
+      if (enabled != nextEnabled) { SetPreviewFeatureEnabled(row.featureKey, nextEnabled); refresh = true; }
+      var next = new Vector2Int(Mathf.Clamp(dx, -PreviewWidth, PreviewWidth), Mathf.Clamp(dy, -PreviewHeight, PreviewHeight));
+      if (next != row.offset) { dosOrnamentOffsetDrafts[row.offsetKey] = next; refresh = true; }
+      if (apply && SaveStrictDosOffset(row.offsetKey, next)) { dosOrnamentOffsetDrafts.Remove(row.offsetKey); refresh = true; }
+    }
+    if (refresh) { previewPositionChangedThisFrame = true; RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
+  }
+
+  // Stage M3: centered F1, F2 and F3 geometry test. Original DOS resource data is
+  // external; no creature-specific geometry or map coordinates in the renderer.
+  private const string DosMonsterPreviewDataPath = "Assets/Editor/DosMonsterPreviewData.json";
+  [System.Serializable]
+  private sealed class DosMonsterPreviewRoot
+  {
+    public int schemaVersion, centerF1View, centerF2View, centerF3View, mediumScale, farScale, centerPosition, zoneBase, groupStride, viewStride;
+    public DosMonsterGeometryRow[] geometry;
+    public DosMonsterDescriptorRow[] descriptors;
+    public DosMonsterTypeRow[] types;
+    public DosMonsterArtworkRow[] artwork;
+    public DosMonsterPlacementRow[] placements;
+    public DosMonsterDistancePaletteRow[] distancePalettes;
+  }
+  [System.Serializable]
+  private sealed class DosMonsterGeometryRow
+  {
+    public int zone, mode, clip, x, y;
+  }
+  [System.Serializable]
+  private sealed class DosMonsterDescriptorRow
+  {
+    public int index, frontGraphic, transparencyIndex, geometryGroup, specialColors;
+  }
+  [System.Serializable]
+  private sealed class DosMonsterTypeRow
+  {
+    public int type, graphicDescriptor, graphicFlags, sizeClass;
+  }
+  [System.Serializable]
+  private sealed class DosMonsterArtworkRow
+  {
+    public int graphic, width, height;
+    public string path;
+  }
+  [System.Serializable]
+  private sealed class DosMonsterPlacementRow
+  {
+    public string name, facing;
+    public int type, level, x, y, count;
+    public bool attacking, stationary;
+  }
+  [System.Serializable]
+  private sealed class DosMonsterDistancePaletteRow
+  {
+    public int level;
+    public int[] medium, far;
+  }
+
+  // Exact two export quantizations of the same original 3-bit RGB palette.
+  // Do not use nearest-colour recovery or PNG palette slot numbers (the PNG
+  // exporter reordered entries). Ambiguous or unknown colours are rejected.
+  private static bool TryGetMonsterSourcePaletteIndex(Color32 pixel, out int index)
+  {
+    index = -1;
+    Color32[] palette = DungeonViewportLightPalettes[0];
+    for (int i = 0; i < palette.Length; i++)
+    {
+      Color32 c = palette[i];
+      bool exact = pixel.r == c.r && pixel.g == c.g && pixel.b == c.b;
+      bool truncated = pixel.r == ((c.r * 7 + 127) / 255) * 255 / 7
+          && pixel.g == ((c.g * 7 + 127) / 255) * 255 / 7
+          && pixel.b == ((c.b * 7 + 127) / 255) * 255 / 7;
+      if (!exact && !truncated) continue;
+      if (index >= 0) return false;
+      index = i;
+    }
+    return index >= 0;
+  }
+
+  // Preflight the whole image before drawing, so a missing mapping cannot
+  // leave a partially rendered creature. Palette validation is distance-local:
+  // an unsupported distant palette never disables native F1 rendering.
+  private bool TryRemapDosMonsterDistance(DosMonsterPreviewRoot data,
+      DosMonsterDescriptorRow descriptor, int depth, string path, Color32[] source)
+  {
+    DosMonsterDistancePaletteRow row = data.distancePalettes == null ? null
+        : System.Array.Find(data.distancePalettes, r => r != null && r.level == previewDungeonLevel);
+    int[] map = row == null ? null : (depth == 2 ? row.medium : row.far);
+    if (map == null || map.Length != 16 || System.Array.Exists(map, v => v < 0 || v > 15))
+    {
+      ReportDosMonsterPreview("missing verified distance palette for level " + previewDungeonLevel);
+      return false;
+    }
+    // This stage has no verified per-level special RGB palette initialization.
+    // Entries 9/10 are dynamic in DOS. Do not invent their visible colours.
+    if (descriptor.specialColors != 0)
+    {
+      ReportDosMonsterPreview("unverified special monster palette for " + path);
+      return false;
+    }
+    int transparent = map[descriptor.transparencyIndex];
+    Color32[] palette = DungeonViewportLightPalettes[0];
+    for (int i = 0; i < source.Length; i++)
+    {
+      Color32 pixel = source[i];
+      if (pixel.a == 0) continue;
+      if (!TryGetMonsterSourcePaletteIndex(pixel, out int index) || index == 9 || index == 10
+          || index == descriptor.transparencyIndex)
+      {
+        ReportDosMonsterPreview("unverified native monster palette index: " + path);
+        return false;
+      }
+      int mapped = map[index];
+      if (mapped == transparent) { source[i] = new Color32(0, 0, 0, 0); continue; }
+      if (mapped == 9 || mapped == 10)
+      {
+        ReportDosMonsterPreview("unverified dynamic monster palette colour: " + path);
+        return false;
+      }
+      // Emit the canonical project palette so existing dungeon lighting can
+      // operate on the mapped index in the normal post-composition pass.
+      source[i] = palette[mapped];
+    }
+    return true;
+  }
+
+  private DosMonsterPreviewRoot dosMonsterPreviewData;
+  private System.DateTime dosMonsterPreviewWriteTime;
+  private readonly HashSet<string> dosMonsterPreviewDiagnostics = new HashSet<string>();
+  private sealed class RenderedDosMonsterRow
+  {
+    public string caption, key, visibilityKey;
+    public Vector2Int offset;
+  }
+  private readonly List<RenderedDosMonsterRow> renderedDosMonsterRows = new List<RenderedDosMonsterRow>();
+  private readonly Dictionary<string, Vector2Int> dosMonsterOffsetDrafts = new Dictionary<string, Vector2Int>();
+
+  private bool TryGetDosMonsterOffset(string key, out Vector2Int offset)
+  {
+    offset = Vector2Int.zero;
+    if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore data)) return false;
+    bool found = false;
+    foreach (var entry in data.offsets)
+    {
+      if (entry == null || !string.Equals(entry.key, key, System.StringComparison.OrdinalIgnoreCase)) continue;
+      if (found) { ReportDosMonsterPreview("duplicate calibration key " + key); return false; }
+      found = true;
+      offset = new Vector2Int(entry.dx, entry.dy);
+    }
+    if (dosMonsterOffsetDrafts.TryGetValue(key, out Vector2Int draft)) offset = draft;
+    return true;
+  }
+  private string dosMonsterPreviewStatus = "M4: refresh preview";
+
+  private void ReportDosMonsterPreview(string message)
+  {
+    dosMonsterPreviewStatus = "M4: " + message;
+    if (dosMonsterPreviewDiagnostics.Add(message))
+      LogMissingArtworkCyan("DOS MONSTER M4: " + message);
+  }
+
+  private bool TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
+  {
+    data = null;
+    try
+    {
+      if (!File.Exists(DosMonsterPreviewDataPath))
+      {
+        dosMonsterPreviewData = null;
+        ReportDosMonsterPreview("missing " + DosMonsterPreviewDataPath + "; not drawn (no fallback)");
+        return false;
+      }
+      System.DateTime stamp = File.GetLastWriteTimeUtc(DosMonsterPreviewDataPath);
+      if (dosMonsterPreviewData == null || stamp != dosMonsterPreviewWriteTime)
+      {
+        dosMonsterPreviewData = null;
+        DosMonsterPreviewRoot parsed = JsonUtility.FromJson<DosMonsterPreviewRoot>(File.ReadAllText(DosMonsterPreviewDataPath));
+        if (parsed == null || (parsed.schemaVersion != 2 && parsed.schemaVersion != 3) || parsed.geometry == null
+            || parsed.descriptors == null || parsed.types == null || parsed.artwork == null
+            || parsed.placements == null || parsed.groupStride <= 0 || parsed.viewStride <= 0
+            || parsed.mediumScale <= 0 || parsed.mediumScale >= 32)
+        {
+          ReportDosMonsterPreview("invalid original descriptor/geometry/placement data; not drawn (no fallback)");
+          return false;
+        }
+        dosMonsterPreviewData = parsed;
+        dosMonsterPreviewWriteTime = stamp;
+      }
+      data = dosMonsterPreviewData;
+      return true;
+    }
+    catch (System.Exception ex)
+    {
+      dosMonsterPreviewData = null;
+      ReportDosMonsterPreview("data read failed: " + ex.Message + "; not drawn (no fallback)");
+      return false;
+    }
+  }
+
+  private void BlitDosNativeMonstersIntoPreview(Color32[] pixels)
+  {
+    if (pixels == null || previewMiniMap == null)
+    {
+      dosMonsterPreviewStatus = "M4: missing preview buffer or map"; return;
+    }
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    dosMonsterPreviewStatus = "M4: no centered F1/F2/F3 monster visible";
+    // Farther creatures first. Reject walls and doors on the complete center ray.
+    for (int depth = 3; depth >= 1; depth--)
+    {
+      int tileX = previewX + fx * depth, tileY = previewY + fy * depth;
+      bool visible = true;
+      for (int nearer = 1; nearer <= depth; nearer++)
+      {
+        int rayX = previewX + fx * nearer, rayY = previewY + fy * nearer;
+        if (!PreviewTileIsOpen(rayX, rayY) || previewDoorTiles.Contains(new Vector2Int(rayX, rayY)))
+        { visible = false; break; }
+      }
+      if (!visible) continue;
+      foreach (DosMonsterPlacementRow item in data.placements)
+      {
+      if (item == null || item.level != previewDungeonLevel || item.x != tileX || item.y != tileY) continue;
+      if (item.count != 1 || !item.stationary)
+      {
+        ReportDosMonsterPreview("unsupported group/movement test placement " + item.name); continue;
+      }
+      DosMonsterTypeRow type = System.Array.Find(data.types, row => row != null && row.type == item.type);
+      DosMonsterDescriptorRow descriptor = type == null ? null : System.Array.Find(data.descriptors, row => row != null && row.index == type.graphicDescriptor);
+      if (descriptor == null || descriptor.transparencyIndex < 0 || descriptor.transparencyIndex > 15)
+      {
+        ReportDosMonsterPreview("missing or invalid descriptor for type " + item.type); continue;
+      }
+      if (!System.Enum.TryParse<DungeonFacing>(item.facing, true, out DungeonFacing facing)
+          || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
+      {
+        ReportDosMonsterPreview("invalid placement facing for " + item.name); continue;
+      }
+      int relative = ((int)previewFacing - (int)facing) & 3;
+      int flags = type.graphicFlags;
+      // DOS 0x1E8BD..0x1E947: absent side/back flags select the native
+      // front image, not a fabricated side or rear bitmap. Actual side/back
+      // views, including mirroring, remain outside this M1 test stage.
+      if (((relative & 1) != 0 && (flags & 8) != 0) || (relative == 0 && (flags & 16) != 0))
+      {
+        ReportDosMonsterPreview("side/back native view not yet supported for " + item.name); continue;
+      }
+      int graphic = descriptor.frontGraphic;
+      if (item.attacking)
+      {
+        if ((flags & 32) == 0)
+        {
+          ReportDosMonsterPreview("attack graphic not declared for " + item.name); continue;
+        }
+        graphic += 1 + ((flags & 8) != 0 ? 1 : 0) + ((flags & 16) != 0 ? 1 : 0);
+      }
+      DosMonsterArtworkRow art = System.Array.Find(data.artwork, row => row != null && row.graphic == graphic);
+      if (art == null || string.IsNullOrEmpty(art.path))
+      {
+        ReportDosMonsterPreview("missing artwork registration for DOS graphic " + graphic); continue;
+      }
+      if (depth == 3 && (data.farScale <= 0 || data.farScale >= 32
+          || data.centerF3View < 0 || data.centerF3View >= data.groupStride / data.viewStride))
+      {
+        ReportDosMonsterPreview("missing or invalid F3 geometry data; F3 not drawn (no fallback)"); continue;
+      }
+      int centerView = depth == 1 ? data.centerF1View : (depth == 2 ? data.centerF2View : data.centerF3View);
+      int zone = data.zoneBase + descriptor.geometryGroup * data.groupStride
+          + centerView * data.viewStride + data.centerPosition;
+      DosMonsterGeometryRow anchor = System.Array.Find(data.geometry, row => row != null && row.zone == zone);
+      if (anchor == null || anchor.mode != 7 || anchor.clip != 4)
+      {
+        ReportDosMonsterPreview("missing or unsupported original geometry zone " + zone); continue;
+      }
+      Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(art.path);
+      if (sprite == null)
+      {
+        ReportDosMonsterPreview("asset not found: " + art.path); continue;
+      }
+      if (!sprite.isReadable)
+      {
+        ReportDosMonsterPreview("Read/Write disabled: " + art.path); continue;
+      }
+      if (sprite.width != art.width || sprite.height != art.height)
+      {
+        ReportDosMonsterPreview("imported size " + sprite.width + "x" + sprite.height
+            + ", expected " + art.width + "x" + art.height + ": " + art.path); continue;
+      }
+      Color32[] source = sprite.GetPixels32();
+      // Native prepared PNG must carry the original descriptor's transparency
+      // as alpha. Never guess an RGB key or reuse the ornament index 10.
+      bool hasTransparent = false, hasOpaque = false, hasPartial = false;
+      foreach (Color32 pixel in source)
+      {
+        if (pixel.a == 0) hasTransparent = true;
+        else if (pixel.a == 255) hasOpaque = true;
+        else hasPartial = true;
+      }
+      if (!hasTransparent || !hasOpaque || hasPartial)
+      {
+        ReportDosMonsterPreview("native PNG needs binary alpha matching DOS transparency index "
+            + descriptor.transparencyIndex + ": " + art.path + "; not drawn (no fallback)"); continue;
+      }
+      int scale = depth == 1 ? 32 : (depth == 2 ? data.mediumScale : data.farScale);
+      int width = depth == 1 ? sprite.width : (sprite.width * scale + (scale >> 1)) >> 5;
+      int height = depth == 1 ? sprite.height : (sprite.height * scale + (scale >> 1)) >> 5;
+      if (width <= 0 || height <= 0) { ReportDosMonsterPreview("invalid scaled dimensions"); continue; }
+      string visibilityKey = "MonsterVisibility:" + item.level + ":" + item.x + ":" + item.y + ":" + item.type;
+      bool monsterEnabled = IsPreviewFeatureEnabled(visibilityKey);
+      string offsetKey = "MonsterProjection:" + item.type + ":F" + depth;
+      if (!TryGetDosMonsterOffset(offsetKey, out Vector2Int offset)) continue;
+      int left = anchor.x - ((width + 1) >> 1) + offset.x;
+      int top = anchor.y - height + 1 + offset.y;
+      const int dungeonScreenTop = 33;
+      bool drawn = false;
+      int stepX = DosSixBitStep(sprite.width, width), stepY = DosSixBitStep(sprite.height, height);
+      // M4: palette remap before point sampling is equivalent to remap during
+      // point sampling. F1 retains native RGBA, and the sampler is unchanged.
+      if (depth > 1 && !TryRemapDosMonsterDistance(data, descriptor, depth, art.path, source)) continue;
+      for (int sy = 0; sy < height; sy++)
+      {
+        int dy = top + sy;
+        if (dy < 0 || dy >= DungeonViewportHeight) continue;
+        int destinationRow = (PreviewHeight - 1 - dungeonScreenTop - dy) * PreviewWidth;
+        int sourceY = depth == 1 ? sy : DosSixBitSample(stepY, sy, sprite.height);
+        int sourceRow = (sprite.height - 1 - sourceY) * sprite.width;
+        for (int sx = 0; sx < width; sx++)
+        {
+          int dx = left + sx;
+          if (dx < 0 || dx >= DungeonViewportWidth) continue;
+          int sourceX = depth == 1 ? sx : DosSixBitSample(stepX, sx, sprite.width);
+          Color32 pixel = source[sourceRow + sourceX];
+          if (pixel.a == 0) continue;
+          // Keep the eligible row even when Set hides its pixels.
+          if (monsterEnabled) pixels[destinationRow + dx] = pixel;
+          drawn = true;
+        }
+      }
+      if (drawn)
+      {
+        renderedDosMonsterRows.Add(new RenderedDosMonsterRow {
+          caption = item.name + (item.attacking ? " A" : " F") + depth + " "
+              + item.x + "," + item.y + " " + facing,
+          key = offsetKey, visibilityKey = visibilityKey, offset = offset
+        });
+      }
+      else ReportDosMonsterPreview("no opaque monster pixels reached viewport");
+      }
+    }
+  }
+
+  private void DrawDosNativeMonsterRows()
+  {
+    if (championSheetVisible || editModePreviewTexture == null
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
+    if (renderedDosMonsterRows.Count == 0)
+    {
+      // Keep failure diagnostics, not ordinary empty-view status.
+      if (!string.IsNullOrEmpty(dosMonsterPreviewStatus)
+          && dosMonsterPreviewStatus != "M4: no centered F1/F2/F3 monster visible")
+        EditorGUILayout.LabelField(dosMonsterPreviewStatus, EditorStyles.wordWrappedMiniLabel);
+      return;
+    }
+    bool refresh = false;
+    string changedKey = null;
+    Vector2Int previousDraft = default(Vector2Int);
+    bool hadPreviousDraft = false;
+    var seen = new HashSet<string>();
+    foreach (var row in renderedDosMonsterRows.ToArray())
+    {
+      if (!seen.Add(row.visibilityKey)) continue;
+      bool dirty = dosMonsterOffsetDrafts.ContainsKey(row.key);
+      Vector2Int current = row.offset;
+      EditorGUILayout.BeginHorizontal();
+      var style = new GUIStyle(EditorStyles.boldLabel);
+      style.normal.textColor = Color.white;
+      int nameEnd = row.caption.IndexOf(" F", System.StringComparison.Ordinal);
+      if (nameEnd < 0) nameEnd = row.caption.IndexOf(" A", System.StringComparison.Ordinal);
+      string name = nameEnd > 0 ? row.caption.Substring(0, nameEnd) : row.caption;
+      string suffix = nameEnd > 0 ? row.caption.Substring(nameEnd) : string.Empty;
+      var nameContent = new GUIContent(name);
+      Rect nameRect = GUILayoutUtility.GetRect(nameContent, style,
+          GUILayout.Width(style.CalcSize(nameContent).x + 8f));
+      if (Event.current.type == EventType.Repaint)
+        EditorGUI.DrawRect(nameRect, new Color32(160, 0, 0, 255));
+      var nameStyle = new GUIStyle(style) { alignment = TextAnchor.MiddleCenter };
+      GUI.Label(nameRect, nameContent, nameStyle);
+      if (!string.IsNullOrEmpty(suffix))
+        GUILayout.Label(suffix, style, GUILayout.Width(style.CalcSize(new GUIContent(suffix)).x + 3f));
+      bool enabledBefore = IsPreviewFeatureEnabled(row.visibilityKey);
+      bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
+      int dx = current.x, dy = current.y;
+      DrawIntStepperInline("X", ref dx, 1, dirty, true, 19f, 34f);
+      DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
+      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+      NoteContentRight();
+      EditorGUILayout.EndHorizontal();
+      var next = new Vector2Int(Mathf.Clamp(dx, -PreviewWidth, PreviewWidth),
+          Mathf.Clamp(dy, -PreviewHeight, PreviewHeight));
+      if (enabledAfter != enabledBefore)
+      {
+        SetPreviewFeatureEnabled(row.visibilityKey, enabledAfter);
+        previewEnabledChangedThisFrame = true;
+        refresh = true;
+      }
+      if (next != current)
+      {
+        changedKey = row.key;
+        previousDraft = current;
+        hadPreviousDraft = dirty;
+        dosMonsterOffsetDrafts[row.key] = next;
+        refresh = true;
+      }
+      else if (apply && SaveStrictDosOffset(row.key, next))
+      {
+        dosMonsterOffsetDrafts.Remove(row.key);
+        refresh = true;
+      }
+    }
+    if (!refresh) return;
+    previewPositionChangedThisFrame = true;
+    RefreshEditModePreview();
+    if (changedKey != null && !renderedDosMonsterRows.Exists(row => row.key == changedKey))
+    {
+      if (hadPreviousDraft) dosMonsterOffsetDrafts[changedKey] = previousDraft;
+      else dosMonsterOffsetDrafts.Remove(changedKey);
+      LogMissingArtworkCyan("ViewEdit: offset rejected because the monster would no longer draw: " + changedKey);
+      RefreshEditModePreview();
+    }
+    RepaintGameViews();
+    Repaint();
+  }
+
+  private bool TryGetStrictDosGeometry(out DosOrnamentGeometryResolver resolver)
+  {
+    resolver = null;
+    string path = DosOrnamentGeometryResolver.ProjectDataPath(Application.dataPath);
+    try
+    {
+      if (!File.Exists(path))
+      {
+        dosOrnamentGeometry = null;
+        ReportStrictOrnamentMissing("Registry", "geometry asset", path);
+        return false;
+      }
+      System.DateTime stamp = File.GetLastWriteTimeUtc(path);
+      if (dosOrnamentGeometry == null || stamp != dosOrnamentGeometryWriteTime)
+      {
+        dosOrnamentGeometry = new DosOrnamentGeometryResolver(File.ReadAllBytes(path));
+        dosOrnamentGeometryWriteTime = stamp;
+      }
+      resolver = dosOrnamentGeometry;
+      return true;
+    }
+    catch (System.Exception ex)
+    {
+      dosOrnamentGeometry = null;
+      ReportStrictOrnamentMissing("Registry", "geometry asset", path + ": " + ex.Message);
+      return false;
+    }
+  }
+
+  // Map the actual physical wall face to a standard DOS view index. Do not
+  // reinterpret perpendicular corner faces as side views. Existing V17
+  // visibility remains the authority for which wall surfaces were drawn.
+  private bool TryGetStrictDosStandardView(WallOrnamentPlacement ornament, out int view)
+  {
+    view = -1;
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
+    int x = ornament.x, y = ornament.y;
+    string face = ornament.wall;
+    string forward = FacingName(previewFacing);
+    string back = OppositeFacingName(previewFacing);
+    string left = FacingName(TurnPreviewFacingLeft(previewFacing));
+    string right = FacingName(TurnPreviewFacingRight(previewFacing));
+    if (!ornament.wallTilePlacement)
+    {
+      if (string.Equals(face, forward, System.StringComparison.OrdinalIgnoreCase))
+      { x += fx; y += fy; face = back; }
+      else if (string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
+      { x -= rx; y -= ry; face = right; }
+      else if (string.Equals(face, right, System.StringComparison.OrdinalIgnoreCase))
+      { x += rx; y += ry; face = left; }
+      else return false;
+    }
+    int dx = x - previewX, dy = y - previewY;
+    int depth = dx * fx + dy * fy, lane = dx * rx + dy * ry;
+    if (depth < 1 || depth > 3) return false;
+    if (lane == 0 && string.Equals(face, back, System.StringComparison.OrdinalIgnoreCase))
+      view = depth == 1 ? 14 : depth == 2 ? 10 : 5;
+    else if (lane == -1 && string.Equals(face, right, System.StringComparison.OrdinalIgnoreCase))
+      view = depth == 1 ? 12 : depth == 2 ? 7 : 2;
+    else if (lane == 1 && string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
+      view = depth == 1 ? 13 : depth == 2 ? 8 : 3;
+    else if (depth == 3 && lane == -2 && string.Equals(face, right, System.StringComparison.OrdinalIgnoreCase))
+      view = 0;
+    else if (depth == 3 && lane == 2 && string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
+      view = 1;
+    return view >= 0;
+  }
+
+  [MenuItem("Tools/DOS Ornament Visibility Diagnostic")]
+  private static void RunDosOrnamentVisibilityDiagnostic()
+  {
+    var windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
+    if (windows.Length == 0)
+    {
+      LogMissingArtworkCyan("DOS TRACE: Open ViewEdit first.");
+      return;
+    }
+    foreach (var window in windows)
+      window.ReportDosOrnamentVisibilityDiagnostic();
+  }
+
+  // D23R: report real failures from the most recent preview composition,
+  // independently of the automatic once-per-location Console suppression.
+  private readonly List<string> dosCurrentOrnamentFailures = new List<string>();
+  private string dosCurrentOrnamentGeometry = "";
+  private void ReportDosOrnamentVisibilityDiagnostic()
+  {
+    if (editModePreviewTexture == null || renderedDosLevel != previewDungeonLevel
+        || renderedDosX != previewX || renderedDosY != previewY || renderedDosFacing != previewFacing
+        || championSheetVisible || !IsViewport17WallAuthorityActive())
+    {
+      LogMissingArtworkCyan("DOS ornament diagnostic: open or refresh the dungeon preview first.");
+      return;
+    }
+    if (dosCurrentOrnamentFailures.Count == 0)
+    {
+      LogMissingArtworkCyan("DOS ornament diagnostic: no reported rendering failures in the current preview.");
+      return;
+    }
+    foreach (string failure in dosCurrentOrnamentFailures)
+      LogMissingArtworkCyan(failure);
+  }
+
+  private void BlitStrictDosWallOrnaments(Color32[] pixels)
+  {
+    if (!IsViewport17WallAuthorityActive()) return;
+    // DOS view order is far to near. Standard and outer D3 side faces
+    // share this draw list; lateral front faces remain outside this stage.
+    var pending = new List<KeyValuePair<int, WallOrnamentPlacement>>();
+    if (previewWallOrnaments != null)
+    foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
+    {
+      // Champion map placements are authoritative for mirror identity/state.
+      if (ornament != null && string.Equals(ornament.type, "ChampionMirror",
+          System.StringComparison.OrdinalIgnoreCase)) continue;
+      if (ornament == null || !IsSharedWallFeatureVisible(ornament.x, ornament.y, ornament.wall,
+              ornament.wallTilePlacement)) continue;
+      if (!TryGetStrictDosStandardView(ornament, out int view))
+      {
+        ReportStrictOrnamentMissing(ornament.type, "wall face", "verified DOS view mapping", ornament);
+        continue;
+      }
+      pending.Add(new KeyValuePair<int, WallOrnamentPlacement>(view, ornament));
+    }
+    // Adapt physical champion map faces to the same ordinary wall draw list.
+    // No independent mirror geometry, sampler, clipping or calibration path.
+    if (previewChampionMirrors != null)
+    foreach (ChampionMirrorPlacement mirror in previewChampionMirrors)
+    {
+      if (mirror == null || string.IsNullOrEmpty(mirror.champion)
+          || !IsChampionMirrorVisibleFromPlayerSide(mirror)) continue;
+      var placement = new WallOrnamentPlacement {
+        type = "ChampionMirror", champion = mirror.champion, x = mirror.x, y = mirror.y,
+        wall = mirror.wall, wallTilePlacement = true
+      };
+      if (!TryGetStrictDosStandardView(placement, out int mirrorView))
+      {
+        ReportStrictOrnamentMissing(placement.type, "wall face", "verified DOS view mapping", placement);
+        continue;
+      }
+      pending.Add(new KeyValuePair<int, WallOrnamentPlacement>(mirrorView, placement));
+    }
+    if (pending.Count == 0 || !TryGetStrictDosGeometry(out DosOrnamentGeometryResolver resolver)) return;
+    if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    pending.Sort((a, b) => a.Key.CompareTo(b.Key));
+    foreach (var entry in pending)
+    {
+      string family = GetCurrentDosWallOrnamentFamily(entry.Value);
+      if (!DosWallOrnamentRegistry.TryGetValue(family, out DosWallOrnamentRegistration registration))
+      {
+        ReportStrictOrnamentMissing(family, "view " + entry.Key, "verified native DOS registration", entry.Value);
+        continue;
+      }
+      Texture2D scaled = null;
+      Texture2D portraitCanvas = null;
+      try
+      {
+        GetStrictDosOrnamentOffset(calibration, family, entry.Key, out int dx, out int dy);
+        string draftKey = GetStrictDosOffsetKey(family, entry.Key, out _);
+        if (dosOrnamentOffsetDrafts.TryGetValue(draftKey, out Vector2Int draft))
+        { dx = draft.x; dy = draft.y; }
+        DosOrnamentGeometryResolver.Result r = resolver.Resolve(registration.type, entry.Key, dx, dy);
+        dosCurrentOrnamentGeometry = " | DOS view " + entry.Key
+            + " | clipped X=" + r.ClippedX + " Y=" + r.ClippedY
+            + " | W=" + r.Width + " H=" + r.Height;
+        if (!r.ClippedX.HasValue || !r.ClippedY.HasValue || !r.SourceX.HasValue || !r.SourceY.HasValue)
+          continue; // Fully clipped by original layout.
+        // Retain a calibration row when Set is off, without drawing or hit-testing it.
+        if (!IsPreviewFeatureEnabled(GetStrictDosWallFeatureKey(entry.Value, family)))
+        {
+          renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
+            placement = entry.Value, family = family, view = entry.Key,
+            screenBounds = Rect.zero, width = r.Width, height = r.Height, dx = dx, dy = dy
+          });
+          continue;
+        }
+        if (!TryLoadStrictDosOrnamentSource(family, registration, r, entry.Value, out Texture2D source))
+          continue;
+        // F1 unrecruited: composite the portrait inside the native mirror frame.
+        // Keep the same resolved frame canvas, clipping and calibration.
+        if (family == "ChampionMirror" && entry.Key == 14
+            && !IsPreviewChampionTaken(entry.Value.champion))
+        {
+          if (!TryBuildStrictDosChampionPortraitCanvas(entry.Value.champion,
+              source, entry.Value, out portraitCanvas)) continue;
+          source = portraitCanvas;
+        }
+        if ((entry.Key == 0 || entry.Key == 1) && r.PaletteGroup != "D3 special")
+        {
+          ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS outer D3 palette group; resolver returned " + r.PaletteGroup, entry.Value);
+          continue;
+        }
+        byte[] palette;
+        switch (r.PaletteGroup)
+        {
+          case "native": palette = DosNativeOrnamentColorMap; break;
+          case "D2": palette = WallOrnamentMediumColorMap; break;
+          case "D3":
+          case "D3 special":
+            // FIRES DS:2B67: views 0/1 and 2..6 use the same D3 palette.
+            // Outer D3 differs in scale (30/14), not in palette.
+            palette = WallOrnamentFarColorMap; break;
+          default:
+            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS palette group", entry.Value);
+            continue;
+        }
+        // The mirror composite is native F1 artwork, not a distance-scaled graphic.
+        // Preserve its imported RGBA pixels at 1:1; shared blit still owns clipping.
+        if (portraitCanvas != null && source.width == r.Width && source.height == r.Height)
+          scaled = portraitCanvas;
+        else
+          scaled = GenerateDmScaledWallDecoration(source, r.Width, r.Height, palette,
+              "DOS ornament " + r.Graphic + " view " + r.View);
+        if (scaled == null)
+        {
+          ReportStrictOrnamentMissing(family, r.ViewName, "scaled DOS artwork", entry.Value);
+          continue;
+        }
+        if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds))
+          renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
+            placement = entry.Value, family = family, view = entry.Key,
+            screenBounds = screenBounds, width = r.Width, height = r.Height, dx = dx, dy = dy
+          });
+      }
+      catch (System.Exception ex)
+      {
+        ReportStrictOrnamentMissing(family, "view " + entry.Key, "valid DOS draw data: " + ex.Message, entry.Value);
+      }
+      finally
+      {
+        dosCurrentOrnamentGeometry = "";
+        if (scaled != null && scaled != portraitCanvas) UnityEngine.Object.DestroyImmediate(scaled);
+        if (portraitCanvas != null) UnityEngine.Object.DestroyImmediate(portraitCanvas);
+      }
+    }
+  }
+
+  // Global screen-space calibration, independent of level, tile and facing.
+  // A shared side entry applies to both sides; an explicit side entry replaces it.
+  // No absolute REF/entries coordinates, signature overrides or saved mirror flags.
+  private static string GetStrictDosOffsetKey(string family, int view, out string sharedKey)
+  {
+    string projection;
+    string side = null;
+    switch (view)
+    {
+      case 14: projection = "F1"; break;
+      case 10: projection = "F2"; break;
+      case 5: projection = "F3"; break;
+      case 12: projection = "S1"; side = "Left"; break;
+      case 13: projection = "S1"; side = "Right"; break;
+      case 7: projection = "S2"; side = "Left"; break;
+      case 8: projection = "S2"; side = "Right"; break;
+      case 2: projection = "S3"; side = "Left"; break;
+      case 3: projection = "S3"; side = "Right"; break;
+      case 0: projection = "OuterD3"; side = "Left"; break;
+      case 1: projection = "OuterD3"; side = "Right"; break;
+      default: throw new System.ArgumentOutOfRangeException(nameof(view));
+    }
+    sharedKey = "OrnamentProjection:" + family + ":" + projection;
+    return side == null ? sharedKey : sharedKey + ":" + side;
+  }
+
+  private static void GetStrictDosOrnamentOffset(OrnamentCalibrationJsonStore data,
+      string family, int view, out int dx, out int dy)
+  {
+    dx = 0; dy = 0;
+    string exactKey = GetStrictDosOffsetKey(family, view, out string key);
+    string sideKey = exactKey == key ? null : exactKey;
+    if (data.offsets == null) return;
+    OrnamentPlacementOffsetEntry shared = null, specific = null;
+    foreach (OrnamentPlacementOffsetEntry offset in data.offsets)
+    {
+      if (offset == null) continue;
+      if (string.Equals(offset.key, key, System.StringComparison.OrdinalIgnoreCase))
+      {
+        if (shared != null) throw new System.IO.InvalidDataException("Duplicate calibration key " + key);
+        shared = offset;
+      }
+      else if (sideKey != null && string.Equals(offset.key, sideKey,
+          System.StringComparison.OrdinalIgnoreCase))
+      {
+        if (specific != null) throw new System.IO.InvalidDataException("Duplicate calibration key " + sideKey);
+        specific = offset;
+      }
+    }
+    OrnamentPlacementOffsetEntry selected = specific ?? shared;
+    if (selected != null) { dx = selected.dx; dy = selected.dy; }
+  }
+
+  private bool TryLoadStrictDosOrnamentSource(string family,
+      DosWallOrnamentRegistration registration, DosOrnamentGeometryResolver.Result r,
+      WallOrnamentPlacement placement, out Texture2D source)
+  {
+    string sourcePath = (r.Graphic - 259) % 2 == 1 ? registration.frontPath : registration.sidePath;
+    source = AssetDatabase.LoadAssetAtPath<Texture2D>(sourcePath);
+    if (source != null && source.isReadable && source.width == r.NativeWidth
+        && source.height == r.NativeHeight) return true;
+    ReportStrictOrnamentMissing(family, r.ViewName,
+        "readable native graphic " + r.Graphic + " (" + r.NativeWidth + "x" + r.NativeHeight + ") at " + sourcePath, placement);
+    return false;
+  }
+
+  // Native portrait filenames explicitly registered from the supplied artwork.
+  private static readonly Dictionary<string, string> StrictDosChampionPortraitFiles =
+      new Dictionary<string, string>(System.StringComparer.Ordinal)
+  {
+    { "ALEX", "Alex.png" },
+    { "AZIZI", "Azizi.png" },
+    { "BORIS", "Boris.png" },
+    { "CHANI", "Chani.png" },
+    { "DAROOU", "Daroou.png" },
+    { "ELIJA", "Elija.png" },
+    { "GANDO", "Gando.png" },
+    { "GOTHMOG", "Gothmog.png" },
+    { "HALK", "Halk.png" },
+    { "HAWK", "Hawk.png" },
+    { "HISSSSA", "Hissssa.png" },
+    { "IAIDO", "Iaido.png" },
+    { "LEIF", "Leif.png" },
+    { "LEYLA", "Leyla.png" },
+    { "LINFLAS", "Linflas.png" },
+    { "MOPHUS", "Mophus.png" },
+    { "NABI", "Nabi.png" },
+    { "SONJA", "Sonja.png" },
+    { "STAMM", "Stamm.png" },
+    { "SYRA", "Syra.png" },
+    { "TIGGY", "Tiggy.png" },
+    { "WUUF", "Wuuf.png" },
+    { "WUTSE", "Wu_Tse.png" },
+    { "ZED", "Zed.png" },
+  };
+
+  private bool TryBuildStrictDosChampionPortraitCanvas(string champion,
+      Texture2D frame, WallOrnamentPlacement placement, out Texture2D canvas)
+  {
+    canvas = null;
+    if (!StrictDosChampionPortraitFiles.TryGetValue(NormalizeChampionAssetKey(champion), out string file))
+    {
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "registered portrait for " + champion, placement);
+      return false;
+    }
+    string path = ChampionArtFolder + "/" + file;
+    Texture2D portrait = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (portrait == null || !portrait.isReadable || portrait.width != 32 || portrait.height != 29)
+    {
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "readable native portrait (32x29) at " + path, placement);
+      return false;
+    }
+    // Derive the portrait aperture from the native frame's opaque cyan glass.
+    // This is an artwork-derived placement, not yet a verified DOS code formula.
+    Color32[] framePixels = frame.GetPixels32();
+    int left = frame.width, bottom = frame.height, right = -1, top = -1;
+    for (int y = 0; y < frame.height; y++)
+    for (int x = 0; x < frame.width; x++)
+    {
+      Color32 p = framePixels[y * frame.width + x];
+      if (p.a != 255 || p.r != 0 || p.g != 219 || p.b != 219) continue;
+      left = Mathf.Min(left, x); right = Mathf.Max(right, x);
+      bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y);
+    }
+    if (right - left + 1 != portrait.width || top - bottom + 1 != portrait.height)
+    {
+      ReportStrictOrnamentMissing("ChampionMirror", "F1", "native portrait aperture matching " + path, placement);
+      return false;
+    }
+    // Preserve the native frame and its cyan surface wherever the portrait
+    // is transparent. Both layers share the same frame-sized destination.
+    Color32[] result = framePixels;
+    Color32[] src = portrait.GetPixels32();
+    for (int y = 0; y < portrait.height; y++)
+    for (int x = 0; x < portrait.width; x++)
+    {
+      Color32 pixel = src[y * portrait.width + x];
+      if (pixel.a != 0)
+        result[(bottom + y) * frame.width + left + x] = pixel;
+    }
+    canvas = new Texture2D(frame.width, frame.height, TextureFormat.RGBA32, false);
+    canvas.name = "DOS F1 Champion mirror composite " + champion;
+    canvas.filterMode = FilterMode.Point;
+    canvas.wrapMode = TextureWrapMode.Clamp;
+    canvas.hideFlags = HideFlags.HideAndDontSave;
+    canvas.SetPixels32(result);
+    canvas.Apply(false, false);
+    return true;
+  }
+
+  private static bool BlitStrictDosOrnamentRect(Color32[] dest, Texture2D source,
+      DosOrnamentGeometryResolver.Result r, out Rect screenBounds)
+  {
+    screenBounds = new Rect();
+    int minX = PreviewWidth, minY = PreviewHeight, maxX = -1, maxY = -1;
+    bool drewPixel = false;
+    Color32[] artwork = source.GetPixels32();
+    // Resource 696 coordinates are top-down within the 224x136 dungeon.
+    // Unity's 320x200 framebuffer is bottom-up; dungeon screen top is 33.
+    const int dungeonScreenTop = 33;
+    for (int y = 0; y < r.ClippedHeight; y++)
+    {
+      int localY = r.ClippedY.Value + y;
+      int sy = r.SourceY.Value + y;
+      if (localY < 0 || localY >= DungeonViewportHeight || sy < 0 || sy >= source.height) continue;
+      int dy = PreviewHeight - 1 - dungeonScreenTop - localY;
+      for (int x = 0; x < r.ClippedWidth; x++)
+      {
+        int dx = r.ClippedX.Value + x;
+        int sx = r.SourceX.Value + x;
+        if (r.Mirrored) sx = source.width - 1 - sx;
+        if (dx < 0 || dx >= DungeonViewportWidth || sx < 0 || sx >= source.width) continue;
+        Color32 pixel = artwork[(source.height - 1 - sy) * source.width + sx];
+        // Record the same clipped destination rectangle the blitter visits,
+        // in top-down screen coordinates. Transparent padding stays inside
+        // the rectangle; completely transparent artwork is not clickable.
+        int screenY = dungeonScreenTop + localY;
+        minX = Mathf.Min(minX, dx); maxX = Mathf.Max(maxX, dx);
+        minY = Mathf.Min(minY, screenY); maxY = Mathf.Max(maxY, screenY);
+        if (pixel.a != 0)
+        {
+          dest[dy * PreviewWidth + dx] = pixel;
+          drewPixel = true;
+        }
+      }
+    }
+    if (!drewPixel) return false;
+    screenBounds = new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+    return true;
+  }
 
   private static void ApplyDungeonViewportLightPalette(
       Color32[] pixels,
@@ -21802,12 +21825,7 @@ private static void HandleGameViewPointerDown(
     if (name == "LeftS3" || name == "RightS3")
       return true;
 
-    if (piece.Graphic == DungeonGraphicType.BlackDoor)
-      return true;
-
-    return name.StartsWith("BlackDoor", System.StringComparison.Ordinal)
-        || name.StartsWith("Black Door", System.StringComparison.Ordinal)
-        || name.Contains("Wall");
+    return name.Contains("Wall");
   }
 
   private void DisableAllWallRenderingPieces()
@@ -21828,16 +21846,6 @@ private static void HandleGameViewPointerDown(
         piece.PoseOffsetY = 0;
         continue;
       }
-      if (piece.Name == "BlackDoorF1"
-          || piece.Name == "BlackDoorF2"
-          || piece.Name == "BlackDoorF3"
-          || piece.Name == "Black Door Frame Left F1"
-          || piece.Name == "Black Door Frame Right F1"
-          || piece.Name == "Black Door Frame Left F2"
-          || piece.Name == "Black Door Frame Right F2"
-          || piece.Name == "Black Door Frame Left F3"
-          || piece.Name == "Black Door Frame Right F3")
-        continue;
 
       piece.Enabled = false;
       piece.PoseOffsetX = 0;
@@ -21860,8 +21868,7 @@ private static void HandleGameViewPointerDown(
     }
 
     // Normal walls draw only when the current minimap resolver explicitly
-    // produced an enabled transient state. Black Door and all unresolved wall
-    // pieces remain off.
+    // produced an enabled transient state. Unresolved wall pieces remain off.
     if (IsWallRenderingPiece(piece))
     {
       if (previewEnabledOverrideByPiece.TryGetValue(
@@ -21881,58 +21888,6 @@ private static void HandleGameViewPointerDown(
       return false;
 
     return piece.Enabled;
-  }
-
-  /// <summary>
-  /// F1 door front view selected from the relative center tile.
-  /// Uses the existing verified 96x88 door composition.
-  /// </summary>
-  private bool IsVerifiedBlackDoorF1Pose()
-  {
-    return IsDoorF1FrontView();
-  }
-
-  private bool IsBlackDoorF1ManualSideWallCandidate(ViewportPiece piece)
-  {
-    return IsVerifiedBlackDoorF1Pose()
-        && piece != null
-        && (IsWallF1LeftPiece(piece) || IsWallF1RightPiece(piece));
-  }
-
-  private bool IsBlackDoorF1PoseException(ViewportPiece piece)
-  {
-    if (piece == null || piece.Name != "BlackDoorF1")
-      return false;
-
-    return IsDoorF1FrontView();
-  }
-
-  /// <summary>
-  /// F2 door front view. Selection is relative geometry only:
-  /// a Door tile two cells straight ahead.
-  /// </summary>
-  private bool IsBlackDoorF2PoseException(ViewportPiece piece)
-  {
-    // F2 still uses BlackDoorF1 as its carrier piece for the existing draw path.
-    if (piece == null || piece.Name != "BlackDoorF1")
-      return false;
-
-    return IsDoorF2FrontView();
-  }
-
-  /// <summary>
-  /// F3 door front view. Draw may run even when the normal door Enabled flag
-  /// is off. Selection is relative geometry only: Door at center depth 3.
-  /// </summary>
-  private bool IsBlackDoorF3PoseException(ViewportPiece piece)
-  {
-    if (piece == null)
-      return false;
-
-    if (piece.Graphic != DungeonGraphicType.BlackDoor)
-      return false;
-
-    return IsDoorF3FrontView();
   }
 
 
@@ -22053,450 +22008,31 @@ private static void HandleGameViewPointerDown(
     return cachedRight2SReadableCopy;
   }
 
-  private Texture2D GetBlackDoorFrameF3SourceTexture()
-  {
-    if (blackDoorFrameF3SourceTexture == null)
-    {
-      blackDoorFrameF3SourceTexture =
-          LoadDoorFrameTexture(
-              "Assets/Art/Walls/Door_Frame_Left_10x42.png",
-              "Door_Frame_Left_10x42");
-    }
 
-    return blackDoorFrameF3SourceTexture;
+  // The door artwork has one canonical physical path. Do not search old
+  // Walls paths or silently substitute another image.
+  private static readonly HashSet<string> DoorArtworkDiagnostics =
+      new HashSet<string>(System.StringComparer.Ordinal);
+
+  private static void ReportDoorArtworkProblem(string message)
+  {
+    if (DoorArtworkDiagnostics.Add(message))
+      LogMissingArtworkCyan("DOS DOOR: " + message);
   }
 
-  private static Texture2D LoadDoorFrameTexture(
-      string preferredPath,
-      string assetBaseName)
+  private static Texture2D LoadDoorFrameTexture(string path, int width, int height)
   {
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(preferredPath);
-    if (texture != null)
-      return texture;
-
-    // The F2 frame file is "Door Frame_Left_18x65.png" (space), while the
-    // F1/F3 frames use "Door_Frame_Left_*.png". Accept both spellings.
-    string spacedPath = preferredPath.Replace(
-        "Door_Frame_Left_",
-        "Door Frame_Left_");
-    if (!string.Equals(
-            spacedPath,
-            preferredPath,
-            System.StringComparison.Ordinal))
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (texture == null || !texture.isReadable || texture.width != width || texture.height != height)
     {
-      texture = AssetDatabase.LoadAssetAtPath<Texture2D>(spacedPath);
-      if (texture != null)
-        return texture;
+      string actual = texture == null ? "not imported" : texture.width + "x" + texture.height + ", readable=" + texture.isReadable;
+      ReportDoorArtworkProblem("missing or invalid readable native artwork " + path
+          + " (expected " + width + "x" + height + "; actual " + actual + "); not drawn (no fallback)");
+      return null;
     }
-
-    // Git/reset history has used both the new generic filename and the older
-    // "Black Door Frame_Left_*" filename for the exact same door-frame art.
-    // Accept either physical filename; internal ViewEdit piece names stay
-    // unchanged for layout compatibility.
-    string legacyBaseName =
-        assetBaseName.Replace(
-            "Door_Frame_Left_",
-            "Black Door Frame_Left_");
-    string legacyPath =
-        "Assets/Art/Walls/" + legacyBaseName + ".png";
-
-    texture = AssetDatabase.LoadAssetAtPath<Texture2D>(legacyPath);
-    if (texture != null)
-      return texture;
-
-    // Fallback for renamed/moved assets: locate either exact filename in the
-    // Unity AssetDatabase.
-    string[] searchNames =
-    {
-      assetBaseName,
-      legacyBaseName
-    };
-
-    for (int n = 0; n < searchNames.Length; n++)
-    {
-      string searchName = searchNames[n];
-      string[] guids =
-          AssetDatabase.FindAssets(searchName + " t:Texture2D");
-
-      for (int i = 0; i < guids.Length; i++)
-      {
-        string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-        if (string.IsNullOrEmpty(path))
-          continue;
-
-        string fileName =
-            System.IO.Path.GetFileNameWithoutExtension(path);
-        if (!string.Equals(
-                fileName,
-                searchName,
-                System.StringComparison.OrdinalIgnoreCase))
-        {
-          continue;
-        }
-
-        texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        if (texture != null)
-          return texture;
-      }
-    }
-
-    return null;
+    return texture;
   }
 
-  private Texture2D GetBlackDoorFrameLeftF1SourceTexture()
-  {
-    if (blackDoorFrameLeftF1SourceTexture == null)
-    {
-      blackDoorFrameLeftF1SourceTexture =
-          LoadDoorFrameTexture(
-              "Assets/Art/Walls/Door_Frame_Left_25x94.png",
-              "Door_Frame_Left_25x94");
-    }
-
-    return blackDoorFrameLeftF1SourceTexture;
-  }
-
-  private Texture2D GetBlackDoorF1SourceTexture()
-  {
-    if (blackDoorF1SourceTexture == null)
-    {
-      blackDoorF1SourceTexture =
-          AssetDatabase.LoadAssetAtPath<Texture2D>(
-              "Assets/Art/Walls/Black Door 96x88.png");
-    }
-
-    return blackDoorF1SourceTexture;
-  }
-
-  private Texture2D GetBlackDoorF3SourceTexture()
-  {
-    if (blackDoorF3SourceTexture == null)
-    {
-      blackDoorF3SourceTexture =
-          AssetDatabase.LoadAssetAtPath<Texture2D>(
-              "Assets/Art/Walls/BlackDoorF3_45x39.png");
-    }
-
-    return blackDoorF3SourceTexture;
-  }
-
-  private Texture2D GetBlackDoorF2SourceTexture()
-  {
-    if (blackDoorF2SourceTexture == null)
-    {
-      blackDoorF2SourceTexture =
-          AssetDatabase.LoadAssetAtPath<Texture2D>(
-              "Assets/Art/Walls/BlackDoorF2_63x59.png");
-    }
-
-    return blackDoorF2SourceTexture;
-  }
-
-  /// <summary>
-  /// (1,5) North Door F3 frames. Same 10×42 left source; right is
-  /// mirrored. Not wall-geometry pieces. Does not write pose data.
-  /// </summary>
-  private void BlitBlackDoorF2FramesIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null)
-      return;
-
-    Texture2D source =
-        LoadDoorFrameTexture(
-            "Assets/Art/Walls/Door_Frame_Left_18x65.png",
-            "Door_Frame_Left_18x65");
-    if (source == null)
-      return;
-
-    bool automaticF2DoorPose = IsDoorF2FrontView();
-    if (!automaticF2DoorPose)
-      return;
-
-    ViewportPiece leftF2 =
-        FindLayoutPieceByName("Black Door Frame Left F2");
-    ViewportPiece rightF2 =
-        FindLayoutPieceByName("Black Door Frame Right F2");
-
-    // No special Black Door pose = no Black Door frame. In a valid pose the
-    // pose-resolved piece.Enabled state is authoritative; a temporary ViewEdit
-    // override may still change it for comparison.
-    bool leftEnabled = automaticF2DoorPose && leftF2 != null && leftF2.Enabled;
-    bool rightEnabled = automaticF2DoorPose && rightF2 != null && rightF2.Enabled;
-
-    if (leftF2 != null
-        && previewEnabledOverrideByPiece.TryGetValue(
-            leftF2, out bool leftPreviewEnabled))
-    {
-      leftEnabled = leftPreviewEnabled;
-    }
-
-    if (rightF2 != null
-        && previewEnabledOverrideByPiece.TryGetValue(
-            rightF2, out bool rightPreviewEnabled))
-    {
-      rightEnabled = rightPreviewEnabled;
-    }
-
-    if (leftEnabled && leftF2 != null)
-    {
-      // Generic F2-door frame defaults.
-      int leftX = 64;
-      int leftY = DisplayYToUnityY(54, source.height);
-      bool leftMirror = false;
-
-      if (TryGetCanonicalReferenceXY(
-              "Black Door Frame Left F2",
-              out int leftRefX,
-              out int leftRefY))
-      {
-        leftX = leftRefX;
-        leftY = DisplayYToUnityY(leftRefY, source.height);
-      }
-
-      if (previewPositionOverrideByPiece.TryGetValue(
-              leftF2, out Vector2Int leftPosition))
-      {
-        leftX = leftPosition.x;
-        leftY = leftPosition.y;
-      }
-
-      if (previewMirrorOverrideByPiece.TryGetValue(
-              leftF2, out bool leftMirrorOverride))
-      {
-        leftMirror = leftMirrorOverride;
-      }
-
-      BlitPieceIntoPreview(
-          pixels,
-          source,
-          leftX,
-          leftY,
-          leftMirror);
-    }
-
-    if (rightEnabled && rightF2 != null)
-    {
-      // Generic F2-door frame defaults. The right side uses the same left
-      // source mirrored horizontally.
-      int rightX = 140;
-      int rightY = DisplayYToUnityY(54, source.height);
-      bool rightMirror = true;
-
-      if (TryGetCanonicalReferenceXY(
-              "Black Door Frame Right F2",
-              out int rightRefX,
-              out int rightRefY))
-      {
-        rightX = rightRefX;
-        rightY = DisplayYToUnityY(rightRefY, source.height);
-      }
-
-      if (previewPositionOverrideByPiece.TryGetValue(
-              rightF2, out Vector2Int rightPosition))
-      {
-        rightX = rightPosition.x;
-        rightY = rightPosition.y;
-      }
-
-      if (previewMirrorOverrideByPiece.TryGetValue(
-              rightF2, out bool rightMirrorOverride))
-      {
-        rightMirror = rightMirrorOverride;
-      }
-
-      BlitPieceIntoPreview(
-          pixels,
-          source,
-          rightX,
-          rightY,
-          rightMirror);
-    }
-  }
-
-  private void BlitBlackDoorF2DoorIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsDoorF2FrontView())
-      return;
-
-    ViewportPiece carrier = FindLayoutPieceByName("BlackDoorF1");
-    ViewportPiece doorF2 = FindLayoutPieceByName("BlackDoorF2");
-    Texture2D f2Source = GetBlackDoorF2SourceTexture();
-    if (f2Source == null)
-      return;
-
-    int f2DoorX = carrier != null ? carrier.ResolvedBlackDoorF2X : 0;
-    int f2DoorY = carrier != null ? carrier.ResolvedBlackDoorF2Y : 0;
-    bool f2DoorMirror = blackDoorF2CardMirror;
-
-    if (doorF2 != null)
-    {
-      f2DoorX = doorF2.X;
-      f2DoorY = doorF2.Y;
-      f2DoorMirror = doorF2.MirrorHorizontally;
-
-      if (previewPositionOverrideByPiece.TryGetValue(
-              doorF2, out Vector2Int f2DoorOverride))
-      {
-        f2DoorX = f2DoorOverride.x;
-        f2DoorY = f2DoorOverride.y;
-      }
-
-      if (previewMirrorOverrideByPiece.TryGetValue(
-              doorF2, out bool f2DoorMirrorOverride))
-      {
-        f2DoorMirror = f2DoorMirrorOverride;
-      }
-    }
-
-    BlitPieceIntoPreview(
-        pixels,
-        f2Source,
-        f2DoorX,
-        f2DoorY,
-        f2DoorMirror);
-  }
-
-  private void BlitDoorF3RightObliqueAtD3Stage(Color32[] pixels)
-  {
-    if (pixels == null || !IsDoorF3RightObliqueView())
-      return;
-
-    // Minimap/relative-geometry rule:
-    // relative (+1, 3) is a Door, so render the normal extracted F3 door and
-    // the mirrored right F3 frame at the FAR D3 stage. Do not pre-crop a
-    // 4-pixel strip and do not redraw anything after nearer walls.
-    //
-    // The later D2/D1 painter passes decide what remains visible.
-
-    Texture2D door = GetBlackDoorF3SourceTexture();
-    if (door != null
-        && TryGetCanonicalReferenceXY(
-            "BlackDoorF3", out int doorX, out int doorDisplayY))
-    {
-      BlitPieceIntoPreview(
-          pixels,
-          door,
-          doorX,
-          DisplayYToUnityY(doorDisplayY, door.height),
-          false);
-    }
-
-    Texture2D frame = GetBlackDoorFrameF3SourceTexture();
-    if (frame != null
-        && TryGetCanonicalReferenceXY(
-            "Black Door Frame Right F3",
-            out int frameX,
-            out int frameDisplayY))
-    {
-      BlitPieceIntoPreview(
-          pixels,
-          frame,
-          frameX,
-          DisplayYToUnityY(frameDisplayY, frame.height),
-          true);
-    }
-  }
-
-  private void BlitBlackDoorF3FramesIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null)
-      return;
-
-    Texture2D source = GetBlackDoorFrameF3SourceTexture();
-    if (source == null)
-      return;
-
-    bool automaticF3DoorPose = IsDoorF3FrontView();
-    if (!automaticF3DoorPose)
-      return;
-
-    ViewportPiece leftF3 =
-        FindLayoutPieceByName("Black Door Frame Left F3");
-    ViewportPiece rightF3 =
-        FindLayoutPieceByName("Black Door Frame Right F3");
-
-    // No special Black Door pose = no Black Door frame. In a valid pose,
-    // both the card state and the pose-resolved piece.Enabled state must agree.
-    bool leftEnabled =
-        automaticF3DoorPose
-        && leftF3 != null
-        && leftF3.Enabled
-        && blackDoorFrameLeftF3CardEnabled;
-    bool rightEnabled =
-        automaticF3DoorPose
-        && rightF3 != null
-        && rightF3.Enabled
-        && blackDoorFrameRightF3CardEnabled;
-
-    if (leftF3 != null
-        && previewEnabledOverrideByPiece.TryGetValue(
-            leftF3, out bool leftPreviewEnabled))
-    {
-      leftEnabled = leftPreviewEnabled;
-    }
-
-    if (rightF3 != null
-        && previewEnabledOverrideByPiece.TryGetValue(
-            rightF3, out bool rightPreviewEnabled))
-    {
-      rightEnabled = rightPreviewEnabled;
-    }
-
-    if (leftEnabled && leftF3 != null)
-    {
-      int leftX = leftF3.X;
-      int leftY = leftF3.Y;
-      bool leftMirror = blackDoorFrameLeftF3CardMirror;
-
-      if (previewPositionOverrideByPiece.TryGetValue(
-              leftF3, out Vector2Int leftPosition))
-      {
-        leftX = leftPosition.x;
-        leftY = leftPosition.y;
-      }
-
-      if (previewMirrorOverrideByPiece.TryGetValue(
-              leftF3, out bool leftMirrorOverride))
-      {
-        leftMirror = leftMirrorOverride;
-      }
-
-      BlitPieceIntoPreview(
-          pixels,
-          source,
-          leftX,
-          leftY,
-          leftMirror);
-    }
-
-    if (rightEnabled && rightF3 != null)
-    {
-      int rightX = rightF3.X;
-      int rightY = rightF3.Y;
-      bool rightMirror = true;
-
-      if (previewPositionOverrideByPiece.TryGetValue(
-              rightF3, out Vector2Int rightPosition))
-      {
-        rightX = rightPosition.x;
-        rightY = rightPosition.y;
-      }
-
-      if (previewMirrorOverrideByPiece.TryGetValue(
-              rightF3, out bool rightMirrorOverride))
-      {
-        rightMirror = rightMirrorOverride;
-      }
-
-      BlitPieceIntoPreview(
-          pixels,
-          source,
-          rightX,
-          rightY,
-          rightMirror);
-    }
-  }
 
   /// <summary>
   /// Automatic preview mirror for walls that have a V17 geometry/pose rule.
@@ -22777,10 +22313,6 @@ private static void HandleGameViewPointerDown(
   /// Geometry/V17 supplies the default Enabled/Mirror state. While the pose
   /// remains stationary, an explicit checkbox click wins for that image only.
   ///
-  /// Do not stop at the first family match: Black Door frame artwork can use
-  /// an F1-like graphic and therefore look like the same normal-wall family.
-  /// Instead, scan the real normal-wall cards and use whichever card actually
-  /// owns the temporary ViewEdit override.
   /// </summary>
   /// <summary>
   /// Reads a temporary ViewEdit Enabled override by the exact card first, then
@@ -22806,7 +22338,7 @@ private static void HandleGameViewPointerDown(
     foreach (KeyValuePair<ViewportPiece, bool> entry in previewEnabledOverrideByPiece)
     {
       ViewportPiece overriddenPiece = entry.Key;
-      if (overriddenPiece == null || IsBlackDoorEditorPiece(overriddenPiece))
+      if (overriddenPiece == null)
         continue;
 
       if (string.Equals(
@@ -22841,7 +22373,7 @@ private static void HandleGameViewPointerDown(
     for (int i = 0; i < layout.Pieces.Count; i++)
     {
       ViewportPiece candidate = layout.Pieces[i];
-      if (candidate == null || IsBlackDoorEditorPiece(candidate))
+      if (candidate == null)
         continue;
 
       if (!string.Equals(
@@ -22883,7 +22415,7 @@ private static void HandleGameViewPointerDown(
     for (int i = 0; i < layout.Pieces.Count; i++)
     {
       ViewportPiece candidate = layout.Pieces[i];
-      if (candidate == null || IsBlackDoorEditorPiece(candidate))
+      if (candidate == null)
         continue;
 
       if (!string.Equals(
@@ -22989,8 +22521,7 @@ private static void HandleGameViewPointerDown(
       Color32[] pixels,
       Viewport17Inspection inspection,
       List<Viewport17RenderCommand> finalCommands,
-      bool manualOnly = false,
-      bool blackDoorSidesOnly = false)
+      bool manualOnly = false)
   {
     if (pixels == null || graphics == null || inspection.Cells == null)
       return;
@@ -23016,14 +22547,6 @@ private static void HandleGameViewPointerDown(
         ? false
         : HasViewport17FinalFamily(finalCommands, "RightF1") || frontRight;
 
-    // The Black Door F1 front view replaces only the D1 center wall. Its
-    // normal D1 side walls remain visible on both sides of the doorway.
-    if (blackDoorSidesOnly)
-    {
-      leftEnabled = true;
-      centerEnabled = false;
-      rightEnabled = true;
-    }
 
     bool leftMirror = sideMirror;
     bool centerMirror = GetFrontF1MirrorFromPose();
@@ -23252,10 +22775,6 @@ private static void HandleGameViewPointerDown(
     bool leftEnabled = HasViewport17FinalFamily(finalCommands, "LeftF3");
     bool rightEnabled = HasViewport17FinalFamily(finalCommands, "RightF3");
 
-    // Relative (+1,3) is the D3-right cell. If it is a Door, that slot is
-    // owned by the door compositor rather than the ordinary RightF3 wall.
-    if (IsDoorF3RightObliqueView())
-      rightEnabled = false;
     bool leftMirror = GetViewport17LeftF3Mirror();
     // This gutter is geometry-owned, not dependent on a surviving normal
     // FrontF3 final command. At poses such as 6,1 West the normal occlusion
@@ -23279,8 +22798,7 @@ private static void HandleGameViewPointerDown(
             frontLeft, frontCenter, frontRight);
     bool rightMirror = defaultMirror;
 
-    // Black Door F2 owns only the D3 center opening. The original view still
-    // uses surviving FrontF3 edge strips and normal D3 side walls around it.
+    // Caller-requested center suppression; preserve the side strips.
     if (suppressCenter)
       frontCenter = false;
 
@@ -23315,7 +22833,7 @@ private static void HandleGameViewPointerDown(
         && leftSource.width == 83
         && leftSource.height == nativeHeight)
     {
-      int leftX = NativeD3LeftF3DestX;
+      int leftX = GetViewport17LeftF3LaneEndDisplayX(inspection);
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF3", ref leftX, ref leftY);
       BlitPieceIntoPreview(
@@ -23328,7 +22846,7 @@ private static void HandleGameViewPointerDown(
         && rightSource.width == 83
         && rightSource.height == nativeHeight)
     {
-      int rightX = 134;
+      int rightX = GetViewport17RightF3DisplayX(inspection);
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF3", ref rightX, ref rightY);
       BlitPieceIntoPreview(
@@ -23578,7 +23096,7 @@ private static void HandleGameViewPointerDown(
       }
       else
       {
-        Debug.LogError(
+        LogMissingArtworkCyan(
             "V17 native D3: Front_Wall_F3_RAW_70x49.png is missing or not 70x49.");
       }
     }
@@ -23593,7 +23111,7 @@ private static void HandleGameViewPointerDown(
       if (edgeSource == null || !edgeSource.isReadable
           || edgeSource.height != nativeHeight || edgeSource.width < 16)
       {
-        Debug.LogError("V17: missing readable FrontF3 texture for D3 left edge");
+        LogMissingArtworkCyan("V17: missing readable FrontF3 texture for D3 left edge");
       }
       else
       {
@@ -23822,6 +23340,18 @@ private static void HandleGameViewPointerDown(
         && IsVisibleSideWallFace(physicalFace,
             FacingName(TurnPreviewFacingLeft(previewFacing)), wallX, wallY))
       family = "RightF" + depth;
+    else if (depth == 3 && (lane == -2 || lane == 2)
+        && string.Equals(physicalFace, lane < 0
+            ? FacingName(TurnPreviewFacingRight(previewFacing))
+            : FacingName(TurnPreviewFacingLeft(previewFacing)),
+            System.StringComparison.OrdinalIgnoreCase)
+        && PreviewTileIsOpen(wallX - (lane < 0 ? -1 : 1) * rx,
+            wallY - (lane < 0 ? -1 : 1) * ry))
+    {
+      // Outer side is owned by the actual V17 draw, not the center corridor.
+      if (!IsViewport17WallAuthorityActive()) return false;
+      return WasV17WallBlittedOnScreen(lane < 0 ? "LeftD3" : "RightD3");
+    }
     if (family == null)
       return false;
 
@@ -23852,356 +23382,22 @@ private static void HandleGameViewPointerDown(
         mirror.x, mirror.y, mirror.wall, true);
   }
 
-  // Champion mirrors share the ornament wall-face / V17 visibility rules.
-  // S1 artwork is a native 16x35 side view, never the front-frame sprite.
-
-
-  // S2 is the same champion-mirror wall face as S1, viewed one tile farther.
-  // Use the established medium-distance wall-ornament scaling (no S2 asset).
-
-
-  // Champion mirrors use the EXACT same map/face/V17 visibility resolver
-  // as ordinary wall ornaments. The lateral F2 drawing path is only an
-  // artwork slot; it must never invent an alternative corridor projection.
-  private bool TryGetLateralFrontWallFeatureProjection(
-      int wallX, int wallY, string wallFace, int depth, bool left)
-  {
-    if (previewMiniMap == null || depth < 1 || depth > 3)
-      return false;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    int side = left ? -1 : 1;
-    // Determine the artwork slot only. Actual visibility is delegated
-    // exclusively to the ordinary wall-ornament projection algorithm.
-    if (wallX != previewX + fx * depth + rx * side
-        || wallY != previewY + fy * depth + ry * side
-        || !string.Equals(wallFace, OppositeFacingName(previewFacing),
-            System.StringComparison.OrdinalIgnoreCase))
-      return false;
-
-    return IsSharedWallFeatureVisible(
-        wallX, wallY, wallFace, true, depth, depth);
-  }
-
-  // Corner front-face projection from the actual SOLID wall tile. The
-  // champion's viewing-floor coordinates are different from the wall tile:
-  // at (13,12) West the diagonal open cell is (12,13), while its mirror
-  // is on the solid wall (11,13) with physical East face. This projection
-  // is purely geometric and applies in all four orientations.
-  private bool TryGetNearCornerWallFeatureProjection(
-      int wallX, int wallY, string wallFace, bool left)
-  {
-    if (previewMiniMap == null) return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    int side = left ? -1 : 1;
-    int diagonalFloorX = previewX + fx + rx * side;
-    int diagonalFloorY = previewY + fy + ry * side;
-    // A solid front F2 wall closes the view when the nearer center F1
-    // square is open. Do not let the lateral-corner ornament pass draw
-    // through that wall just because the diagonal F1 square is floor.
-    // When front F1 itself is a wall, preserve the independently verified
-    // near-corner edge treatment (V17 exposed border strip).
-    int frontF1X = previewX + fx;
-    int frontF1Y = previewY + fy;
-    int frontF2X = previewX + 2 * fx;
-    int frontF2Y = previewY + 2 * fy;
-    if (PreviewTileIsOpen(frontF1X, frontF1Y)
-        && PreviewTileIsWall(frontF2X, frontF2Y))
-      return false;
-    // The front-facing wall at the far end of the diagonal open cell.
-    if (wallX != diagonalFloorX + fx
-        || wallY != diagonalFloorY + fy
-        || !string.Equals(wallFace, OppositeFacingName(previewFacing),
-            System.StringComparison.OrdinalIgnoreCase))
-      return false;
-    return PreviewTileIsOpen(diagonalFloorX, diagonalFloorY)
-        && PreviewTileIsWall(wallX, wallY);
-  }
-
-  // Shared physical-wall corner F2 projection. This is the same geometric
-  // classification for champion mirrors and ordinary front-facing ornaments.
-  // Artwork is sized by each caller; only the projected right/left visible
-  // boundary and the accepted corner anchor are shared.
-  private bool TryGetSharedCornerFrontF2(int wallX, int wallY,
-      string wallFace, out bool left)
-  {
-    left = false;
-    if (TryGetNearCornerWallFeatureProjection(wallX, wallY, wallFace, true))
-    { left = true; return true; }
-    return TryGetNearCornerWallFeatureProjection(
-        wallX, wallY, wallFace, false);
-  }
-
-  private void GetSharedCornerFrontF2Position(bool left,
-      int artworkWidth, int artworkHeight, out int x, out int y,
-      out bool flip)
-  {
-    // The 20-pixel edge is the current accepted V17 calibration, not an
-    // artwork width: images of different sizes share the same right edge.
-    // Calibration belongs to the projected wall anchor, not to the
-    // individual ornament bitmap. Apply the saved mirror-sized reference
-    // first, then convert that anchor to this artwork's bounds.
-    const int calibratedReferenceWidth = 29;
-    const int calibratedReferenceHeight = 27;
-    x = left ? 20 - calibratedReferenceWidth
-        : DungeonViewportWidth - 20;
-    y = DisplayYToUnityY(33, calibratedReferenceHeight);
-    flip = false;
-    string key = "OrnamentProjection:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    if (left) x += calibratedReferenceWidth - artworkWidth;
-    y += calibratedReferenceHeight - artworkHeight;
-  }
-
-  // Exact CSBwin graphics.dat graphic 558, d.wallDecorationPosition[8][13].
-  // Each record: x1,x2,y1,y2,bitmapWidthBytes,bitmapHeight.
-  // Indexed by original decoration coordinate group and CSBwin relative position.
-  // Coordinates are from the original 224x136 dungeon display, NOT WUUF offsets.
-  private static readonly int[][] OriginalWallDecorationPositions =
-  {
-    new int[] { 80, 83, 41, 45, 8, 5, 140, 143, 41, 45, 8, 5, 16, 29, 39, 50, 8, 12, 107, 120, 39, 50, 8, 12, 187, 200, 39, 50, 8, 12, 67, 77, 40, 49, 8, 10, 146, 156, 40, 49, 8, 10, 0, 17, 38, 55, 16, 18, 102, 123, 38, 55, 16, 18, 206, 223, 38, 55, 16, 18, 48, 63, 38, 56, 8, 19, 160, 175, 38, 56, 8, 19, 96, 127, 36, 63, 16, 28 },
-    new int[] { 74, 82, 41, 60, 8, 20, 141, 149, 41, 60, 8, 20, 1, 47, 37, 63, 24, 27, 88, 134, 37, 63, 24, 27, 171, 217, 37, 63, 24, 27, 61, 76, 38, 67, 8, 30, 147, 162, 38, 67, 8, 30, 0, 43, 37, 73, 32, 37, 80, 143, 37, 73, 32, 37, 180, 223, 37, 73, 32, 37, 32, 63, 36, 83, 16, 48, 160, 191, 36, 83, 16, 48, 64, 159, 36, 91, 48, 56 },
-    new int[] { 80, 83, 66, 70, 8, 5, 140, 143, 66, 70, 8, 5, 16, 29, 64, 75, 8, 12, 106, 119, 64, 75, 8, 12, 187, 200, 64, 75, 8, 12, 67, 77, 74, 83, 8, 10, 146, 156, 74, 83, 8, 10, 0, 17, 73, 90, 16, 18, 100, 121, 73, 90, 16, 18, 206, 223, 73, 90, 16, 18, 48, 63, 84, 102, 8, 19, 160, 175, 84, 102, 8, 19, 96, 127, 92, 119, 16, 28 },
-    new int[] { 80, 83, 49, 53, 8, 5, 140, 143, 49, 53, 8, 5, 16, 29, 50, 61, 8, 12, 106, 119, 50, 61, 8, 12, 187, 200, 50, 61, 8, 12, 67, 77, 53, 62, 8, 10, 146, 156, 53, 62, 8, 10, 0, 17, 55, 72, 16, 18, 100, 121, 55, 72, 16, 18, 206, 223, 55, 72, 16, 18, 48, 63, 57, 75, 8, 19, 160, 175, 57, 75, 8, 19, 96, 127, 64, 91, 16, 28 },
-    new int[] { 75, 90, 40, 44, 8, 5, 133, 148, 40, 44, 8, 5, 1, 48, 44, 49, 24, 6, 88, 135, 44, 49, 24, 6, 171, 218, 44, 49, 24, 6, 60, 77, 40, 46, 16, 7, 146, 163, 40, 46, 16, 7, 0, 35, 43, 50, 32, 8, 80, 143, 43, 50, 32, 8, 184, 223, 43, 50, 32, 8, 32, 63, 41, 52, 16, 12, 160, 191, 41, 52, 16, 12, 64, 159, 41, 52, 48, 12 },
-    new int[] { 78, 85, 36, 51, 8, 16, 138, 145, 36, 51, 8, 16, 10, 41, 34, 53, 16, 20, 98, 129, 34, 53, 16, 20, 179, 210, 34, 53, 16, 20, 66, 75, 34, 56, 8, 23, 147, 157, 34, 56, 8, 23, 0, 26, 33, 61, 24, 29, 91, 133, 33, 61, 24, 29, 194, 223, 33, 61, 24, 29, 41, 56, 31, 65, 8, 35, 167, 182, 31, 65, 8, 35, 80, 143, 29, 71, 32, 43 },
-    new int[] { 75, 82, 25, 75, 8, 51, 142, 149, 25, 75, 8, 51, 12, 60, 25, 75, 32, 51, 88, 136, 25, 75, 32, 51, 163, 211, 25, 75, 32, 51, 64, 73, 20, 90, 8, 71, 150, 159, 20, 90, 8, 71, 0, 38, 20, 90, 32, 71, 82, 142, 20, 90, 32, 71, 184, 223, 20, 90, 32, 71, 41, 56, 9, 119, 8, 111, 169, 184, 9, 119, 8, 111, 64, 159, 9, 119, 48, 111 },
-    new int[] { 74, 85, 25, 75, 8, 51, 137, 149, 25, 75, 8, 51, 0, 83, 25, 75, 48, 51, 74, 149, 25, 75, 48, 51, 139, 223, 25, 75, 48, 51, 60, 77, 20, 90, 16, 71, 146, 163, 20, 90, 16, 71, 0, 74, 20, 90, 56, 71, 60, 163, 20, 90, 56, 71, 149, 223, 20, 90, 56, 71, 32, 63, 9, 119, 16, 111, 160, 191, 9, 119, 16, 111, 32, 191, 9, 119, 80, 111 },
-  };
-
-  private struct OriginalWallDecorationRect
-  {
-    public int x1, x2, y1, y2, paddedWidthBytes, height;
-  }
-
-  private static OriginalWallDecorationRect GetOriginalWallDecorationRect(
-      int group, int relativePosition)
-  {
-    if (group < 0 || group >= OriginalWallDecorationPositions.Length
-        || relativePosition < 0 || relativePosition >= 13)
-      throw new System.ArgumentOutOfRangeException("group/relativePosition");
-    int[] data = OriginalWallDecorationPositions[group];
-    int o = relativePosition * 6;
-    return new OriginalWallDecorationRect {
-      x1 = data[o], x2 = data[o + 1],
-      y1 = data[o + 2], y2 = data[o + 3],
-      paddedWidthBytes = data[o + 4], height = data[o + 5]
-    };
-  }
-
-  // Original F2 front-left and front-right source cropping: the bitmap is
-  // scaled for center F2 (relative 8); 7/9 choose cropped rectangles.
-  // Preserve actual CSBWin rectangle bounds. Other distances are unchanged.
-  // PC DOS S2 side geometry derived from the ornament layout: the
-  // original 32x42 Manacles_S1 source scales to 21x27 at distance 2.
-  // Coordinates are within the 224x136 dungeon viewport (screen top +33).
-  // Keep S3 and the legacy distance-projection constants unchanged.
-  private static void GetManaclesSideS2Rect(
-      bool left, out int x, out int y, out int width, out int height)
-  {
-    width = 21;
-    height = 27;
-    x = left ? 57 : 144;
-    y = DisplayYToUnityY(33 + 40, height);
-  }
-
-  // CSBwin wall-decoration group 1, relative positions 0/1 = S3 left/right.
-  // Positions are local to the 224x136 dungeon area, whose screen top is 33.
-  // Do not use the old distance-extrapolated S3 position or ViewEdit offsets.
-  private static void GetManaclesSideS3Rect(
-      bool left, out int x, out int y, out int width, out int height)
-  {
-    OriginalWallDecorationRect rect = GetOriginalWallDecorationRect(
-        1, left ? 0 : 1);
-    width = rect.x2 - rect.x1 + 1;
-    height = rect.height;
-    x = rect.x1;
-    y = DisplayYToUnityY(rect.y1 + 33, height);
-  }
-
-  private static void GetManaclesFrontF2Rect(
-      out int x, out int y, out int width, out int height)
-  {
-    // EXPERIMENT ONLY (2026-11-20): screenshot-derived DOS F2 candidate.
-    // NOT verified from the original executable or accepted as a generic rule.
-    // The original 64x37 CSBwin-derived rectangle remains the baseline.
-    width = 60;
-    height = 34;
-    x = 82;
-    y = DisplayYToUnityY(33 + 40, height);
-  }
-
-  private static void GetOriginalCornerF2DrawPosition(
-      int group, bool left, int bitmapWidth, int bitmapHeight,
-      out int x, out int y)
-  {
-    OriginalWallDecorationRect rect = GetOriginalWallDecorationRect(
-        group, left ? 7 : 9);
-    int visibleWidth = rect.x2 - rect.x1 + 1;
-    x = left ? rect.x2 + 1 - bitmapWidth : rect.x1;
-    // CSBwin placement table coordinates are relative to the dungeon viewport,
-    // whose top begins at display Y=33 in the full 320x200 screen.
-    y = DisplayYToUnityY(rect.y1 + 33, bitmapHeight);
-    // x is the complete-image origin; normal viewport clipping removes
-    // the off-screen portion exactly as original's srcOffsetX does.
-  }
-
-  private Texture2D cachedOriginalCornerF2MirrorFrame;
-  private Texture2D GetOriginalCornerF2MirrorFrame()
-  {
-    Texture2D source = GetChampionMirrorFrontTexture();
-    if (cachedOriginalCornerF2MirrorFrame != null)
-      return cachedOriginalCornerF2MirrorFrame;
-    if (source == null || !source.isReadable)
-    {
-      Debug.LogError("ViewEdit: Missing readable champion mirror F1 frame.");
-      return null;
-    }
-    OriginalWallDecorationRect center = GetOriginalWallDecorationRect(5, 8);
-    OriginalWallDecorationRect corner = GetOriginalWallDecorationRect(5, 7);
-    WallFeatureArtworkProfile profile = GetChampionMirrorArtworkProfile(2);
-    cachedOriginalCornerF2MirrorFrame = GenerateDmScaledWallDecoration(
-        source, center.x2 - center.x1 + 1, corner.height,
-        profile.distancePalette, "Champion Mirror CSBwin Group5 F2 Frame");
-    return cachedOriginalCornerF2MirrorFrame;
-  }
-
-  private static string GetOriginalCornerF2MirrorKey(bool left)
-  {
-    return "OrnamentProjection:OriginalCSBwin:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  // Real ordinary wall ornaments: share the corner map geometry and the
-  // calibrated screen anchor with champion mirrors. Existing S1-S3 and
-  // center F1-F3 ornament paths remain unchanged.
-  private void BlitOrnamentCornerFrontF2IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || previewMiniMap == null
-        || previewWallOrnaments == null) return;
-    for (int i = 0; i < previewWallOrnaments.Length; ++i)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament == null || !ornament.wallTilePlacement
-          || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-              "Ornament", ornament.x, ornament.y, ornament.wall))
-          || !TryGetSharedCornerFrontF2(
-              ornament.x, ornament.y, ornament.wall, out bool left))
-        continue;
-      Texture2D artwork = null;
-      if (IsManaclesOrnament(ornament))
-        artwork = GetManaclesOriginalCornerF2Texture();
-      else if (IsHookOrnament(ornament))
-        artwork = GetHookGeneratedF2FrontTexture();
-      if (artwork == null || !artwork.isReadable) continue;
-      // Hook uses original placement group 0; Manacles group 1.
-      // The corner projection uses the ornament's original placement group.
-      int originalGroup = IsManaclesOrnament(ornament) ? 1 : 0;
-      GetOriginalCornerF2DrawPosition(originalGroup, left,
-          artwork.width, artwork.height, out int x, out int y);
-      BlitPieceIntoPreview(pixels, artwork, x, y, false);
-    }
-  }
-
-  // The front-facing surface at the END of an open lateral passage is not
-  // a sideways wall face. At distance 2 the frame uses front F2 artwork,
-  // placed in the left/right screen slot. The center lane may be blocked.
-  // This is generic geometry: no champion or map-coordinate exceptions.
-  private bool TryGetSideLaneFrontF2Mirror(bool left,
-      out ChampionMirrorPlacement visible, out bool nearCorner)
-  {
-    visible = null;
-    nearCorner = false;
-    if (previewMiniMap == null || previewChampionMirrors == null)
-      return false;
-
-    for (int i = 0; i < previewChampionMirrors.Length; ++i)
-    {
-      ChampionMirrorPlacement candidate = previewChampionMirrors[i];
-      if (candidate == null || string.IsNullOrEmpty(candidate.champion)
-          || IsPreviewChampionTaken(candidate.champion)
-          || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-              "ChampionMirror", candidate.x, candidate.y, candidate.wall)))
-        continue;
-      bool corner = TryGetSharedCornerFrontF2(
-          candidate.x, candidate.y, candidate.wall, out bool cornerLeft)
-          && cornerLeft == left;
-      if (!corner && !TryGetLateralFrontWallFeatureProjection(
-              candidate.x, candidate.y, candidate.wall, 2, left))
-        continue;
-      nearCorner = corner;
-      visible = candidate;
-      return true;
-    }
-    return false;
-  }
-
-  // One calibration key per relative projection, never per champion.
-  // Different champion identities with the same geometry must be pixel-identical.
-  // Side-lane front artwork must not share the S2 sideways-wall projection.
-  private static string GetSideLaneFrontF2MirrorProjectionKey(bool left)
-  {
-    return "OrnamentProjection:ChampionMirror:SideLaneF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  // Class 1: champion mirror calibration is independent of ordinary ornaments.
-  // The class/view key contains no map position, champion name or compass facing.
-  private static string GetChampionMirrorClass1CornerF2Key(bool left)
-  {
-    return "OrnamentClass:1:ChampionMirror:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private static readonly System.Collections.Generic.HashSet<string>
-      loggedUncalibratedChampionViews =
-          new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
-
-  private void ReportUncalibratedChampionView(string key, bool left,
-      ChampionMirrorPlacement champion)
-  {
-    if (IsOrnamentClassCalibrationKey(key))
-    {
-      if (TryGetOrnamentClassJson(key, out AcceptedOrnamentReference ignored)) return;
-    }
-    else
-    {
-      EnsureAcceptedOrnamentReferencesLoaded();
-      if (cachedAcceptedOrnamentReferences.ContainsKey(key)) return;
-    }
-    string occurrence = key + "|" + previewDungeonLevel + "|" + previewX
-        + "," + previewY + "|" + previewFacing;
-    if (!loggedUncalibratedChampionViews.Add(occurrence)) return;
-    Debug.Log("<color=cyan>CYAN | ViewEdit UNCALIBRATED | "
-        + "Class 1 Champion Mirror " + (left ? "LeftF2" : "RightF2")
-        + " | Level " + previewDungeonLevel + " player=" + previewX
-        + "," + previewY + ":" + previewFacing
-        + " | champion=" + (champion == null ? "NONE" : champion.champion)
-        + " | No applied class calibration yet; adjust X/Y and press Apply."
-        + "</color>");
-  }
-
-  // Class calibrations are deliberately external to C# source. Changing an
-  // ornament must never force recompilation or overwrite a prior adjustment.
+  // Screen-space offsets, independent of dungeon level, tile and facing.
+  // dy is positive DOWN; ViewEdit's renderer Y coordinate increases UP.
   [System.Serializable]
-  private class OrnamentCalibrationJsonEntry
+  private class OrnamentPlacementOffsetEntry
   {
     public string key;
-    public int x;
-    public int y;
-    public bool mirror;
+    public int dx;
+    public int dy;
   }
 
   [System.Serializable]
   private class OrnamentCalibrationJsonStore
   {
-    public int version = 1;
-    public List<OrnamentCalibrationJsonEntry> entries =
-        new List<OrnamentCalibrationJsonEntry>();
+    public int version;
+    public List<OrnamentPlacementOffsetEntry> offsets =
+        new List<OrnamentPlacementOffsetEntry>();
   }
 
   // A successful ViewEdit persistence write must carry a fresh filesystem
@@ -24213,1404 +23409,49 @@ private static void HandleGameViewPointerDown(
     File.SetLastWriteTimeUtc(path, System.DateTime.UtcNow);
   }
 
-  private const string OrnamentClassJsonPath = "Assets/Editor/OrnamentCalibration.json";
+  private const string OrnamentOffsetsJsonPath = "Assets/Editor/OrnamentCalibration.json";
 
-  private const string FloorWallOrnamentResetPrefsKey =
-      "DM.ViewEdit.FloorWallOrnamentsReset20261109.V1";
 
-  // One-time migration: retain champion-mirror and wall geometry calibration.
-  // Clear only manually accepted floor and ordinary wall ornament positions.
-  private static void ResetFloorWallOrnamentCalibrationsOnce()
-  {
-    if (EditorPrefs.GetBool(FloorWallOrnamentResetPrefsKey, false))
-      return;
-
-    // JSON class calibration entries can contain both champion mirrors and
-    // ordinary ornaments. Preserve the entire champion group.
-    if (File.Exists(OrnamentClassJsonPath))
-    {
-      if (!TryReadOrnamentClassJson(out OrnamentCalibrationJsonStore data))
-        return;
-      int oldCount = data.entries.Count;
-      data.entries.RemoveAll(entry => entry != null
-          && !string.IsNullOrEmpty(entry.key)
-          && !entry.key.Contains(":ChampionMirror:"));
-      if (data.entries.Count != oldCount)
-      {
-        string backup = OrnamentClassJsonPath + ".before-floor-wall-reset.bak";
-        try
-        {
-          File.Copy(OrnamentClassJsonPath, backup, true);
-          WriteViewEditTextWithTimestamp(
-              OrnamentClassJsonPath, JsonUtility.ToJson(data, true));
-        }
-        catch (System.Exception ex)
-        {
-          Debug.LogError("ViewEdit ornament reset failed: " + ex.Message);
-          return;
-        }
-      }
-    }
-
-    // Remove the backups of old floor/ornament reference entries so a domain
-    // reload cannot reintroduce stale coordinates.
-    string[] families =
-    {
-      "WoodRing", "Hook", "Slime", "Manacles", "ViAltar", "Grate",
-      "EmptyTorchHolder", "Moss", "Puddle"
-    };
-    string[] slots = { "F1", "F2", "F3", "S1", "S2", "S3" };
-    string[] sides = { "", ":Left", ":Right" };
-    string[] suffixes = { "X", "Y", "Mirror", "Revision" };
-    for (int f = 0; f < families.Length; f++)
-      for (int d = 0; d < slots.Length; d++)
-        for (int side = 0; side < sides.Length; side++)
-          for (int field = 0; field < suffixes.Length; field++)
-            EditorPrefs.DeleteKey(GetAppliedOrnamentReferencePrefsKey(
-                "OrnamentProjection:" + families[f] + ":"
-                + slots[d] + sides[side], suffixes[field]));
-    string[] floorKeys =
-    {
-      "FloorItemProjection:TorchDown:F1:Left",
-      "FloorItemProjection:TorchDown:F1:Right",
-      "FloorItemProjection:TorchDown:F2:Left",
-      "FloorItemProjection:TorchDown:F2:Right"
-    };
-    for (int k = 0; k < floorKeys.Length; k++)
-      for (int field = 0; field < suffixes.Length; field++)
-        EditorPrefs.DeleteKey(GetAppliedOrnamentReferencePrefsKey(
-            floorKeys[k], suffixes[field]));
-
-    acceptedOrnamentReferencesLoaded = false;
-    cachedAcceptedOrnamentReferences.Clear();
-    EditorPrefs.SetBool(FloorWallOrnamentResetPrefsKey, true);
-  }
-
-  private static bool IsOrnamentClassCalibrationKey(string key)
+  // Absolute references are restricted to unrelated existing subsystems.
+  private static bool IsNonOrnamentReferenceKey(string key)
   {
     return !string.IsNullOrEmpty(key)
-        && key.StartsWith("OrnamentClass:", System.StringComparison.Ordinal);
+        && (key.StartsWith("Inscription:", System.StringComparison.Ordinal)
+            || key.StartsWith("FloorItemProjection:", System.StringComparison.Ordinal)
+            || key.StartsWith("WallMirror_", System.StringComparison.Ordinal));
   }
 
-  private static bool TryReadOrnamentClassJson(out OrnamentCalibrationJsonStore data)
+  private static bool TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore data)
   {
     data = null;
     try
     {
-      if (!File.Exists(OrnamentClassJsonPath))
+      if (!File.Exists(OrnamentOffsetsJsonPath))
       {
-        Debug.LogError("ViewEdit: required ornament calibration JSON missing: "
-            + OrnamentClassJsonPath);
+        LogMissingArtworkCyan("ViewEdit: required ornament calibration JSON missing: "
+            + OrnamentOffsetsJsonPath);
         return false;
       }
       data = JsonUtility.FromJson<OrnamentCalibrationJsonStore>(
-          File.ReadAllText(OrnamentClassJsonPath));
-      if (data == null || data.version != 1 || data.entries == null)
+          File.ReadAllText(OrnamentOffsetsJsonPath));
+      if (data == null || data.version != 2 || data.offsets == null)
         throw new System.IO.InvalidDataException("Invalid ornament calibration JSON format/version");
       return true;
     }
     catch (System.Exception e)
     {
-      Debug.LogError("ViewEdit: cannot read " + OrnamentClassJsonPath + ": " + e.Message);
+      LogMissingArtworkCyan("ViewEdit: cannot read " + OrnamentOffsetsJsonPath + ": " + e.Message);
       return false;
     }
   }
-
-  private static bool TryGetOrnamentClassJson(string key, out AcceptedOrnamentReference value)
-  {
-    value = new AcceptedOrnamentReference(0, 0, false);
-    if (!TryReadOrnamentClassJson(out OrnamentCalibrationJsonStore data))
-      return false;
-    foreach (OrnamentCalibrationJsonEntry entry in data.entries)
-      if (entry != null && string.Equals(entry.key, key,
-          System.StringComparison.OrdinalIgnoreCase))
-      {
-        value = new AcceptedOrnamentReference(entry.x, entry.y, entry.mirror);
-        return true;
-      }
-    return false;
-  }
-
-  private static bool SaveOrnamentClassJson(string key, int x, int y, bool mirror)
-  {
-    if (!TryReadOrnamentClassJson(out OrnamentCalibrationJsonStore data))
-      return false;
-    OrnamentCalibrationJsonEntry entry = null;
-    foreach (OrnamentCalibrationJsonEntry candidate in data.entries)
-      if (candidate != null && string.Equals(candidate.key, key,
-          System.StringComparison.OrdinalIgnoreCase)) { entry = candidate; break; }
-    if (entry == null)
-    {
-      entry = new OrnamentCalibrationJsonEntry { key = key };
-      data.entries.Add(entry);
-    }
-    entry.x = x; entry.y = y; entry.mirror = mirror;
-    string temp = OrnamentClassJsonPath + ".tmp";
-    try
-    {
-      WriteViewEditTextWithTimestamp(temp, JsonUtility.ToJson(data, true));
-      // File.Replace can fail for an asset under Unity/Windows even when
-      // the temporary JSON was written successfully. Preserve the prior
-      // calibration data before replacing the destination.
-      if (File.Exists(OrnamentClassJsonPath))
-      {
-        string backup = OrnamentClassJsonPath + ".bak";
-        File.Copy(OrnamentClassJsonPath, backup, true);
-        File.Copy(temp, OrnamentClassJsonPath, true);
-        File.Delete(temp);
-      }
-      else
-        File.Move(temp, OrnamentClassJsonPath);
-      Debug.Log("ViewEdit Apply: saved " + key + " X=" + x + " Y=" + y
-          + " to " + OrnamentClassJsonPath);
-      return true;
-    }
-    catch (System.Exception e)
-    {
-      Debug.LogError("ViewEdit Apply: could not save " + OrnamentClassJsonPath
-          + ": " + e.Message);
-      return false;
-    }
-  }
-
-  // Class 2 calibration preview: replace only the currently recognized
-  // front-facing F2 corner mirror artwork temporarily, never the dungeon map.
-  // Class 1's saved positioning key is not accessed or modified in this mode.
-  private const string ManaclesPreviewPrefsKey =
-      "DM.ViewEdit.ManaclesClass2Preview";
-  private bool calibrateClass2ManaclesCornerF2
-  {
-    get { return EditorPrefs.GetBool(ManaclesPreviewPrefsKey, false); }
-    set { EditorPrefs.SetBool(ManaclesPreviewPrefsKey, value); }
-  }
-  private static string GetManaclesClass2CornerF2Key(bool left)
-  {
-    return "OrnamentClass:2:Manacles:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private void DrawManaclesClass2CornerF2CalibrationRow()
-  {
-    bool left = true;
-    ChampionMirrorPlacement existing;
-    bool nearCorner;
-    if (!TryGetSideLaneFrontF2Mirror(left, out existing, out nearCorner)
-        || !nearCorner) return;
-
-    bool selected = EditorGUILayout.ToggleLeft(
-        "Calibrate Class 2 - Manacles (preview only)",
-        calibrateClass2ManaclesCornerF2);
-    if (selected != calibrateClass2ManaclesCornerF2)
-    {
-      calibrateClass2ManaclesCornerF2 = selected;
-      if (selected) { calibrateClass3HookCornerF2 = false; calibrateClass4WoodenCornerF2 = false; calibrateClass5SlimeCornerF2 = false;  calibrateClass6GrateCornerF2 = false;  calibrateClass7EmptyHolderCornerF2 = false; }
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!calibrateClass2ManaclesCornerF2) return;
-
-    Texture2D artwork = GetManaclesOriginalCornerF2Texture();
-    if (artwork == null || !artwork.isReadable)
-    {
-      Debug.LogError("ViewEdit Class 2 Manacles: required readable source artwork is missing.");
-      return;
-    }
-    string key = GetManaclesClass2CornerF2Key(left);
-    int x, y;
-    GetOriginalCornerF2DrawPosition(1, left, artwork.width, artwork.height,
-        out x, out y);
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    int defaultX = x, defaultY = y;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Class 2 Manacles - LeftF2", GUILayout.Width(190f));
-    int editX = x, editY = y;
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, flip))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-    }
-    else if ((changedX && editX != x) || (changedY && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else
-        previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-  }
-
-  // Class 3 Hook: independent JSON calibration, using the same JSON-driven
-  // near-corner classification as Classes 1 and 2, never map-specific.
-  private const string HookPreviewPrefsKey = "DM.ViewEdit.HookClass3Preview";
-  private bool calibrateClass3HookCornerF2
-  {
-    get { return EditorPrefs.GetBool(HookPreviewPrefsKey, false); }
-    set { EditorPrefs.SetBool(HookPreviewPrefsKey, value); }
-  }
-  private static string GetHookClass3CornerF2Key(bool left)
-  {
-    return "OrnamentClass:3:Hook:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private void DrawHookClass3CornerF2CalibrationRow()
-  {
-    bool left = true;
-    if (!TryGetSideLaneFrontF2Mirror(left,
-        out ChampionMirrorPlacement existing, out bool nearCorner)
-        || !nearCorner) return;
-    bool selected = EditorGUILayout.ToggleLeft(
-        "Calibrate Class 3 - Hook (preview only)", calibrateClass3HookCornerF2);
-    if (selected != calibrateClass3HookCornerF2)
-    {
-      calibrateClass3HookCornerF2 = selected;
-      if (selected) { calibrateClass2ManaclesCornerF2 = false; calibrateClass4WoodenCornerF2 = false; calibrateClass5SlimeCornerF2 = false;  calibrateClass6GrateCornerF2 = false;  calibrateClass7EmptyHolderCornerF2 = false; }
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!calibrateClass3HookCornerF2) return;
-    Texture2D artwork = GetHookGeneratedF2FrontTexture();
-    if (artwork == null || !artwork.isReadable)
-    {
-      Debug.LogError("ViewEdit Class 3 Hook: required readable Hook F2 artwork is missing.");
-      return;
-    }
-    string key = GetHookClass3CornerF2Key(left);
-    GetOriginalCornerF2DrawPosition(0, left, artwork.width, artwork.height,
-        out int x, out int y);
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    int defaultX = x, defaultY = y;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Class 3 Hook - LeftF2", GUILayout.Width(190f));
-    int editX = x, editY = y;
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, flip))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-    }
-    else if ((changedX && editX != x) || (changedY && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-  }
-
-  // Class 4 Wooden Decoration: independent JSON calibration, using the same JSON-driven
-  // near-corner classification as Classes 1 and 2, never map-specific.
-  private const string WoodenPreviewPrefsKey = "DM.ViewEdit.WoodenClass4Preview";
-  private bool calibrateClass4WoodenCornerF2
-  {
-    get { return EditorPrefs.GetBool(WoodenPreviewPrefsKey, false); }
-    set { EditorPrefs.SetBool(WoodenPreviewPrefsKey, value); }
-  }
-  private static string GetWoodenClass4CornerF2Key(bool left)
-  {
-    return "OrnamentClass:4:WoodRing:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private void DrawWoodenClass4CornerF2CalibrationRow()
-  {
-    bool left = true;
-    if (!TryGetSideLaneFrontF2Mirror(left,
-        out ChampionMirrorPlacement existing, out bool nearCorner)
-        || !nearCorner) return;
-    bool selected = EditorGUILayout.ToggleLeft(
-        "Calibrate Class 4 - Wooden Decoration (preview only)", calibrateClass4WoodenCornerF2);
-    if (selected != calibrateClass4WoodenCornerF2)
-    {
-      calibrateClass4WoodenCornerF2 = selected;
-      if (selected) { calibrateClass2ManaclesCornerF2 = false; calibrateClass3HookCornerF2 = false; calibrateClass5SlimeCornerF2 = false;  calibrateClass6GrateCornerF2 = false;  calibrateClass7EmptyHolderCornerF2 = false; }
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!calibrateClass4WoodenCornerF2) return;
-    Texture2D artwork = GetWoodRingGeneratedF2FrontTexture();
-    if (artwork == null || !artwork.isReadable)
-    {
-      Debug.LogError("ViewEdit Class 4 Wooden Decoration: required readable Wood Ring F2 artwork is missing.");
-      return;
-    }
-    string key = GetWoodenClass4CornerF2Key(left);
-    GetOriginalCornerF2DrawPosition(0, left, artwork.width, artwork.height,
-        out int x, out int y);
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    int defaultX = x, defaultY = y;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Class 4 Wooden Decoration - LeftF2", GUILayout.Width(190f));
-    int editX = x, editY = y;
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, flip))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-    }
-    else if ((changedX && editX != x) || (changedY && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-  }
-
-  // Class 5 Slime: independent JSON calibration, using the same JSON-driven
-  // near-corner classification as Classes 1 and 2, never map-specific.
-  private const string SlimePreviewPrefsKey = "DM.ViewEdit.SlimeClass5Preview";
-  private bool calibrateClass5SlimeCornerF2
-  {
-    get { return EditorPrefs.GetBool(SlimePreviewPrefsKey, false); }
-    set { EditorPrefs.SetBool(SlimePreviewPrefsKey, value); }
-  }
-  private static string GetSlimeClass5CornerF2Key(bool left)
-  {
-    return "OrnamentClass:5:Slime:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private void DrawSlimeClass5CornerF2CalibrationRow()
-  {
-    bool left = true;
-    if (!TryGetSideLaneFrontF2Mirror(left,
-        out ChampionMirrorPlacement existing, out bool nearCorner)
-        || !nearCorner) return;
-    bool selected = EditorGUILayout.ToggleLeft(
-        "Calibrate Class 5 - Slime (preview only)", calibrateClass5SlimeCornerF2);
-    if (selected != calibrateClass5SlimeCornerF2)
-    {
-      calibrateClass5SlimeCornerF2 = selected;
-      if (selected) { calibrateClass2ManaclesCornerF2 = false; calibrateClass3HookCornerF2 = false; calibrateClass4WoodenCornerF2 = false;  calibrateClass6GrateCornerF2 = false;  calibrateClass7EmptyHolderCornerF2 = false; }
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!calibrateClass5SlimeCornerF2) return;
-    Texture2D artwork = GetSlimeGeneratedF2FrontTexture();
-    if (artwork == null || !artwork.isReadable)
-    {
-      Debug.LogError("ViewEdit Class 5 Slime: required readable Slime F2 artwork is missing.");
-      return;
-    }
-    string key = GetSlimeClass5CornerF2Key(left);
-    GetOriginalCornerF2DrawPosition(0, left, artwork.width, artwork.height,
-        out int x, out int y);
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    int defaultX = x, defaultY = y;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Class 5 Slime - LeftF2", GUILayout.Width(190f));
-    int editX = x, editY = y;
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, flip))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-    }
-    else if ((changedX && editX != x) || (changedY && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-  }
-
-  // Class 6 Grate: independent JSON calibration, using the same JSON-driven
-  // near-corner classification as Classes 1 and 2, never map-specific.
-  private const string GratePreviewPrefsKey = "DM.ViewEdit.GrateClass6Preview";
-  private bool calibrateClass6GrateCornerF2
-  {
-    get { return EditorPrefs.GetBool(GratePreviewPrefsKey, false); }
-    set { EditorPrefs.SetBool(GratePreviewPrefsKey, value); }
-  }
-  private static string GetGrateClass6CornerF2Key(bool left)
-  {
-    return "OrnamentClass:6:Grate:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private void DrawGrateClass6CornerF2CalibrationRow()
-  {
-    bool left = true;
-    if (!TryGetSideLaneFrontF2Mirror(left,
-        out ChampionMirrorPlacement existing, out bool nearCorner)
-        || !nearCorner) return;
-    bool selected = EditorGUILayout.ToggleLeft(
-        "Calibrate Class 6 - Grate (preview only)", calibrateClass6GrateCornerF2);
-    if (selected != calibrateClass6GrateCornerF2)
-    {
-      calibrateClass6GrateCornerF2 = selected;
-      if (selected) { calibrateClass2ManaclesCornerF2 = false; calibrateClass3HookCornerF2 = false; calibrateClass4WoodenCornerF2 = false; calibrateClass5SlimeCornerF2 = false;  calibrateClass7EmptyHolderCornerF2 = false; }
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!calibrateClass6GrateCornerF2) return;
-    Texture2D artwork = GetGrateFront2Texture();
-    if (artwork == null || !artwork.isReadable)
-    {
-      Debug.LogError("ViewEdit Class 6 Grate: required readable Grate F2 artwork is missing.");
-      return;
-    }
-    string key = GetGrateClass6CornerF2Key(left);
-    GetOriginalCornerF2DrawPosition(0, left, artwork.width, artwork.height,
-        out int x, out int y);
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    int defaultX = x, defaultY = y;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Class 6 Grate - LeftF2", GUILayout.Width(190f));
-    int editX = x, editY = y;
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, flip))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-    }
-    else if ((changedX && editX != x) || (changedY && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-  }
-
-  // Class 7 Empty Torch Holder: independent JSON calibration, using the same JSON-driven
-  // near-corner classification as Classes 1 and 2, never map-specific.
-  private const string EmptyHolderPreviewPrefsKey = "DM.ViewEdit.EmptyHolderClass7Preview";
-  private bool calibrateClass7EmptyHolderCornerF2
-  {
-    get { return EditorPrefs.GetBool(EmptyHolderPreviewPrefsKey, false); }
-    set { EditorPrefs.SetBool(EmptyHolderPreviewPrefsKey, value); }
-  }
-  private static string GetEmptyHolderClass7CornerF2Key(bool left)
-  {
-    return "OrnamentClass:7:EmptyTorchHolder:CornerFrontF2:"
-        + (left ? "Left" : "Right");
-  }
-
-  private void DrawEmptyHolderClass7CornerF2CalibrationRow()
-  {
-    bool left = true;
-    if (!TryGetSideLaneFrontF2Mirror(left,
-        out ChampionMirrorPlacement existing, out bool nearCorner)
-        || !nearCorner) return;
-    bool selected = EditorGUILayout.ToggleLeft(
-        "Calibrate Class 7 - Empty Torch Holder (preview only)", calibrateClass7EmptyHolderCornerF2);
-    if (selected != calibrateClass7EmptyHolderCornerF2)
-    {
-      calibrateClass7EmptyHolderCornerF2 = selected;
-      if (selected) { calibrateClass2ManaclesCornerF2 = false; calibrateClass3HookCornerF2 = false; calibrateClass4WoodenCornerF2 = false; calibrateClass5SlimeCornerF2 = false; calibrateClass6GrateCornerF2 = false; }
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!calibrateClass7EmptyHolderCornerF2) return;
-    Texture2D artwork = GetEmptyHolderClass7Front2Texture();
-    if (artwork == null || !artwork.isReadable)
-    {
-      Debug.LogError("ViewEdit Class 7 Empty Torch Holder: required readable Empty Torch Holder F2 artwork is missing.");
-      return;
-    }
-    string key = GetEmptyHolderClass7CornerF2Key(left);
-    GetOriginalCornerF2DrawPosition(0, left, artwork.width, artwork.height,
-        out int x, out int y);
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-    int defaultX = x, defaultY = y;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Class 7 Empty Torch Holder - LeftF2", GUILayout.Width(190f));
-    int editX = x, editY = y;
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, flip))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-    }
-    else if ((changedX && editX != x) || (changedY && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-  }
-
-  private Texture2D cachedEmptyHolderClass7Front2Texture;
-  private Texture2D GetEmptyHolderClass7Front2Texture()
-  {
-    if (cachedEmptyHolderClass7Front2Texture != null)
-      return cachedEmptyHolderClass7Front2Texture;
-    Texture2D source = FindExactTorchTexture("Torch_Holder_Empty_F1_24x54.png", 24, 54);
-    if (source == null) return null;
-    cachedEmptyHolderClass7Front2Texture = GenerateDmScaledWallDecoration(
-        source, 16, 36, WallOrnamentMediumColorMap,
-        "Empty Torch Holder F2 (Class 7 preview)");
-    return cachedEmptyHolderClass7Front2Texture;
-  }
-
-
-
-  private void DrawChampionMirrorSideLaneFrontF2Rows()
-  {
-    GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
-    style.normal.textColor = Color.yellow;
-    for (int sideIndex = 0; sideIndex < 2; sideIndex++)
-    {
-      bool left = sideIndex == 0;
-      if (!TryGetSideLaneFrontF2Mirror(left, out ChampionMirrorPlacement mirror, out bool nearCorner))
-        continue;
-      Texture2D scaled = nearCorner
-          ? GetOriginalCornerF2MirrorFrame()
-          : GetChampionMirrorScaledFrameTexture(GetChampionMirrorFrontTexture(), 2);
-      if (scaled == null) continue;
-      string key = nearCorner
-          ? GetChampionMirrorClass1CornerF2Key(left)
-          : GetSideLaneFrontF2MirrorProjectionKey(left);
-      string visibilityKey = MakePreviewFeatureKey(
-          "ChampionMirror", mirror.x, mirror.y, mirror.wall);
-      int x, y;
-      if (nearCorner)
-        GetOriginalCornerF2DrawPosition(5, left,
-            scaled.width, scaled.height, out x, out y);
-      else
-      {
-        x = left ? HookD2SideLeftX : HookD2SideRightX;
-        y = HookD2SideY - (scaled.height - HookD2SideHeight) / 2;
-      }
-      bool flip = false;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-      int defaultX = x;
-      int defaultY = y;
-      bool defaultMirror = flip;
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-
-      EditorGUILayout.BeginHorizontal();
-      string label = mirror.champion.ToUpperInvariant()
-          + (left ? " - LeftF2" : " - RightF2")
-          + " - (" + mirror.x + "," + mirror.y + " " + ShortDirectionLabel(mirror.wall) + ")";
-      GUILayout.Label(label, style,
-          GUILayout.Width(Mathf.Ceil(style.CalcSize(new GUIContent(label)).x) + 6f));
-      bool enabled = IsPreviewFeatureEnabled(visibilityKey);
-      bool newEnabled = EditorGUILayout.ToggleLeft("Set", enabled, GUILayout.Width(55f));
-      int editX = x;
-      int editY = y;
-      bool xChanged = DrawIntStepperInline(
-          "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-      bool yChanged = DrawIntStepperInline(
-          "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-      bool editMirror = EditorGUILayout.ToggleLeft(
-          "Mirror", flip, GUILayout.Width(56f));
-      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-      NoteContentRight();
-      EditorGUILayout.EndHorizontal();
-      if (newEnabled != enabled)
-        SetPreviewFeatureEnabled(visibilityKey, newEnabled);
-      if (apply)
-      {
-        if (SaveAcceptedOrnamentReference(key, editX, editY, editMirror))
-        {
-          previewFeaturePositionOverrides.Remove(key);
-          previewFeatureMirrorOverrides.Remove(key);
-          previewPositionChangedThisFrame = true;
-          previewMirrorChangedThisFrame = true;
-        }
-      }
-      else
-      {
-        if ((xChanged && editX != x) || (yChanged && editY != y))
-        {
-          if (editX == defaultX && editY == defaultY)
-            previewFeaturePositionOverrides.Remove(key);
-          else
-            previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-          previewPositionChangedThisFrame = true;
-        }
-        if (editMirror != flip)
-        {
-          if (editMirror == defaultMirror)
-            previewFeatureMirrorOverrides.Remove(key);
-          else
-            previewFeatureMirrorOverrides[key] = editMirror;
-          previewMirrorChangedThisFrame = true;
-        }
-      }
-      if (apply || newEnabled != enabled || xChanged || yChanged
-          || editMirror != flip)
-      {
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-    }
-  }
-
-  // Manual F3 calibration is opt-in. It leaves the existing V17 wall drawing
-  // and the seven accepted LeftF2 class calibrations completely unchanged.
-  // The player's coordinates are never embedded in the JSON calibration key.
-  private const string ManualLeftF3PreviewPref = "DM.ViewEdit.ManualChampionLeftF3Preview";
-  private bool manualChampionLeftF3Preview
-  {
-    get { return EditorPrefs.GetBool(ManualLeftF3PreviewPref, false); }
-    set { EditorPrefs.SetBool(ManualLeftF3PreviewPref, value); }
-  }
-
-  private const string ManualChampionLeftF3Key =
-      "OrnamentClass:1:ChampionMirror:ManualFrontF3:Left";
-
-  private bool TryFindManualLeftF3Mirror(out ChampionMirrorPlacement result)
-  {
-    result = null;
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null || previewChampionMirrors == null) return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    int wallX = previewX + 3 * fx - rx;
-    int wallY = previewY + 3 * fy - ry;
-    string requiredFace = OppositeFacingName(previewFacing);
-    for (int i = 0; i < previewChampionMirrors.Length; i++)
-    {
-      ChampionMirrorPlacement candidate = previewChampionMirrors[i];
-      if (candidate == null || candidate.x != wallX || candidate.y != wallY
-          || !string.Equals(candidate.wall, requiredFace,
-              System.StringComparison.OrdinalIgnoreCase)
-          || IsPreviewChampionTaken(candidate.champion)
-          || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-              "ChampionMirror", candidate.x, candidate.y, candidate.wall)))
-        continue;
-      result = candidate;
-      return true;
-    }
-    return false;
-  }
-
-
-
-  // Shared champion-mirror calibration controls for the existing LeftF3
-  // preview. Keep its persisted key intact until all projection paths have
-  // been migrated; otherwise previously accepted calibrations would be lost.
-  private void DrawManualChampionLeftF3Row()
-  {
-    if (!TryFindManualLeftF3Mirror(out ChampionMirrorPlacement mirror)) return;
-    int x = 0, y = 83;
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(ManualChampionLeftF3Key, ref x, ref y, ref flip);
-    int savedX = x, savedY = y;
-    bool savedMirror = flip;
-    ApplyPreviewFeatureRenderOverrides(ManualChampionLeftF3Key, ref x, ref y, ref flip);
-
-    GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
-    style.normal.textColor = Color.yellow;
-    EditorGUILayout.BeginHorizontal();
-    string label = mirror.champion.ToUpperInvariant() + " - LeftF3"
-        + " - (" + mirror.x + "," + mirror.y + " " + ShortDirectionLabel(mirror.wall) + ")";
-    GUILayout.Label(label, style,
-        GUILayout.Width(Mathf.Ceil(style.CalcSize(new GUIContent(label)).x) + 6f));
-    bool active = manualChampionLeftF3Preview;
-    bool selected = EditorGUILayout.ToggleLeft("Set", active, GUILayout.Width(55f));
-    int editX = x, editY = y;
-    bool changeX = DrawIntStepperInline("X", ref editX, snap,
-        x != savedX, true, 24f, ViewEditCoordinateInputWidth);
-    bool changeY = DrawIntStepperInline("Y", ref editY, snap,
-        y != savedY, true, 24f, ViewEditCoordinateInputWidth);
-    bool editMirror = EditorGUILayout.ToggleLeft("Mirror", flip, GUILayout.Width(56f));
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-
-    bool changed = false;
-    if (selected != active)
-    {
-      manualChampionLeftF3Preview = selected;
-      changed = true;
-    }
-    if (apply)
-    {
-      if (SaveAcceptedOrnamentReference(
-          ManualChampionLeftF3Key, editX, editY, editMirror))
-      {
-        previewFeaturePositionOverrides.Remove(ManualChampionLeftF3Key);
-        previewFeatureMirrorOverrides.Remove(ManualChampionLeftF3Key);
-      }
-      changed = true;
-    }
-    else
-    {
-      if ((changeX && editX != x) || (changeY && editY != y))
-      {
-        if (editX == savedX && editY == savedY)
-          previewFeaturePositionOverrides.Remove(ManualChampionLeftF3Key);
-        else
-          previewFeaturePositionOverrides[ManualChampionLeftF3Key] =
-              new Vector2Int(editX, editY);
-        changed = true;
-      }
-      if (editMirror != flip)
-      {
-        if (editMirror == savedMirror)
-          previewFeatureMirrorOverrides.Remove(ManualChampionLeftF3Key);
-        else
-          previewFeatureMirrorOverrides[ManualChampionLeftF3Key] = editMirror;
-        changed = true;
-      }
-    }
-    if (changed)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-  }
-
-
-
-  // New unified champion mirror preview: no champion-specific branches.
-  // Uses the existing physical wall-face visibility and shared F1/F2/F3
-  // projection calibration keys.  Side projections will be added through
-  // this same system after the front projection has been verified.
-  private void BlitUnifiedChampionMirrorFrontPreview(Color32[] pixels)
-  {
-    if (pixels == null || previewMiniMap == null
-        || previewChampionMirrors == null) return;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    string visibleFace = OppositeFacingName(previewFacing);
-    for (int depth = 1; depth <= 3; depth++)
-    {
-      bool interrupted = false;
-      for (int step = 1; step < depth; step++)
-        if (!PreviewTileIsOpen(previewX + fx * step, previewY + fy * step))
-          interrupted = true;
-      if (interrupted) break;
-      int wx = previewX + fx * depth;
-      int wy = previewY + fy * depth;
-      if (!PreviewTileIsWall(wx, wy)) continue;
-
-      for (int i = 0; i < previewChampionMirrors.Length; i++)
-      {
-        ChampionMirrorPlacement m = previewChampionMirrors[i];
-        if (m == null || string.IsNullOrEmpty(m.champion)
-            || m.x != wx || m.y != wy
-            || !string.Equals(m.wall, visibleFace,
-                System.StringComparison.OrdinalIgnoreCase)
-            || IsPreviewChampionTaken(m.champion)
-            || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-                "ChampionMirror", m.x, m.y, m.wall))
-            || !IsSharedWallFeatureVisible(
-                m.x, m.y, m.wall, true, depth, 0)) continue;
-
-        Texture2D frame = GetChampionMirrorFrontTexture();
-        if (frame == null) return; // Missing artwork is already reported.
-        WallFeatureArtworkProfile profile = GetChampionMirrorArtworkProfile(depth);
-        Texture2D artwork = depth == 1 ? frame
-            : GetChampionMirrorScaledFrameTexture(frame, depth);
-        if (artwork == null || !artwork.isReadable)
-        {
-          Debug.LogError("Unified mirror preview: missing readable F"
-              + depth + " frame for " + m.champion);
-          return;
-        }
-        string key = "OrnamentProjection:ChampionMirror:F" + depth;
-        int x = profile.slot.x;
-        int y = profile.slot.y;
-        bool flip = false;
-        ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-        ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-        // Front F1/F2/F3 mirror artwork is never horizontally flipped,
-        // regardless of older saved calibration values.
-        flip = false;
-        if (depth == 2)
-        {
-          string message = "MIRROR F2 DRAW: champion=" + m.champion
-              + ", wall=(" + wx + "," + wy + ") " + visibleFace
-              + ", screen=(" + x + "," + y + ")"
-              + ", texture=" + artwork.width + "x" + artwork.height
-              + ", " + DescribeChampionMirrorPixelBounds(artwork)
-              + ", mirror=" + flip;
-          if (message != lastChampionMirrorF2DrawDiagnostic)
-          {
-            lastChampionMirrorF2DrawDiagnostic = message;
-            Debug.Log(message);
-          }
-        }
-        BlitWallOrnamentIntoPreview(pixels, artwork, x, y, flip);
-        if (depth == 1)
-        {
-          Texture2D portrait = GetChampionPortraitTexture(m.champion);
-          if (portrait == null || !portrait.isReadable)
-            Debug.LogError("Unified mirror preview: missing readable portrait: "
-                + m.champion);
-          else
-            BlitWallOrnamentIntoPreview(pixels, portrait,
-                x + (frame.width - portrait.width) / 2,
-                y + (frame.height - portrait.height) / 2, flip);
-        }
-        return;
-      }
-      // A solid front wall terminates central-line visibility.
-      break;
-    }
-  }
-
-  // Front-facing wall mirrors at the end of an open side lane share the
-  // established corner-F2 geometry and projection calibration with every
-  // champion.  This is one generic draw path, not a WUUF special case.
-  private void BlitUnifiedChampionMirrorCornerF2Preview(Color32[] pixels)
-  {
-    if (pixels == null || previewMiniMap == null) return;
-    for (int sideIndex = 0; sideIndex < 2; ++sideIndex)
-    {
-      bool left = sideIndex == 0;
-      if (!TryGetSideLaneFrontF2Mirror(left,
-              out ChampionMirrorPlacement mirror, out bool nearCorner))
-        continue;
-      Texture2D artwork = nearCorner
-          ? GetOriginalCornerF2MirrorFrame()
-          : GetChampionMirrorScaledFrameTexture(
-              GetChampionMirrorFrontTexture(), 2);
-      if (artwork == null || !artwork.isReadable) continue;
-      string key = nearCorner
-          ? GetChampionMirrorClass1CornerF2Key(left)
-          : GetSideLaneFrontF2MirrorProjectionKey(left);
-      int x, y;
-      if (nearCorner)
-        GetOriginalCornerF2DrawPosition(5, left,
-            artwork.width, artwork.height, out x, out y);
-      else
-      {
-        x = left ? HookD2SideLeftX : HookD2SideRightX;
-        y = HookD2SideY - (artwork.height - HookD2SideHeight) / 2;
-      }
-      bool flip = false;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-      BlitPieceIntoPreview(pixels, artwork, x, y, flip);
-    }
-  }
-
-  // Shared diagonal-left F3 front-wall mirror. The same relative tile
-  // pattern is evaluated in all four directions; no champion/coordinate cases.
-  // Reuse the pre-existing LeftF3 calibration key and ViewEdit row.
-  private void BlitUnifiedChampionMirrorLeftF3Preview(Color32[] pixels)
-  {
-    if (pixels == null || previewMiniMap == null) return;
-    if (!TryFindManualLeftF3Mirror(out ChampionMirrorPlacement mirror))
-      return;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    // Require an open near-left diagonal and the wall-facing approach
-    // cell, rather than displaying a mirror through solid tiles.
-    int leftNearX = previewX + fx - rx;
-    int leftNearY = previewY + fy - ry;
-    int leftMiddleX = previewX + 2 * fx - rx;
-    int leftMiddleY = previewY + 2 * fy - ry;
-    if (!PreviewTileIsOpen(leftNearX, leftNearY)
-        || !PreviewTileIsOpen(leftMiddleX, leftMiddleY)
-        || !PreviewTileIsWall(mirror.x, mirror.y))
-      return;
-
-    Texture2D frame = GetChampionMirrorFrontTexture();
-    if (frame == null || !frame.isReadable) return;
-    Texture2D artwork = GetChampionMirrorScaledFrameTexture(frame, 3);
-    if (artwork == null || !artwork.isReadable) return;
-    int x = 0, y = 83;
-    bool flip = false;
-    ApplyAcceptedOrnamentReference(
-        ManualChampionLeftF3Key, ref x, ref y, ref flip);
-    ApplyPreviewFeatureRenderOverrides(
-        ManualChampionLeftF3Key, ref x, ref y, ref flip);
-    BlitWallOrnamentIntoPreview(pixels, artwork, x, y, flip);
-  }
-
 
   // A wall TWO lateral cells from the player can appear through an open
   // parallel lane at F3. This is a generic rotation-invariant projection:
   // use the actual solid wall face, never a champion name or absolute tile.
   // Paint during the far V17 feature stage so later near walls can occlude it.
-  private void BlitUnifiedChampionMirrorExtendedSideLaneF3Preview(Color32[] pixels)
-  {
-    if (pixels == null || previewMiniMap == null || previewChampionMirrors == null)
-      return;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    // Do not invent a passage across a solid tile. Depth 3 is the only
-    // currently referenced extended-lane slot; require a continuous lane.
-    for (int sideIndex = 0; sideIndex < 2; ++sideIndex)
-    {
-      bool left = sideIndex == 0;
-      int side = left ? -1 : 1;
-      bool open = true;
-      for (int depth = 1; depth <= 3; ++depth)
-      {
-        int laneX = previewX + fx * depth + rx * side;
-        int laneY = previewY + fy * depth + ry * side;
-        if (!PreviewTileIsOpen(laneX, laneY))
-        {
-          open = false;
-          break;
-        }
-      }
-      if (!open) continue;
-      int wallX = previewX + fx * 3 + rx * side * 2;
-      int wallY = previewY + fy * 3 + ry * side * 2;
-      if (!PreviewTileIsWall(wallX, wallY)) continue;
-      string face = FacingName(left
-          ? TurnPreviewFacingRight(previewFacing)
-          : TurnPreviewFacingLeft(previewFacing));
-      // The wall must face into the open parallel lane.
-      if (!PreviewTileIsOpen(wallX - rx * side, wallY - ry * side))
-        continue;
-      for (int i = 0; i < previewChampionMirrors.Length; ++i)
-      {
-        ChampionMirrorPlacement m = previewChampionMirrors[i];
-        if (m == null || string.IsNullOrEmpty(m.champion)
-            || m.x != wallX || m.y != wallY
-            || !string.Equals(m.wall, face,
-                System.StringComparison.OrdinalIgnoreCase)
-            || IsPreviewChampionTaken(m.champion)
-            || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-                "ChampionMirror", m.x, m.y, m.wall)))
-          continue;
-        Texture2D original = cachedChampionMirrorSideTexture;
-        if (original == null)
-        {
-          original = AssetDatabase.LoadAssetAtPath<Texture2D>(
-              ChampionMirrorSideAssetPath);
-          cachedChampionMirrorSideTexture = original;
-        }
-        if (original == null || !original.isReadable)
-        {
-          Debug.LogError("Extended side-lane mirror: required side artwork missing: "
-              + ChampionMirrorSideAssetPath);
-          return;
-        }
-        Texture2D artwork = GetUnifiedChampionS3SideFrame(original);
-        if (artwork == null || !artwork.isReadable) return;
-        // Separate key: no changes to confirmed ordinary S3 calibrations.
-        string key = "OrnamentProjection:ChampionMirror:ExtendedLaneF3:"
-            + (left ? "Left" : "Right");
-        // Initial reference position from the supplied Atari comparison;
-        // subsequent verified adjustments are stored via existing calibration.
-        int x = left ? 16 : 194;
-        int y = 70;
-        bool flip = !left;
-        ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-        ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-        BlitWallOrnamentIntoPreview(pixels, artwork, x, y, flip);
-        break;
-      }
-    }
-  }
 
   // ViewEdit counterpart of the extended F3 side-lane renderer. Use exactly
   // the same lane, wall-face and enable rules, and the same calibration key.
-  private void DrawChampionMirrorExtendedSideLaneF3Rows()
-  {
-    if (previewMiniMap == null || previewChampionMirrors == null) return;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    featureStyle.normal.textColor = Color.yellow;
-    for (int sideIndex = 0; sideIndex < 2; ++sideIndex)
-    {
-      bool left = sideIndex == 0;
-      int side = left ? -1 : 1;
-      bool open = true;
-      for (int depth = 1; depth <= 3; ++depth)
-      {
-        if (!PreviewTileIsOpen(previewX + fx * depth + rx * side,
-                               previewY + fy * depth + ry * side))
-        { open = false; break; }
-      }
-      if (!open) continue;
-      int wallX = previewX + fx * 3 + rx * side * 2;
-      int wallY = previewY + fy * 3 + ry * side * 2;
-      if (!PreviewTileIsWall(wallX, wallY)
-          || !PreviewTileIsOpen(wallX - rx * side, wallY - ry * side))
-        continue;
-      string face = FacingName(left
-          ? TurnPreviewFacingRight(previewFacing)
-          : TurnPreviewFacingLeft(previewFacing));
-      for (int i = 0; i < previewChampionMirrors.Length; ++i)
-      {
-        ChampionMirrorPlacement m = previewChampionMirrors[i];
-        if (m == null || string.IsNullOrEmpty(m.champion)
-            || m.x != wallX || m.y != wallY
-            || !string.Equals(m.wall, face,
-                 System.StringComparison.OrdinalIgnoreCase)
-            || IsPreviewChampionTaken(m.champion)) continue;
-
-        string visibilityKey = MakePreviewFeatureKey(
-            "ChampionMirror", m.x, m.y, m.wall);
-        string key = "OrnamentProjection:ChampionMirror:ExtendedLaneF3:"
-            + (left ? "Left" : "Right");
-        int x = left ? 16 : 194;
-        int y = 70;
-        bool mirror = !left;
-        ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-        int defaultX = x, defaultY = y;
-        bool defaultMirror = mirror;
-        ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-        int editX = x, editY = y;
-        EditorGUILayout.BeginHorizontal();
-        string label = m.champion.ToUpperInvariant() + " - Extended "
-            + (left ? "Left" : "Right") + " F3 (" + m.x + ","
-            + m.y + " " + ShortDirectionLabel(m.wall) + ")";
-        GUILayout.Label(label, featureStyle,
-            GUILayout.Width(Mathf.Ceil(featureStyle.CalcSize(new GUIContent(label)).x) + 6f));
-        bool wasEnabled = IsPreviewFeatureEnabled(visibilityKey);
-        bool nowEnabled = EditorGUILayout.ToggleLeft("Set", wasEnabled,
-            GUILayout.Width(55f));
-        bool changedX = DrawIntStepperInline("X", ref editX, snap,
-            x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-        bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-            y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-        bool editMirror = EditorGUILayout.ToggleLeft("Mirror", mirror,
-            GUILayout.Width(56f));
-        bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-        NoteContentRight();
-        EditorGUILayout.EndHorizontal();
-        if (nowEnabled != wasEnabled)
-          SetPreviewFeatureEnabled(visibilityKey, nowEnabled);
-        if (apply)
-        {
-          if (SaveAcceptedOrnamentReference(key, editX, editY, editMirror))
-          {
-            previewFeaturePositionOverrides.Remove(key);
-            previewFeatureMirrorOverrides.Remove(key);
-          }
-        }
-        else
-        {
-          if ((changedX && editX != x) || (changedY && editY != y))
-          {
-            if (editX == defaultX && editY == defaultY)
-              previewFeaturePositionOverrides.Remove(key);
-            else
-              previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-          }
-          if (editMirror != mirror)
-          {
-            if (editMirror == defaultMirror)
-              previewFeatureMirrorOverrides.Remove(key);
-            else previewFeatureMirrorOverrides[key] = editMirror;
-          }
-        }
-        if (apply || nowEnabled != wasEnabled || changedX || changedY
-            || editMirror != mirror)
-        {
-          RefreshEditModePreview();
-          RepaintGameViews();
-          Repaint();
-        }
-        break;
-      }
-    }
-  }
-
-  // Unified side-wall mirror drawing for S1, S2 and S3. The same visible wall
-  // face, V17 check, and shared calibration key are used by ViewEdit rows.
-  // S1 uses the original side frame; S2 uses the verified 10x23 Nearest target;
-  // S3 uses the verified 7x15 Nearest target.
-  private void BlitUnifiedChampionMirrorS1Preview(Color32[] pixels)
-  {
-    if (pixels == null || previewMiniMap == null || previewChampionMirrors == null)
-      return;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    Texture2D sideArtwork = cachedChampionMirrorSideTexture;
-    if (sideArtwork == null)
-    {
-      sideArtwork = AssetDatabase.LoadAssetAtPath<Texture2D>(ChampionMirrorSideAssetPath);
-      cachedChampionMirrorSideTexture = sideArtwork;
-    }
-    if (sideArtwork == null || !sideArtwork.isReadable
-        || sideArtwork.width != 16 || sideArtwork.height != 35)
-    {
-      Debug.LogError("Unified S1/S2 mirror: required readable 16x35 artwork missing or invalid: "
-          + ChampionMirrorSideAssetPath);
-      return;
-    }
-
-    for (int depth = 1; depth <= 3; ++depth)
-    {
-      int corridorX = previewX + depth * fx;
-      int corridorY = previewY + depth * fy;
-      if (!PreviewTileIsOpen(corridorX, corridorY)) break;
-
-      Texture2D artwork = depth == 1
-          ? sideArtwork
-          : (depth == 2
-              ? GetUnifiedChampionS2SideFrame(sideArtwork)
-              : GetUnifiedChampionS3SideFrame(sideArtwork));
-      if (artwork == null || !artwork.isReadable) continue;
-      for (int sideIndex = 0; sideIndex < 2; ++sideIndex)
-      {
-        bool left = sideIndex == 0;
-        int wallX = corridorX + (left ? -rx : rx);
-        int wallY = corridorY + (left ? -ry : ry);
-        string requiredFace = FacingName(left
-            ? TurnPreviewFacingRight(previewFacing)
-            : TurnPreviewFacingLeft(previewFacing));
-        if (!PreviewTileIsWall(wallX, wallY)) continue;
-
-        for (int i = 0; i < previewChampionMirrors.Length; ++i)
-        {
-          ChampionMirrorPlacement candidate = previewChampionMirrors[i];
-          if (candidate == null || string.IsNullOrEmpty(candidate.champion)
-              || candidate.x != wallX || candidate.y != wallY
-              // S1/S2/S3 side artwork belongs only to the physical side
-              // face. Perpendicular east/west front faces use the separate
-              // corner-F2 projection, never an additional S2 image.
-              || !string.Equals(candidate.wall, requiredFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-              || IsPreviewChampionTaken(candidate.champion)
-              || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-                  "ChampionMirror", candidate.x, candidate.y, candidate.wall))
-              || !IsSharedWallFeatureVisible(candidate.x, candidate.y,
-                  candidate.wall, true, 0, depth))
-            continue;
-
-          string key = "OrnamentProjection:ChampionMirror:S" + depth + ":"
-              + (left ? "Left" : "Right");
-          int x = depth == 1
-              ? (left ? HookD1SideLeftX : HookD1SideRightX)
-              : (left ? HookD2SideLeftX : HookD2SideRightX);
-          int y = depth == 1
-              ? HookD1SideY - (artwork.height - 19) / 2
-              : HookD2SideY - (artwork.height - HookD2SideHeight) / 2;
-          bool flip = !left;
-          ApplyAcceptedOrnamentReference(key, ref x, ref y, ref flip);
-          ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref flip);
-          BlitWallOrnamentIntoPreview(pixels, artwork, x, y, flip);
-          break;
-        }
-      }
-    }
-  }
-
-  // Shared side scaling: S2 is fixed to the verified Nearest 10x23 result;
-  // S3 uses the same verified Nearest method at 7x15.
-  private const int ChampionMirrorS2TargetWidth = 10;
-  private const int ChampionMirrorS2TargetHeight = 23;
-  private const int ChampionMirrorS3TargetWidth = 7;
-  private const int ChampionMirrorS3TargetHeight = 15;
-  private Texture2D cachedUnifiedChampionS2SideFrame;
-  private Texture2D cachedUnifiedChampionS3SideFrame;
-
-  private Texture2D GetUnifiedChampionS2SideFrame(Texture2D source)
-  {
-    if (cachedUnifiedChampionS2SideFrame != null)
-      return cachedUnifiedChampionS2SideFrame;
-    Texture2D result = GenerateChampionMirrorAlternativeScale(
-        source,
-        ChampionMirrorS2TargetWidth,
-        ChampionMirrorS2TargetHeight,
-        WallOrnamentMediumColorMap,
-        1,
-        "Champion Mirror S2 Side Frame");
-    cachedUnifiedChampionS2SideFrame = result;
-    if (result != null)
-    {
-      // Report opaque bounds: target texture size is not necessarily visible size.
-      Color32[] sample = result.GetPixels32();
-      int minX = result.width, minY = result.height, maxX = -1, maxY = -1;
-      for (int py = 0; py < result.height; py++)
-        for (int px = 0; px < result.width; px++)
-          if (sample[py * result.width + px].a != 0)
-          {
-            minX = Mathf.Min(minX, px); maxX = Mathf.Max(maxX, px);
-            minY = Mathf.Min(minY, py); maxY = Mathf.Max(maxY, py);
-          }
-      Debug.Log("MIRROR S2 SIZE: method=1 source=" + source.width + "x" + source.height
-          + " target=" + result.width + "x" + result.height
-          + " visible=" + (maxX < 0 ? "none" : ((maxX - minX + 1) + "x" + (maxY - minY + 1)))
-          + " opaqueBounds=" + (maxX < 0 ? "none" : (minX + "," + minY + ".." + maxX + "," + maxY)));
-    }
-    return result;
-  }
-
-  private Texture2D GetUnifiedChampionS3SideFrame(Texture2D source)
-  {
-    if (cachedUnifiedChampionS3SideFrame != null)
-      return cachedUnifiedChampionS3SideFrame;
-    Texture2D result = GenerateChampionMirrorAlternativeScale(
-        source,
-        ChampionMirrorS3TargetWidth,
-        ChampionMirrorS3TargetHeight,
-        WallOrnamentFarColorMap,
-        1,
-        "Champion Mirror S3 Side Frame");
-    cachedUnifiedChampionS3SideFrame = result;
-    return result;
-  }
-
-  private Texture2D GetChampionMirrorFrontTexture()
-  {
-    // Use only the explicitly configured original-size front mirror.
-    // Never silently substitute a differently sized mirror image.
-    if (cachedChampionMirrorFrontTexture != null)
-        return cachedChampionMirrorFrontTexture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(ChampionMirrorFrontAssetPath);
-    if (texture == null)
-    {
-      Debug.LogError("ViewEdit: Champion mirror front asset missing: "
-          + ChampionMirrorFrontAssetPath + " (required 64x43).");
-      return null;
-    }
-    if (texture.width != 64 || texture.height != 43)
-    {
-      Debug.LogError("ViewEdit: Champion mirror front asset has wrong dimensions: "
-          + ChampionMirrorFrontAssetPath + " (expected 64x43, actual "
-          + texture.width + "x" + texture.height + ").");
-      return null;
-    }
-    if (!texture.isReadable)
-    {
-      Debug.LogError("ViewEdit: Champion mirror front asset is not readable: "
-          + ChampionMirrorFrontAssetPath + ". Enable Read/Write in Import Settings.");
-      return null;
-    }
-
-    cachedChampionMirrorFrontTexture = texture;
-    return texture;
-  }
-
-  private Texture2D GetChampionPortraitTexture(string championName)
-  {
-    if (string.IsNullOrEmpty(championName))
-      return null;
-
-    string wantedKey = NormalizeChampionAssetKey(championName);
-    if (string.IsNullOrEmpty(wantedKey))
-      return null;
-
-    if (cachedChampionPortraitTextures.TryGetValue(
-            wantedKey,
-            out Texture2D cached))
-    {
-      return cached;
-    }
-
-    Texture2D folderMatch = null;
-    string[] guids = AssetDatabase.FindAssets(
-        "t:Texture2D",
-        new[] { ChampionArtFolder });
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      if (path.IndexOf(
-              "mirror",
-              System.StringComparison.OrdinalIgnoreCase) >= 0)
-      {
-        continue;
-      }
-
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null || candidate.width != 32 || candidate.height != 29)
-        continue;
-
-      string fileKey =
-          NormalizeChampionAssetKey(Path.GetFileNameWithoutExtension(path));
-      if (string.Equals(
-              fileKey,
-              wantedKey,
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        cachedChampionPortraitTextures[wantedKey] = candidate;
-        return candidate;
-      }
-
-      string directory = Path.GetDirectoryName(path);
-      string folderName = string.IsNullOrEmpty(directory)
-          ? string.Empty
-          : Path.GetFileName(directory);
-      string folderKey = NormalizeChampionAssetKey(folderName);
-      if (folderMatch == null
-          && string.Equals(
-              folderKey,
-              wantedKey,
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        folderMatch = candidate;
-      }
-    }
-
-    if (folderMatch != null)
-      cachedChampionPortraitTextures[wantedKey] = folderMatch;
-
-    return folderMatch;
-  }
-
   private static string NormalizeChampionAssetKey(string value)
   {
     if (string.IsNullOrEmpty(value))
@@ -25639,640 +23480,36 @@ private static void HandleGameViewPointerDown(
     };
   }
 
-  private static int ResolveHallOfChampionsWallOrnamentSourceId(
-      WallOrnamentPlacement ornament)
-  {
-    if (ornament == null || ornament.wallTilePlacement)
-      return -1;
 
-    int index = ornament.ornamentOrdinal - 1;
-    if (index < 0 || index >= HallOfChampionsWallOrnamentSourceIds.Length)
-      return -1;
 
-    return HallOfChampionsWallOrnamentSourceIds[index];
-  }
 
-  private void BlitWoodRingD3FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
 
-    Texture2D woodRingFront = GetWoodRingGeneratedF3FrontTexture();
-    if (woodRingFront == null || !woodRingFront.isReadable)
-      return;
 
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    int wallTileX = previewX + forwardX * 3;
-    int wallTileY = previewY + forwardY * 3;
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2X, d2Y)
-        || previewMiniMap.GetTile(d2X, d2Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsWoodRingOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d2X
-            && ornament.y == d2Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      BlitOrnamentPieceIntoPreview(
-          pixels, woodRingFront, ornament,
-          HookFrontWallOrnamentSet.f3.x,
-          HookFrontWallOrnamentSet.f3.y, false);
-      return;
-    }
-  }
-
-  private Texture2D GetWoodRingGeneratedF3FrontTexture()
-  {
-    if (cachedWoodRingGeneratedF3FrontTexture != null)
-      return cachedWoodRingGeneratedF3FrontTexture;
-
-    Texture2D source = GetWoodRingFrontTexture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    cachedWoodRingGeneratedF3FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        HookFrontWallOrnamentSet.f3.width,
-        HookFrontWallOrnamentSet.f3.height,
-        WallOrnamentFarColorMap,
-        "Wood Ring F3 Generated from F1");
-    return cachedWoodRingGeneratedF3FrontTexture;
-  }
-
-  private void BlitWoodRingD2FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D woodRingFront = GetWoodRingGeneratedF2FrontTexture();
-    if (woodRingFront == null || !woodRingFront.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int wallTileX = previewX + forwardX * 2;
-    int wallTileY = previewY + forwardY * 2;
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsWoodRingOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d1X
-            && ornament.y == d1Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      // Wood Ring shares coordinate set 0 with the Hook, so the F2 front
-      // uses that same measured slot.
-      BlitOrnamentPieceIntoPreview(
-          pixels, woodRingFront, ornament,
-          HookFrontWallOrnamentSet.f2.x,
-          HookFrontWallOrnamentSet.f2.y, false);
-      return;
-    }
-  }
-
-  private Texture2D GetWoodRingGeneratedF2FrontTexture()
-  {
-    if (cachedWoodRingGeneratedF2FrontTexture != null)
-      return cachedWoodRingGeneratedF2FrontTexture;
-
-    Texture2D source = GetWoodRingFrontTexture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    cachedWoodRingGeneratedF2FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        HookFrontWallOrnamentSet.f2.width,
-        HookFrontWallOrnamentSet.f2.height,
-        WallOrnamentMediumColorMap,
-        "Wood Ring F2 Generated from F1");
-    return cachedWoodRingGeneratedF2FrontTexture;
-  }
-
-  // Champion mirrors use the ordinary front-wall ornament geometry.
-  // At F2 only the frame is drawn; the champion portrait is visible at F1.
-  private const string ChampionMirrorScalePrefPrefix = "DM.ChampionMirror.FrameScale.F";
-  private static readonly string[] ChampionMirrorScaleOptions =
-      { "CSBwin (original)", "Nearest", "Bilinear", "Top to Bottom", "Bottom to Top" };
-  // Wall-feature artwork policy. Geometry and visibility are resolved by the
-  // existing wall-ornament path; this profile only controls artwork treatment.
   // Other wall ornaments retain their existing artwork code unchanged.
-  private struct WallFeatureArtworkProfile
-  {
-    public WallOrnamentDepthSlot slot;
-    public bool drawPortrait;
-    public int scaleMethod;
-    public byte[] distancePalette;
-  }
-
-  private static WallFeatureArtworkProfile GetChampionMirrorArtworkProfile(int depth)
-  {
-    WallFeatureArtworkProfile profile = new WallFeatureArtworkProfile();
-    switch (depth)
-    {
-      case 1:
-        profile.slot = ChampionMirrorFrontWallOrnamentSet.f1;
-        profile.drawPortrait = true;
-        profile.scaleMethod = 0;
-        profile.distancePalette = null; // Full-size verified F1 artwork.
-        break;
-      case 2:
-        profile.slot = ChampionMirrorFrontWallOrnamentSet.f2;
-        profile.drawPortrait = false;
-        profile.scaleMethod = Mathf.Clamp(
-            EditorPrefs.GetInt(ChampionMirrorScalePrefPrefix + 2, 0), 0, 4);
-        profile.distancePalette = WallOrnamentMediumColorMap;
-        break;
-      case 3:
-        profile.slot = ChampionMirrorFrontWallOrnamentSet.f3;
-        profile.drawPortrait = false;
-        profile.scaleMethod = Mathf.Clamp(
-            EditorPrefs.GetInt(ChampionMirrorScalePrefPrefix + 3, 3), 0, 4);
-        profile.distancePalette = WallOrnamentFarColorMap;
-        break;
-      default:
-        throw new System.ArgumentOutOfRangeException("depth", depth,
-            "Champion mirror artwork is defined only for F1/F2/F3.");
-    }
-    return profile;
-  }
-
-  private Texture2D cachedChampionMirrorF2Frame;
-  private Texture2D cachedChampionMirrorF3Frame;
-  private int cachedChampionMirrorF2Method = -1;
-  private int cachedChampionMirrorF3Method = -1;
-
-  private static int GetChampionMirrorScaleMethod(int depth)
-  {
-    return GetChampionMirrorArtworkProfile(depth).scaleMethod;
-  }
-
-  private void InvalidateChampionMirrorFrameScaleCache()
-  {
-    if (cachedChampionMirrorF2Frame != null)
-      UnityEngine.Object.DestroyImmediate(cachedChampionMirrorF2Frame);
-    if (cachedChampionMirrorF3Frame != null)
-      UnityEngine.Object.DestroyImmediate(cachedChampionMirrorF3Frame);
-    cachedChampionMirrorF2Frame = null;
-    cachedChampionMirrorF3Frame = null;
-    cachedChampionMirrorF2Method = -1;
-    cachedChampionMirrorF3Method = -1;
-  }
-
-  private static Texture2D GenerateChampionMirrorAlternativeScale(
-      Texture2D source, int width, int height, byte[] colorMap, int method,
-      string textureName)
-  {
-    if (source == null || !source.isReadable || width <= 0 || height <= 0)
-      return null;
-    Color32[] sourceColors = source.GetPixels32();
-    Color32[] output = new Color32[width * height];
-    Color32[] palette = DungeonViewportLightPalettes[0];
-    for (int y = 0; y < height; y++)
-      for (int x = 0; x < width; x++)
-      {
-        float sx = ((x + 0.5f) * source.width / width) - 0.5f;
-        float sy = ((y + 0.5f) * source.height / height) - 0.5f;
-        // Unity pixel arrays are bottom-up. For the directional tests, anchor
-        // the fixed-step sample sequence at the selected image edge.
-        if (method == 3) // top-to-bottom: anchor samples at the top edge
-          sy = source.height - 1 - Mathf.Floor((height - 1 - y) * (float)source.height / height);
-        else if (method == 4) // bottom-to-top: anchor at the bottom edge
-          sy = Mathf.Floor(y * (float)source.height / height);
-        Color32 sampled;
-        if (method != 2)
-        {
-          int ix = Mathf.Clamp(Mathf.RoundToInt(sx), 0, source.width - 1);
-          int iy = Mathf.Clamp(Mathf.RoundToInt(sy), 0, source.height - 1);
-          sampled = sourceColors[iy * source.width + ix];
-        }
-        else
-        {
-          int x0 = Mathf.Clamp(Mathf.FloorToInt(sx), 0, source.width - 1);
-          int y0 = Mathf.Clamp(Mathf.FloorToInt(sy), 0, source.height - 1);
-          int x1 = Mathf.Min(x0 + 1, source.width - 1);
-          int y1 = Mathf.Min(y0 + 1, source.height - 1);
-          float tx = Mathf.Clamp01(sx - Mathf.Floor(sx));
-          float ty = Mathf.Clamp01(sy - Mathf.Floor(sy));
-          Color top = Color.Lerp((Color)sourceColors[y0 * source.width + x0],
-              (Color)sourceColors[y0 * source.width + x1], tx);
-          Color bottom = Color.Lerp((Color)sourceColors[y1 * source.width + x0],
-              (Color)sourceColors[y1 * source.width + x1], tx);
-          sampled = (Color32)Color.Lerp(top, bottom, ty);
-        }
-        if (sampled.a == 0) continue;
-        int sourceIndex = FindExactDmPaletteIndexOrNearest(sampled, palette);
-        int mappedIndex = Mathf.Clamp(colorMap[sourceIndex], 0, 15);
-        if (mappedIndex == 10) continue;
-        Color32 mapped = palette[mappedIndex];
-        mapped.a = sampled.a;
-        output[y * width + x] = mapped;
-      }
-    Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-    texture.name = textureName;
-    texture.filterMode = FilterMode.Point;
-    texture.wrapMode = TextureWrapMode.Clamp;
-    texture.SetPixels32(output);
-    texture.Apply(false, false);
-    return texture;
-  }
-
-  // Diagnostic only: inspect generated F2 pixels; do not change scaling.
-  private static string DescribeChampionMirrorPixelBounds(Texture2D texture)
-  {
-    if (texture == null || !texture.isReadable) return "not readable";
-    Color32[] colors = texture.GetPixels32();
-    int minX = texture.width, minY = texture.height, maxX = -1, maxY = -1;
-    int count = 0;
-    for (int y = 0; y < texture.height; y++)
-      for (int x = 0; x < texture.width; x++)
-      {
-        if (colors[y * texture.width + x].a == 0) continue;
-        count++;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    return count == 0 ? "no opaque pixels"
-        : "opaque bounds x=" + minX + ".." + maxX + ", y=" + minY
-          + ".." + maxY + " (width=" + (maxX - minX + 1)
-          + ", height=" + (maxY - minY + 1) + ", count=" + count + ")";
-  }
-
-  private string lastChampionMirrorF2DrawDiagnostic;
-
-  private Texture2D GetChampionMirrorScaledFrameTexture(Texture2D frame, int depth)
-  {
-    if (frame == null || !frame.isReadable || (depth != 2 && depth != 3))
-      return null;
-    int method = GetChampionMirrorScaleMethod(depth);
-    if (depth == 2 && cachedChampionMirrorF2Frame != null
-        && cachedChampionMirrorF2Method == method)
-      return cachedChampionMirrorF2Frame;
-    if (depth == 3 && cachedChampionMirrorF3Frame != null
-        && cachedChampionMirrorF3Method == method)
-      return cachedChampionMirrorF3Frame;
-    WallFeatureArtworkProfile profile = GetChampionMirrorArtworkProfile(depth);
-    WallOrnamentDepthSlot slot = profile.slot;
-    byte[] palette = profile.distancePalette;
-    // The 64x43 F1 source has transparent padding on its sides. Shrinking
-    // that padded canvas into the F2/F3 target makes the visible mirror much
-    // too narrow. Crop to the actual opaque frame BEFORE distance scaling;
-    // do not alter the full-sized F1 frame or any other ornament artwork.
-    Texture2D unpaddedFrame = CropWallDecorationToOpaqueBounds(frame);
-    bool ownsUnpaddedFrame = !ReferenceEquals(unpaddedFrame, frame);
-    // Capture diagnostic dimensions before the temporary texture is destroyed.
-    int croppedFrameWidth = unpaddedFrame.width;
-    int croppedFrameHeight = unpaddedFrame.height;
-    Texture2D scaled;
-    try
-    {
-      scaled = method == 0
-          ? GenerateDmScaledWallDecoration(unpaddedFrame, slot.width, slot.height,
-              palette, "Champion Mirror F" + depth + " CSBwin Frame")
-          : GenerateChampionMirrorAlternativeScale(unpaddedFrame, slot.width, slot.height,
-              palette, method, "Champion Mirror F" + depth + " Frame");
-    }
-    finally
-    {
-      if (ownsUnpaddedFrame)
-        UnityEngine.Object.DestroyImmediate(unpaddedFrame);
-    }
-    if (depth == 2)
-      Debug.Log("MIRROR F2 SCALE: method=" + method
-          + ", source=" + frame.width + "x" + frame.height
-          + ", cropped=" + croppedFrameWidth + "x" + croppedFrameHeight
-          + ", target=" + slot.width + "x" + slot.height
-          + ", texture=" + (scaled == null ? "null" : scaled.width + "x" + scaled.height)
-          + ", " + DescribeChampionMirrorPixelBounds(scaled));
-    if (depth == 2) { cachedChampionMirrorF2Frame = scaled; cachedChampionMirrorF2Method = method; }
-    else { cachedChampionMirrorF3Frame = scaled; cachedChampionMirrorF3Method = method; }
-    return scaled;
-  }
 
 
 
-  private void BlitWoodRingD1FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
 
-    Texture2D woodRingFront = GetWoodRingFrontTexture();
-    if (woodRingFront == null || !woodRingFront.isReadable)
-      return;
 
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
 
-    int wallTileX = previewX + forwardX;
-    int wallTileY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
 
-    string viewedWallSide = FacingName(previewFacing);
 
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsWoodRingOrnament(ornament))
-        continue;
 
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        // Random wall-decoration bits belong to the solid wall tile itself.
-        string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        // Explicit mechanisms are stored on the passable cell and use the
-        // direction from that cell toward the wall boundary.
-        placementMatches =
-            ornament.x == previewX
-            && ornament.y == previewY
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
 
-      if (!placementMatches)
-        continue;
 
-      // Initial D1-front calibration uses the same original wall-center anchor
-      // as the verified 28x28 Hook: framebuffer center (112,114). Keeping the
-      // anchor independent of texture size lets the native Wood Ring PNG draw
-      // 1:1 without guessing or rescaling it. We can nudge X/Y after the first
-      // original-vs-Unity comparison if the source artwork requires it.
-      int x = 112 - (woodRingFront.width / 2);
-      int y = 114 - (woodRingFront.height / 2);
 
-      BlitOrnamentPieceIntoPreview(
-          pixels, woodRingFront, ornament, x, y, false);
-      return;
-    }
-  }
 
-  private static bool IsWoodRingOrnament(WallOrnamentPlacement ornament)
-  {
-    if (ornament == null)
-      return false;
 
-    if (string.Equals(
-            ornament.type,
-            "WoodRing",
-            System.StringComparison.OrdinalIgnoreCase)
-        || string.Equals(
-            ornament.type,
-            "Wood Ring",
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      return true;
-    }
 
-    return ResolveHallOfChampionsWallOrnamentSourceId(ornament) == 6;
-  }
 
-  private Texture2D GetWoodRingFrontTexture()
-  {
-    if (cachedWoodRingFrontTexture != null)
-      return cachedWoodRingFrontTexture;
 
-    // Do not bake dimensions into the renderer. The original native source is
-    // used 1:1. Accept WoodRing_Front..., Wood_Ring_Front..., or equivalent.
-    string[] guids = AssetDatabase.FindAssets(
-        "t:Texture2D",
-        new[] { OrnamentArtFolder });
 
-    Texture2D fallback = null;
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      string lower = path.ToLowerInvariant();
-      bool isWoodRing =
-          lower.Contains("woodring")
-          || (lower.Contains("wood") && lower.Contains("ring"));
-      if (!isWoodRing)
-        continue;
 
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null)
-        continue;
 
-      if (lower.Contains("front"))
-      {
-        cachedWoodRingFrontTexture = candidate;
-        return candidate;
-      }
 
-      if (fallback == null && !lower.Contains("side"))
-        fallback = candidate;
-    }
-
-    cachedWoodRingFrontTexture = fallback;
-    return fallback;
-  }
-
-  private Texture2D GetWoodRingSideTexture()
-  {
-    if (cachedWoodRingSideTexture != null)
-      return cachedWoodRingSideTexture;
-
-    string[] guids = AssetDatabase.FindAssets(
-        "t:Texture2D",
-        new[] { OrnamentArtFolder });
-
-    Texture2D fallback = null;
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      string lower = path.ToLowerInvariant();
-      bool isWoodRing =
-          lower.Contains("woodring")
-          || (lower.Contains("wood") && lower.Contains("ring"));
-      if (!isWoodRing || !lower.Contains("side"))
-        continue;
-
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null)
-        continue;
-
-      if (candidate.width == 14 && candidate.height == 19)
-      {
-        cachedWoodRingSideTexture = candidate;
-        return candidate;
-      }
-
-      if (fallback == null)
-        fallback = candidate;
-    }
-
-    cachedWoodRingSideTexture = fallback;
-    return fallback;
-  }
-
-  private Texture2D GetWoodRingSide2Texture()
-  {
-    if (cachedWoodRingSide2Texture != null)
-      return cachedWoodRingSide2Texture;
-
-    // The F1 side extract is two pixels wide at the top, so a shrink cannot
-    // rebuild the square top the original draws at (4,6) North. This 5x10
-    // is that original result, at screen top-left (66, 73).
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        "Assets/Art/Ornaments/Wood_Ring_Side2_5x10.png");
-    if (texture != null && texture.width == 5 && texture.height == 10)
-    {
-      cachedWoodRingSide2Texture = texture;
-      return texture;
-    }
-
-    return null;
-  }
-
-  private Texture2D GetWoodRingSide3Texture()
-  {
-    if (cachedWoodRingSide3Texture != null)
-      return cachedWoodRingSide3Texture;
-
-    // As with Side2, the distant Wood Ring side view is original authored
-    // distance artwork. Shrinking the F1 side extract cannot reproduce the
-    // exact 3x5 shape seen at (4,7) North.
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        "Assets/Art/Ornaments/Wood_Ring_Side3_3x5.png");
-    if (texture != null && texture.width == 3 && texture.height == 5)
-    {
-      cachedWoodRingSide3Texture = texture;
-      return texture;
-    }
-
-    return null;
-  }
 
   /// <summary>
-  /// Loads resolved Level 0 wall/floor ornaments from the generated all-level
-  /// placement database. This is the authoritative path when the database is
-  /// present; the old Hall-specific derivation remains only as fallback.
+  /// Loads resolved wall and floor ornaments from the all-level placement database.
   /// </summary>
   private bool LoadPreviewFeaturesFromDatabase()
   {
@@ -26459,11 +23696,6 @@ private static void HandleGameViewPointerDown(
     return (y << 8) | (x & 0xFF);
   }
 
-  private bool IsPreviewPuddleFloor(int x, int y)
-  {
-    return previewPuddleFloors.Contains(PackPreviewTile(x, y))
-        && IsPreviewFeatureEnabled(MakePreviewFeatureKey("Puddle", x, y, null));
-  }
 
   private bool IsPreviewMossFloor(int x, int y)
   {
@@ -26658,14 +23890,14 @@ private static void HandleGameViewPointerDown(
 
     if (stairsWall == null)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "STAIRS RIGHT D1: Stairs_Down_Front_D1_32x91.png was not found.");
       return;
     }
 
     if (stairsWall.width != 32 || stairsWall.height != 91)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "STAIRS RIGHT D1: asset loaded but imported size is "
           + stairsWall.width + "x" + stairsWall.height
           + " (expected 32x91).");
@@ -26688,7 +23920,7 @@ private static void HandleGameViewPointerDown(
 
     if (stairsWall == null || !stairsWall.isReadable)
     {
-      Debug.LogError(
+      LogMissingArtworkCyan(
           "STAIRS RIGHT D1: asset is still not readable after importer refresh.");
       return;
     }
@@ -26753,13 +23985,13 @@ private static void HandleGameViewPointerDown(
         StairsDownRightD1AssetPath);
     if (texture == null || texture.width != 32 || texture.height != 91)
     {
-      Debug.LogError("STAIRS S1 LEFT: missing or invalid 32x91 PNG at "
+      LogMissingArtworkCyan("STAIRS S1 LEFT: missing or invalid 32x91 PNG at "
           + StairsDownRightD1AssetPath);
       return;
     }
     if (!texture.isReadable)
     {
-      Debug.LogError("STAIRS S1 LEFT: PNG texture must be Read/Write enabled: "
+      LogMissingArtworkCyan("STAIRS S1 LEFT: PNG texture must be Read/Write enabled: "
           + StairsDownRightD1AssetPath);
       return;
     }
@@ -26841,677 +24073,8 @@ private static void HandleGameViewPointerDown(
       mirror = mirrorOverride;
   }
 
-  private bool TryGetGrateViewProjection(
-      WallOrnamentPlacement ornament,
-      out string projectionName,
-      out bool renderMirror)
-  {
-    projectionName = null;
-    renderMirror = false;
-    if (!IsGrateOrnament(ornament) || previewMiniMap == null)
-      return false;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    if (IsGrateF2SideCornerVisible(ornament))
-    {
-      projectionName = "Grate - F2 Side Corner";
-      renderMirror = false;
-      return true;
-    }
-    if (IsGrateF3SideCornerVisible(ornament))
-    {
-      projectionName = "Grate - F3 Side Corner";
-      renderMirror = false;
-      return true;
-    }
-
-    // Front F1.
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    if (previewMiniMap.IsInside(d1X, d1Y)
-        && previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall)
-    {
-      bool match = ornament.wallTilePlacement
-          ? ornament.x == d1X
-              && ornament.y == d1Y
-              && string.Equals(
-                  ornament.wall,
-                  visiblePhysicalWallFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-          : ornament.x == previewX
-              && ornament.y == previewY
-              && string.Equals(
-                  ornament.wall,
-                  viewedWallSide,
-                  System.StringComparison.OrdinalIgnoreCase);
-      if (match)
-      {
-        projectionName = "Grate - Front F1";
-        renderMirror = false;
-        return true;
-      }
-    }
-
-    // Front F2.
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    if (previewMiniMap.IsInside(d1X, d1Y)
-        && previewMiniMap.GetTile(d1X, d1Y).Type != DungeonTileType.Wall
-        && previewMiniMap.IsInside(d2X, d2Y)
-        && previewMiniMap.GetTile(d2X, d2Y).Type == DungeonTileType.Wall)
-    {
-      bool match = ornament.wallTilePlacement
-          ? ornament.x == d2X
-              && ornament.y == d2Y
-              && string.Equals(
-                  ornament.wall,
-                  visiblePhysicalWallFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-          : ornament.x == d1X
-              && ornament.y == d1Y
-              && string.Equals(
-                  ornament.wall,
-                  viewedWallSide,
-                  System.StringComparison.OrdinalIgnoreCase);
-      if (match)
-      {
-        projectionName = "Grate - Front F2";
-        renderMirror = false;
-        return true;
-      }
-    }
-
-    // Front F3.
-    int d3X = previewX + forwardX * 3;
-    int d3Y = previewY + forwardY * 3;
-    if (previewMiniMap.IsInside(d1X, d1Y)
-        && previewMiniMap.GetTile(d1X, d1Y).Type != DungeonTileType.Wall
-        && previewMiniMap.IsInside(d2X, d2Y)
-        && previewMiniMap.GetTile(d2X, d2Y).Type != DungeonTileType.Wall
-        && previewMiniMap.IsInside(d3X, d3Y)
-        && previewMiniMap.GetTile(d3X, d3Y).Type == DungeonTileType.Wall)
-    {
-      bool match = ornament.wallTilePlacement
-          ? ornament.x == d3X
-              && ornament.y == d3Y
-              && string.Equals(
-                  ornament.wall,
-                  visiblePhysicalWallFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-          : ornament.x == d2X
-              && ornament.y == d2Y
-              && string.Equals(
-                  ornament.wall,
-                  viewedWallSide,
-                  System.StringComparison.OrdinalIgnoreCase);
-      if (match)
-      {
-        projectionName = "Grate - Front F3";
-        renderMirror = false;
-        return true;
-      }
-    }
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    // Side projections at D1..D3. These intentionally use the same geometry
-    // tests as the grate renderer so ViewEdit lists only an image that can
-    // actually be drawn in the current pose.
-    for (int depth = 1; depth <= 3; depth++)
-    {
-      bool corridorOpen = true;
-      for (int step = 1; step <= depth; step++)
-      {
-        int cx = previewX + forwardX * step;
-        int cy = previewY + forwardY * step;
-        if (!previewMiniMap.IsInside(cx, cy)
-            || previewMiniMap.GetTile(cx, cy).Type == DungeonTileType.Wall)
-        {
-          corridorOpen = false;
-          break;
-        }
-      }
-      if (!corridorOpen)
-        continue;
-
-      int centerX = previewX + forwardX * depth;
-      int centerY = previewY + forwardY * depth;
-      int leftWallX = centerX - rightX;
-      int leftWallY = centerY - rightY;
-      int rightWallX = centerX + rightX;
-      int rightWallY = centerY + rightY;
-
-      bool leftWallExists =
-          previewMiniMap.IsInside(leftWallX, leftWallY)
-          && previewMiniMap.GetTile(leftWallX, leftWallY).Type
-              == DungeonTileType.Wall;
-      bool rightWallExists =
-          previewMiniMap.IsInside(rightWallX, rightWallY)
-          && previewMiniMap.GetTile(rightWallX, rightWallY).Type
-              == DungeonTileType.Wall;
-
-      bool matchesLeft = ornament.wallTilePlacement
-          ? leftWallExists
-              && ornament.x == leftWallX
-              && ornament.y == leftWallY
-              && string.Equals(
-                  ornament.wall,
-                  leftPhysicalFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-          : leftWallExists
-              && ornament.x == centerX
-              && ornament.y == centerY
-              && string.Equals(
-                  ornament.wall,
-                  leftBoundaryDirection,
-                  System.StringComparison.OrdinalIgnoreCase);
-
-      if (matchesLeft)
-      {
-        projectionName = "Grate - Side" + depth;
-        renderMirror = false;
-        return true;
-      }
-
-      bool matchesRight = ornament.wallTilePlacement
-          ? rightWallExists
-              && ornament.x == rightWallX
-              && ornament.y == rightWallY
-              && string.Equals(
-                  ornament.wall,
-                  rightPhysicalFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-          : rightWallExists
-              && ornament.x == centerX
-              && ornament.y == centerY
-              && string.Equals(
-                  ornament.wall,
-                  rightBoundaryDirection,
-                  System.StringComparison.OrdinalIgnoreCase);
-
-      if (matchesRight)
-      {
-        projectionName = "Grate - Side" + depth;
-        renderMirror = true;
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  private static int GetDistanceDerivedManaclesSideLeftX(int targetWidth)
-  {
-    float scaleX = (float)targetWidth / ManaclesD1SideWidth;
-    float mediumScaleX = (float)ManaclesD2SideWidth / ManaclesD1SideWidth;
-    float vanishX =
-        (ManaclesD2SideLeftX - mediumScaleX * ManaclesD1SideLeftX)
-        / (1f - mediumScaleX);
-    return Mathf.RoundToInt(
-        vanishX + (ManaclesD1SideLeftX - vanishX) * scaleX);
-  }
-
-  private static int GetDistanceDerivedManaclesSideY(int targetHeight)
-  {
-    float scaleY = (float)targetHeight / ManaclesD1SideHeight;
-    float mediumScaleY = (float)ManaclesD2SideHeight / ManaclesD1SideHeight;
-    float vanishY =
-        (ManaclesD2SideY - mediumScaleY * ManaclesD1SideY)
-        / (1f - mediumScaleY);
-    return Mathf.RoundToInt(
-        vanishY + (ManaclesD1SideY - vanishY) * scaleY);
-  }
-
-  private static void GetDistanceDerivedManaclesSidePlacement(
-      int targetWidth,
-      int targetHeight,
-      bool isLeft,
-      out int renderX,
-      out int renderY,
-      out bool renderMirror)
-  {
-    renderX = GetDistanceDerivedManaclesSideLeftX(targetWidth);
-    if (!isLeft)
-      renderX = DungeonViewportWidth - renderX - targetWidth;
-    renderY = GetDistanceDerivedManaclesSideY(targetHeight);
-    renderMirror = !isLeft;
-  }
-
-  private bool TryGetWallOrnamentCalibrationDefaults(
-      WallOrnamentPlacement ornament,
-      out int renderX,
-      out int renderY,
-      out bool renderMirror)
-  {
-    renderX = 0;
-    renderY = 0;
-    renderMirror = false;
-    if (ornament == null || previewMiniMap == null)
-      return false;
-
-    if (IsEmptyTorchHolderF1Visible(ornament))
-    {
-      renderX = 100;
-      renderY = DisplayYToUnityY(60, 54);
-      return true;
-    }
-
-    if (IsGrateOrnament(ornament))
-    {
-      if (!TryGetGrateViewProjection(
-              ornament, out string projectionName, out renderMirror))
-        return false;
-
-      if (projectionName == "Grate - F2 Side Corner")
-      { renderX = GrateF2SideCornerX; renderY = GrateF2SideCornerY; return true; }
-      if (projectionName == "Grate - F3 Side Corner")
-      { renderX = GrateF3SideCornerX; renderY = GrateF3SideCornerY; return true; }
-      if (projectionName == "Grate - Front F1")
-      { renderX = GrateD1FrontX; renderY = GrateD1FrontY; return true; }
-      if (projectionName == "Grate - Front F2")
-      { renderX = GrateD2FrontX; renderY = GrateD2FrontY; return true; }
-      if (projectionName == "Grate - Front F3")
-      { renderX = GrateD3FrontX; renderY = GrateD3FrontY; return true; }
-      if (projectionName == "Grate - Side1")
-      {
-        renderX = renderMirror ? GrateD1SideRightX : GrateD1SideLeftX;
-        renderY = GrateD1SideY;
-        return true;
-      }
-      if (projectionName == "Grate - Side2")
-      {
-        renderX = renderMirror ? GrateD2SideRightX : GrateD2SideLeftX;
-        renderY = GrateD2SideY;
-        return true;
-      }
-      if (projectionName == "Grate - Side3")
-      {
-        renderX = renderMirror ? GrateD3SideRightX : GrateD3SideLeftX;
-        renderY = GrateD3SideY;
-        return true;
-      }
-      return false;
-    }
-
-    int maxFrontDepth = IsWoodRingOrnament(ornament) ? 3
-        : IsHookOrnament(ornament) ? 3
-        : IsSlimeOrnament(ornament) ? 3
-        : IsManaclesOrnament(ornament) ? 3
-        : IsViAltarOrnament(ornament) ? 3 : 0;
-    int maxSideDepth = IsWoodRingOrnament(ornament) ? 3
-        : IsHookOrnament(ornament) ? 3
-        : IsSlimeOrnament(ornament) ? 2
-        : IsManaclesOrnament(ornament) ? 3
-        : IsViAltarOrnament(ornament) ? 0 : 0;
-    if (maxFrontDepth == 0)
-      return false;
 
 
-    if (!TryGetStandardWallOrnamentProjectionInCurrentPose(
-            ornament,
-            maxFrontDepth,
-            maxSideDepth,
-            out int mapX,
-            out int mapY,
-            out string mapFace))
-      return false;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing, out int forwardX, out int forwardY);
-    int depthFromPlayer =
-        (mapX - previewX) * forwardX + (mapY - previewY) * forwardY;
-    string frontFace = FacingName(previewFacing);
-    bool isFront = string.Equals(
-        mapFace, frontFace, System.StringComparison.OrdinalIgnoreCase);
-
-    if (isFront)
-    {
-      int frontDepth = depthFromPlayer + 1;
-      renderMirror = false;
-      if (IsWoodRingOrnament(ornament))
-      {
-        if (frontDepth == 1)
-        {
-          Texture2D t = GetWoodRingFrontTexture();
-          if (t == null) return false;
-          renderX = 112 - (t.width / 2);
-          renderY = 114 - (t.height / 2);
-          return true;
-        }
-        if (frontDepth == 2)
-        { renderX = HookFrontWallOrnamentSet.f2.x; renderY = HookFrontWallOrnamentSet.f2.y; return true; }
-        if (frontDepth == 3)
-        { renderX = HookFrontWallOrnamentSet.f3.x; renderY = HookFrontWallOrnamentSet.f3.y; return true; }
-      }
-      if (IsHookOrnament(ornament))
-      {
-        if (frontDepth == 1) { renderX = HookD1FrontX; renderY = HookD1FrontY; return true; }
-        if (frontDepth == 2) { renderX = HookDosF2X; renderY = HookDosF2Y; return true; }
-      }
-      if (IsSlimeOrnament(ornament))
-      {
-        if (frontDepth == 1)
-        {
-          Texture2D t = GetSlimeFrontTexture();
-          if (t == null) return false;
-          renderX = 112 - (t.width / 2);
-          renderY = 55 - (t.height / 2);
-          return true;
-        }
-        if (frontDepth == 2)
-        {
-          Texture2D t = GetSlimeGeneratedF2FrontTexture();
-          if (t == null) return false;
-          renderX = (DungeonViewportWidth - t.width) / 2;
-          renderY = SlimeD2SideY;
-          return true;
-        }
-        if (frontDepth == 3)
-        {
-          renderX = SlimeD3FrontX;
-          renderY = SlimeD3FrontY;
-          return true;
-        }
-      }
-      if (IsManaclesOrnament(ornament))
-      {
-        if (frontDepth == 1)
-        {
-          Texture2D t = GetManaclesF1Texture();
-          if (t == null) return false;
-          renderX = (DungeonViewportWidth - t.width) / 2;
-          renderY = 77;
-          return true;
-        }
-        if (frontDepth == 2)
-        {
-          GetManaclesFrontF2Rect(
-              out renderX, out renderY, out _, out _);
-          return true;
-        }
-        if (frontDepth == 3) { renderX = ManaclesD3FrontX; renderY = ManaclesD3FrontY; return true; }
-      }
-      if (IsViAltarOrnament(ornament))
-      {
-        if (frontDepth == 1) { renderX = ViAltarD1FrontX; renderY = ViAltarD1FrontY; return true; }
-        if (frontDepth == 2)
-        {
-          renderX = ViAltarEngineF2FrontX;
-          renderY = ViAltarEngineF2FrontY;
-          return true;
-        }
-        if (frontDepth == 3)
-        {
-          renderX = ViAltarEngineF3FrontX;
-          renderY = ViAltarEngineF3FrontY;
-          return true;
-        }
-      }
-      return false;
-    }
-
-    int sideDepth = depthFromPlayer;
-    string leftFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-    bool isLeft = string.Equals(
-        mapFace, leftFace, System.StringComparison.OrdinalIgnoreCase);
-
-    if (IsWoodRingOrnament(ornament))
-    {
-
-      renderMirror = !isLeft;
-      if (sideDepth == 1) { renderX = isLeft ? WoodRingD1SideLeftX : WoodRingD1SideRightX; renderY = WoodRingD1SideY; return true; }
-      if (sideDepth == 2) { renderX = isLeft ? WoodRingD2SideLeftX : WoodRingD2SideRightX; renderY = WoodRingD2SideY; return true; }
-      if (sideDepth == 3) { renderX = isLeft ? WoodRingD3SideLeftX : WoodRingD3SideRightX; renderY = WoodRingD3SideY; return true; }
-    }
-    if (IsHookOrnament(ornament))
-    {
-      if (sideDepth == 1)
-      {
-        renderMirror = !isLeft;
-        renderX = isLeft ? HookD1SideLeftX : HookD1SideRightX;
-        renderY = HookD1SideY;
-        return true;
-      }
-      if (sideDepth == 2)
-      {
-        renderMirror = isLeft;
-        renderX = isLeft ? HookD2SideLeftX : HookD2SideRightX;
-        renderY = HookD2SideY;
-        return true;
-      }
-      if (sideDepth == 3)
-      {
-        renderMirror = isLeft;
-        renderX = isLeft ? HookD3SideLeftX : HookD3SideRightX;
-        renderY = HookD3SideY;
-        return true;
-      }
-    }
-    if (IsSlimeOrnament(ornament))
-    {
-      if (sideDepth == 1)
-      {
-        renderMirror = !isLeft;
-        renderX = isLeft ? SlimeD1SideLeftX : SlimeD1SideRightX;
-        renderY = SlimeD1SideY;
-        return true;
-      }
-      if (sideDepth == 2)
-      {
-        renderMirror = isLeft;
-        renderX = isLeft ? SlimeD2SideLeftX : SlimeD2SideRightX;
-        renderY = SlimeD2SideY;
-        return true;
-      }
-    }
-    if (IsManaclesOrnament(ornament))
-    {
-      if (sideDepth == 1)
-      {
-        renderMirror = !isLeft;
-        renderX = isLeft ? ManaclesD1SideLeftX : ManaclesD1SideRightX;
-        renderY = ManaclesD1SideY;
-        return true;
-      }
-      if (sideDepth == 2)
-      {
-        GetManaclesSideS2Rect(
-            isLeft, out renderX, out renderY, out _, out _);
-        renderMirror = !isLeft;
-        return true;
-      }
-      if (sideDepth == 3)
-      {
-        GetManaclesSideS3Rect(
-            isLeft, out renderX, out renderY, out _, out _);
-        renderMirror = !isLeft;
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  private bool TryGetWallOrnamentProjectionOverrideDescriptor(
-      WallOrnamentPlacement ornament,
-      out string overrideKey,
-      out string projectionSuffix)
-  {
-    overrideKey = null;
-    projectionSuffix = null;
-    if (ornament == null || previewMiniMap == null)
-      return false;
-
-    if (IsEmptyTorchHolderF1Visible(ornament))
-    {
-      overrideKey = "OrnamentProjection:EmptyTorchHolder:F1";
-      projectionSuffix = " / F1";
-      return true;
-    }
-
-    string family = IsWoodRingOrnament(ornament) ? "WoodRing"
-        : IsHookOrnament(ornament) ? "Hook"
-        : IsSlimeOrnament(ornament) ? "Slime"
-        : IsManaclesOrnament(ornament) ? "Manacles"
-        : IsViAltarOrnament(ornament) ? "ViAltar"
-        : IsGrateOrnament(ornament) ? "Grate"
-        : null;
-    if (string.IsNullOrEmpty(family))
-      return false;
-
-    if (IsGrateOrnament(ornament))
-    {
-      if (!TryGetGrateViewProjection(
-              ornament, out string grateProjectionName, out _))
-        return false;
-
-      string grateSlot = grateProjectionName == "Grate - F2 Side Corner" ? "F2SideCorner"
-          : grateProjectionName == "Grate - F3 Side Corner" ? "F3SideCorner"
-          : grateProjectionName == "Grate - Front F1" ? "F1"
-          : grateProjectionName == "Grate - Front F2" ? "F2"
-          : grateProjectionName == "Grate - Front F3" ? "F3"
-          : grateProjectionName == "Grate - Side1" ? "S1"
-          : grateProjectionName == "Grate - Side2" ? "S2"
-          : grateProjectionName == "Grate - Side3" ? "S3"
-          : null;
-      if (string.IsNullOrEmpty(grateSlot))
-        return false;
-
-      overrideKey = "OrnamentProjection:" + family + ":" + grateSlot;
-      projectionSuffix = " / " + grateSlot;
-      return true;
-    }
-
-    int maxFrontDepth = IsWoodRingOrnament(ornament) ? 3
-        : IsHookOrnament(ornament) ? 3
-        : IsSlimeOrnament(ornament) ? 3
-        : IsManaclesOrnament(ornament) ? 3
-        : IsViAltarOrnament(ornament) ? 3 : 0;
-    int maxSideDepth = IsWoodRingOrnament(ornament) ? 3
-        : IsHookOrnament(ornament) ? 3
-        : IsSlimeOrnament(ornament) ? 2
-        : IsManaclesOrnament(ornament) ? 3
-        : IsViAltarOrnament(ornament) ? 0 : 0;
-    if (maxFrontDepth == 0)
-      return false;
-
-
-    if (!TryGetStandardWallOrnamentProjectionInCurrentPose(
-            ornament,
-            maxFrontDepth,
-            maxSideDepth,
-            out int mapX,
-            out int mapY,
-            out string mapFace))
-      return false;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing, out int forwardX, out int forwardY);
-    int depthFromPlayer =
-        (mapX - previewX) * forwardX + (mapY - previewY) * forwardY;
-    string frontFace = FacingName(previewFacing);
-    bool isFront = string.Equals(
-        mapFace, frontFace, System.StringComparison.OrdinalIgnoreCase);
-
-    string slot;
-    if (isFront)
-    {
-      int frontDepth = depthFromPlayer + 1;
-      if (frontDepth < 1 || frontDepth > maxFrontDepth)
-        return false;
-      slot = "F" + frontDepth;
-    }
-    else
-    {
-      int sideDepth = depthFromPlayer;
-      if (sideDepth < 1 || sideDepth > maxSideDepth)
-        return false;
-      slot = "S" + sideDepth;
-    }
-
-    // F1 side Hooks are independent left/right projections. The existing
-    // Hook:S1 accepted reference calibrates the right side at X=160;
-    // applying it to the left Hook displaced it from X=48 to the right.
-    // Keep that verified right-side reference unchanged, and give the left
-    // side a separate calibration key shared by rendering and ViewEdit.
-    if (IsHookOrnament(ornament) && slot == "S1")
-    {
-      string leftFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-      if (string.Equals(mapFace, leftFace,
-          System.StringComparison.OrdinalIgnoreCase))
-      {
-        overrideKey = "OrnamentProjection:Hook:S1:Left";
-        projectionSuffix = " / S1 Left";
-        return true;
-      }
-    }
-
-    // Hook S2 also requires independent left/right calibration. A Hook
-    // stored on the corridor square's East boundary while facing South
-    // belongs to the LEFT wall. The previously shared Hook:S2 key was
-    // calibrated for the right side (X=152), incorrectly moving a valid
-    // left-side Hook onto the right wall. Preserve the right-side key.
-    if (IsHookOrnament(ornament) && slot == "S2")
-    {
-      string leftFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-      if (string.Equals(mapFace, leftFace,
-          System.StringComparison.OrdinalIgnoreCase))
-      {
-        overrideKey = "OrnamentProjection:Hook:S2:Left";
-        projectionSuffix = " / S2 Left";
-        return true;
-      }
-    }
-
-    // S1 Wood Rings need independently accepted left/right screen slots.
-    // The generic projection gives the D1 boundary direction toward the wall:
-    // TurnLeft(viewFacing) = screen-left, TurnRight(viewFacing) = screen-right.
-    // The original WoodRing:S1 reference is the verified left slot.
-    if (IsWoodRingOrnament(ornament) && slot == "S1")
-    {
-      string rightBoundary = FacingName(TurnPreviewFacingRight(previewFacing));
-      if (string.Equals(mapFace, rightBoundary,
-          System.StringComparison.OrdinalIgnoreCase))
-      {
-        overrideKey = "OrnamentProjection:WoodRing:S1:Right";
-        projectionSuffix = " / S1 Right";
-        return true;
-      }
-    }
-
-    // S3 Manacles have separate physical left/right calibration references.
-    if (IsManaclesOrnament(ornament) && slot == "S3")
-    {
-      bool onLeft = string.Equals(mapFace,
-          FacingName(TurnPreviewFacingLeft(previewFacing)),
-          System.StringComparison.OrdinalIgnoreCase);
-      overrideKey = "OrnamentProjection:Manacles:S3:" + (onLeft ? "Left" : "Right");
-      projectionSuffix = " / S3 " + (onLeft ? "Left" : "Right");
-      return true;
-    }
-
-    overrideKey = "OrnamentProjection:" + family + ":" + slot;
-    projectionSuffix = " / " + slot;
-    return true;
-  }
 
   private static string ShortDirectionLabel(string direction)
   {
@@ -27528,23 +24091,41 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // Display only: preserve the full side names in calibration keys.
+  private static string ShortProjectionLabel(string projection)
+  {
+    if (projection == "Left") return "L";
+    if (projection == "Right") return "R";
+    return projection.Replace(":Left", ":L").Replace(":Right", ":R");
+  }
+
+  private static string ShortFacingLabel(DungeonFacing facing)
+  {
+    return ShortDirectionLabel(facing.ToString());
+  }
+
   // The currently displayed item rows share one caption column. Recompute
   // when the map pose changes; never pin it to a particular item (Waterskin).
   private float viewEditItemCaptionMaxWidth;
+  private float viewEditYellowNameMaxWidth;
   private int viewEditItemCaptionPoseX = int.MinValue;
   private int viewEditItemCaptionPoseY = int.MinValue;
+  private int viewEditItemCaptionPoseLevel = int.MinValue;
   private DungeonFacing viewEditItemCaptionPoseFacing;
 
   private float GetViewEditItemCaptionWidth(GUIStyle style, string caption)
   {
     if (viewEditItemCaptionPoseX != previewX
         || viewEditItemCaptionPoseY != previewY
+        || viewEditItemCaptionPoseLevel != previewDungeonLevel
         || viewEditItemCaptionPoseFacing != previewFacing)
     {
       viewEditItemCaptionPoseX = previewX;
       viewEditItemCaptionPoseY = previewY;
+      viewEditItemCaptionPoseLevel = previewDungeonLevel;
       viewEditItemCaptionPoseFacing = previewFacing;
       viewEditItemCaptionMaxWidth = 0f;
+      viewEditYellowNameMaxWidth = 0f;
     }
 
     float measured = style.CalcSize(new GUIContent(caption ?? string.Empty)).x + 4f;
@@ -27558,321 +24139,67 @@ private static void HandleGameViewPointerDown(
     return viewEditItemCaptionMaxWidth;
   }
 
-  private bool DrawWallOrnamentCalibrationRow(
-      WallOrnamentPlacement ornament,
-      string displayName)
+  // Yellow champion and ornament captions use a shared NAME column.
+  // Only the longest currently visible name determines where the first
+  // separator begins. Keep the whole caption in the existing dynamic width
+  // column so Set / X / Y / Apply remain aligned and compact.
+  private bool DrawViewEditAlignedYellowCaption(
+      GUIStyle style, string caption, bool clickable)
   {
-    if (!TryGetWallOrnamentCalibrationDefaults(
-            ornament, out int codedX, out int codedY, out bool codedMirror))
+    System.Text.RegularExpressions.Match parts =
+        System.Text.RegularExpressions.Regex.Match(caption ?? string.Empty,
+            @"^(?<name>.+?) - (?<depth>[FS][123][LR]?) - (?<pos>\d+,\d+ [NSEW])$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    if (!parts.Success)
+    {
+      float fallbackWidth = GetViewEditItemCaptionWidth(style, caption);
+      if (clickable)
+        return GUILayout.Button(caption, style, GUILayout.Width(fallbackWidth));
+      GUILayout.Label(caption, style, GUILayout.Width(fallbackWidth));
       return false;
-
-    string key = MakePreviewFeatureKey(
-        "Ornament", ornament.x, ornament.y, ornament.wall);
-    string projectionSuffix = null;
-    bool hasGenericProjection =
-        TryGetWallOrnamentProjectionOverrideDescriptor(
-            ornament,
-            out string projectionKey,
-            out string resolvedProjectionSuffix);
-    if (hasGenericProjection)
-    {
-      key = projectionKey;
-      projectionSuffix = resolvedProjectionSuffix;
     }
 
-    // S2 Manacles are blitted using the DOS rectangle, not ViewEdit
-    // calibration. Show the exact renderer position in ViewEdit;
-    // do not expose misleading persistent X/Y edits for this slot.
-    bool fixedManaclesS2 = IsManaclesOrnament(ornament)
-        && (string.Equals(key, "OrnamentProjection:Manacles:S2",
-                System.StringComparison.Ordinal)
-            || string.Equals(key, "OrnamentProjection:Manacles:S2:Left",
-                System.StringComparison.Ordinal)
-            || string.Equals(key, "OrnamentProjection:Manacles:S2:Right",
-                System.StringComparison.Ordinal));
-    if (fixedManaclesS2)
+    // GetViewEditItemCaptionWidth also resets cached sizes when the pose
+    // changes. One repaint resolves rows that preceded a newly-longest name.
+    GetViewEditItemCaptionWidth(style, caption);
+    string name = parts.Groups["name"].Value;
+    string depth = parts.Groups["depth"].Value;
+    string position = parts.Groups["pos"].Value;
+    float nameWidth = style.CalcSize(new GUIContent(name)).x;
+    if (nameWidth > viewEditYellowNameMaxWidth)
     {
-      bool s2Left = !key.EndsWith(":Right", System.StringComparison.Ordinal);
-      // The ordinary S2 key can be shared across sides; derive the current
-      // physical face rather than assuming the left rectangle.
-      if (string.Equals(key, "OrnamentProjection:Manacles:S2",
-          System.StringComparison.Ordinal))
-        s2Left = string.Equals(ornament.wall,
-            FacingName(TurnPreviewFacingLeft(previewFacing)),
-            System.StringComparison.OrdinalIgnoreCase);
-      GetManaclesSideS2Rect(s2Left, out codedX, out codedY, out _, out _);
-      previewFeaturePositionOverrides.Remove(key);
-      previewFeatureMirrorOverrides.Remove(key);
-    }
-
-    // The accepted generic reference becomes the baseline. Red indicates only
-    // values that differ from this accepted reference.
-    int defaultX = codedX;
-    int defaultY = codedY;
-    bool defaultMirror = codedMirror;
-    // S3 uses the CSBwin position when the projection experiment is Off,
-    // but its ViewEdit X/Y calibration must work in either mode.
-    bool isManaclesS3 = IsManaclesOrnament(ornament)
-        && (string.Equals(key, "OrnamentProjection:Manacles:S3:Left",
-                System.StringComparison.Ordinal)
-            || string.Equals(key, "OrnamentProjection:Manacles:S3:Right",
-                System.StringComparison.Ordinal));
-    if (isManaclesS3)
-    {
-      if (manaclesProjectionExperimentEnabled)
-      {
-        Texture2D s3Texture = GetManaclesGeneratedD3SideTexture();
-        if (s3Texture != null)
-          defaultY = PreviewHeight - GetWallProjectedTopY(
-              3, manaclesProjectionHorizonTopY,
-              manaclesProjectionMountHeight) - s3Texture.height;
-      }
-      ApplyManaclesS3AcceptedReference(
-          key, ref defaultX, ref defaultY, ref defaultMirror);
-    }
-    else if (hasGenericProjection && !fixedManaclesS2)
-      ApplyAcceptedOrnamentReference(
-          key, ref defaultX, ref defaultY, ref defaultMirror);
-
-    int x = defaultX;
-    int y = defaultY;
-    bool mirror = defaultMirror;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-    if (!string.IsNullOrEmpty(projectionSuffix)
-        && !(IsGrateOrnament(ornament) && displayName != null && displayName.StartsWith("Grate F1 ", System.StringComparison.Ordinal))
-        && (displayName == null || !displayName.Contains(projectionSuffix)))
-    {
-      displayName += projectionSuffix;
-    }
-
-    EditorGUILayout.BeginHorizontal();
-    float savedLabelWidth = EditorGUIUtility.labelWidth;
-
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    featureStyle.normal.textColor = Color.yellow;
-    featureStyle.hover.textColor = Color.yellow;
-    featureStyle.focused.textColor = Color.yellow;
-    // Keep every ornament row aligned, but make the caption column only as
-    // wide as the longest normal ornament label instead of leaving a large gap.
-    float ornamentCaptionColumnWidth =
-        featureStyle.CalcSize(
-            new GUIContent("WoodRing [1,17] (S) / S1")).x;
-    // Grate captions use their own exact width: no blank column after short
-    // labels, while longer perspective labels still remain fully readable.
-    if (IsGrateOrnament(ornament))
-      ornamentCaptionColumnWidth =
-          featureStyle.CalcSize(new GUIContent(displayName)).x + 6f;
-    // Presentation only: remove coordinate/direction brackets from the row.
-    // Keep the stored name, keys and V17 ornament placement unchanged.
-    string compactDisplayName = System.Text.RegularExpressions.Regex.Replace(
-        displayName ?? string.Empty, @"\[(.*?)\]", "$1");
-    compactDisplayName = System.Text.RegularExpressions.Regex.Replace(
-        compactDisplayName, @"\((N|S|E|W)\)", "$1");
-    ornamentCaptionColumnWidth =
-        GetViewEditItemCaptionWidth(featureStyle, compactDisplayName);
-    GUILayout.Label(
-        compactDisplayName,
-        featureStyle,
-        GUILayout.Width(ornamentCaptionColumnWidth));
-
-    // Altar rows use the same Set column and per-placement visibility key
-    // as other ornament rows. This is only a ViewEdit presentation change.
-    if (IsViAltarOrnament(ornament))
-    {
-      string altarVisibilityKey = MakePreviewFeatureKey(
-          "Ornament", ornament.x, ornament.y, ornament.wall);
-      bool wasEnabled = IsPreviewFeatureEnabled(altarVisibilityKey);
-      bool nowEnabled = DrawCompactMouseOnlyToggle("Set", wasEnabled, false);
-      if (nowEnabled != wasEnabled)
-      {
-        SetPreviewFeatureEnabled(altarVisibilityKey, nowEnabled);
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-    }
-
-    // The F1 Torch Holder uses the same placement visibility gate as its
-    // renderer. Include its Set control in the shared ViewEdit row layout.
-    if (!string.IsNullOrEmpty(displayName)
-        && displayName.StartsWith("TorchHolder ", System.StringComparison.Ordinal))
-    {
-      string holderVisibilityKey = MakePreviewFeatureKey(
-          "Ornament", ornament.x, ornament.y, ornament.wall);
-      bool wasEnabled = IsPreviewFeatureEnabled(holderVisibilityKey);
-      bool nowEnabled = DrawCompactMouseOnlyToggle("Set", wasEnabled, false);
-      if (nowEnabled != wasEnabled)
-      {
-        SetPreviewFeatureEnabled(holderVisibilityKey, nowEnabled);
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-    }
-
-    // Hook toggles use the placement visibility key checked by the renderer.
-    if (IsHookOrnament(ornament))
-    {
-      string hookVisibilityKey = MakePreviewFeatureKey(
-          "Ornament", ornament.x, ornament.y, ornament.wall);
-      bool wasEnabled = IsPreviewFeatureEnabled(hookVisibilityKey);
-      bool nowEnabled = DrawCompactMouseOnlyToggle("Set", wasEnabled, false);
-      if (nowEnabled != wasEnabled)
-      {
-        SetPreviewFeatureEnabled(hookVisibilityKey, nowEnabled);
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-    }
-
-    // A Grate can be hidden temporarily to compare the underlying wall
-    // mortar lines. The original placement and accepted X/Y are not edited.
-    if (IsGrateOrnament(ornament))
-    {
-      string grateVisibilityKey = MakePreviewFeatureKey(
-          "Ornament", ornament.x, ornament.y, ornament.wall);
-      bool wasEnabled = IsPreviewFeatureEnabled(grateVisibilityKey);
-      bool nowEnabled = DrawCompactMouseOnlyToggle("Set", wasEnabled, false);
-      if (nowEnabled != wasEnabled)
-      {
-        SetPreviewFeatureEnabled(grateVisibilityKey, nowEnabled);
-        previewEnabledChangedThisFrame = true;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-    }
-
-    // The S2 renderer owns its DOS X/Y; present them read-only.
-    if (fixedManaclesS2)
-      EditorGUI.BeginDisabledGroup(true);
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = x;
-    bool xChanged = DrawIntStepperInline(
-        "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = y;
-    bool yChanged = DrawIntStepperInline(
-        "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-
-    if (fixedManaclesS2)
-      EditorGUI.EndDisabledGroup();
-
-    // Front-facing ornament projections never expose a Mirror checkbox.
-    // Retain the stored mirror value unchanged for calibration compatibility;
-    // side and corner perspectives continue to provide their Mirror control.
-    bool frontOrnamentProjection = hasGenericProjection
-        && (projectionSuffix == " / F1"
-            || projectionSuffix == " / F2"
-            || projectionSuffix == " / F3");
-    bool editMirror = mirror;
-    if (frontOrnamentProjection || IsEmptyTorchHolderF1Visible(ornament))
-    {
-      using (new EditorGUI.DisabledScope(true))
-        EditorGUILayout.ToggleLeft("Mirror", false, GUILayout.Width(56f));
-    }
-    else
-    {
-      editMirror = EditorGUILayout.ToggleLeft(
-          "Mirror", mirror, GUILayout.Width(56f));
-    }
-    bool mirrorChanged = editMirror != mirror;
-    bool applyClicked = false;
-    if (hasGenericProjection)
-    {
-      applyClicked = GUILayout.Button(
-          "Apply",
-          GUILayout.Width(58f),
-          GUILayout.ExpandWidth(false));
-    }
-    NoteContentRight();
-
-    EditorGUIUtility.labelWidth = savedLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    if (applyClicked)
-    {
-      if (fixedManaclesS2)
-      {
-        // Never persist an offset which the actual S2 renderer ignores.
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-        return true;
-      }
-      // Apply is the acceptance action: the current X/Y/Mirror become the new
-      // persistent generic reference for this ornament family + projection.
-      if (SaveAcceptedOrnamentReference(key, editX, editY, editMirror))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        previewPositionChangedThisFrame = true;
-        previewMirrorChangedThisFrame = true;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      return true;
-    }
-
-    bool changed = false;
-    if (mirrorChanged)
-    {
-      if (editMirror == defaultMirror)
-        previewFeatureMirrorOverrides.Remove(key);
-      else
-        previewFeatureMirrorOverrides[key] = editMirror;
-      previewMirrorChangedThisFrame = true;
-      changed = true;
-    }
-    if ((xChanged && editX != x) || (yChanged && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else
-        previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      previewPositionChangedThisFrame = true;
-      changed = true;
-    }
-
-    if (changed)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
+      viewEditYellowNameMaxWidth = nameWidth;
       Repaint();
     }
-
-    return true;
+    float separatorWidth = style.CalcSize(new GUIContent(" - ")).x;
+    float depthWidth = style.CalcSize(new GUIContent("S3R")).x;
+    float positionWidth = style.CalcSize(new GUIContent(position)).x;
+    float desiredWidth = viewEditYellowNameMaxWidth + separatorWidth
+        + depthWidth + separatorWidth + positionWidth + 4f;
+    if (desiredWidth > viewEditItemCaptionMaxWidth)
+    {
+      viewEditItemCaptionMaxWidth = desiredWidth;
+      Repaint();
+    }
+    float columnWidth = viewEditItemCaptionMaxWidth;
+    Rect bounds = GUILayoutUtility.GetRect(columnWidth,
+        EditorGUIUtility.singleLineHeight, GUILayout.Width(columnWidth));
+    bool clicked = clickable && GUI.Button(bounds, GUIContent.none, GUIStyle.none);
+    float x = bounds.x;
+    GUI.Label(new Rect(x, bounds.y, viewEditYellowNameMaxWidth, bounds.height), name, style);
+    x += viewEditYellowNameMaxWidth;
+    GUI.Label(new Rect(x, bounds.y, separatorWidth, bounds.height), " - ", style);
+    x += separatorWidth;
+    GUI.Label(new Rect(x, bounds.y, depthWidth, bounds.height), depth, style);
+    x += depthWidth;
+    GUI.Label(new Rect(x, bounds.y, separatorWidth, bounds.height), " - ", style);
+    x += separatorWidth;
+    GUI.Label(new Rect(x, bounds.y, positionWidth + 4f, bounds.height), position, style);
+    return clicked;
   }
 
-  private bool DrawGrateFeatureRow(WallOrnamentPlacement ornament)
-  {
-    if (!TryGetGrateViewProjection(
-            ornament, out string projectionName, out _))
-      return false;
 
-    string name;
-    if (projectionName.StartsWith("Grate - Front F", System.StringComparison.Ordinal))
-    {
-      string shortProjection = projectionName.Replace("Grate - Front ", "Grate ");
-      name = shortProjection + " " + previewX + "," + previewY + " "
-          + ShortDirectionLabel(FacingName(previewFacing));
-    }
-    else
-    {
-      name = projectionName.Replace("Grate - Side3", "Grate - S3")
-          + " [" + previewX + "," + previewY + "] ("
-          + ShortDirectionLabel(FacingName(previewFacing)) + ")";
-    }
-    return DrawWallOrnamentCalibrationRow(ornament, name);
-  }
+
 
   private void DrawReadOnlyFeatureMapFields(int mapX, int mapY)
   {
@@ -27943,230 +24270,11 @@ private static void HandleGameViewPointerDown(
     return Mathf.Abs(lane) <= Mathf.Max(1, maxLane);
   }
 
-  private bool DrawFloorOrnamentCalibrationRow(
-      int mapX,
-      int mapY,
-      string family,
-      string slot,
-      int codedX,
-      int codedY,
-      string displayName)
-  {
-    string key = "OrnamentProjection:" + family + ":" + slot;
-
-    int defaultX = codedX;
-    int defaultY = codedY;
-    bool defaultMirror = false;
-    ApplyAcceptedOrnamentReference(
-        key, ref defaultX, ref defaultY, ref defaultMirror);
-
-    int x = defaultX;
-    int y = defaultY;
-    bool mirror = defaultMirror;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-    EditorGUILayout.BeginHorizontal();
-    float savedLabelWidth = EditorGUIUtility.labelWidth;
-
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    featureStyle.normal.textColor = Color.yellow;
-    featureStyle.hover.textColor = Color.yellow;
-    featureStyle.focused.textColor = Color.yellow;
-
-    float ornamentCaptionColumnWidth =
-        featureStyle.CalcSize(
-            new GUIContent("WoodRing [1,17] (S) / S1")).x;
-    GUILayout.Label(
-        displayName,
-        featureStyle,
-        GUILayout.Width(ornamentCaptionColumnWidth));
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = x;
-    bool xChanged = DrawIntStepperInline(
-        "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = y;
-    bool yChanged = DrawIntStepperInline(
-        "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-
-    GUILayout.Space(6f);
-    bool applyClicked = GUILayout.Button(
-        "Apply",
-        GUILayout.Width(58f),
-        GUILayout.ExpandWidth(false));
-    NoteContentRight();
-
-    EditorGUIUtility.labelWidth = savedLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    if (applyClicked)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, mirror))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        previewPositionChangedThisFrame = true;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      return true;
-    }
-
-    bool changed = false;
-    if ((xChanged && editX != x) || (yChanged && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else
-        previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-
-      previewPositionChangedThisFrame = true;
-      changed = true;
-    }
-
-    if (changed)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-
-    return true;
-  }
 
   // Puddle screen calibration uses the same projection anchor as its renderer.
   // X/Y are framebuffer bottom-left coordinates, not dungeon-map coordinates.
-  private string PuddleProjectionKey(int depth, int lane)
-  {
-    return "OrnamentClass:Puddle:F" + depth
-        + (lane < 0 ? "L" : lane > 0 ? "R" : "");
-  }
 
-  private bool TryGetPuddleProjection(int depth, int lane,
-      out int x, out int y)
-  {
-    x = 0;
-    y = 0;
-    string path;
-    Texture2D texture;
-    if (depth == 1 && lane != 0)
-    {
-      path = PuddleF1SideAssetPath;
-      texture = GetPuddleTexture(path, ref cachedPuddleF1SideTexture);
-      if (texture == null) return false;
-      x = lane < 0 ? 0 : DungeonViewportWidth - texture.width;
-      y = PreviewHeight - PuddleF1ScreenTop - texture.height + 1;
-      return true;
-    }
-    if (depth == 2 && lane != 0)
-    {
-      path = PuddleS2AssetPath;
-      texture = GetPuddleTexture(path, ref cachedPuddleS2Texture);
-      if (texture == null) return false;
-      x = lane < 0 ? PuddleS2LeftScreenX
-          : DungeonViewportWidth - PuddleS2LeftScreenX - texture.width;
-      y = PreviewHeight - PuddleS2ScreenTop - texture.height;
-      return true;
-    }
-    if (lane != 0) return false;
-    path = depth == 1 ? PuddleF1AssetPath
-        : depth == 2 ? PuddleF2AssetPath : PuddleF3AssetPath;
-    if (depth == 1) texture = GetPuddleTexture(path, ref cachedPuddleF1Texture);
-    else if (depth == 2) texture = GetPuddleTexture(path, ref cachedPuddleF2Texture);
-    else texture = GetPuddleTexture(path, ref cachedPuddleF3Texture);
-    if (texture == null) return false;
-    x = (DungeonViewportWidth - texture.width) / 2;
-    y = PreviewHeight - (depth == 1 ? PuddleF1ScreenTop
-        : depth == 2 ? PuddleF2ScreenTop : PuddleF3ScreenTop) - texture.height;
-    return true;
-  }
 
-  private void DrawCompactPuddleRow(string displayName, string key,
-      int depth, int lane, int mapX, int mapY)
-  {
-    if (!TryGetPuddleProjection(depth, lane, out int codedX, out int codedY))
-    {
-      Debug.LogError("ViewEdit Puddle: missing projection texture for " + displayName);
-      return;
-    }
-    string projectionKey = PuddleProjectionKey(depth, lane);
-    int defaultX = codedX;
-    int defaultY = codedY;
-    bool mirror = lane > 0;
-    ApplyAcceptedOrnamentReference(
-        projectionKey, ref defaultX, ref defaultY, ref mirror);
-    int x = defaultX;
-    int y = defaultY;
-    ApplyPreviewFeatureRenderOverrides(projectionKey, ref x, ref y, ref mirror);
-
-    EditorGUILayout.BeginHorizontal(GUILayout.ExpandWidth(false));
-    float savedLabelWidth = EditorGUIUtility.labelWidth;
-    GUIStyle nameStyle = new GUIStyle(EditorStyles.boldLabel);
-    Color puddleColor = new Color(0.3f, 0.75f, 1f);
-    nameStyle.normal.textColor = puddleColor;
-    nameStyle.hover.textColor = puddleColor;
-    nameStyle.focused.textColor = puddleColor;
-    nameStyle.clipping = TextClipping.Clip;
-    string perspective = lane == 0 ? "F" + depth : "S" + depth;
-    string caption = "Puddle [" + mapX + "," + mapY + "] ("
-        + ShortDirectionLabel(FacingName(previewFacing)) + ") / "
-        + perspective;
-    GUILayout.Label(caption, nameStyle,
-        GUILayout.Width(nameStyle.CalcSize(new GUIContent(caption)).x + 6f));
-    EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = x;
-    bool changedX = DrawIntStepperInline(
-        "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-    EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = y;
-    bool changedY = DrawIntStepperInline(
-        "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-    bool editMirror = mirror;
-    if (lane != 0)
-    {
-      GUILayout.Space(6f);
-      editMirror = EditorGUILayout.ToggleLeft(
-          "Mirror", mirror, GUILayout.Width(56f));
-    }
-    bool changedMirror = editMirror != mirror;
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUIUtility.labelWidth = savedLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    bool refresh = false;
-    if (changedX || changedY)
-    {
-      previewFeaturePositionOverrides[projectionKey] =
-          new Vector2Int(editX, editY);
-      previewPositionChangedThisFrame = true;
-      refresh = true;
-    }
-    if (changedMirror)
-    {
-      previewFeatureMirrorOverrides[projectionKey] = editMirror;
-      previewMirrorChangedThisFrame = true;
-      refresh = true;
-    }
-    if (apply && SaveAcceptedOrnamentReference(
-            projectionKey, editX, editY, editMirror))
-    {
-      previewFeaturePositionOverrides.Remove(projectionKey);
-      previewFeatureMirrorOverrides.Remove(projectionKey);
-      refresh = true;
-    }
-    if (refresh)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-  }
 
   private void DrawFeatureChecklistRow(
       int mapX,
@@ -28268,704 +24376,8 @@ private static void HandleGameViewPointerDown(
     Repaint();
   }
 
-  private bool IsViAltarOrnament(WallOrnamentPlacement ornament)
-  {
-    return ornament != null
-        && (string.Equals(ornament.type, "ViAltar", System.StringComparison.OrdinalIgnoreCase)
-            || string.Equals(ornament.type, "AltarOfVi", System.StringComparison.OrdinalIgnoreCase));
-  }
 
-  private bool TryGetViAltarS1Projection(
-      WallOrnamentPlacement ornament,
-      out int anchorX,
-      out int anchorY,
-      out string viewFacing,
-      out bool defaultMirror)
-  {
-    anchorX = 0;
-    anchorY = 0;
-    viewFacing = null;
-    defaultMirror = false;
 
-    if (!IsViAltarOrnament(ornament) || previewMiniMap == null)
-      return false;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // S1 is the first side projection: one open tile directly ahead, with
-    // the altar mounted on either side boundary of that forward tile.
-    int centerX = previewX + forwardX;
-    int centerY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(centerX, centerY)
-        || previewMiniMap.GetTile(centerX, centerY).Type == DungeonTileType.Wall)
-    {
-      return false;
-    }
-
-    int leftWallX = centerX - rightX;
-    int leftWallY = centerY - rightY;
-    int rightWallX = centerX + rightX;
-    int rightWallY = centerY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallX, leftWallY)
-        && previewMiniMap.GetTile(leftWallX, leftWallY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallX, rightWallY)
-        && previewMiniMap.GetTile(rightWallX, rightWallY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool matchesLeft = ornament.wallTilePlacement
-        ? leftWallExists
-            && ornament.x == leftWallX
-            && ornament.y == leftWallY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase)
-        : leftWallExists
-            && ornament.x == centerX
-            && ornament.y == centerY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-
-    if (matchesLeft)
-    {
-      anchorX = centerX;
-      anchorY = centerY;
-      viewFacing = FacingName(previewFacing);
-      // Verified S1 orientation: opposite-side projection uses the stored S1 asset.
-      defaultMirror = false;
-      return true;
-    }
-
-    bool matchesRight = ornament.wallTilePlacement
-        ? rightWallExists
-            && ornament.x == rightWallX
-            && ornament.y == rightWallY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase)
-        : rightWallExists
-            && ornament.x == centerX
-            && ornament.y == centerY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-
-    if (matchesRight)
-    {
-      anchorX = centerX;
-      anchorY = centerY;
-      viewFacing = FacingName(previewFacing);
-      // Verified S1 reference: 3,17 East / altar 4,17 must render mirrored.
-      defaultMirror = true;
-      return true;
-    }
-
-    return false;
-  }
-
-  private bool TryGetViAltarS3Projection(
-      WallOrnamentPlacement ornament,
-      out int anchorX,
-      out int anchorY,
-      out string viewFacing,
-      out bool defaultMirror)
-  {
-    anchorX = 0;
-    anchorY = 0;
-    viewFacing = null;
-    defaultMirror = false;
-
-    if (!IsViAltarOrnament(ornament) || previewMiniMap == null)
-      return false;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // S3 is the third side projection. All three center corridor tiles must
-    // remain open before the side wall at distance three can be visible.
-    for (int distance = 1; distance <= 3; distance++)
-    {
-      int openX = previewX + forwardX * distance;
-      int openY = previewY + forwardY * distance;
-      if (!previewMiniMap.IsInside(openX, openY)
-          || previewMiniMap.GetTile(openX, openY).Type == DungeonTileType.Wall)
-      {
-        return false;
-      }
-    }
-
-    int centerX = previewX + forwardX * 3;
-    int centerY = previewY + forwardY * 3;
-    int leftWallX = centerX - rightX;
-    int leftWallY = centerY - rightY;
-    int rightWallX = centerX + rightX;
-    int rightWallY = centerY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallX, leftWallY)
-        && previewMiniMap.GetTile(leftWallX, leftWallY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallX, rightWallY)
-        && previewMiniMap.GetTile(rightWallX, rightWallY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool matchesLeft = ornament.wallTilePlacement
-        ? leftWallExists
-            && ornament.x == leftWallX
-            && ornament.y == leftWallY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase)
-        : leftWallExists
-            && ornament.x == centerX
-            && ornament.y == centerY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-
-    if (matchesLeft)
-    {
-      anchorX = centerX;
-      anchorY = centerY;
-      viewFacing = FacingName(previewFacing);
-      defaultMirror = false;
-      return true;
-    }
-
-    bool matchesRight = ornament.wallTilePlacement
-        ? rightWallExists
-            && ornament.x == rightWallX
-            && ornament.y == rightWallY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase)
-        : rightWallExists
-            && ornament.x == centerX
-            && ornament.y == centerY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-
-    if (matchesRight)
-    {
-      anchorX = centerX;
-      anchorY = centerY;
-      viewFacing = FacingName(previewFacing);
-      defaultMirror = true;
-      return true;
-    }
-
-    return false;
-  }
-
-  private bool DrawViAltarS3CalibrationRow(WallOrnamentPlacement ornament)
-  {
-    if (!TryGetViAltarS3Projection(
-            ornament,
-            out int anchorX,
-            out int anchorY,
-            out string viewFacing,
-            out bool defaultMirror))
-    {
-      return false;
-    }
-
-    string key = "OrnamentProjection:ViAltar:S3";
-
-    int x = ViAltarS3RightX;
-    int y = ViAltarS3Y;
-    bool mirror = defaultMirror;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-    int defaultX = x;
-    int defaultY = y;
-    bool acceptedMirror = mirror;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-    EditorGUILayout.BeginHorizontal();
-    float savedLabelWidth = EditorGUIUtility.labelWidth;
-
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    Color labelColor = Color.yellow;
-    featureStyle.normal.textColor = labelColor;
-    featureStyle.hover.textColor = labelColor;
-    featureStyle.focused.textColor = labelColor;
-    string viAltarLabel =
-        "ViAltar S3 " + anchorX + "," + anchorY + " " + ShortDirectionLabel(viewFacing);
-    float featureLabelWidth =
-        featureStyle.CalcSize(new GUIContent(viAltarLabel)).x;
-    GUILayout.Label(
-        viAltarLabel,
-        featureStyle,
-        GUILayout.Width(featureLabelWidth));
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = x;
-    bool xChanged = DrawIntStepperInline(
-        "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = y;
-    bool yChanged = DrawIntStepperInline(
-        "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-
-    GUILayout.Space(6f);
-    const string MirrorLabel = "Mirror";
-    float mirrorLabelWidth =
-        EditorStyles.label.CalcSize(new GUIContent(MirrorLabel)).x;
-    EditorGUIUtility.labelWidth = mirrorLabelWidth;
-    bool mirrorAfter = DrawMouseOnlyToggle(
-        MirrorLabel,
-        mirror,
-        true,
-        GUILayout.Width(mirrorLabelWidth + 18f),
-        GUILayout.ExpandWidth(false));
-
-    GUILayout.Space(6f);
-    bool applyClicked = GUILayout.Button(
-        "Apply",
-        GUILayout.Width(48f),
-        GUILayout.ExpandWidth(false));
-    NoteContentRight();
-
-    EditorGUIUtility.labelWidth = savedLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    if (applyClicked)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, mirrorAfter))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        previewPositionChangedThisFrame = true;
-        previewMirrorChangedThisFrame = true;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      return true;
-    }
-
-    bool changed = false;
-    if ((xChanged && editX != x) || (yChanged && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else
-        previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      previewPositionChangedThisFrame = true;
-      changed = true;
-    }
-
-    if (mirrorAfter != mirror)
-    {
-      if (mirrorAfter == acceptedMirror)
-        previewFeatureMirrorOverrides.Remove(key);
-      else
-        previewFeatureMirrorOverrides[key] = mirrorAfter;
-      previewMirrorChangedThisFrame = true;
-      changed = true;
-    }
-
-
-    if (changed)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-
-    return true;
-  }
-
-  private bool TryGetViAltarS2Projection(
-      WallOrnamentPlacement ornament,
-      out int anchorX,
-      out int anchorY,
-      out string viewFacing,
-      out bool defaultMirror)
-  {
-    anchorX = 0;
-    anchorY = 0;
-    viewFacing = null;
-    defaultMirror = false;
-
-    if (!IsViAltarOrnament(ornament) || previewMiniMap == null)
-      return false;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    for (int distance = 1; distance <= 2; distance++)
-    {
-      int openX = previewX + forwardX * distance;
-      int openY = previewY + forwardY * distance;
-      if (!previewMiniMap.IsInside(openX, openY)
-          || previewMiniMap.GetTile(openX, openY).Type == DungeonTileType.Wall)
-      {
-        return false;
-      }
-    }
-
-    int centerX = previewX + forwardX * 2;
-    int centerY = previewY + forwardY * 2;
-    int leftWallX = centerX - rightX;
-    int leftWallY = centerY - rightY;
-    int rightWallX = centerX + rightX;
-    int rightWallY = centerY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallX, leftWallY)
-        && previewMiniMap.GetTile(leftWallX, leftWallY).Type == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallX, rightWallY)
-        && previewMiniMap.GetTile(rightWallX, rightWallY).Type == DungeonTileType.Wall;
-
-    string leftPhysicalFace = FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection = FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection = FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool matchesLeft = ornament.wallTilePlacement
-        ? leftWallExists
-            && ornament.x == leftWallX
-            && ornament.y == leftWallY
-            && string.Equals(ornament.wall, leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase)
-        : leftWallExists
-            && ornament.x == centerX
-            && ornament.y == centerY
-            && string.Equals(ornament.wall, leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-
-    if (matchesLeft)
-    {
-      anchorX = centerX;
-      anchorY = centerY;
-      viewFacing = FacingName(previewFacing);
-      // Verified S2 reference orientation: at 2,17 facing East, the
-      // Vi Altar at 4,17 is drawn exactly as stored (Mirror OFF).
-      defaultMirror = false;
-      return true;
-    }
-
-    bool matchesRight = ornament.wallTilePlacement
-        ? rightWallExists
-            && ornament.x == rightWallX
-            && ornament.y == rightWallY
-            && string.Equals(ornament.wall, rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase)
-        : rightWallExists
-            && ornament.x == centerX
-            && ornament.y == centerY
-            && string.Equals(ornament.wall, rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-
-    if (matchesRight)
-    {
-      anchorX = centerX;
-      anchorY = centerY;
-      viewFacing = FacingName(previewFacing);
-      // Opposite side uses the horizontally flipped S2 reference.
-      defaultMirror = true;
-      return true;
-    }
-
-    return false;
-  }
-
-  private bool DrawViAltarS2CalibrationRow(WallOrnamentPlacement ornament)
-  {
-    if (!TryGetViAltarS2Projection(
-            ornament,
-            out int anchorX,
-            out int anchorY,
-            out string viewFacing,
-            out bool defaultMirror))
-    {
-      return false;
-    }
-
-    string key = "OrnamentProjection:ViAltar:S2";
-
-    int x = ViAltarS2RightX;
-    int y = ViAltarS2Y;
-    bool mirror = defaultMirror;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-    int defaultX = x;
-    int defaultY = y;
-    bool acceptedMirror = mirror;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-    EditorGUILayout.BeginHorizontal();
-    float savedLabelWidth = EditorGUIUtility.labelWidth;
-
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    Color labelColor = Color.yellow;
-    featureStyle.normal.textColor = labelColor;
-    featureStyle.hover.textColor = labelColor;
-    featureStyle.focused.textColor = labelColor;
-    string viAltarLabel =
-        "ViAltar S2 " + anchorX + "," + anchorY + " " + ShortDirectionLabel(viewFacing);
-    float featureLabelWidth =
-        featureStyle.CalcSize(new GUIContent(viAltarLabel)).x;
-    GUILayout.Label(
-        viAltarLabel,
-        featureStyle,
-        GUILayout.Width(featureLabelWidth));
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = x;
-    bool xChanged = DrawIntStepperInline(
-        "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = y;
-    bool yChanged = DrawIntStepperInline(
-        "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-
-    GUILayout.Space(6f);
-    const string MirrorLabel = "Mirror";
-    float mirrorLabelWidth =
-        EditorStyles.label.CalcSize(new GUIContent(MirrorLabel)).x;
-    EditorGUIUtility.labelWidth = mirrorLabelWidth;
-    bool mirrorAfter = DrawMouseOnlyToggle(
-        MirrorLabel,
-        mirror,
-        true,
-        GUILayout.Width(mirrorLabelWidth + 18f),
-        GUILayout.ExpandWidth(false));
-
-    GUILayout.Space(6f);
-    bool applyClicked = GUILayout.Button(
-        "Apply",
-        GUILayout.Width(48f),
-        GUILayout.ExpandWidth(false));
-    NoteContentRight();
-
-    EditorGUIUtility.labelWidth = savedLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    if (applyClicked)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, mirrorAfter))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        previewPositionChangedThisFrame = true;
-        previewMirrorChangedThisFrame = true;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      return true;
-    }
-
-    bool changed = false;
-    if ((xChanged && editX != x) || (yChanged && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else
-        previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      previewPositionChangedThisFrame = true;
-      changed = true;
-    }
-
-    if (mirrorAfter != mirror)
-    {
-      if (mirrorAfter == acceptedMirror)
-        previewFeatureMirrorOverrides.Remove(key);
-      else
-        previewFeatureMirrorOverrides[key] = mirrorAfter;
-      previewMirrorChangedThisFrame = true;
-      changed = true;
-    }
-
-
-    if (changed)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-
-    return true;
-  }
-
-  private bool DrawViAltarS1CalibrationRow(WallOrnamentPlacement ornament)
-  {
-    if (!TryGetViAltarS1Projection(
-            ornament,
-            out int anchorX,
-            out int anchorY,
-            out string viewFacing,
-            out bool defaultMirror))
-    {
-      return false;
-    }
-
-    string key = "OrnamentProjection:ViAltar:S1";
-
-    int x = ViAltarS1RightX;
-    int y = ViAltarS1Y;
-    bool mirror = defaultMirror;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-    int defaultX = x;
-    int defaultY = y;
-    bool acceptedMirror = mirror;
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-    EditorGUILayout.BeginHorizontal();
-    float savedLabelWidth = EditorGUIUtility.labelWidth;
-
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    Color labelColor = Color.yellow;
-    featureStyle.normal.textColor = labelColor;
-    featureStyle.hover.textColor = labelColor;
-    featureStyle.focused.textColor = labelColor;
-    string viAltarLabel =
-        "ViAltar S1 " + anchorX + "," + anchorY + " " + ShortDirectionLabel(viewFacing);
-    float featureLabelWidth =
-        featureStyle.CalcSize(new GUIContent(viAltarLabel)).x;
-    GUILayout.Label(
-        viAltarLabel,
-        featureStyle,
-        GUILayout.Width(featureLabelWidth));
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = x;
-    bool xChanged = DrawIntStepperInline(
-        "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-
-    EditorGUIUtility.labelWidth =
-        EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = y;
-    bool yChanged = DrawIntStepperInline(
-        "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-
-    GUILayout.Space(6f);
-    const string MirrorLabel = "Mirror";
-    float mirrorLabelWidth =
-        EditorStyles.label.CalcSize(new GUIContent(MirrorLabel)).x;
-    EditorGUIUtility.labelWidth = mirrorLabelWidth;
-    bool mirrorAfter = DrawMouseOnlyToggle(
-        MirrorLabel,
-        mirror,
-        true,
-        GUILayout.Width(mirrorLabelWidth + 18f),
-        GUILayout.ExpandWidth(false));
-
-    GUILayout.Space(6f);
-    bool applyClicked = GUILayout.Button(
-        "Apply",
-        GUILayout.Width(48f),
-        GUILayout.ExpandWidth(false));
-    NoteContentRight();
-
-    EditorGUIUtility.labelWidth = savedLabelWidth;
-    EditorGUILayout.EndHorizontal();
-
-    if (applyClicked)
-    {
-      if (SaveAcceptedOrnamentReference(key, editX, editY, mirrorAfter))
-      {
-        previewFeaturePositionOverrides.Remove(key);
-        previewFeatureMirrorOverrides.Remove(key);
-        previewPositionChangedThisFrame = true;
-        previewMirrorChangedThisFrame = true;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      return true;
-    }
-
-    bool changed = false;
-    if ((xChanged && editX != x) || (yChanged && editY != y))
-    {
-      if (editX == defaultX && editY == defaultY)
-        previewFeaturePositionOverrides.Remove(key);
-      else
-        previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-      previewPositionChangedThisFrame = true;
-      changed = true;
-    }
-
-    if (mirrorAfter != mirror)
-    {
-      if (mirrorAfter == acceptedMirror)
-        previewFeatureMirrorOverrides.Remove(key);
-      else
-        previewFeatureMirrorOverrides[key] = mirrorAfter;
-      previewMirrorChangedThisFrame = true;
-      changed = true;
-    }
-
-
-    if (changed)
-    {
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-
-    return true;
-  }
 
 
   private bool TryGetStandardWallOrnamentProjectionInCurrentPose(
@@ -29092,6 +24504,25 @@ private static void HandleGameViewPointerDown(
     string rightBoundaryDirection =
         FacingName(TurnPreviewFacingRight(previewFacing));
 
+    // Outer D3 side faces (DOS views 0/1) are accessible from the parallel
+    // lateral lane. Final visibility is checked by the actual V17 wall blit.
+    if (maxSideDepth >= 3 && TryGetStrictDosStandardView(ornament, out int outerView)
+        && (outerView == 0 || outerView == 1))
+    {
+      int side = outerView == 0 ? -1 : 1;
+      int outerX = previewX + 3 * forwardX + 2 * side * rightX;
+      int outerY = previewY + 3 * forwardY + 2 * side * rightY;
+      int innerX = outerX - side * rightX;
+      int innerY = outerY - side * rightY;
+      if (PreviewTileIsWall(outerX, outerY) && PreviewTileIsOpen(innerX, innerY))
+      {
+        dungeonFeatureX = innerX;
+        dungeonFeatureY = innerY;
+        dungeonFeatureFace = side < 0 ? leftBoundaryDirection : rightBoundaryDirection;
+        return true;
+      }
+    }
+
     // Side S1..S3. This mirrors the renderer exactly: the center corridor
     // must stay open through the requested depth and only the immediate wall
     // to the left/right of that center lane can carry the visible ornament.
@@ -29181,391 +24612,20 @@ private static void HandleGameViewPointerDown(
     return false;
   }
 
-  private bool IsStandardWallOrnamentProjectionVisibleInCurrentPose(
-      WallOrnamentPlacement ornament,
-      int maxFrontDepth,
-      int maxSideDepth)
-  {
-    return ornament != null && IsSharedWallFeatureVisible(
-        ornament.x, ornament.y, ornament.wall, ornament.wallTilePlacement,
-        maxFrontDepth, maxSideDepth);
-  }
 
-  private bool TryGetStandardWallOrnamentDungeonFeatureFace(
-      WallOrnamentPlacement ornament,
-      out string dungeonFeatureFace)
-  {
-    dungeonFeatureFace = null;
 
-    if (IsWoodRingOrnament(ornament))
-    {
-      return TryGetStandardWallOrnamentProjectionInCurrentPose(
-          ornament, 3, 3, out _, out _, out dungeonFeatureFace);
-    }
 
-    if (IsHookOrnament(ornament))
-    {
-      return TryGetStandardWallOrnamentProjectionInCurrentPose(
-          ornament, 2, 3, out _, out _, out dungeonFeatureFace);
-    }
 
-    if (IsSlimeOrnament(ornament))
-    {
-      return TryGetStandardWallOrnamentProjectionInCurrentPose(
-          ornament, 3, 2, out _, out _, out dungeonFeatureFace);
-    }
 
-    return false;
-  }
 
-  private bool IsWoodRingProjectionVisibleInCurrentPose(
-      WallOrnamentPlacement ornament)
-  {
-    return IsWoodRingOrnament(ornament)
-        && IsStandardWallOrnamentProjectionVisibleInCurrentPose(ornament, 3, 3);
-  }
 
-  private bool IsHookProjectionVisibleInCurrentPose(WallOrnamentPlacement ornament)
-  {
-    return IsHookOrnament(ornament)
-        && IsStandardWallOrnamentProjectionVisibleInCurrentPose(ornament, 2, 3);
-  }
-
-  private bool IsSlimeProjectionVisibleInCurrentPose(WallOrnamentPlacement ornament)
-  {
-    return IsSlimeOrnament(ornament)
-        && !IsSlimeHiddenInCurrentPose(ornament)
-        && IsStandardWallOrnamentProjectionVisibleInCurrentPose(ornament, 3, 2);
-  }
-
-  // Original 4,3 South and 4,4 South do not show the (5,5) West slime.
-  private bool IsSlimeHiddenInCurrentPose(WallOrnamentPlacement ornament)
-  {
-    return ornament != null
-        && IsSlimeOrnament(ornament)
-        && previewFacing == DungeonFacing.South
-        && previewX == 4
-        && (previewY == 3 || previewY == 4)
-        && ornament.x == 5
-        && ornament.y == 5
-        && string.Equals(
-            ornament.wall,
-            "West",
-            System.StringComparison.OrdinalIgnoreCase);
-  }
-
+  // Champion mirror calibration controls position only. Historical Mirror
+  // values in accepted references or live ViewEdit overrides must never
+  // override the physical wall-side orientation chosen by the renderer.
 
   // Champion mirrors use the same wall-ornament ViewEdit calibration model.
   // F1 includes the portrait; F2/F3 show frames only. These rows change only the
   // projected ornament artwork, never the underlying V17 wall geometry.
-  private void DrawChampionMirrorFrontCalibrationRows()
-  {
-    if (previewMiniMap == null || previewChampionMirrors == null)
-      return;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    string physicalFace = OppositeFacingName(previewFacing);
-    for (int depth = 1; depth <= 3; depth++)
-    {
-      // Mirrors cannot be seen through intervening walls.
-      bool blocked = false;
-      for (int step = 1; step < depth; step++)
-      {
-        if (!previewMiniMap.IsInside(previewX + fx * step, previewY + fy * step)
-            || PreviewTileIsWall(previewX + fx * step, previewY + fy * step))
-        {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked)
-        break;
-      int wallX = previewX + fx * depth;
-      int wallY = previewY + fy * depth;
-      if (!PreviewTileIsWall(wallX, wallY))
-        continue;
-    for (int i = 0; i < previewChampionMirrors.Length; i++)
-    {
-      ChampionMirrorPlacement champion = previewChampionMirrors[i];
-      if (champion == null || string.IsNullOrEmpty(champion.champion)
-          || champion.x != wallX || champion.y != wallY
-          || !string.Equals(champion.wall, physicalFace,
-              System.StringComparison.OrdinalIgnoreCase)
-          || IsPreviewChampionTaken(champion.champion))
-        continue;
-
-      if (!IsSharedWallFeatureVisible(
-              champion.x, champion.y, champion.wall, true, depth, 0))
-        continue;
-
-      string visibilityKey = MakePreviewFeatureKey(
-          "ChampionMirror", champion.x, champion.y, champion.wall);
-      string projectionKey = "OrnamentProjection:ChampionMirror:F" + depth;
-      WallOrnamentDepthSlot slot = GetChampionMirrorArtworkProfile(depth).slot;
-      int defaultX = slot.x;
-      int defaultY = slot.y;
-      bool defaultMirror = false;
-      ApplyAcceptedOrnamentReference(
-          projectionKey, ref defaultX, ref defaultY, ref defaultMirror);
-      int x = defaultX;
-      int y = defaultY;
-      bool mirrored = defaultMirror;
-      ApplyPreviewFeatureRenderOverrides(
-          projectionKey, ref x, ref y, ref mirrored);
-
-      EditorGUILayout.BeginHorizontal();
-      float savedLabelWidth = EditorGUIUtility.labelWidth;
-      GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-      featureStyle.normal.textColor = Color.yellow;
-      // Show the F1 accessible viewing pose from Dungeon Features, just
-      // like the S1/S2/S3 champion mirror rows. The wall face points toward
-      // the viewer; the viewer faces the opposite direction.
-      int viewingX = champion.hasViewingFloor ? champion.viewingFloorX : champion.x - fx;
-      int viewingY = champion.hasViewingFloor ? champion.viewingFloorY : champion.y - fy;
-      string viewingDirection = ShortDirectionLabel(FacingName(previewFacing));
-      string frontLabel = champion.champion.ToUpperInvariant() + " - F" + depth
-          + " - (" + viewingX + "," + viewingY + " " + viewingDirection + ")";
-      // Align champion calibration controls with the floor-item (sword) row.
-      // Long labels can expand rather than being truncated.
-      GUILayout.Label(frontLabel, featureStyle,
-          GUILayout.Width(Mathf.Ceil(featureStyle.CalcSize(new GUIContent(frontLabel)).x) + 6f));
-
-      bool wasEnabled = IsPreviewFeatureEnabled(visibilityKey);
-      bool nowEnabled = EditorGUILayout.ToggleLeft(
-          "Set", wasEnabled, GUILayout.Width(55f));
-
-      EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("X")).x;
-      int editX = x;
-      bool xChanged = DrawIntStepperInline(
-          "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-      EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-      int editY = y;
-      bool yChanged = DrawIntStepperInline(
-          "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-      // Front-facing champion mirrors are never mirrored.
-      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-
-      int scaleBefore = GetChampionMirrorScaleMethod(depth);
-      int scaleAfter = scaleBefore;
-      if (depth == 2 || depth == 3)
-        scaleAfter = EditorGUILayout.Popup(
-            scaleBefore, ChampionMirrorScaleOptions, GUILayout.Width(82f));
-      NoteContentRight();
-      EditorGUIUtility.labelWidth = savedLabelWidth;
-      EditorGUILayout.EndHorizontal();
-
-      if (nowEnabled != wasEnabled)
-        SetPreviewFeatureEnabled(visibilityKey, nowEnabled);
-      if (apply)
-      {
-        if (SaveAcceptedOrnamentReference(projectionKey, editX, editY, false))
-        {
-          previewFeaturePositionOverrides.Remove(projectionKey);
-          previewFeatureMirrorOverrides.Remove(projectionKey);
-          previewPositionChangedThisFrame = true;
-          previewMirrorChangedThisFrame = true;
-        }
-      }
-      else
-      {
-        if ((xChanged && editX != x) || (yChanged && editY != y))
-        {
-          if (editX == defaultX && editY == defaultY)
-            previewFeaturePositionOverrides.Remove(projectionKey);
-          else
-            previewFeaturePositionOverrides[projectionKey] = new Vector2Int(editX, editY);
-          previewPositionChangedThisFrame = true;
-        }
-      }
-      if (scaleAfter != scaleBefore)
-      {
-        EditorPrefs.SetInt(ChampionMirrorScalePrefPrefix + depth, scaleAfter);
-        InvalidateChampionMirrorFrameScaleCache();
-      }
-      if (apply || nowEnabled != wasEnabled || xChanged || yChanged
-          || scaleAfter != scaleBefore)
-      {
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      return;
-    }
-    }
-  }
-
-  // Side champion mirrors share exactly the projection keys used by the
-  // S1/S2/S3 renderer. Show only mirrors actually visible in this pose.
-  private void DrawChampionMirrorSideCalibrationRows()
-  {
-    if (previewMiniMap == null || previewChampionMirrors == null)
-      return;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    string leftFace = FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-    GUIStyle featureStyle = new GUIStyle(EditorStyles.boldLabel);
-    featureStyle.normal.textColor = Color.yellow;
-
-    for (int depth = 1; depth <= 3; depth++)
-    {
-      int corridorX = previewX + depth * fx;
-      int corridorY = previewY + depth * fy;
-      if (!PreviewTileIsOpen(corridorX, corridorY))
-        break;
-
-      for (int sideIndex = 0; sideIndex < 2; sideIndex++)
-      {
-        bool left = sideIndex == 0;
-        int wallX = corridorX + (left ? -rx : rx);
-        int wallY = corridorY + (left ? -ry : ry);
-        string wallFace = left ? leftFace : rightFace;
-        ChampionMirrorPlacement visible = null;
-        for (int i = 0; i < previewChampionMirrors.Length; i++)
-        {
-          ChampionMirrorPlacement candidate = previewChampionMirrors[i];
-          if (candidate == null || string.IsNullOrEmpty(candidate.champion)
-              || candidate.x != wallX || candidate.y != wallY
-              // Match the S1/S2/S3 painter: a perpendicular front
-              // face must not create a second side mirror ViewEdit row.
-              || !string.Equals(candidate.wall, wallFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-              || IsPreviewChampionTaken(candidate.champion))
-            continue;
-          if (!IsSharedWallFeatureVisible(candidate.x, candidate.y,
-                  candidate.wall, true, 0, depth))
-            continue;
-          visible = candidate;
-          break;
-        }
-        if (visible == null)
-          continue;
-
-        string visibilityKey = MakePreviewFeatureKey(
-            "ChampionMirror", visible.x, visible.y, visible.wall);
-        string key = "OrnamentProjection:ChampionMirror:S" + depth + ":"
-            + (left ? "Left" : "Right");
-        int width = depth == 1 ? 16 : depth == 2 ? 8 : 4;
-        int height = depth == 1 ? 35 : depth == 2 ? 18 : 9;
-        int x = depth == 1 ? (left ? HookD1SideLeftX : HookD1SideRightX)
-            : depth == 2 ? (left ? HookD2SideLeftX : HookD2SideRightX)
-            : (left ? HookD3SideLeftX : HookD3SideRightX);
-        int y = depth == 1 ? HookD1SideY - (height - 19) / 2
-            : depth == 2 ? HookD2SideY - (height - HookD2SideHeight) / 2
-            : HookD3SideY - (height - HookD3SideHeight) / 2;
-        bool mirror = !left;
-        ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-        int defaultX = x;
-        int defaultY = y;
-        bool defaultMirror = mirror;
-        ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-        // Dungeon Features stores the accessible floor location. The mirror
-        // orientation is resolved from the adjacent solid-wall geometry.
-        // Never display a wall-tile coordinate as the player's F1 location.
-        int viewingX = visible.hasViewingFloor ? visible.viewingFloorX : visible.x;
-        int viewingY = visible.hasViewingFloor ? visible.viewingFloorY : visible.y;
-        string viewingDirection;
-        // The wall face points toward the viewer; the player faces the
-        // opposite direction to look at that face.
-        int offsetX;
-        int offsetY;
-        switch ((visible.wall ?? "").Trim().ToUpperInvariant())
-        {
-          case "NORTH": offsetX = 0; offsetY = -1; viewingDirection = "S"; break;
-          case "EAST": offsetX = 1; offsetY = 0; viewingDirection = "W"; break;
-          case "SOUTH": offsetX = 0; offsetY = 1; viewingDirection = "N"; break;
-          case "WEST": offsetX = -1; offsetY = 0; viewingDirection = "E"; break;
-          default:
-            Debug.LogError("ViewEdit: Invalid champion mirror wall face for "
-                + visible.champion + ": " + visible.wall);
-            continue;
-        }
-        // For explicit mirror placements with no associated champion floor,
-        // derive the adjacent accessible square from the actual wall face.
-        if (!visible.hasViewingFloor)
-        {
-          viewingX += offsetX;
-          viewingY += offsetY;
-        }
-        // Validate the Dungeon Features floor against the resolved geometry.
-        if (viewingX != visible.x + offsetX || viewingY != visible.y + offsetY
-            || !PreviewTileIsOpen(viewingX, viewingY))
-        {
-          Debug.LogError("ViewEdit: Invalid F1 viewing floor for champion "
-              + visible.champion + " at (" + viewingX + "," + viewingY
-              + "), mirror wall (" + visible.x + "," + visible.y
-              + " " + visible.wall + "). Dungeon Features and geometry disagree.");
-          continue;
-        }
-        EditorGUILayout.BeginHorizontal();
-        float oldLabelWidth = EditorGUIUtility.labelWidth;
-        string sideLabel = visible.champion.ToUpperInvariant() + " - S" + depth
-            + (left ? " Left" : " Right") + " - (" + viewingX + ","
-            + viewingY + " " + viewingDirection + ")";
-        GUILayout.Label(sideLabel, featureStyle,
-            GUILayout.Width(Mathf.Ceil(featureStyle.CalcSize(new GUIContent(sideLabel)).x) + 6f));
-        bool wasEnabled = IsPreviewFeatureEnabled(visibilityKey);
-        bool nowEnabled = EditorGUILayout.ToggleLeft(
-            "Set", wasEnabled, GUILayout.Width(55f));
-        EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("X")).x;
-        int editX = x;
-        bool xChanged = DrawIntStepperInline(
-            "X", ref editX, snap, x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-        EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-        int editY = y;
-        bool yChanged = DrawIntStepperInline(
-            "Y", ref editY, snap, y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-        bool editMirror = EditorGUILayout.ToggleLeft(
-            "Mirror", mirror, GUILayout.Width(56f));
-        bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-        NoteContentRight();
-        EditorGUIUtility.labelWidth = oldLabelWidth;
-        EditorGUILayout.EndHorizontal();
-
-        if (nowEnabled != wasEnabled)
-          SetPreviewFeatureEnabled(visibilityKey, nowEnabled);
-        if (apply)
-        {
-          if (SaveAcceptedOrnamentReference(key, editX, editY, editMirror))
-          {
-            previewFeaturePositionOverrides.Remove(key);
-            previewFeatureMirrorOverrides.Remove(key);
-            previewPositionChangedThisFrame = true;
-            previewMirrorChangedThisFrame = true;
-          }
-        }
-        else
-        {
-          if ((xChanged && editX != x) || (yChanged && editY != y))
-          {
-            if (editX == defaultX && editY == defaultY)
-              previewFeaturePositionOverrides.Remove(key);
-            else
-              previewFeaturePositionOverrides[key] = new Vector2Int(editX, editY);
-            previewPositionChangedThisFrame = true;
-          }
-          if (editMirror != mirror)
-          {
-            if (editMirror == defaultMirror)
-              previewFeatureMirrorOverrides.Remove(key);
-            else
-              previewFeatureMirrorOverrides[key] = editMirror;
-            previewMirrorChangedThisFrame = true;
-          }
-        }
-        if (apply || nowEnabled != wasEnabled || xChanged || yChanged
-            || editMirror != mirror)
-        {
-          RefreshEditModePreview();
-          RepaintGameViews();
-          Repaint();
-        }
-      }
-    }
-  }
-
   private void DrawGenericThrowViewEditControls()
   {
     EditorGUILayout.BeginHorizontal();
@@ -29836,7 +24896,7 @@ private static void HandleGameViewPointerDown(
         if (alphabet == null || alphabet.width != 288 || alphabet.height != 8
             || !alphabet.isReadable)
         {
-          Debug.LogError("WALL INSCRIPTION: missing/unreadable 288x8 font: "
+          LogMissingArtworkCyan("WALL INSCRIPTION: missing/unreadable 288x8 font: "
               + InscriptionFontPath + ". Enable Read/Write; Point filtering; no compression.");
           return;
         }
@@ -29994,6 +25054,129 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // Save relative offsets only. Never replace a failed read with an empty store.
+  private static bool SaveStrictDosOffset(string key, Vector2Int value)
+  {
+    if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore data)) return false;
+    string temporary = OrnamentOffsetsJsonPath + "." + System.Guid.NewGuid().ToString("N") + ".tmp";
+    try
+    {
+      OrnamentPlacementOffsetEntry existing = null;
+      foreach (var entry in data.offsets)
+      {
+        if (entry == null || !string.Equals(entry.key, key, System.StringComparison.OrdinalIgnoreCase)) continue;
+        if (existing != null) throw new System.IO.InvalidDataException("Duplicate calibration key " + key);
+        existing = entry;
+      }
+      if (existing == null)
+      {
+        existing = new OrnamentPlacementOffsetEntry { key = key };
+        data.offsets.Add(existing);
+      }
+      existing.dx = value.x;
+      existing.dy = value.y;
+      File.WriteAllText(temporary, JsonUtility.ToJson(data, true) + "\n");
+      File.Replace(temporary, OrnamentOffsetsJsonPath, null);
+      return true;
+    }
+    catch (System.Exception ex)
+    {
+      LogMissingArtworkCyan("ViewEdit: cannot save ornament offset " + key + ": " + ex.Message);
+      return false;
+    }
+    finally
+    {
+      try { if (File.Exists(temporary)) File.Delete(temporary); }
+      catch (System.Exception ex) { LogMissingArtworkCyan("ViewEdit: temporary calibration cleanup: " + ex.Message); }
+    }
+  }
+
+  private static string GetStrictDosWallFeatureKey(WallOrnamentPlacement placement, string family)
+  {
+    string featureFamily = string.Equals(family, "ChampionMirror", System.StringComparison.OrdinalIgnoreCase)
+        ? "ChampionMirror" : "Ornament";
+    return MakePreviewFeatureKey(featureFamily, placement.x, placement.y, placement.wall);
+  }
+
+  // Rows are sourced from the actual frame's projection list, including unchecked ornaments.
+  private void DrawStrictDosWallOrnamentRows()
+  {
+    if (championSheetVisible || editModePreviewTexture == null
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
+    var rows = renderedDosWallOrnaments.ToArray();
+    var seen = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+    bool refresh = false;
+    string changedKey = null;
+    Vector2Int previousDraft = default(Vector2Int);
+    bool hadPreviousDraft = false;
+    foreach (var row in rows)
+    {
+      string key = GetStrictDosOffsetKey(row.family, row.view, out _);
+      string featureKey = GetStrictDosWallFeatureKey(row.placement, row.family);
+      if (!seen.Add(key + "|" + featureKey)) continue;
+      string projection = key.Substring(("OrnamentProjection:" + row.family + ":").Length);
+      Vector2Int current = new Vector2Int(row.dx, row.dy);
+      bool dirty = dosOrnamentOffsetDrafts.TryGetValue(key, out Vector2Int draft);
+      if (dirty) current = draft;
+      EditorGUILayout.BeginHorizontal();
+      var style = new GUIStyle(EditorStyles.boldLabel);
+      style.normal.textColor = Color.yellow;
+      string displayName = row.family == "ChampionMirror" && !string.IsNullOrEmpty(row.placement.champion)
+          ? row.placement.champion : row.family;
+      string caption = displayName + " " + ShortProjectionLabel(projection) + " " + row.placement.x + "," + row.placement.y
+          + " " + ShortDirectionLabel(row.placement.wall);
+      GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f));
+      bool enabled = IsPreviewFeatureEnabled(featureKey);
+      bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
+      int dx = current.x, dy = current.y;
+      DrawIntStepperInline("X", ref dx, 1, dirty, true, 19f, 34f);
+      DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
+      if (row.family != "ChampionMirror")
+        GUILayout.Label(row.width + "x" + row.height, GUILayout.Width(48f));
+      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+      NoteContentRight();
+      EditorGUILayout.EndHorizontal();
+      // Offsets are in top-down screen coordinates: +X right, +Y down.
+      var next = new Vector2Int(Mathf.Clamp(dx, -PreviewWidth, PreviewWidth),
+          Mathf.Clamp(dy, -PreviewHeight, PreviewHeight));
+      if (enabled != nextEnabled)
+      {
+        SetPreviewFeatureEnabled(featureKey, nextEnabled);
+        previewEnabledChangedThisFrame = true;
+        refresh = true;
+      }
+      if (next != current)
+      {
+        changedKey = key;
+        hadPreviousDraft = dirty;
+        previousDraft = current;
+        dosOrnamentOffsetDrafts[key] = next;
+        refresh = true;
+      }
+      else if (apply && SaveStrictDosOffset(key, next))
+      {
+        dosOrnamentOffsetDrafts.Remove(key);
+        refresh = true;
+      }
+    }
+    if (!refresh) return;
+    previewPositionChangedThisFrame = true;
+    RefreshEditModePreview();
+    // Do not let an unsaved edit completely remove its own calibration row.
+    if (changedKey != null && !renderedDosWallOrnaments.Exists(row =>
+        string.Equals(GetStrictDosOffsetKey(row.family, row.view, out _), changedKey,
+            System.StringComparison.OrdinalIgnoreCase)))
+    {
+      if (hadPreviousDraft) dosOrnamentOffsetDrafts[changedKey] = previousDraft;
+      else dosOrnamentOffsetDrafts.Remove(changedKey);
+      LogMissingArtworkCyan("ViewEdit: offset rejected because the ornament would no longer draw: " + changedKey);
+      RefreshEditModePreview();
+    }
+    RepaintGameViews();
+    Repaint();
+  }
+
   private void DrawCurrentPoseFeatureRows()
   {
     EnsurePreviewMiniMapLoaded();
@@ -30002,409 +25185,18 @@ private static void HandleGameViewPointerDown(
 
     DrawGenericThrowViewEditControls();
     DrawWallInscriptionRows();
+    DrawStrictDosWallOrnamentRows();
 
     // Loose-item calibrations from the original Level 0 DUNGEON.DAT.
     DrawFloorItemRows();
+    DrawDosNativeMonsterRows();
     DrawTorchDownCalibrationRow();
-    DrawTorchHolderS1CalibrationRows();
 
-    // The new F1-only champion mirror uses the ordinary wall-ornament projection.
-    DrawChampionMirrorFrontCalibrationRows();
-    DrawChampionMirrorSideCalibrationRows();
-    DrawChampionMirrorExtendedSideLaneF3Rows();
-    DrawChampionMirrorSideLaneFrontF2Rows();
-    DrawManualChampionLeftF3Row();
-    DrawManaclesClass2CornerF2CalibrationRow();
-    DrawHookClass3CornerF2CalibrationRow();
-    DrawWoodenClass4CornerF2CalibrationRow();
-    DrawSlimeClass5CornerF2CalibrationRow();
-    DrawGrateClass6CornerF2CalibrationRow();
-    DrawEmptyHolderClass7CornerF2CalibrationRow();
 
-    // Ordinary wall ornaments.
-    if (previewWallOrnaments != null)
-    {
-      for (int i = 0; i < previewWallOrnaments.Length; i++)
-      {
-        WallOrnamentPlacement ornament = previewWallOrnaments[i];
-        if (ornament == null) continue;
-        if (!string.IsNullOrEmpty(ornament.type)
-            && ornament.type.IndexOf("ChampionMirror", System.StringComparison.OrdinalIgnoreCase) >= 0)
-          continue; // Mirror rendering retired; ordinary ornaments remain intact.
-        if (ornament == null)
-          continue;
 
-        // The same F1 visibility predicate is used by the blitter and this
-        // row. No row is shown for a holder behind the party or another wall.
-        if (IsEmptyTorchHolderF1Visible(ornament))
-        {
-          // Report the actual rendered state, not the source sensor name.
-          // The renderer uses this same per-holder key to choose its PNG.
-          bool torchRemoved = previewRemovedTorchHolderKeys.Contains(
-              MakeTorchHolderInstanceKey(ornament));
-          string renderedName = torchRemoved
-              ? "TorchHolder Empty" : "TorchHolder Full";
-          DrawWallOrnamentCalibrationRow(ornament,
-              renderedName + " [" + previewX + "," + previewY + "] ("
-              + ShortDirectionLabel(FacingName(previewFacing)) + ")");
-          continue;
-        }
-        // Only F1 artwork exists; never list non-renderable holder depths.
-        if (string.Equals(ornament.type, "EmptyTorchHolder",
-                System.StringComparison.OrdinalIgnoreCase))
-          continue;
 
-        // Vi Altar side projections use exact geometry before the broad
-        // feature-cone filter.
-        if (DrawViAltarS3CalibrationRow(ornament))
-          continue;
-        if (DrawViAltarS2CalibrationRow(ornament))
-          continue;
-        if (DrawViAltarS1CalibrationRow(ornament))
-          continue;
-
-        if (!IsMapCellInCurrentFeatureCone(ornament.x, ornament.y))
-          continue;
-
-        // Wood Rings must obey the exact same F1/F2/F3 and S1/S2/S3 wall
-        // geometry as their renderer. The broad feature cone is only a cheap
-        // neighbourhood prefilter and must never create a ViewEdit row by itself.
-        if (IsWoodRingOrnament(ornament)
-            && !IsWoodRingProjectionVisibleInCurrentPose(ornament))
-        {
-          continue;
-        }
-
-        // Hooks must obey the exact same front/side projection geometry as
-        // the renderer.  The broad feature cone also contains outer cells
-        // that are not valid Hook projection slots (for example 5,15 West
-        // from pose 3,17 East), so those must not become ViewEdit rows.
-        if (IsHookOrnament(ornament)
-            && !IsHookProjectionVisibleInCurrentPose(ornament))
-        {
-          continue;
-        }
-
-        // Slime rows must obey the exact same F1/F2/F3/S1/S2 geometry as the
-        // Slime renderer. The broad feature cone can include adjacent cells
-        // that are not drawable Slime projection slots (for example 2,18
-        // North from pose 2,17 East), so those must not appear in ViewEdit.
-        if (IsSlimeOrnament(ornament)
-            && !IsSlimeProjectionVisibleInCurrentPose(ornament))
-        {
-          continue;
-        }
-
-        // Grates have their own rendered-projection ViewEdit row. Only show
-        // the grate if this exact ornament is actually drawable in this pose.
-        if (IsGrateOrnament(ornament))
-        {
-          DrawGrateFeatureRow(ornament);
-          continue;
-        }
-
-        // Champion Mirrors have their own dedicated ViewEdit row above.
-        // Do not also show the generic wall-ornament entry for the same
-        // physical mirror, otherwise ViewEdit contains two redundant rows.
-        if (!string.IsNullOrEmpty(ornament.type)
-            && ornament.type.IndexOf(
-                "ChampionMirror",
-                System.StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-          bool hasDedicatedMirror = false;
-          if (previewChampionMirrors != null)
-          {
-            for (int m = 0; m < previewChampionMirrors.Length; m++)
-            {
-              ChampionMirrorPlacement mirror = previewChampionMirrors[m];
-              if (mirror == null)
-                continue;
-
-              if (mirror.x == ornament.x
-                  && mirror.y == ornament.y
-                  && string.Equals(
-                      mirror.wall,
-                      ornament.wall,
-                      System.StringComparison.OrdinalIgnoreCase))
-              {
-                hasDedicatedMirror = true;
-                break;
-              }
-            }
-          }
-
-          if (hasDedicatedMirror)
-            continue;
-        }
-
-        string key = MakePreviewFeatureKey(
-            "Ornament", ornament.x, ornament.y, ornament.wall);
-
-        // A Manacles row should exist only when the Manacles are actually
-        // visible in the current pose. This mirrors BlitManaclesD1FrontIntoPreview:
-        // wall-tile Manacles must be on the wall cell directly in front of the
-        // party and on the physical wall face visible from the current facing.
-        //
-        // Example:
-        //   pose 4,9 West  -> wall storage 3,9 East -> visible as F1
-        //   pose 4,9 North -> same Manacles are not on the front wall -> hidden
-        //
-        // ViewEdit displays viewpoint coordinates/facing rather than the
-        // underlying storage-wall coordinates.
-        int displayMapX = ornament.x;
-        int displayMapY = ornament.y;
-        string displayWall = ornament.wall;
-
-        // For the standard wall ornaments, use the exact projection geometry
-        // that made the ornament visible to derive the Dungeon Features/minimap
-        // wall direction. This keeps the label absolute to the map instead of
-        // blindly flipping every stored wall face or deriving it from the
-        // player's relative view.
-        int standardFrontDepth = IsWoodRingOrnament(ornament)
-            ? 3
-            : IsHookOrnament(ornament) ? 2 : IsSlimeOrnament(ornament) ? 3 : 0;
-        int standardSideDepth = IsWoodRingOrnament(ornament)
-            ? 3
-            : IsHookOrnament(ornament) ? 3 : IsSlimeOrnament(ornament) ? 2 : IsManaclesOrnament(ornament) ? 3 : 0;
-        if (standardFrontDepth > 0
-            && TryGetStandardWallOrnamentProjectionInCurrentPose(
-                ornament,
-                standardFrontDepth,
-                standardSideDepth,
-                out int projectedDungeonFeatureX,
-                out int projectedDungeonFeatureY,
-                out string projectedDungeonFeatureFace))
-        {
-          displayMapX = projectedDungeonFeatureX;
-          displayMapY = projectedDungeonFeatureY;
-          displayWall = projectedDungeonFeatureFace;
-        }
-
-        string manaclesDepthLabel = null;
-        if (IsManaclesOrnament(ornament))
-        {
-          DungeonMap.GetForwardOffset(
-              previewFacing,
-              out int manaclesForwardX,
-              out int manaclesForwardY);
-
-          if (ornament.wallTilePlacement)
-          {
-            int directFrontWallX = previewX + manaclesForwardX;
-            int directFrontWallY = previewY + manaclesForwardY;
-            int f2FrontWallX = previewX + manaclesForwardX * 2;
-            int f2FrontWallY = previewY + manaclesForwardY * 2;
-            int f3FrontWallX = previewX + manaclesForwardX * 3;
-            int f3FrontWallY = previewY + manaclesForwardY * 3;
-            string visibleFace = OppositeFacingName(previewFacing);
-            bool visibleAsF1 =
-                ornament.x == directFrontWallX
-                && ornament.y == directFrontWallY
-                && string.Equals(
-                    ornament.wall,
-                    visibleFace,
-                    System.StringComparison.OrdinalIgnoreCase);
-            bool d1Open =
-                previewMiniMap != null
-                && previewMiniMap.IsInside(directFrontWallX, directFrontWallY)
-                && previewMiniMap.GetTile(
-                    directFrontWallX, directFrontWallY).Type
-                    != DungeonTileType.Wall;
-            bool d2Open =
-                d1Open
-                && previewMiniMap.IsInside(f2FrontWallX, f2FrontWallY)
-                && previewMiniMap.GetTile(
-                    f2FrontWallX, f2FrontWallY).Type
-                    != DungeonTileType.Wall;
-            bool visibleAsF2 =
-                d1Open
-                && ornament.x == f2FrontWallX
-                && ornament.y == f2FrontWallY
-                && string.Equals(
-                    ornament.wall,
-                    visibleFace,
-                    System.StringComparison.OrdinalIgnoreCase);
-            bool visibleAsF3 =
-                d2Open
-                && ornament.x == f3FrontWallX
-                && ornament.y == f3FrontWallY
-                && string.Equals(
-                    ornament.wall,
-                    visibleFace,
-                    System.StringComparison.OrdinalIgnoreCase);
-
-            bool visibleAsS1 = false;
-            if (!visibleAsF1 && !visibleAsF2 && !visibleAsF3 && d1Open)
-            {
-              DungeonMap.GetRightOffset(
-                  previewFacing,
-                  out int manaclesRightX,
-                  out int manaclesRightY);
-              int leftWallX = directFrontWallX - manaclesRightX;
-              int leftWallY = directFrontWallY - manaclesRightY;
-              int rightWallX = directFrontWallX + manaclesRightX;
-              int rightWallY = directFrontWallY + manaclesRightY;
-              string leftFace = FacingName(TurnPreviewFacingRight(previewFacing));
-              string rightFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-              visibleAsS1 =
-                  (ornament.x == leftWallX
-                      && ornament.y == leftWallY
-                      && string.Equals(
-                          ornament.wall,
-                          leftFace,
-                          System.StringComparison.OrdinalIgnoreCase))
-                  || (ornament.x == rightWallX
-                      && ornament.y == rightWallY
-                      && string.Equals(
-                          ornament.wall,
-                          rightFace,
-                          System.StringComparison.OrdinalIgnoreCase));
-            }
-
-            bool visibleAsS2 = false;
-            if (!visibleAsF1 && !visibleAsF2 && !visibleAsF3 && !visibleAsS1 && d2Open)
-            {
-              DungeonMap.GetRightOffset(
-                  previewFacing,
-                  out int manaclesRightX,
-                  out int manaclesRightY);
-              int leftWallX = f2FrontWallX - manaclesRightX;
-              int leftWallY = f2FrontWallY - manaclesRightY;
-              int rightWallX = f2FrontWallX + manaclesRightX;
-              int rightWallY = f2FrontWallY + manaclesRightY;
-              string leftFace = FacingName(TurnPreviewFacingRight(previewFacing));
-              string rightFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-              visibleAsS2 =
-                  (ornament.x == leftWallX
-                      && ornament.y == leftWallY
-                      && string.Equals(
-                          ornament.wall,
-                          leftFace,
-                          System.StringComparison.OrdinalIgnoreCase))
-                  || (ornament.x == rightWallX
-                      && ornament.y == rightWallY
-                      && string.Equals(
-                          ornament.wall,
-                          rightFace,
-                          System.StringComparison.OrdinalIgnoreCase));
-            }
-
-            bool visibleAsS3 = false;
-            if (!visibleAsF1 && !visibleAsF2 && !visibleAsF3
-                && !visibleAsS1 && !visibleAsS2 && d2Open)
-            {
-              DungeonMap.GetRightOffset(previewFacing,
-                  out int manaclesRightX, out int manaclesRightY);
-              int d3X = previewX + manaclesForwardX * 3;
-              int d3Y = previewY + manaclesForwardY * 3;
-              bool d3Open = PreviewTileIsOpen(d3X, d3Y);
-              string leftFace = FacingName(TurnPreviewFacingRight(previewFacing));
-              string rightFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-              visibleAsS3 = d3Open && (
-                  (ornament.x == d3X - manaclesRightX
-                   && ornament.y == d3Y - manaclesRightY
-                   && string.Equals(ornament.wall, leftFace,
-                       System.StringComparison.OrdinalIgnoreCase))
-               || (ornament.x == d3X + manaclesRightX
-                   && ornament.y == d3Y + manaclesRightY
-                   && string.Equals(ornament.wall, rightFace,
-                       System.StringComparison.OrdinalIgnoreCase)));
-            }
-
-            if (!visibleAsF1 && !visibleAsF2 && !visibleAsF3
-                && !visibleAsS1 && !visibleAsS2 && !visibleAsS3)
-              continue;
-
-            displayMapX = previewX;
-            displayMapY = previewY;
-            displayWall = FacingName(previewFacing);
-            manaclesDepthLabel = visibleAsS1
-                ? " / S1"
-                : visibleAsS2
-                    ? " / S2"
-                    : visibleAsS3
-                        ? " / S3"
-                    : visibleAsF1
-                        ? " / F1"
-                        : visibleAsF2 ? " / F2" : " / F3";
-          }
-          else
-          {
-            bool visibleInCurrentPose =
-                ornament.x == previewX
-                && ornament.y == previewY
-                && string.Equals(
-                    ornament.wall,
-                    FacingName(previewFacing),
-                    System.StringComparison.OrdinalIgnoreCase);
-
-            if (!visibleInCurrentPose)
-              continue;
-          }
-        }
-
-        string name = string.IsNullOrEmpty(ornament.type)
-            ? "Ornament"
-            : ornament.type;
-
-        // Show the dungeon-map position used by ViewEdit separately from the
-        // following X/Y pixel calibration controls.
-        name += " [" + displayMapX + "," + displayMapY + "]";
-
-        if (!string.IsNullOrEmpty(displayWall))
-          name += " (" + ShortDirectionLabel(displayWall) + ")";
-
-        // ViewEdit labels use the current-view depth classification.
-        // F1 is the wall one step ahead; F2 is two steps ahead.
-        if (manaclesDepthLabel != null)
-          name += manaclesDepthLabel;
-        else if (IsManaclesOrnament(ornament)
-            && displayMapX == previewX
-            && displayMapY == previewY
-            && string.Equals(
-                displayWall,
-                FacingName(previewFacing),
-                System.StringComparison.OrdinalIgnoreCase))
-        {
-          name += " / F1";
-        }
-
-        DrawWallOrnamentCalibrationRow(ornament, name);
-      }
-    }
-
-    // Floor puddles are ornaments too, but they are stored separately from
-    // wallOrnaments in the parsed map data. Only list projections that the
-    // puddle renderer can actually draw in the current pose. In particular,
-    // there is no F0 puddle projection, so a puddle beside/under the player
-    // must not appear in ViewEdit just because it is nearby on the map.
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int puddleForwardX,
-        out int puddleForwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int puddleRightX,
-        out int puddleRightY);
-
-    for (int depth = 1; depth <= 3; depth++)
-    {
-      int minLane = depth == 3 ? 0 : -1;
-      int maxLane = depth == 3 ? 0 : 1;
-
-      for (int lane = minLane; lane <= maxLane; lane++)
-      {
-        int x = previewX + puddleForwardX * depth + puddleRightX * lane;
-        int y = previewY + puddleForwardY * depth + puddleRightY * lane;
-        if (!IsPuddleProjectionVisibleInCurrentPose(x, y, depth, lane))
-          continue;
-
-        string key = MakePreviewFeatureKey("Puddle", x, y, null);
-        string puddleDepth = "F" + depth;
-        string puddleSide = lane < 0 ? " L" : lane > 0 ? " R" : "";
-        DrawCompactPuddleRow("Puddle " + puddleDepth + puddleSide, key, depth, lane, x, y);
-      }
-    }
+    DrawDosNativeFloorOrnamentRows();
+    DrawDosDoorFrameRows();
 
     // Moss is a resolved floor ornament from the same database as puddles.
     // The current first implementation exposes the front F1/F2/F3 projections;
@@ -30426,34 +25218,9 @@ private static void HandleGameViewPointerDown(
         continue;
       }
 
-      Texture2D mossTexture =
-          depth == 1 ? GetMossF1Texture()
-          : depth == 2 ? GetMossF2Texture()
-          : GetMossF3Texture();
-      if (mossTexture == null)
-        continue;
-
-      int screenTop =
-          depth == 1 ? MossF1ScreenTop
-          : depth == 2 ? MossF2ScreenTop
-          : MossF3ScreenTop;
-
-      int codedX = (DungeonViewportWidth - mossTexture.width) / 2;
-      int codedY = PreviewHeight - screenTop - mossTexture.height;
-      string slot = "F" + depth;
-      string name =
-          "Moss [" + x + "," + y + "] ("
-          + ShortDirectionLabel(FacingName(previewFacing))
-          + ") / " + slot;
-
-      DrawFloorOrnamentCalibrationRow(
-          x,
-          y,
-          "Moss",
-          slot,
-          codedX,
-          codedY,
-          name);
+      if (IsPreviewFeatureEnabled(MakePreviewFeatureKey("Moss", x, y, null)))
+        ReportStrictOrnamentMissing("Moss", "F" + depth,
+            "verified native DOS floor ornament projection", x, y);
     }
 
     // Stairs use the renderer's exact projection geometry. The current
@@ -30595,18 +25362,18 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS D0L: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS D0L: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 16 || sprite.height != 13)
     {
-      Debug.LogError("STAIRS D0L: expected 16x13, got "
+      LogMissingArtworkCyan("STAIRS D0L: expected 16x13, got "
           + sprite.width + "x" + sprite.height + " at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS D0L: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS D0L: enable Read/Write on " + assetPath);
       return;
     }
 
@@ -30627,18 +25394,18 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS S0 NORTH: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS S0 NORTH: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 16 || sprite.height != 13)
     {
-      Debug.LogError("STAIRS S0 NORTH: expected 16x13, got "
+      LogMissingArtworkCyan("STAIRS S0 NORTH: expected 16x13, got "
           + sprite.width + "x" + sprite.height + " at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS S0 NORTH: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS S0 NORTH: enable Read/Write on " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsdownS2LeftX,
@@ -30663,17 +25430,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS S0 D2 NORTH: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS S0 D2 NORTH: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 16 || sprite.height != 5)
     {
-      Debug.LogError("STAIRS S0 D2 NORTH: expected 16x5 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS S0 D2 NORTH: expected 16x5 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS S0 D2 NORTH: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS S0 D2 NORTH: enable Read/Write on " + assetPath);
       return;
     }
     // S3 artwork is already 16x5. Render native pixels without downscaling.
@@ -30721,8 +25488,8 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
     int tileX = previewX + forwardX;
     int tileY = previewY + forwardY;
-    return previewMiniMap.IsInside(tileX, tileY)
-        && previewPressurePadFloors.Contains(PackPreviewTile(tileX, tileY))
+    return IsFloorOrnamentProjectionVisibleInCurrentPose(
+        previewPressurePadFloors, tileX, tileY, 1, 0)
         && IsPreviewFeatureEnabled(MakePreviewFeatureKey("SquarePressurePad", tileX, tileY, null));
   }
 
@@ -30735,12 +25502,12 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("PRESSURE PAD F1: missing asset: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD F1: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 62 || sprite.height != 21 || !sprite.isReadable)
     {
-      Debug.LogError("PRESSURE PAD F1: expected readable 62x21 image: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD F1: expected readable 62x21 image: " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, pressurePadF1X,
@@ -30804,6 +25571,15 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // Floor ornaments have a map tile but no wall facing; show the viewing direction.
+  private string GetPressurePadViewEditCaption(string projection, int depth, int lane)
+  {
+    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
+    int tileX = previewX + depth * forwardX - lane * forwardY;
+    int tileY = previewY + depth * forwardY + lane * forwardX;
+    return "PressurePad " + ShortProjectionLabel(projection) + " " + tileX + "," + tileY + " " + ShortFacingLabel(previewFacing);
+  }
+
   private void DrawPressurePadF1CalibrationRow()
   {
     if (!TryReadSavedStairCalibration("PressurePadF1Accepted", out string accepted))
@@ -30822,8 +25598,9 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "PressurePad_F1 (62x21)";
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    string caption = GetPressurePadViewEditCaption("F1", 1, 0);
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F1_62x21.png"), pressurePadF1Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -30893,8 +25670,8 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
     int tileX = previewX + 2 * forwardX;
     int tileY = previewY + 2 * forwardY;
-    return previewMiniMap.IsInside(tileX, tileY)
-        && previewPressurePadFloors.Contains(PackPreviewTile(tileX, tileY))
+    return IsFloorOrnamentProjectionVisibleInCurrentPose(
+        previewPressurePadFloors, tileX, tileY, 2, 0)
         && IsPreviewFeatureEnabled(MakePreviewFeatureKey("SquarePressurePad", tileX, tileY, null));
   }
 
@@ -30907,12 +25684,12 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("PRESSURE PAD F2: missing asset: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD F2: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 42 || sprite.height != 11 || !sprite.isReadable)
     {
-      Debug.LogError("PRESSURE PAD F2: expected readable 42x11 image: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD F2: expected readable 42x11 image: " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, pressurePadF2X,
@@ -30994,8 +25771,9 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "PressurePad_F2 (42x11)";
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    string caption = GetPressurePadViewEditCaption("F2", 2, 0);
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F2_42x11.png"), pressurePadF2Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -31065,8 +25843,8 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
     int tileX = previewX + 3 * forwardX;
     int tileY = previewY + 3 * forwardY;
-    return previewMiniMap.IsInside(tileX, tileY)
-        && previewPressurePadFloors.Contains(PackPreviewTile(tileX, tileY))
+    return IsFloorOrnamentProjectionVisibleInCurrentPose(
+        previewPressurePadFloors, tileX, tileY, 3, 0)
         && IsPreviewFeatureEnabled(MakePreviewFeatureKey("SquarePressurePad", tileX, tileY, null));
   }
 
@@ -31079,12 +25857,12 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("PRESSURE PAD F3: missing asset: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD F3: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 26 || sprite.height != 6 || !sprite.isReadable)
     {
-      Debug.LogError("PRESSURE PAD F3: expected readable 26x6 image: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD F3: expected readable 26x6 image: " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, pressurePadF3X,
@@ -31166,8 +25944,9 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "PressurePad_F3 (26x6)";
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    string caption = GetPressurePadViewEditCaption("F3", 3, 0);
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F3_26x6.png"), pressurePadF3Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -31238,30 +26017,91 @@ private static void HandleGameViewPointerDown(
     // Left relative to facing is (forwardY, -forwardX) in map coordinates.
     int tileX = previewX + 2 * forwardX + forwardY;
     int tileY = previewY + 2 * forwardY - forwardX;
-    return previewMiniMap.IsInside(tileX, tileY)
-        && previewPressurePadFloors.Contains(PackPreviewTile(tileX, tileY))
+    return IsFloorOrnamentProjectionVisibleInCurrentPose(
+        previewPressurePadFloors, tileX, tileY, 2, -1)
         && IsPreviewFeatureEnabled(MakePreviewFeatureKey("SquarePressurePad", tileX, tileY, null));
   }
 
   private void BlitPressurePadS1IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsPressurePadS1ReferencePose() || !pressurePadS1Enabled)
-      return;
+    if (pixels == null || previewMiniMap == null) return;
+    bool drawLeft = IsPressurePadS1ReferencePose() && pressurePadS1Enabled;
+    Viewport17Cell right = SampleViewport17Cell(1, 2);
+    bool hasRight = right.IsInside && IsFloorOrnamentProjectionVisibleInCurrentPose(
+        previewPressurePadFloors, right.MapX, right.MapY, 2, 1);
+    if (!drawLeft && !hasRight) return;
     const string assetPath =
         "Assets/Art/Ornaments/Square_Pressure_Pad_S1_60x11.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("PRESSURE PAD S1: missing asset: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD S1: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 60 || sprite.height != 11 || !sprite.isReadable)
     {
-      Debug.LogError("PRESSURE PAD S1: expected readable 60x11 image: " + assetPath);
+      LogMissingArtworkCyan("PRESSURE PAD S1: expected readable 60x11 image: " + assetPath);
       return;
     }
-    BlitPieceIntoPreview(pixels, sprite, pressurePadS1X,
-        DisplayYToUnityY(pressurePadS1Y, sprite.height), pressurePadS1Mirror);
+    // Both lanes share the native image and the existing clipped floor blit.
+    if (drawLeft)
+      BlitPieceIntoPreview(pixels, sprite, pressurePadS1X,
+          DisplayYToUnityY(pressurePadS1Y, sprite.height), pressurePadS1Mirror);
+    if (!hasRight || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    const string key = "FloorOrnamentProjection:SquarePressurePad:S1:Right";
+    string feature = MakePreviewFeatureKey("SquarePressurePad", right.MapX, right.MapY, null);
+    if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+    // Symmetric candidate anchor; independent right-lane calibration in ViewEdit.
+    var reference = new Vector2Int(DungeonViewportWidth - sprite.width - pressurePadS1X,
+        pressurePadS1Y);
+    bool mirror = !pressurePadS1Mirror;
+    renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+    {
+      caption = "PressurePad F2 R " + right.MapX + "," + right.MapY + " " + ShortFacingLabel(previewFacing),
+      featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+      inspectionSource = sprite, inspectionMirror = mirror
+    });
+    if (!IsPreviewFeatureEnabled(feature)) return;
+    Vector2Int dest = reference + offset;
+    BlitPieceIntoPreview(pixels, sprite, dest.x,
+        DisplayYToUnityY(dest.y, sprite.height), mirror);
+  }
+
+  // D23I: native F1 lateral floor projection, graphic 395. The right-hand
+  // reference matches all 208 opaque DOS screenshot pixels at X199/Y130
+  // (full GameView coordinates). Left geometry is its symmetric candidate.
+  private void BlitPressurePadF1LateralIntoPreview(Color32[] pixels)
+  {
+    if (pixels == null || previewMiniMap == null || previewPressurePadFloors.Count == 0) return;
+    for (int lane = -1; lane <= 1; lane += 2)
+    {
+      Viewport17Cell cell = SampleViewport17Cell(lane, 1);
+      if (!cell.IsInside || !IsFloorOrnamentProjectionVisibleInCurrentPose(
+          previewPressurePadFloors, cell.MapX, cell.MapY, 1, lane)) continue;
+      const string path = "Assets/Art/Ornaments/Square_Pressure_Pad_S1_25x20.png";
+      Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+      if (sprite == null || !sprite.isReadable || sprite.width != 25 || sprite.height != 20)
+      {
+        LogMissingArtworkCyan("PRESSURE PAD F1 lateral: expected readable 25x20 image: " + path);
+        return;
+      }
+      if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+      bool mirror = lane > 0;
+      string key = "FloorOrnamentProjection:SquarePressurePad:F1:" + (mirror ? "Right" : "Left");
+      string feature = MakePreviewFeatureKey("SquarePressurePad", cell.MapX, cell.MapY, null);
+      if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) continue;
+      var reference = new Vector2Int(mirror ? DungeonViewportWidth - sprite.width : 0, 130);
+      renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+      {
+        caption = "PressurePad F1 " + (mirror ? "R" : "L") + " " + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing),
+        featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+        inspectionSource = sprite, inspectionMirror = mirror
+      });
+      if (!IsPreviewFeatureEnabled(feature)) continue;
+      Vector2Int dest = reference + offset;
+      BlitPieceIntoPreview(pixels, sprite, dest.x,
+          DisplayYToUnityY(dest.y, sprite.height), mirror);
+    }
   }
 
   private bool SavePressurePadS1Calibration()
@@ -31339,8 +26179,9 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "PressurePad_S1 (60x11)";
-    GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
+    string caption = GetPressurePadViewEditCaption("S1:Left", 2, -1);
+    DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Ornaments/Square_Pressure_Pad_S1_60x11.png"), pressurePadS1Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;
@@ -31391,12 +26232,12 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP F1: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP F1: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 160 || sprite.height != 100 || !sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP F1: expected readable 160x100 image: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP F1: expected readable 160x100 image: " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpF1X,
@@ -31553,12 +26394,12 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP FRONT S1: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S1: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 32 || sprite.height != 100 || !sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP FRONT S1: expected readable 32x100 image: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S1: expected readable 32x100 image: " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS1X,
@@ -31684,12 +26525,12 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP FRONT S1: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S1: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 32 || sprite.height != 100 || !sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP FRONT S1: expected readable 32x100 image: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S1: expected readable 32x100 image: " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS1LeftX,
@@ -31764,7 +26605,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "StairsUp_Front_S1 Left (32x100)";
+    const string caption = "StairsUp_Front_S1 L (32x100)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -31835,17 +26676,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP FRONT S2: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S2: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 20 || sprite.height != 43)
     {
-      Debug.LogError("STAIRS UP FRONT S2: expected 20x43 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S2: expected 20x43 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP FRONT S2: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S2: enable Read/Write on " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS2X,
@@ -31971,17 +26812,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP FRONT S2 RIGHT: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S2 RIGHT: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 20 || sprite.height != 43)
     {
-      Debug.LogError("STAIRS UP FRONT S2 RIGHT: expected 20x43 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S2 RIGHT: expected 20x43 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP FRONT S2 RIGHT: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S2 RIGHT: enable Read/Write on " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS2RightX,
@@ -32056,7 +26897,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "StairsUp_S2 Right (20x43)";
+    const string caption = "StairsUp_S2 R (20x43)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -32126,17 +26967,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP FRONT S3: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S3: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 16 || sprite.height != 5)
     {
-      Debug.LogError("STAIRS UP FRONT S3: expected 16x5 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S3: expected 16x5 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP FRONT S3: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S3: enable Read/Write on " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS3X,
@@ -32262,17 +27103,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP FRONT S3 RIGHT: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S3 RIGHT: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 16 || sprite.height != 5)
     {
-      Debug.LogError("STAIRS UP FRONT S3 RIGHT: expected 16x5 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S3 RIGHT: expected 16x5 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP FRONT S3 RIGHT: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP FRONT S3 RIGHT: enable Read/Write on " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS3RightX,
@@ -32347,7 +27188,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "StairsUp_S3 Right (16x5)";
+    const string caption = "StairsUp_S3 R (16x5)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -32400,17 +27241,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS UP S2: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP S2: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 30 || sprite.height != 44)
     {
-      Debug.LogError("STAIRS UP S2: expected 30x44 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP S2: expected 30x44 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS UP S2: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS UP S2: enable Read/Write on " + assetPath);
       return;
     }
     if (stairsUpS2LeftEnabled)
@@ -32551,7 +27392,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    string caption = right ? "Stairs_S0 Right (30x44)" : "Stairs_S0 Left (30x44)";
+    string caption = right ? "Stairs_S0 R (30x44)" : "Stairs_S0 L (30x44)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -32614,17 +27455,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS DOWN LEVEL0 S0: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS DOWN LEVEL0 S0: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 30 || sprite.height != 60)
     {
-      Debug.LogError("STAIRS DOWN LEVEL0 S0: expected 30x60 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS DOWN LEVEL0 S0: expected 30x60 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS DOWN LEVEL0 S0: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS DOWN LEVEL0 S0: enable Read/Write on " + assetPath);
       return;
     }
     if (stairsLevel0S0LeftEnabled)
@@ -32723,7 +27564,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    string caption = right ? "Stairs_Down_S0 Right (30x60)" : "Stairs_Down_S0 Left (30x60)";
+    string caption = right ? "Stairs_Down_S0 R (30x60)" : "Stairs_Down_S0 L (30x60)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -32785,17 +27626,17 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRS S3 RIGHT SOUTH: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRS S3 RIGHT SOUTH: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 16 || sprite.height != 5)
     {
-      Debug.LogError("STAIRS S3 RIGHT SOUTH: expected 16x5 at " + assetPath);
+      LogMissingArtworkCyan("STAIRS S3 RIGHT SOUTH: expected 16x5 at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRS S3 RIGHT SOUTH: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRS S3 RIGHT SOUTH: enable Read/Write on " + assetPath);
       return;
     }
     // S3 artwork is already 16x5. Render native pixels without downscaling.
@@ -32814,18 +27655,18 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRSDOWN S2 F2 NORTH: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRSDOWN S2 F2 NORTH: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 20 || sprite.height != 39)
     {
-      Debug.LogError("STAIRSDOWN S2 F2 NORTH: expected 20x39, got "
+      LogMissingArtworkCyan("STAIRSDOWN S2 F2 NORTH: expected 20x39, got "
           + sprite.width + "x" + sprite.height + " at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRSDOWN S2 F2 NORTH: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRSDOWN S2 F2 NORTH: enable Read/Write on " + assetPath);
       return;
     }
     BlitPieceIntoPreview(pixels, sprite, stairsdownS2F2NorthX,
@@ -32852,18 +27693,18 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
-      Debug.LogError("STAIRSDOWN S2: missing asset: " + assetPath);
+      LogMissingArtworkCyan("STAIRSDOWN S2: missing asset: " + assetPath);
       return;
     }
     if (sprite.width != 20 || sprite.height != 39)
     {
-      Debug.LogError("STAIRSDOWN S2: expected 20x39, got "
+      LogMissingArtworkCyan("STAIRSDOWN S2: expected 20x39, got "
           + sprite.width + "x" + sprite.height + " at " + assetPath);
       return;
     }
     if (!sprite.isReadable)
     {
-      Debug.LogError("STAIRSDOWN S2: enable Read/Write on " + assetPath);
+      LogMissingArtworkCyan("STAIRSDOWN S2: enable Read/Write on " + assetPath);
       return;
     }
 
@@ -33370,7 +28211,7 @@ private static void HandleGameViewPointerDown(
     style.normal.textColor = Color.magenta;
     style.hover.textColor = Color.magenta;
     style.focused.textColor = Color.magenta;
-    const string caption = "Stairs Down S3 Right";
+    const string caption = "Stairs Down S3 R";
     GUILayout.Label(caption, style,
         GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
@@ -33929,11 +28770,49 @@ private static void HandleGameViewPointerDown(
   private readonly HashSet<string> loggedFloorItemTextureErrors =
       new HashSet<string>(System.StringComparer.Ordinal);
 
+  // Non-fatal missing/wrong-sized/unreadable artwork remains visible in cyan.
+  // All original validity checks and no-fallback returns stay unchanged.
+  private static void LogMissingArtworkCyan(string message)
+  {
+    Debug.Log("<color=cyan>" + message + "</color>");
+  }
+
+  // Strict ornament rendering: one cyan message for each unavailable native
+  // source or missing verified geometry; never substitute a legacy bitmap.
+  private static readonly HashSet<string> StrictOrnamentMissingDiagnostics =
+      new HashSet<string>(System.StringComparer.Ordinal);
+
+  private void ReportStrictOrnamentMissing(string family, string projection,
+      string requirement, int? ornamentX = null, int? ornamentY = null, string wall = null)
+  {
+    string message = family + " " + projection
+        + ": missing " + requirement + "; not drawn (no fallback)";
+    string location = ornamentX.HasValue && ornamentY.HasValue
+        ? ornamentX.Value + "," + ornamentY.Value
+            + (string.IsNullOrEmpty(wall) ? "" : " " + wall.Substring(0, 1).ToUpperInvariant())
+        : "Registry";
+    string key = (ornamentX.HasValue ? previewDungeonLevel + ":" : "") + location + " | " + message;
+    string currentFailure = location + " | " + message + dosCurrentOrnamentGeometry;
+    if (!dosCurrentOrnamentFailures.Contains(currentFailure))
+      dosCurrentOrnamentFailures.Add(currentFailure);
+    if (StrictOrnamentMissingDiagnostics.Add(key))
+      Debug.Log("<color=cyan>" + location + " | " + message + "</color>");
+  }
+
+  private void ReportStrictOrnamentMissing(string family, string projection,
+      string requirement, WallOrnamentPlacement placement)
+  {
+    string displayName = string.Equals(family, "ChampionMirror", System.StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrEmpty(placement.champion) ? placement.champion : family;
+    ReportStrictOrnamentMissing(displayName, projection, requirement,
+        placement.x, placement.y, placement.wall);
+  }
+
   private void ReportFloorItemTextureProblem(string itemName, string assetPath, string reason)
   {
     string key = itemName + ":" + assetPath + ":" + reason;
     if (loggedFloorItemTextureErrors.Add(key))
-      Debug.LogError("[ViewportLayoutEditor] " + itemName + " floor graphic " + reason +
+      LogMissingArtworkCyan("[ViewportLayoutEditor] " + itemName + " floor graphic " + reason +
           " at exact path '" + assetPath + "'. Check its current location and Texture Import Settings (Read/Write). No fallback will be used.");
   }
 
@@ -34035,6 +28914,11 @@ private static void HandleGameViewPointerDown(
     public string groundF1Path;
     public int width;
     public int height;
+    public bool generateDistantFromF1;
+    public int dosNativeGraphic;
+    public bool dosFlipOnRight;
+    public int generatedF2FarLeftOffsetX;
+    public int generatedF2OffsetY;
     public string groundF2Path;
     public int widthF2;
     public int heightF2;
@@ -34238,20 +29122,27 @@ private static void HandleGameViewPointerDown(
     for (int i = 0; i < items.Length; i++)
     {
       FloorItemPlacement item = items[i];
+      bool trace = TraceFloorItem(item);
       if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool isRight))
       {
+        if (trace) floorTrace = "Projection rejected";
         continue;
       }
       if (!IsPreviewFeatureEnabled(GetFloorItemFeatureKey(item)))
       {
+        if (trace) floorTrace = "Feature disabled";
         continue;
       }
 
       Texture2D texture = GetFloorItemTexture(item);
       if (texture == null)
-        continue; // GetFloorItemTexture has logged the exact missing asset.
+      {
+        if (trace) floorTrace = "Missing texture";
+        continue;
+      }
       if (!texture.isReadable || texture.width <= 0 || texture.height <= 0)
       {
+        if (trace) floorTrace = "Invalid texture";
         ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath,
             !texture.isReadable ? "texture is not readable" : "texture has invalid dimensions");
         continue;
@@ -34264,10 +29155,12 @@ private static void HandleGameViewPointerDown(
       bool dedicatedF2 = projectionBand == "F2" && HasDedicatedF2Artwork(item.type);
       bool dedicatedF3 = projectionBand == "F3" && HasDedicatedF3Artwork(item.type);
       Vector2Int pileOffset = Vector2Int.zero;
-      if (!dedicatedF2 && !dedicatedF3
+      bool nativeDos = IsNativeDosFloorItem(item);
+      if (!nativeDos && !dedicatedF2 && !dedicatedF3
           && !TryGetPileAlignedOffset(item, items, depth, indexInPile,
               out pileOffset))
       {
+        if (trace) floorTrace = "Pile offset rejected, index=" + indexInPile;
         continue;
       }
       bool flying = false;
@@ -34276,15 +29169,34 @@ private static void HandleGameViewPointerDown(
         { flying = true; break; }
       if (!flying)
       {
-        BlitProjectedFloorItem(pixels, item, texture, depth, isRight, pileOffset);
+        Color32[] before = trace ? (Color32[])pixels.Clone() : null;
+        BlitProjectedFloorItem(pixels, item, texture, depth, isRight, pileOffset, indexInPile);
+        if (trace)
+        {
+          floorTraceIndices = new List<int>();
+          int minX = PreviewWidth, maxX = -1, minY = PreviewHeight, maxY = -1;
+          for (int k = 0; k < pixels.Length; k++)
+          {
+            if (pixels[k].Equals(before[k])) continue;
+            floorTraceIndices.Add(k);
+            int x = k % PreviewWidth, y = PreviewHeight - 1 - k / PreviewWidth;
+            minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
+            minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+          }
+          floorTraceAfter = (Color32[])pixels.Clone();
+          floorTrace = "Blitter called | pile=" + indexInPile + " offset=" + pileOffset
+              + " | changed=" + floorTraceIndices.Count
+              + (maxX < 0 ? "" : " | screen X=" + minX + ".." + maxX + " Y=" + minY + ".." + maxY);
+        }
       }
       else
       {
+        if (trace) floorTrace = "Flying-object path";
         // Flying items are centered at 50% of GameView height (Y=100 in
         // 320x200 screen coordinates). ViewEdit Y offset fine-tunes this flight
         // height without moving the item's verified landing/floor anchors.
         Color32[] itemPixels = new Color32[pixels.Length];
-        BlitProjectedFloorItem(itemPixels, item, texture, depth, isRight, pileOffset);
+        BlitProjectedFloorItem(itemPixels, item, texture, depth, isRight, pileOffset, indexInPile);
         int minY = PreviewHeight;
         int maxY = -1;
         for (int py = 0; py < PreviewHeight; py++)
@@ -34413,8 +29325,8 @@ private static void HandleGameViewPointerDown(
   {
     string key = FloorCalibrationKey(item.type, "F2", corner);
     if (missingDedicatedF2Calibrations.Add(key))
-      Debug.LogError("DEDICATED F2 CALIBRATION MISSING: " + key
-          + ". Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.");
+      Debug.Log("<color=cyan>ViewEdit F2 CALIBRATION MISSING | " + key
+          + " | Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.</color>");
   }
 
   private bool HasDedicatedF2Artwork(string itemType)
@@ -34432,16 +29344,16 @@ private static void HandleGameViewPointerDown(
   {
     string key = FloorCalibrationKey(item.type, "F3", corner);
     if (missingDedicatedF3Calibrations.Add(key))
-      Debug.LogError("DEDICATED F3 CALIBRATION MISSING: " + key
-          + ". Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.");
+      Debug.Log("<color=cyan>ViewEdit F3 CALIBRATION MISSING | " + key
+          + " | Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.</color>");
   }
 
   private void ReportMissingDedicatedProjectionArtwork(FloorItemPlacement item, string view)
   {
     string key = FloorCalibrationKey(item.type, view, GetFloorScreenCorner(item));
     if (missingDedicatedProjectionArtwork.Add(key))
-      Debug.LogError("DEDICATED " + view + " ARTWORK MISSING: " + item.type
-          + " requires registered native " + view + " artwork. Old CSBwin render is disabled.");
+      Debug.Log("<color=cyan>ViewEdit " + view + " ARTWORK MISSING | " + item.type
+          + " requires registered native " + view + " artwork. Old CSBwin render is disabled.</color>");
   }
 
   private bool HasDedicatedF3Artwork(string itemType)
@@ -34633,35 +29545,145 @@ private static void HandleGameViewPointerDown(
 
   // Cleanup stage: render only the generic near-floor projection.
   // Distant items remain in the source data, but await CSBwin projection.
+  // Explicit native DOS registration; never use legacy offsets for a migrated item.
+  private bool IsNativeDosFloorItem(FloorItemPlacement item)
+  {
+    var a = item == null ? null : GetRegisteredGroundArtwork(item.type);
+    return a != null && a.dosNativeGraphic > 0;
+  }
+
+  private DosOrnamentGeometryResolver.Result ResolveNativeDosFloorItem(FloorItemPlacement item, int pileOrder, bool calibrated = true)
+  {
+    var a = GetRegisteredGroundArtwork(item.type);
+    if (a == null || a.dosNativeGraphic <= 0 || !TryGetStrictDosGeometry(out var resolver)) return null;
+    GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
+    int dx = item.x-previewX, dy = item.y-previewY;
+    int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
+    int cell = GetFloorScreenCorner(item), absoluteCell = CsbFloorAbsoluteCorner(item.cell);
+    var result = resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight);
+    if (!calibrated || result == null) return result;
+    var offset = FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(result), 0);
+    if (offset == null || (offset.x == 0 && offset.y == 0)) return result;
+    return resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight, offset.x, offset.y);
+  }
+
+  // Separate namespace: old CSBwin absolute-position entries cannot affect DOS items.
+  private const string NativeDosFloorCalibrationPrefix = "DOS_NATIVE_OFFSET_";
+  private static string NativeDosFloorCalibrationView(DosOrnamentGeometryResolver.Result r)
+  { return NativeDosFloorCalibrationPrefix + r.Graphic + "_" + r.Zone; }
+
+  private void DrawNativeDosFloorCalibration(FloorItemPlacement item)
+  {
+    var r = ResolveNativeDosFloorItem(item, GetNativeDosInspectionPile(item), false);
+    if (r == null) return;
+    string view = NativeDosFloorCalibrationView(r);
+    string key = FloorCalibrationKey(item.type, view, 0);
+    var accepted = FindSavedFloorProjectionCalibration(item.type, view, 0);
+    var current = FindFloorProjectionCalibration(item.type, view, 0);
+    int x = r.X + (current == null ? 0 : current.x);
+    int y = r.Y + (current == null ? 0 : current.y);
+    Color normal = GUI.contentColor;
+    float previousLabelWidth = EditorGUIUtility.labelWidth;
+    EditorGUIUtility.labelWidth = 12f;
+    GUI.contentColor = x != r.X + (accepted == null ? 0 : accepted.x) ? Color.red : normal;
+    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
+    GUI.contentColor = y != r.Y + (accepted == null ? 0 : accepted.y) ? Color.red : normal;
+    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
+    EditorGUIUtility.labelWidth = previousLabelWidth;
+    GUI.contentColor = normal;
+    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+    GUILayout.Label(r.Width + "x" + r.Height + " DOS", EditorStyles.miniLabel);
+    if (changedX || changedY || apply)
+    {
+      var updated = new FloorProjectionCalibrationEntry { itemType = item.type, view = view, corner = 0,
+        x = (int)System.Math.Max(-224L, System.Math.Min(224L, (long)x-r.X)),
+        y = (int)System.Math.Max(-136L, System.Math.Min(136L, (long)y-r.Y)),
+        width = r.Width, height = r.Height, mirror = r.Mirrored };
+      if (changedX || changedY) floorProjectionDrafts[key] = updated;
+      if (apply) SaveFloorProjectionCalibration(updated);
+      RefreshEditModePreview(); RepaintGameViews(); Repaint();
+    }
+  }
+
+  private int GetNativeDosInspectionPile(FloorItemPlacement item)
+  {
+    int pile = 0;
+    foreach (var other in GetCurrentFloorItems())
+    {
+      if (GetFloorItemInstanceId(other) == GetFloorItemInstanceId(item)) break;
+      if (other.x == item.x && other.y == item.y && other.cell == item.cell && IsPreviewFeatureEnabled(GetFloorItemFeatureKey(other))) pile++;
+    }
+    return pile;
+  }
+
+  private void BlitNativeDosFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture, int pileOrder)
+  {
+    Texture2D scaled = null;
+    try
+    {
+      var r = ResolveNativeDosFloorItem(item, pileOrder);
+      if (r == null) return;
+      if (texture == null || !texture.isReadable || texture.width != r.NativeWidth || texture.height != r.NativeHeight)
+      {
+        ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, "DOS native graphic dimensions mismatch: " + r.NativeWidth + "x" + r.NativeHeight);
+        return;
+      }
+      byte[] map = new byte[16];
+      int[] active = r.PaletteGroup == "native" ? null : GetFloorDepthPalette(r.PaletteGroup == "D3");
+      if (active == null && r.PaletteGroup != "native") throw new InvalidDataException("Missing floor palette");
+      for (int i=0;i<16;i++) map[i]=(byte)(active==null?i:active[i]);
+      // Reject unexpected opaque RGB instead of nearest-colour guessing.
+      foreach (Color32 c in texture.GetPixels32())
+      {
+        if (c.a==0) continue;
+        bool exact=false;
+        foreach (Color32 col in DungeonViewportLightPalettes[0])
+          if(c.r==col.r && c.g==col.g && c.b==col.b) {exact=true;break;}
+        if(!exact) throw new InvalidDataException("Non-DOS native artwork colour");
+      }
+      scaled=GenerateDmScaledWallDecoration(texture,r.Width,r.Height,map,"DOS floor "+item.type);
+      if(scaled==null) throw new InvalidDataException("DOS sampling failed");
+      BlitStrictDosOrnamentRect(pixels,scaled,r,out _);
+    }
+    catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
+    finally { if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled); }
+  }
+
   private void BlitProjectedFloorItem(
       Color32[] pixels, FloorItemPlacement item, Texture2D texture,
-      FloorItemDepth depth, bool isRight, Vector2Int pileOffset)
+      FloorItemDepth depth, bool isRight, Vector2Int pileOffset, int pileOrder = 0)
   {
-    // First opt-in for automatic F2/F3 artwork generation: Apple only.
-    // Use its explicitly registered F1 source with the existing CSBwin
-    // perspective renderer; do not demand dedicated F2/F3 PNGs.
-    // Other item types, including verified native Scroll artwork, are untouched.
-    if (item != null && string.Equals(item.type, "Apple",
-            System.StringComparison.OrdinalIgnoreCase))
+    if (IsNativeDosFloorItem(item))
     {
-      string appleBand = GetViewEditFloorItemDistance(item);
-      if (string.Equals(appleBand, "F2", System.StringComparison.Ordinal))
+      BlitNativeDosFloorItem(pixels, item, texture, pileOrder);
+      return;
+    }
+    // Explicit registry opt-in: reuse the existing perspective renderer.
+    // Native registered F2/F3 artwork continues to take priority.
+    GroundArtworkEntry projectionArtwork = item == null ? null :
+        GetRegisteredGroundArtwork(item.type);
+    if (projectionArtwork != null && projectionArtwork.generateDistantFromF1)
+    {
+      string generatedBand = GetViewEditFloorItemDistance(item);
+      if (string.Equals(generatedBand, "F2", System.StringComparison.Ordinal)
+          && string.IsNullOrEmpty(projectionArtwork.groundF2Path))
       {
         if (texture == null || !texture.isReadable)
         {
           ReportFloorItemTextureProblem(item.type, "registered F1 texture",
-              "cannot generate Apple F2 from a missing or unreadable F1 texture");
+              "cannot generate F2 from a missing or unreadable F1 texture");
           return;
         }
         BlitCsbF2Item(pixels, item, texture, pileOffset);
         return;
       }
-      if (string.Equals(appleBand, "F3", System.StringComparison.Ordinal))
+      if (string.Equals(generatedBand, "F3", System.StringComparison.Ordinal)
+          && string.IsNullOrEmpty(projectionArtwork.groundF3Path))
       {
         if (texture == null || !texture.isReadable)
         {
           ReportFloorItemTextureProblem(item.type, "registered F1 texture",
-              "cannot generate Apple F3 from a missing or unreadable F1 texture");
+              "cannot generate F3 from a missing or unreadable F1 texture");
           return;
         }
         BlitCsbF3Item(pixels, item, texture, pileOffset);
@@ -34878,9 +29900,10 @@ private static void HandleGameViewPointerDown(
   }
   private bool SaveFloorProjectionCalibration(FloorProjectionCalibrationEntry entry)
   {
+    bool nativeOffset = entry != null && entry.view != null && entry.view.StartsWith(NativeDosFloorCalibrationPrefix, System.StringComparison.Ordinal);
     if (entry == null || entry.width < 1 || entry.height < 1
-        || entry.x < 0 || entry.y < 32 || entry.x + entry.width > 224
-        || entry.y + entry.height > 168)
+        || (nativeOffset ? (entry.x < -224 || entry.x > 224 || entry.y < -136 || entry.y > 136)
+            : (entry.x < 0 || entry.y < 32 || entry.x + entry.width > 224 || entry.y + entry.height > 168)))
     { Debug.LogError("FLOOR CALIBRATION: Rectangle must fit within the 224x136 viewport."); return false; }
     try
     {
@@ -34929,15 +29952,15 @@ private static void HandleGameViewPointerDown(
     int x = current != null ? current.x : 0;
     int y = current != null ? current.y : 0;
     bool mirror = current != null && current.mirror;
-    Color normal = GUI.color;
+    Color normal = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = accepted != null && x != accepted.x ? Color.red : normal;
+    GUI.contentColor = accepted != null && x != accepted.x ? Color.red : normal;
     bool changedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = accepted != null && y != accepted.y ? Color.red : normal;
+    GUI.contentColor = accepted != null && y != accepted.y ? Color.red : normal;
     bool changedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f, ViewEditCoordinateInputWidth);
     EditorGUIUtility.labelWidth = previousLabelWidth;
-    GUI.color = normal;
+    GUI.contentColor = normal;
     EditorGUI.BeginChangeCheck();
     mirror = EditorGUILayout.ToggleLeft("Mirror", mirror, GUILayout.Width(56f));
     bool changedMirror = EditorGUI.EndChangeCheck();
@@ -34965,17 +29988,27 @@ private static void HandleGameViewPointerDown(
     int corner = GetFloorScreenCorner(item);
     if (corner < 0) return;
     // Compute the uncalibrated prediction without changing the renderer.
-    if (!TryGetCsbF2RectBase(item, texture, out Rect predicted, out bool predictedMirror)) return;
-    string key = FloorCalibrationKey(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry accepted = FindSavedFloorProjectionCalibration(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry current = FindFloorProjectionCalibration(item.type, "F2", corner);
+    bool generated = UsesGeneratedF2Artwork(item);
+    Rect predicted;
+    bool predictedMirror;
+    if (generated)
+    {
+      if (!TryGetGeneratedF2Geometry(item, texture, out predicted, out predictedMirror,
+          out _, out _)) return;
+    }
+    else if (!TryGetCsbF2RectBase(item, texture, out predicted, out predictedMirror)) return;
+    string view = generated ? GeneratedF2CalibrationView : "F2";
+    string key = FloorCalibrationKey(item.type, view, corner);
+    FloorProjectionCalibrationEntry accepted = FindSavedFloorProjectionCalibration(item.type, view, corner);
+    FloorProjectionCalibrationEntry current = FindFloorProjectionCalibration(item.type, view, corner);
     if (current == null)
       current = new FloorProjectionCalibrationEntry { itemType = item.type,
-          view = "F2", corner = corner, x = Mathf.RoundToInt(predicted.x),
+          view = view, corner = corner, x = Mathf.RoundToInt(predicted.x),
           y = Mathf.RoundToInt(predicted.y), width = Mathf.RoundToInt(predicted.width),
           height = Mathf.RoundToInt(predicted.height), mirror = predictedMirror };
     int x = current.x, y = current.y, w = current.width, h = current.height;
     bool m = current.mirror;
+    if (generated) { w = Mathf.RoundToInt(predicted.width); h = Mathf.RoundToInt(predicted.height); m = predictedMirror; }
     // Red indicates values differing from the last accepted calibration (or
     // the uncalibrated projection when no saved calibration exists).
     int baseX = accepted != null ? accepted.x : Mathf.RoundToInt(predicted.x);
@@ -34983,27 +30016,28 @@ private static void HandleGameViewPointerDown(
     int baseW = accepted != null ? accepted.width : Mathf.RoundToInt(predicted.width);
     int baseH = accepted != null ? accepted.height : Mathf.RoundToInt(predicted.height);
     bool baseMirror = accepted != null ? accepted.mirror : predictedMirror;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     Color changedColor = Color.red;
     EditorGUI.BeginChangeCheck();
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? changedColor : normalColor;
+    GUI.contentColor = x != baseX ? changedColor : normalColor;
     bool steppedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? changedColor : normalColor;
+    GUI.contentColor = y != baseY ? changedColor : normalColor;
     bool steppedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f, ViewEditCoordinateInputWidth);
     EditorGUIUtility.labelWidth = previousLabelWidth;
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     // Image dimensions are determined by artwork, not edited in ViewEdit.
-    GUI.color = m != baseMirror ? changedColor : normalColor;
-    m = EditorGUILayout.ToggleLeft("Mirror", m, GUILayout.Width(56f));
-    GUI.color = normalColor;
+    GUI.contentColor = m != baseMirror ? changedColor : normalColor;
+    using (new EditorGUI.DisabledScope(generated))
+      m = EditorGUILayout.ToggleLeft("Mirror", m, GUILayout.Width(56f));
+    GUI.contentColor = normalColor;
     bool changed = EditorGUI.EndChangeCheck() || steppedX || steppedY;
     bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
     if (changed || apply)
     {
       var updated = new FloorProjectionCalibrationEntry { itemType = item.type,
-          view = "F2", corner = corner, x = x, y = y, width = w,
+          view = view, corner = corner, x = x, y = y, width = w,
           height = h, mirror = m, verified = false };
       if (changed && w > 0 && h > 0)
       { floorProjectionDrafts[key] = updated; RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
@@ -35331,8 +30365,7 @@ private static void HandleGameViewPointerDown(
     int tileDistance = (item.x - previewX) * fwdX
         + (item.y - previewY) * fwdY;
     bool thirdTileNear = tileDistance == 3 && relCorner >= 2;
-    int[] f3ColorMap = relCorner < 2 || thirdTileNear
-        ? CsbFloorFarPalette : CsbFloorMediumPalette;
+    int[] f3ColorMap = GetFloorDepthPalette(relCorner < 2 || thirdTileNear);
     Color32[] source = texture.GetPixels32();
     Color32[] originalPalette = DungeonViewportLightPalettes[0];
     Color32[] scaled = new Color32[width * height];
@@ -35487,6 +30520,148 @@ private static void HandleGameViewPointerDown(
   private static readonly int[] CsbFloorMediumPalette =
       { 0, 1, 2, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 13, 14, 15 };
 
+  // Experimental collectible floor-item distance palettes. Reference arrays
+  // remain untouched, including their separate use by the door-button renderer.
+  [System.Serializable]
+  private sealed class CustomFloorDepthPaletteData
+  {
+    public int[] F2;
+    public int[] F3;
+  }
+  private bool useCustomFloorDepthPalette;
+  private CustomFloorDepthPaletteData customFloorDepthPalette;
+
+  private static bool IsValidFloorDepthMap(int[] map)
+  {
+    if (map == null || map.Length != 16) return false;
+    foreach (int index in map)
+      if (index < 0 || index > 15) return false;
+    return true;
+  }
+
+  private bool TryLoadCustomFloorDepthPalette()
+  {
+    try
+    {
+      string path = Path.Combine(Application.dataPath, "Editor", "CustomDepthPalette.json");
+      CustomFloorDepthPaletteData loaded = JsonUtility.FromJson<CustomFloorDepthPaletteData>(File.ReadAllText(path));
+      if (loaded == null || !IsValidFloorDepthMap(loaded.F2) || !IsValidFloorDepthMap(loaded.F3))
+        throw new System.IO.InvalidDataException("F2 and F3 each require 16 indices in the range 0–15.");
+      customFloorDepthPalette = loaded;
+      return true;
+    }
+    catch (System.Exception ex)
+    {
+      Debug.Log("<color=#00DBDB>Custom depth palette: " + ex.Message + "; Reference remains selected.</color>");
+      return false;
+    }
+  }
+
+  private bool showCustomFloorPaletteEditor;
+  private int customFloorPaletteBand;
+  private int customFloorPaletteSource = 4;
+  private bool customFloorPaletteDirty;
+
+  private void RefreshCustomFloorPalettePreview()
+  {
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+  }
+
+  private int DrawFloorPaletteSwatches(int selected)
+  {
+    // Show original L1 indices regardless of the current GameView lighting.
+    for (int row = 0; row < 2; row++)
+    {
+      EditorGUILayout.BeginHorizontal();
+      for (int col = 0; col < 8; col++)
+      {
+        int index = row * 8 + col;
+        Rect r = GUILayoutUtility.GetRect(30f, 27f, GUILayout.Width(30f));
+        EditorGUI.DrawRect(r, index == selected ? Color.cyan : Color.gray);
+        Rect inner = new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
+        Color32 c = DungeonViewportLightPalettes[0][index];
+        EditorGUI.DrawRect(inner, c);
+        GUIStyle style = new GUIStyle(EditorStyles.miniLabel);
+        style.alignment = TextAnchor.MiddleCenter;
+        style.normal.textColor = (c.r * 299 + c.g * 587 + c.b * 114 > 128000)
+            ? Color.black : Color.white;
+        GUI.Label(inner, index.ToString(), style);
+        if (Event.current.type == EventType.MouseDown && Event.current.button == 0
+            && r.Contains(Event.current.mousePosition))
+        {
+          selected = index;
+          Event.current.Use();
+          Repaint();
+        }
+      }
+      NoteContentRight();
+      GUILayout.FlexibleSpace();
+      EditorGUILayout.EndHorizontal();
+    }
+    return selected;
+  }
+
+  private void DrawCustomFloorPaletteEditor()
+  {
+    if (customFloorDepthPalette == null) return;
+    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+    EditorGUILayout.BeginHorizontal();
+    GUILayout.Label("Custom depth palette", EditorStyles.boldLabel);
+    customFloorPaletteBand = GUILayout.Toolbar(customFloorPaletteBand,
+        new[] { "F2", "F3" }, GUILayout.Width(80f));
+    GUILayout.FlexibleSpace();
+    EditorGUILayout.EndHorizontal();
+    int[] map = customFloorPaletteBand == 0 ? customFloorDepthPalette.F2 : customFloorDepthPalette.F3;
+    GUILayout.Label("Source index");
+    customFloorPaletteSource = DrawFloorPaletteSwatches(customFloorPaletteSource);
+    GUILayout.Label("Destination: " + customFloorPaletteSource + " -> " + map[customFloorPaletteSource]);
+    int destination = DrawFloorPaletteSwatches(map[customFloorPaletteSource]);
+    if (destination != map[customFloorPaletteSource])
+    {
+      map[customFloorPaletteSource] = destination;
+      customFloorPaletteDirty = true;
+      RefreshCustomFloorPalettePreview();
+    }
+    EditorGUILayout.BeginHorizontal();
+    if (GUILayout.Button("Reset to Reference", GUILayout.Width(130f)))
+    {
+      customFloorDepthPalette.F2 = (int[])CsbFloorMediumPalette.Clone();
+      customFloorDepthPalette.F3 = (int[])CsbFloorFarPalette.Clone();
+      customFloorPaletteDirty = true;
+      RefreshCustomFloorPalettePreview();
+    }
+    using (new EditorGUI.DisabledScope(!customFloorPaletteDirty))
+    {
+      if (GUILayout.Button("Save", GUILayout.Width(60f)))
+      {
+        try
+        {
+          File.WriteAllText(Path.Combine(Application.dataPath, "Editor", "CustomDepthPalette.json"),
+              JsonUtility.ToJson(customFloorDepthPalette, true));
+          customFloorPaletteDirty = false;
+        }
+        catch (System.Exception ex)
+        {
+          Debug.Log("<color=#00DBDB>Custom depth palette save: " + ex.Message + "</color>");
+        }
+      }
+    }
+    GUILayout.Label(customFloorPaletteDirty ? "Unsaved changes" : "Saved", EditorStyles.miniLabel);
+    NoteContentRight();
+    GUILayout.FlexibleSpace();
+    EditorGUILayout.EndHorizontal();
+    EditorGUILayout.EndVertical();
+  }
+
+  private int[] GetFloorDepthPalette(bool far)
+  {
+    if (useCustomFloorDepthPalette)
+      return far ? customFloorDepthPalette.F3 : customFloorDepthPalette.F2;
+    return far ? CsbFloorFarPalette : CsbFloorMediumPalette;
+  }
+
   // CSBwin Graphics.cpp ShrinkBLT: quantize the 16.16 sampling step
   // to six fractional-bit increments and start each axis at half a step.
   private static long CsbShrinkFixedStep(int source, int destination)
@@ -35494,11 +30669,12 @@ private static void HandleGameViewPointerDown(
     return (((long)source << 10) / destination & 0xffffL) << 6;
   }
 
-  private void BlitCsbF2Item(Color32[] pixels, FloorItemPlacement item,
-      Texture2D texture, Vector2Int pileOffset)
+  private bool TryGetGeneratedF2Geometry(FloorItemPlacement item, Texture2D texture,
+      out Rect rect, out bool mirror, out bool mediumDistance, out bool hasOriginalPaddedGraphic)
   {
-    if (!TryGetCsbF2Rect(item, texture, out Rect rect, out bool mirror))
-      return;
+    mediumDistance = false;
+    hasOriginalPaddedGraphic = false;
+    if (!TryGetCsbF2Rect(item, texture, out rect, out mirror)) return false;
     int width = Mathf.RoundToInt(rect.width);
     int height = Mathf.RoundToInt(rect.height);
     // CSBwin Code51a4.cpp: cell 6 far corners (0,1) use distance 1
@@ -35516,16 +30692,16 @@ private static void HandleGameViewPointerDown(
         + (item.y - previewY) * fwdY;
     // Near corners in cell 3 are still F2-sized. Do not reuse the native
     // image path reserved for near corners of cell 6.
-    bool mediumDistance = mapTilesAhead == 2 || screenCorner < 2;
+    mediumDistance = mapTilesAhead == 2 || screenCorner < 2;
     // The registry is the single authoritative link between a floor item and
     // its CSBwin padded artwork; do not search filenames or silently substitute.
-    bool hasOriginalPaddedGraphic = false;
+    hasOriginalPaddedGraphic = false;
     if (mediumDistance)
     {
       GroundArtworkEntry artwork = GetRegisteredGroundArtwork(item.type);
       if (artwork == null)
       {
-        return; // Registry loader already reports missing mappings.
+        return false; // Registry loader already reports missing mappings.
       }
       string registeredPath = artwork.groundF1Path ?? string.Empty;
       string registeredName = System.IO.Path.GetFileNameWithoutExtension(registeredPath);
@@ -35544,7 +30720,7 @@ private static void HandleGameViewPointerDown(
             || !texture.isReadable || texture.width % 16 != 0)
         {
           ReportCsbF2Issue("Invalid registered CSBwin padded graphic: " + registeredPath);
-          return;
+          return false;
         }
         hasOriginalPaddedGraphic = true;
         int sourceUnits = texture.width / 2;
@@ -35554,13 +30730,61 @@ private static void HandleGameViewPointerDown(
         if (targetWidth < 1 || targetHeight < 1)
         {
           ReportCsbF2Issue("Invalid CSBwin scaled dimensions: " + registeredPath);
-          return;
+          return false;
         }
         rect.x -= targetWidth - width;
         width = targetWidth;
         height = targetHeight;
       }
     }
+    // Explicit measured DOS geometry for generated F2 artwork only.
+    // Native art and entries without measured dimensions retain their existing path.
+    GroundArtworkEntry generatedGeometry = GetRegisteredGroundArtwork(item.type);
+    if (mediumDistance && generatedGeometry != null
+        && generatedGeometry.generateDistantFromF1
+        && string.IsNullOrEmpty(generatedGeometry.groundF2Path)
+        && generatedGeometry.widthF2 > 0 && generatedGeometry.heightF2 > 0)
+    {
+      width = generatedGeometry.widthF2;
+      height = generatedGeometry.heightF2;
+      rect.y += generatedGeometry.generatedF2OffsetY;
+      if (screenCorner == 0) rect.x += generatedGeometry.generatedF2FarLeftOffsetX;
+      else if (screenCorner == 1) rect.x -= generatedGeometry.generatedF2FarLeftOffsetX;
+    }
+    rect.width = width;
+    rect.height = height;
+    return true;
+  }
+
+  // Separate generated-art calibration namespace: do not activate stale
+  // native-art rectangles or previously ignored calibration records.
+  private const string GeneratedF2CalibrationView = "F2Generated";
+  private bool UsesGeneratedF2Artwork(FloorItemPlacement item)
+  {
+    GroundArtworkEntry entry = item == null ? null : GetRegisteredGroundArtwork(item.type);
+    return entry != null && entry.generateDistantFromF1
+        && string.IsNullOrEmpty(entry.groundF2Path)
+        && GetViewEditFloorItemDistance(item) == "F2";
+  }
+
+  private void BlitCsbF2Item(Color32[] pixels, FloorItemPlacement item,
+      Texture2D texture, Vector2Int pileOffset)
+  {
+    if (!TryGetGeneratedF2Geometry(item, texture, out Rect rect, out bool mirror,
+        out bool mediumDistance, out bool hasOriginalPaddedGraphic)) return;
+    int width = Mathf.RoundToInt(rect.width);
+    int height = Mathf.RoundToInt(rect.height);
+    if (UsesGeneratedF2Artwork(item))
+    {
+      FloorProjectionCalibrationEntry position = FindFloorProjectionCalibration(
+          item.type, GeneratedF2CalibrationView, GetFloorScreenCorner(item));
+      if (position != null)
+      {
+        rect.x = position.x;
+        rect.y = position.y;
+      }
+    }
+    int[] mediumColorMap = GetFloorDepthPalette(false);
     Color32[] originalPalette = DungeonViewportLightPalettes[0];
     Color32[] src = texture.GetPixels32();
     var scaled = new Color32[width * height];
@@ -35624,7 +30848,7 @@ private static void HandleGameViewPointerDown(
               + " (" + item.instanceId + "). F2 requires original DM palette colors.");
           return; // No guessed nearest-colour fallback.
         }
-        scaled[y * width + x] = originalPalette[CsbFloorMediumPalette[paletteIndex]];
+        scaled[y * width + x] = originalPalette[mediumColorMap[paletteIndex]];
       }
     // Preview pixels use bottom-origin indexing; CSBwin table coordinates are
     // top-origin. Clip against the 224x136 viewport to avoid the HUD.
@@ -35741,14 +30965,14 @@ private static void HandleGameViewPointerDown(
     int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
     int x = current != null ? current.x : baseX;
     int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? Color.red : normalColor;
+    GUI.contentColor = x != baseX ? Color.red : normalColor;
     bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? Color.red : normalColor;
+    GUI.contentColor = y != baseY ? Color.red : normalColor;
     bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     EditorGUIUtility.labelWidth = previousLabelWidth;
     bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
     bool showAnchor = GUILayout.Toggle(showSamuraiSwordF3Anchor, "Anchor", GUILayout.Width(75f));
@@ -35790,20 +31014,20 @@ private static void HandleGameViewPointerDown(
     int x = current != null ? current.x : 0;
     int y = current != null ? current.y : 32;
     bool mirror = current != null && current.mirror;
-    Color oldColor = GUI.color;
+    Color oldColor = GUI.contentColor;
     float oldLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = accepted != null && x != accepted.x ? Color.red : oldColor;
+    GUI.contentColor = accepted != null && x != accepted.x ? Color.red : oldColor;
     bool changedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f,
         ViewEditCoordinateInputWidth);
-    GUI.color = accepted != null && y != accepted.y ? Color.red : oldColor;
+    GUI.contentColor = accepted != null && y != accepted.y ? Color.red : oldColor;
     bool changedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f,
         ViewEditCoordinateInputWidth);
-    GUI.color = accepted != null && mirror != accepted.mirror ? Color.red : oldColor;
+    GUI.contentColor = accepted != null && mirror != accepted.mirror ? Color.red : oldColor;
     EditorGUI.BeginChangeCheck();
     mirror = EditorGUILayout.ToggleLeft("Mirror", mirror, GUILayout.Width(56f));
     bool changedMirror = EditorGUI.EndChangeCheck();
-    GUI.color = oldColor;
+    GUI.contentColor = oldColor;
     EditorGUIUtility.labelWidth = oldLabelWidth;
     bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
     GroundArtworkEntry entry = GetRegisteredGroundArtwork(item.type);
@@ -35816,7 +31040,7 @@ private static void HandleGameViewPointerDown(
       {
         if (!hasDedicatedF3 || entry.widthF3 <= 0 || entry.heightF3 <= 0)
         {
-          Debug.LogError("F3 CALIBRATION: dedicated F3 artwork is not registered for "
+          LogMissingArtworkCyan("F3 CALIBRATION: dedicated F3 artwork is not registered for "
               + item.type + ". No calibration was saved.");
           return;
         }
@@ -35865,14 +31089,14 @@ private static void HandleGameViewPointerDown(
     int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
     int x = current != null ? current.x : baseX;
     int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? Color.red : normalColor;
+    GUI.contentColor = x != baseX ? Color.red : normalColor;
     bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? Color.red : normalColor;
+    GUI.contentColor = y != baseY ? Color.red : normalColor;
     bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     EditorGUIUtility.labelWidth = previousLabelWidth;
     // Keep the F1 item row visually consistent; mirroring is not editable here.
     using (new EditorGUI.DisabledScope(true))
@@ -35956,14 +31180,14 @@ private static void HandleGameViewPointerDown(
     int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
     int x = current != null ? current.x : baseX;
     int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.color;
+    Color normalColor = GUI.contentColor;
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
-    GUI.color = x != baseX ? Color.red : normalColor;
+    GUI.contentColor = x != baseX ? Color.red : normalColor;
     bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = y != baseY ? Color.red : normalColor;
+    GUI.contentColor = y != baseY ? Color.red : normalColor;
     bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.color = normalColor;
+    GUI.contentColor = normalColor;
     EditorGUIUtility.labelWidth = previousLabelWidth;
     bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
     if (changedX || changedY || apply)
@@ -36005,6 +31229,328 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // Editor-only inspection: reuse the existing blitter on an isolated buffer.
+  // The crop is the visible sprite footprint, not the padded source dimensions.
+  // D23C: shared native artwork inspection, separate from scene composition.
+  private Texture2D featureArtworkInspection, pendingFeatureArtworkSource;
+  private string featureArtworkCaption, pendingFeatureArtworkCaption;
+  private bool pendingFeatureArtworkMirror, pendingFeatureArtworkClose, pendingFeatureOpaqueOnly;
+  private int pendingFeatureTopClip, pendingFeatureBottomClip;
+  private int featureInspectionLevel, featureInspectionX, featureInspectionY;
+  private DungeonFacing featureInspectionFacing;
+  private Rect featureArtworkInspectionScreenRect;
+  private bool featureArtworkInspectionRectValid;
+  private void DrawFeatureInspectionCaption(string caption, GUIStyle style, Texture2D source,
+      bool mirror, int topClip = 0, int bottomClip = 0, bool opaqueOnly = false)
+  {
+    if (GUILayout.Button(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f)))
+    {
+      if (source == null || !source.isReadable)
+      { LogMissingArtworkCyan("ViewEdit inspection: missing or unreadable artwork " + caption); return; }
+      pendingFeatureArtworkSource = source;
+      pendingFeatureArtworkCaption = caption;
+      pendingFeatureArtworkMirror = mirror;
+      pendingFeatureTopClip = topClip;
+      pendingFeatureBottomClip = bottomClip;
+      pendingFeatureOpaqueOnly = opaqueOnly;
+      Repaint();
+    }
+  }
+  private void CloseFeatureArtworkInspection()
+  {
+    if (featureArtworkInspection != null) DestroyImmediate(featureArtworkInspection);
+    featureArtworkInspection = null;
+    featureArtworkInspectionRectValid = false;
+  }
+  private void ApplyPendingFeatureArtworkInspection()
+  {
+    if (pendingFeatureArtworkClose || (featureArtworkInspection != null &&
+        (featureInspectionLevel != previewDungeonLevel || featureInspectionX != previewX ||
+         featureInspectionY != previewY || featureInspectionFacing != previewFacing)))
+    { pendingFeatureArtworkClose = false; CloseFeatureArtworkInspection(); }
+    if (pendingFeatureArtworkSource == null) return;
+    var source = pendingFeatureArtworkSource;
+    pendingFeatureArtworkSource = null;
+    CloseFeatureArtworkInspection();
+    int w = source.width, h = source.height - pendingFeatureTopClip - pendingFeatureBottomClip;
+    if (h <= 0) return;
+    var art = source.GetPixels32();
+    var result = new Color32[w * h];
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+      {
+        var c = art[(y + pendingFeatureBottomClip) * w + (pendingFeatureArtworkMirror ? w - 1 - x : x)];
+        result[y*w+x] = c.a == 0 || (pendingFeatureOpaqueOnly && c.a != 255)
+            ? new Color32(0,255,255,255) : new Color32(c.r,c.g,c.b,255);
+      }
+    featureArtworkInspection = new Texture2D(w,h,TextureFormat.RGBA32,false);
+    featureArtworkInspection.hideFlags = HideFlags.HideAndDontSave;
+    featureArtworkInspection.filterMode = FilterMode.Point;
+    featureArtworkInspection.SetPixels32(result);
+    featureArtworkInspection.Apply(false,false);
+    featureArtworkCaption = pendingFeatureArtworkCaption;
+    featureInspectionLevel = previewDungeonLevel; featureInspectionX = previewX;
+    featureInspectionY = previewY; featureInspectionFacing = previewFacing;
+  }
+  private bool HandleFeatureArtworkInspectionClick()
+  {
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || (e.button != 0 && e.button != 1) ||
+        !featureArtworkInspectionRectValid || featureArtworkInspection == null ||
+        !featureArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition))) return false;
+    if (e.button == 1) pendingFeatureArtworkClose = true;
+    else CopyInspectionArtwork(featureArtworkInspection);
+    e.Use(); Repaint(); return true;
+  }
+  private void DrawFeatureArtworkInspection()
+  {
+    if (featureArtworkInspection == null) return;
+    var t = featureArtworkInspection;
+    int zoom = Mathf.Max(1, Mathf.Min(16, 320 / t.width, 180 / t.height));
+    const int padding = 8;
+    GUILayout.Label(featureArtworkCaption + " | " + t.width + "x" + t.height + " | Before dungeon lighting", EditorStyles.miniLabel);
+    Rect r = GUILayoutUtility.GetRect(t.width*zoom+2*padding,t.height*zoom+2*padding,GUILayout.ExpandWidth(false));
+    EditorGUI.DrawRect(r, Color.cyan);
+    GUI.DrawTexture(new Rect(r.x+padding,r.y+padding,t.width*zoom,t.height*zoom), t, ScaleMode.StretchToFill,false);
+    if (Event.current.type == EventType.Repaint)
+    { featureArtworkInspectionScreenRect = new Rect(GUIUtility.GUIToScreenPoint(r.position),r.size); featureArtworkInspectionRectValid = true; }
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || !r.Contains(e.mousePosition)) return;
+    if (e.button == 1) { pendingFeatureArtworkClose = true; e.Use(); Repaint(); }
+    else if (e.button == 0)
+    {
+      CopyInspectionArtwork(t);
+      e.Use();
+    }
+  }
+  private Texture2D floorArtworkInspection;
+  private string floorArtworkInspectionKey;
+  private FloorItemPlacement pendingFloorArtworkInspection;
+  private string pendingFloorArtworkInspectionKey;
+  private bool pendingFloorArtworkClose;
+  private string floorArtworkInspectionStatus;
+  private string floorTrace;
+  private Color32[] floorTraceAfter;
+  private List<int> floorTraceIndices;
+  private bool TraceFloorItem(FloorItemPlacement item)
+  {
+    return floorArtworkInspectionKey != null && floorArtworkInspectionKey == FloorArtworkInspectionKey(item);
+  }
+  private void FinishFloorTrace(Color32[] pixels)
+  {
+    if (floorTraceAfter == null || floorTraceIndices == null) return;
+    int retained = 0;
+    foreach (int i in floorTraceIndices)
+      if (pixels[i].Equals(floorTraceAfter[i])) retained++;
+    floorTrace += " | retained before lighting=" + retained + "/" + floorTraceIndices.Count;
+    floorTraceAfter = null;
+    floorTraceIndices = null;
+  }
+  private Rect floorArtworkInspectionScreenRect;
+  private bool floorArtworkInspectionRectValid;
+  private void ApplyPendingFloorArtworkInspection()
+  {
+    if (pendingFloorArtworkClose)
+    {
+      pendingFloorArtworkClose = false;
+      pendingFloorArtworkInspection = null;
+      CloseFloorArtworkInspection();
+    }
+    if (pendingFloorArtworkInspection == null) return;
+    FloorItemPlacement item = pendingFloorArtworkInspection;
+    pendingFloorArtworkInspection = null;
+    if (pendingFloorArtworkInspectionKey == FloorArtworkInspectionKey(item)
+        && TryProjectFloorItem(item, out FloorItemDepth depth, out bool isRight))
+    {
+      OpenFloorArtworkInspection(item, depth, isRight);
+      floorTrace = "No GameView trace yet (Edit mode required).";
+      RefreshEditModePreview();
+      RepaintGameViews();
+    }
+  }
+  private bool HandleFloorArtworkInspectionClick()
+  {
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || (e.button != 0 && e.button != 1) ||
+        !floorArtworkInspectionRectValid || floorArtworkInspection == null ||
+        !floorArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition))) return false;
+    if (e.button == 1) pendingFloorArtworkClose = true;
+    else CopyInspectionArtwork(floorArtworkInspection);
+    e.Use(); Repaint(); return true;
+  }
+  private string FloorArtworkInspectionKey(FloorItemPlacement item)
+  {
+    return previewDungeonLevel + ":" + previewX + ":" + previewY + ":" + previewFacing
+        + ":" + GetFloorItemInstanceId(item);
+  }
+  private void CloseFloorArtworkInspection()
+  {
+    if (floorArtworkInspection != null) DestroyImmediate(floorArtworkInspection);
+    floorArtworkInspection = null;
+    floorArtworkInspectionKey = null;
+    floorArtworkInspectionStatus = null;
+    floorArtworkInspectionRectValid = false;
+  }
+  private void OpenFloorArtworkInspection(FloorItemPlacement item, FloorItemDepth depth, bool isRight)
+  {
+    CloseFloorArtworkInspection();
+    floorArtworkInspectionKey = FloorArtworkInspectionKey(item);
+    Texture2D source = GetFloorItemTexture(item);
+    if (source == null || !source.isReadable)
+    {
+      floorArtworkInspectionStatus = "Preview unavailable: F1 artwork missing or unreadable.";
+      return;
+    }
+    var buffer = new Color32[PreviewWidth * PreviewHeight];
+    BlitProjectedFloorItem(buffer, item, source, depth, isRight, Vector2Int.zero, IsNativeDosFloorItem(item) ? GetNativeDosInspectionPile(item) : 0);
+    int left = PreviewWidth, right = -1, bottom = PreviewHeight, top = -1;
+    for (int y = 0; y < PreviewHeight; y++)
+      for (int x = 0; x < DungeonViewportWidth; x++)
+        if (buffer[y * PreviewWidth + x].a != 0)
+        { left = Mathf.Min(left, x); right = Mathf.Max(right, x);
+          bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y); }
+    if (right < left || top < bottom)
+    {
+      floorArtworkInspectionStatus = "Preview unavailable: floor renderer produced no visible pixels.";
+      return;
+    }
+    int w = right - left + 1, h = top - bottom + 1;
+    var crop = new Color32[w * h];
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+      {
+        Color32 c = buffer[(bottom + y) * PreviewWidth + left + x];
+        crop[y * w + x] = c.a == 0 ? new Color32(0, 255, 255, 255) : c;
+      }
+    floorArtworkInspection = new Texture2D(w, h, TextureFormat.RGBA32, false);
+    floorArtworkInspection.hideFlags = HideFlags.HideAndDontSave;
+    floorArtworkInspection.filterMode = FilterMode.Point;
+    floorArtworkInspection.SetPixels32(crop);
+    floorArtworkInspection.Apply(false, false);
+    floorArtworkInspectionKey = FloorArtworkInspectionKey(item);
+    Repaint();
+  }
+  private void DrawFloorArtworkInspection(FloorItemPlacement item)
+  {
+    if (floorArtworkInspectionKey != FloorArtworkInspectionKey(item)) return;
+    if (!string.IsNullOrEmpty(floorTrace))
+      EditorGUILayout.LabelField(floorTrace, EditorStyles.wordWrappedLabel);
+    if (floorArtworkInspection == null)
+    {
+      if (!string.IsNullOrEmpty(floorArtworkInspectionStatus))
+        GUILayout.Label(floorArtworkInspectionStatus, EditorStyles.miniLabel);
+      return;
+    }
+    // Inspection only: enlarge tiny distant sprites without resampling the texture.
+    int zoom = Mathf.Max(1, Mathf.Min(16, 256 / floorArtworkInspection.width,
+        144 / floorArtworkInspection.height));
+    const int padding = 8;
+    EditorGUILayout.BeginHorizontal();
+    Rect r = GUILayoutUtility.GetRect(floorArtworkInspection.width * zoom + padding * 2,
+        floorArtworkInspection.height * zoom + padding * 2, GUILayout.ExpandWidth(false));
+    Rect imageRect = new Rect(r.x + padding, r.y + padding,
+        floorArtworkInspection.width * zoom, floorArtworkInspection.height * zoom);
+    EditorGUI.DrawRect(r, Color.cyan);
+    GUI.DrawTexture(imageRect, floorArtworkInspection, ScaleMode.StretchToFill, false);
+    if (Event.current.type == EventType.Repaint)
+    {
+      floorArtworkInspectionScreenRect = new Rect(GUIUtility.GUIToScreenPoint(r.position), r.size);
+      floorArtworkInspectionRectValid = true;
+    }
+    GUILayout.Label(floorArtworkInspection.width + "x" + floorArtworkInspection.height
+        + " | Before dungeon lighting", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+    EditorGUILayout.EndHorizontal();
+    Event e = Event.current;
+    if (e.type != EventType.MouseDown || !r.Contains(e.mousePosition)) return;
+    if (e.button == 1)
+    {
+      pendingFloorArtworkClose = true;
+      e.Use(); Repaint();
+    }
+    else if (e.button == 0)
+    {
+      CopyInspectionArtwork(floorArtworkInspection);
+      e.Use();
+    }
+  }
+  private void CopyInspectionArtwork(Texture2D texture)
+  {
+#if UNITY_EDITOR_WIN
+    if (CopyFloorInspectionBitmap(texture))
+    {
+      ShowNotification(new GUIContent("Copied to clipboard"), 2.0);
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
+    }
+    else LogMissingArtworkCyan("ViewEdit artwork inspection: clipboard unavailable.");
+#else
+    LogMissingArtworkCyan("ViewEdit artwork inspection: Windows bitmap clipboard unavailable.");
+#endif
+  }
+#if UNITY_EDITOR_WIN
+  [DllImport("user32.dll", EntryPoint = "GetActiveWindow")] private static extern System.IntPtr FloorClipboardActiveWindow();
+  [DllImport("user32.dll", EntryPoint = "GetForegroundWindow")] private static extern System.IntPtr FloorClipboardForegroundWindow();
+  [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] private static extern uint FloorClipboardWindowProcess(System.IntPtr window, out uint processId);
+  [DllImport("user32.dll", EntryPoint = "OpenClipboard")] private static extern bool FloorClipboardOpen(System.IntPtr owner);
+  [DllImport("user32.dll", EntryPoint = "CloseClipboard")] private static extern bool FloorClipboardClose();
+  [DllImport("user32.dll", EntryPoint = "EmptyClipboard")] private static extern bool FloorClipboardEmpty();
+  [DllImport("user32.dll", EntryPoint = "SetClipboardData")] private static extern System.IntPtr FloorClipboardSet(uint format, System.IntPtr data);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalAlloc")] private static extern System.IntPtr FloorClipboardAlloc(uint flags, System.UIntPtr bytes);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalLock")] private static extern System.IntPtr FloorClipboardLock(System.IntPtr memory);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalUnlock")] private static extern bool FloorClipboardUnlock(System.IntPtr memory);
+  [DllImport("kernel32.dll", EntryPoint = "GlobalFree")] private static extern System.IntPtr FloorClipboardFree(System.IntPtr memory);
+  private static bool CopyFloorInspectionBitmap(Texture2D texture)
+  {
+    // CF_DIB, 24-bit BGR, bottom-up rows with 4-byte alignment.
+    int w = texture.width, h = texture.height, stride = (w * 3 + 3) & ~3;
+    byte[] bytes = new byte[40 + stride * h];
+    using (var stream = new MemoryStream(bytes))
+    using (var writer = new BinaryWriter(stream))
+    {
+      writer.Write(40); writer.Write(w); writer.Write(h);
+      writer.Write((ushort)1); writer.Write((ushort)24);
+      writer.Write(0); writer.Write(stride * h);
+    }
+    Color32[] pixels = texture.GetPixels32();
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++)
+      {
+        Color32 c = pixels[y * w + x]; int i = 40 + y * stride + x * 3;
+        bytes[i] = c.b; bytes[i + 1] = c.g; bytes[i + 2] = c.r;
+      }
+    System.IntPtr mem = FloorClipboardAlloc(2, new System.UIntPtr((uint)bytes.Length));
+    if (mem == System.IntPtr.Zero) return false;
+    try
+    {
+      System.IntPtr ptr = FloorClipboardLock(mem);
+      if (ptr == System.IntPtr.Zero) return false;
+      try { Marshal.Copy(bytes, 0, ptr, bytes.Length); }
+      finally { FloorClipboardUnlock(mem); }
+      // A real owner window is needed when EmptyClipboard assigns ownership.
+      System.IntPtr owner = FloorClipboardActiveWindow();
+      using (var process = System.Diagnostics.Process.GetCurrentProcess())
+      {
+        if (owner == System.IntPtr.Zero)
+        {
+          System.IntPtr foreground = FloorClipboardForegroundWindow();
+          if (foreground != System.IntPtr.Zero &&
+              FloorClipboardWindowProcess(foreground, out uint pid) != 0 && pid == (uint)process.Id)
+            owner = foreground;
+        }
+        if (owner == System.IntPtr.Zero) owner = process.MainWindowHandle;
+      }
+      if (owner == System.IntPtr.Zero || !FloorClipboardOpen(owner)) return false;
+      try
+      {
+        if (!FloorClipboardEmpty() || FloorClipboardSet(8, mem) == System.IntPtr.Zero) return false;
+        mem = System.IntPtr.Zero; // Windows owns the memory after success.
+        return true;
+      }
+      finally { FloorClipboardClose(); }
+    }
+    finally { if (mem != System.IntPtr.Zero) FloorClipboardFree(mem); }
+  }
+#endif
+
   private void DrawFloorItemRows()
   {
     EnsurePreviewMiniMapLoaded();
@@ -36035,15 +31581,25 @@ private static void HandleGameViewPointerDown(
       // Show the descriptive item text in the requested order:
       // item name [distance] [left/right] [direction].
       string floorItemCaption = item.type + " " + depthLabel + " "
-          + (isRight ? "Right" : "Left") + " " + item.cell;
+          + (isRight ? "R" : "L") + " " + item.cell;
       // Keep Set immediately after each item caption, regardless of item type.
       float floorItemCaptionWidth = GetViewEditItemCaptionWidth(pickableLabelStyle, floorItemCaption);
-      GUILayout.Label(floorItemCaption, pickableLabelStyle,
+      bool inspectFloorItem = GUILayout.Button(floorItemCaption, pickableLabelStyle,
           GUILayout.Width(floorItemCaptionWidth));
+      if (Event.current.type == EventType.Repaint)
+        EditorGUIUtility.AddCursorRect(GUILayoutUtility.GetLastRect(), MouseCursor.Link);
 
       bool enabledBefore = IsPreviewFeatureEnabled(key);
       bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
-      if (enabledAfter)
+      if (enabledAfter && IsNativeDosFloorItem(item))
+      {
+        try
+        {
+          DrawNativeDosFloorCalibration(item);
+        }
+        catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
+      }
+      else if (enabledAfter)
       {
         // All visible F1 floor items share the same anchor and X/Y + Apply
         // controls, including near subtiles located one map tile ahead.
@@ -36089,6 +31645,14 @@ private static void HandleGameViewPointerDown(
       }
       EditorGUILayout.EndHorizontal();
 
+      if (inspectFloorItem)
+      {
+        pendingFloorArtworkInspection = item;
+        pendingFloorArtworkInspectionKey = FloorArtworkInspectionKey(item);
+        Repaint();
+      }
+      DrawFloorArtworkInspection(item);
+
       // Always-visible diagnostic: avoids Console filtering and one-shot logs.
       // This is informational only; it does not alter saved values or rendering.
       if (string.Equals(item.type, "Samurai Sword", System.StringComparison.OrdinalIgnoreCase)
@@ -36120,7 +31684,7 @@ private static void HandleGameViewPointerDown(
       int mapX,
       int mapY,
       int depth,
-      int lane)
+      int lane, bool allowThirdSide = false)
   {
     if (floorOrnamentTiles == null
         || previewMiniMap == null
@@ -36151,7 +31715,7 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
-    if (Mathf.Abs(lane) != 1 || depth < 1 || depth > 2)
+    if (Mathf.Abs(lane) != 1 || depth < 1 || depth > (allowThirdSide ? 3 : 2))
       return false;
 
     DungeonMap.GetForwardOffset(
@@ -36177,8 +31741,13 @@ private static void HandleGameViewPointerDown(
 
     int f1SideX = previewX + forwardX + rightX * side;
     int f1SideY = previewY + forwardY + rightY * side;
-    return previewMiniMap.IsInside(f1SideX, f1SideY)
+    bool f1SideOpen = previewMiniMap.IsInside(f1SideX, f1SideY)
         && previewMiniMap.GetTile(f1SideX, f1SideY).Type != DungeonTileType.Wall;
+    if (!f1SideOpen || depth == 2) return f1SideOpen;
+    int f2SideX = previewX + forwardX * 2 + rightX * side;
+    int f2SideY = previewY + forwardY * 2 + rightY * side;
+    return previewMiniMap.IsInside(f2SideX, f2SideY)
+        && previewMiniMap.GetTile(f2SideX, f2SideY).Type != DungeonTileType.Wall;
   }
 
   private bool IsPuddleProjectionVisibleInCurrentPose(
@@ -36209,808 +31778,16 @@ private static void HandleGameViewPointerDown(
         lane);
   }
 
-  private Texture2D GetMossF1Texture()
-  {
-    if (cachedMossF1Texture != null)
-      return cachedMossF1Texture;
 
-    TextureImporter importer =
-        AssetImporter.GetAtPath(MossF1AssetPath) as TextureImporter;
-    if (importer != null)
-    {
-      bool changed = false;
-      if (!importer.isReadable)
-      {
-        importer.isReadable = true;
-        changed = true;
-      }
-      if (importer.filterMode != FilterMode.Point)
-      {
-        importer.filterMode = FilterMode.Point;
-        changed = true;
-      }
-      if (importer.mipmapEnabled)
-      {
-        importer.mipmapEnabled = false;
-        changed = true;
-      }
-      if (changed)
-        importer.SaveAndReimport();
-    }
 
-    cachedMossF1Texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(MossF1AssetPath);
-    return cachedMossF1Texture;
-  }
 
-  private Texture2D GetMossF2Texture()
-  {
-    if (cachedMossF2Texture != null)
-      return cachedMossF2Texture;
 
-    Texture2D source = GetMossF1Texture();
-    if (source == null || !source.isReadable)
-      return null;
 
-    cachedMossF2Texture = GenerateDmScaledWallDecoration(
-        source,
-        MossF2Width,
-        MossF2Height,
-        WallOrnamentMediumColorMap,
-        "Moss F2 Generated from F1");
-    return cachedMossF2Texture;
-  }
 
-  private Texture2D GetMossF3Texture()
-  {
-    if (cachedMossF3Texture != null
-        && cachedMossF3Texture.isReadable
-        && cachedMossF3Texture.width == 8
-        && cachedMossF3Texture.height == 2)
-    {
-      return cachedMossF3Texture;
-    }
 
-    // The imported sprite sheet does not expose these 8x2 pixels to
-    // GetPixels32. Read the PNG into a temporary readable texture.
-    string projectRoot = Path.GetDirectoryName(Application.dataPath);
-    string absolutePath = string.IsNullOrEmpty(projectRoot)
-        ? MossF3AssetPath
-        : Path.Combine(projectRoot, MossF3AssetPath);
-    if (!File.Exists(absolutePath))
-      return null;
 
-    byte[] pngBytes = File.ReadAllBytes(absolutePath);
-    Texture2D readableCopy = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-    readableCopy.name = "MossF3_ReadablePreview";
-    readableCopy.filterMode = FilterMode.Point;
-    readableCopy.wrapMode = TextureWrapMode.Clamp;
-    readableCopy.hideFlags = HideFlags.HideAndDontSave;
-    if (!readableCopy.LoadImage(pngBytes, false)
-        || readableCopy.width != 8
-        || readableCopy.height != 2)
-    {
-      DestroyImmediate(readableCopy);
-      return null;
-    }
 
-    cachedMossF3Texture = readableCopy;
-    return cachedMossF3Texture;
-  }
 
-  private void BlitMossIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (pixels == null
-        || previewMiniMap == null
-        || previewMossFloors.Count == 0)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    // Far to near.
-    for (int depth = 3; depth >= 1; depth--)
-    {
-      int mapX = previewX + forwardX * depth;
-      int mapY = previewY + forwardY * depth;
-
-      if (!previewMiniMap.IsInside(mapX, mapY)
-          || !IsPreviewMossFloor(mapX, mapY)
-          || !IsMossProjectionVisibleInCurrentPose(mapX, mapY, depth, 0))
-      {
-        continue;
-      }
-
-      Texture2D texture =
-          depth == 1 ? GetMossF1Texture()
-          : depth == 2 ? GetMossF2Texture()
-          : GetMossF3Texture();
-      if (texture == null || !texture.isReadable)
-        continue;
-
-      int screenTop =
-          depth == 1 ? MossF1ScreenTop
-          : depth == 2 ? MossF2ScreenTop
-          : MossF3ScreenTop;
-
-      int x = (DungeonViewportWidth - texture.width) / 2;
-      int y = PreviewHeight - screenTop - texture.height;
-      bool mirror = false;
-
-      string key = "OrnamentProjection:Moss:F" + depth;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-      BlitPieceIntoPreview(pixels, texture, x, y, mirror);
-    }
-  }
-
-  private void BlitPuddlesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null || previewPuddleFloors.Count == 0)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    int f1X = previewX + forwardX;
-    int f1Y = previewY + forwardY;
-    int f2X = previewX + forwardX * 2;
-    int f2Y = previewY + forwardY * 2;
-    int f3X = previewX + forwardX * 3;
-    int f3Y = previewY + forwardY * 3;
-
-    if (IsPuddleProjectionVisibleInCurrentPose(f3X, f3Y, 3, 0))
-    {
-      BlitPuddleFloor(
-          pixels, f3X, f3Y, PuddleF3AssetPath, ref cachedPuddleF3Texture,
-          PuddleF3ScreenTop, true, 0, false);
-    }
-
-    // Side-floor puddles must have an unobstructed same-side sight line.
-    // D1 side tiles need the adjacent F0 side open. D2 side tiles need both
-    // the adjacent F0 side and the F1 side cell open; otherwise a nearer side
-    // wall hides the floor ornament behind it.
-    int f0LeftX = previewX - rightX;
-    int f0LeftY = previewY - rightY;
-    int f0RightX = previewX + rightX;
-    int f0RightY = previewY + rightY;
-    int f1LeftX = f1X - rightX;
-    int f1LeftY = f1Y - rightY;
-    int f1RightX = f1X + rightX;
-    int f1RightY = f1Y + rightY;
-
-    bool f0LeftOpen =
-        previewMiniMap.IsInside(f0LeftX, f0LeftY)
-        && previewMiniMap.GetTile(f0LeftX, f0LeftY).Type != DungeonTileType.Wall;
-    bool f0RightOpen =
-        previewMiniMap.IsInside(f0RightX, f0RightY)
-        && previewMiniMap.GetTile(f0RightX, f0RightY).Type != DungeonTileType.Wall;
-    bool f1LeftOpen =
-        previewMiniMap.IsInside(f1LeftX, f1LeftY)
-        && previewMiniMap.GetTile(f1LeftX, f1LeftY).Type != DungeonTileType.Wall;
-    bool f1RightOpen =
-        previewMiniMap.IsInside(f1RightX, f1RightY)
-        && previewMiniMap.GetTile(f1RightX, f1RightY).Type != DungeonTileType.Wall;
-
-    if (f0LeftOpen && f1LeftOpen)
-    {
-      BlitPuddleFloor(
-          pixels, f2X - rightX, f2Y - rightY, PuddleS2AssetPath,
-          ref cachedPuddleS2Texture, PuddleS2ScreenTop, false,
-          PuddleS2LeftScreenX, false);
-    }
-
-    if (f0RightOpen && f1RightOpen)
-    {
-      BlitPuddleFloor(
-          pixels, f2X + rightX, f2Y + rightY, PuddleS2AssetPath,
-          ref cachedPuddleS2Texture, PuddleS2ScreenTop, false,
-          PuddleS2LeftScreenX, true);
-    }
-
-    if (IsPuddleProjectionVisibleInCurrentPose(f2X, f2Y, 2, 0))
-    {
-      BlitPuddleFloor(
-          pixels, f2X, f2Y, PuddleF2AssetPath, ref cachedPuddleF2Texture,
-          PuddleF2ScreenTop, true, 0, false);
-    }
-
-    if (f0LeftOpen)
-    {
-      BlitPuddleF1Side(
-          pixels, f1X - rightX, f1Y - rightY, false);
-    }
-
-    if (f0RightOpen)
-    {
-      BlitPuddleF1Side(
-          pixels, f1X + rightX, f1Y + rightY, true);
-    }
-    if (IsPuddleProjectionVisibleInCurrentPose(f1X, f1Y, 1, 0))
-    {
-      BlitPuddleFloor(
-          pixels, f1X, f1Y, PuddleF1AssetPath, ref cachedPuddleF1Texture,
-          PuddleF1ScreenTop, true, 0, false);
-    }
-  }
-
-
-  private void BlitPuddleF1Side(
-      Color32[] pixels,
-      int mapX,
-      int mapY,
-      bool rightSide)
-  {
-    if (!previewMiniMap.IsInside(mapX, mapY)
-        || !IsPreviewPuddleFloor(mapX, mapY))
-    {
-      return;
-    }
-
-    Texture2D texture = GetPuddleTexture(
-        PuddleF1SideAssetPath,
-        ref cachedPuddleF1SideTexture);
-    if (texture == null || !texture.isReadable || texture.width <= 0)
-      return;
-
-    int x = rightSide
-        ? DungeonViewportWidth - texture.width
-        : 0;
-    int y = PreviewHeight - PuddleF1ScreenTop - texture.height + 1;
-
-    string projectionKey = PuddleProjectionKey(1, rightSide ? 1 : -1);
-    bool mirror = rightSide;
-    ApplyAcceptedOrnamentReference(projectionKey, ref x, ref y, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(projectionKey, ref x, ref y, ref mirror);
-    BlitPieceIntoPreview(pixels, texture, x, y, mirror);
-  }
-
-  private void BlitPuddleFloor(
-      Color32[] pixels,
-      int mapX,
-      int mapY,
-      string assetPath,
-      ref Texture2D cache,
-      int screenTop,
-      bool centerInViewport,
-      int leftScreenX,
-      bool mirror)
-  {
-    if (!previewMiniMap.IsInside(mapX, mapY)
-        || !IsPreviewPuddleFloor(mapX, mapY))
-    {
-      return;
-    }
-
-    Texture2D texture = GetPuddleTexture(assetPath, ref cache);
-    if (texture == null || !texture.isReadable || texture.width <= 0)
-      return;
-
-    int x = centerInViewport
-        ? (DungeonViewportWidth - texture.width) / 2
-        : leftScreenX;
-    if (mirror)
-      x = DungeonViewportWidth - leftScreenX - texture.width;
-
-    int y = PreviewHeight - screenTop - texture.height;
-    int depth = assetPath == PuddleF1AssetPath ? 1
-        : assetPath == PuddleF2AssetPath ? 2
-        : assetPath == PuddleF3AssetPath ? 3 : 2;
-    int lane = centerInViewport ? 0 : mirror ? 1 : -1;
-    string projectionKey = PuddleProjectionKey(depth, lane);
-    ApplyAcceptedOrnamentReference(projectionKey, ref x, ref y, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(projectionKey, ref x, ref y, ref mirror);
-    BlitPieceIntoPreview(pixels, texture, x, y, mirror);
-  }
-
-  private Texture2D GetPuddleTexture(string assetPath, ref Texture2D cache)
-  {
-    if (cache != null)
-      return cache;
-
-    cache = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    return cache;
-  }
-
-
-  private Texture2D GetViAltarS1Texture()
-  {
-    if (cachedViAltarS1Texture != null)
-      return cachedViAltarS1Texture;
-
-    const string exactPath =
-        "Assets/Art/Ornaments/Altar_of_Vi_S1_20x48.png";
-
-    TextureImporter importer =
-        AssetImporter.GetAtPath(exactPath) as TextureImporter;
-    if (importer != null && !importer.isReadable)
-    {
-      importer.isReadable = true;
-      importer.SaveAndReimport();
-    }
-
-    cachedViAltarS1Texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(exactPath);
-    return cachedViAltarS1Texture;
-  }
-
-  private Texture2D GetViAltarS3Texture()
-  {
-    if (cachedViAltarS3Texture != null)
-      return cachedViAltarS3Texture;
-
-    TextureImporter importer =
-        AssetImporter.GetAtPath(ViAltarS3AssetPath) as TextureImporter;
-    if (importer != null)
-    {
-      bool changed = false;
-      if (!importer.isReadable)
-      {
-        importer.isReadable = true;
-        changed = true;
-      }
-      if (importer.filterMode != FilterMode.Point)
-      {
-        importer.filterMode = FilterMode.Point;
-        changed = true;
-      }
-      if (importer.mipmapEnabled)
-      {
-        importer.mipmapEnabled = false;
-        changed = true;
-      }
-      if (changed)
-        importer.SaveAndReimport();
-    }
-
-    cachedViAltarS3Texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(ViAltarS3AssetPath);
-    if (cachedViAltarS3Texture != null)
-    {
-      cachedViAltarS3Texture.filterMode = FilterMode.Point;
-      cachedViAltarS3Texture.wrapMode = TextureWrapMode.Clamp;
-    }
-    return cachedViAltarS3Texture;
-  }
-
-  private void BlitViAltarS3IntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D altar = GetViAltarS3Texture();
-    if (altar == null || !altar.isReadable)
-      return;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (!TryGetViAltarS3Projection(
-              ornament,
-              out int anchorX,
-              out int anchorY,
-              out string viewFacing,
-              out bool defaultMirror))
-      {
-        continue;
-      }
-
-      string key = "OrnamentProjection:ViAltar:S3";
-      if (!IsPreviewFeatureEnabled(key))
-        continue;
-
-      int x = ViAltarS3RightX;
-      int y = ViAltarS3Y;
-      bool mirror = defaultMirror;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-      // Generic S3 render: every Vi Altar that resolves through the S3
-      // projection uses this exact 6x19 crop at 1:1. The crop already contains
-      // the original far-distance palette, so do not scale or palette-remap it.
-      // defaultMirror comes from the projected wall side (right=ON, left=OFF).
-      BlitPieceIntoPreview(pixels, altar, x, y, mirror);
-    }
-  }
-
-  private Texture2D GetViAltarS2Texture()
-  {
-    if (cachedViAltarS2Texture != null)
-      return cachedViAltarS2Texture;
-
-    TextureImporter importer =
-        AssetImporter.GetAtPath(ViAltarS2AssetPath) as TextureImporter;
-    if (importer != null)
-    {
-      bool changed = false;
-      if (!importer.isReadable)
-      {
-        importer.isReadable = true;
-        changed = true;
-      }
-      if (importer.filterMode != FilterMode.Point)
-      {
-        importer.filterMode = FilterMode.Point;
-        changed = true;
-      }
-      if (importer.mipmapEnabled)
-      {
-        importer.mipmapEnabled = false;
-        changed = true;
-      }
-      if (changed)
-        importer.SaveAndReimport();
-    }
-
-    cachedViAltarS2Texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(ViAltarS2AssetPath);
-    if (cachedViAltarS2Texture != null)
-    {
-      cachedViAltarS2Texture.filterMode = FilterMode.Point;
-      cachedViAltarS2Texture.wrapMode = TextureWrapMode.Clamp;
-    }
-    return cachedViAltarS2Texture;
-  }
-
-  private void BlitViAltarS2IntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D altar = GetViAltarS2Texture();
-    if (altar == null || !altar.isReadable)
-      return;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (!TryGetViAltarS2Projection(
-              ornament,
-              out int anchorX,
-              out int anchorY,
-              out string viewFacing,
-              out bool defaultMirror))
-      {
-        continue;
-      }
-
-      string key = "OrnamentProjection:ViAltar:S2";
-      if (!IsPreviewFeatureEnabled(key))
-        continue;
-
-      int x = ViAltarS2RightX;
-      int y = ViAltarS2Y;
-      bool mirror = defaultMirror;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-      // Direct 1:1 blit of the verified 12x31 S2 asset. No scaling or palette
-      // conversion is performed here. Do not return after the first match:
-      // more than one Vi Altar can project into valid S2 side slots in a
-      // generic map/pose, so render every visible occurrence.
-      BlitPieceIntoPreview(pixels, altar, x, y, mirror);
-    }
-  }
-
-  private void BlitViAltarS1IntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D altar = GetViAltarS1Texture();
-    if (altar == null || !altar.isReadable)
-      return;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (!TryGetViAltarS1Projection(
-              ornament,
-              out int anchorX,
-              out int anchorY,
-              out string viewFacing,
-              out bool defaultMirror))
-      {
-        continue;
-      }
-
-      string key = "OrnamentProjection:ViAltar:S1";
-      if (!IsPreviewFeatureEnabled(key))
-        continue;
-
-      int x = ViAltarS1RightX;
-      int y = ViAltarS1Y;
-      bool mirror = defaultMirror;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-
-      BlitPieceIntoPreview(
-          pixels,
-          altar,
-          x,
-          y,
-          mirror);
-      return;
-    }
-  }
-
-  private void BlitViAltarD2FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D altar = GetViAltarEngineF2TestTexture();
-    if (altar == null || !altar.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int nearX = previewX + forwardX;
-    int nearY = previewY + forwardY;
-    int wallTileX = previewX + forwardX * 2;
-    int wallTileY = previewY + forwardY * 2;
-    if (!previewMiniMap.IsInside(nearX, nearY)
-        || previewMiniMap.GetTile(nearX, nearY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string visiblePhysicalWallFace =
-        OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (ornament == null
-          || !string.Equals(
-              ornament.type,
-              "ViAltar",
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        continue;
-      }
-
-      if (ornament.x != wallTileX
-          || ornament.y != wallTileY
-          || !string.Equals(
-              ornament.wall,
-              visiblePhysicalWallFace,
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        continue;
-      }
-
-      int altarX = ViAltarEngineF2FrontX;
-      int altarY = ViAltarEngineF2FrontY;
-      BlitOrnamentPieceIntoPreview(
-          pixels, altar, ornament, altarX, altarY, false);
-      return;
-    }
-  }
-
-  private void BlitViAltarD3FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D altar = GetViAltarEngineF3TestTexture();
-    if (altar == null || !altar.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int near1X = previewX + forwardX;
-    int near1Y = previewY + forwardY;
-    int near2X = previewX + forwardX * 2;
-    int near2Y = previewY + forwardY * 2;
-    int wallTileX = previewX + forwardX * 3;
-    int wallTileY = previewY + forwardY * 3;
-    if (!previewMiniMap.IsInside(near1X, near1Y)
-        || previewMiniMap.GetTile(near1X, near1Y).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(near2X, near2Y)
-        || previewMiniMap.GetTile(near2X, near2Y).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string visiblePhysicalWallFace =
-        OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (ornament == null
-          || !string.Equals(
-              ornament.type,
-              "ViAltar",
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        continue;
-      }
-
-      if (ornament.x != wallTileX
-          || ornament.y != wallTileY
-          || !string.Equals(
-              ornament.wall,
-              visiblePhysicalWallFace,
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        continue;
-      }
-
-      int altarX = ViAltarEngineF3FrontX;
-      int altarY = ViAltarEngineF3FrontY;
-      BlitOrnamentPieceIntoPreview(
-          pixels, altar, ornament, altarX, altarY, false);
-      return;
-    }
-  }
-
-  private void BlitViAltarD1FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D altar = GetViAltarFrontTexture();
-    if (altar == null || !altar.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int wallTileX = previewX + forwardX;
-    int wallTileY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string visiblePhysicalWallFace =
-        OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (ornament == null
-          || !string.Equals(
-              ornament.type,
-              "ViAltar",
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        continue;
-      }
-
-      if (ornament.x != wallTileX
-          || ornament.y != wallTileY
-          || !string.Equals(
-              ornament.wall,
-              visiblePhysicalWallFace,
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        continue;
-      }
-
-      BlitOrnamentPieceIntoPreview(
-          pixels, altar, ornament, ViAltarD1FrontX, ViAltarD1FrontY, false);
-      return;
-    }
-  }
-
-  private Texture2D GetViAltarFrontTexture()
-  {
-    if (cachedViAltarFrontTexture != null)
-      return cachedViAltarFrontTexture;
-
-    string[] guids = AssetDatabase.FindAssets(
-        "t:Texture2D",
-        new[] { "Assets" });
-
-    Texture2D best = null;
-    int bestScore = int.MinValue;
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      Texture2D candidate =
-          AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null
-          || candidate.width != 96
-          || candidate.height != 56)
-      {
-        continue;
-      }
-
-      string lower = Path.GetFileNameWithoutExtension(path)
-          .ToLowerInvariant();
-      if (!lower.Contains("altar") || !lower.Contains("vi"))
-        continue;
-
-      int score = 100;
-      if (lower.Contains("altar_of_vi")) score += 50;
-      if (lower.Contains("96x56") || lower.Contains("96,56")) score += 25;
-      if (score <= bestScore)
-        continue;
-
-      best = candidate;
-      bestScore = score;
-    }
-
-    cachedViAltarFrontTexture = best;
-    return cachedViAltarFrontTexture;
-  }
 
 
   // Original Dungeon Master wall-ornament distance colour maps recovered
@@ -37034,242 +31811,17 @@ private static void HandleGameViewPointerDown(
     0, 1, 0, 2
   };
 
-  private struct WallOrnamentDepthSlot
-  {
-    public int width;
-    public int height;
-    public int x;
-    public int y;
 
-    public WallOrnamentDepthSlot(int width, int height, int x, int y)
-    {
-      this.width = width;
-      this.height = height;
-      this.x = x;
-      this.y = y;
-    }
-  }
-
-  private struct WallOrnamentCoordinateSet
-  {
-    public WallOrnamentDepthSlot f1;
-    public WallOrnamentDepthSlot f2;
-    public WallOrnamentDepthSlot f3;
-
-    public WallOrnamentCoordinateSet(
-        WallOrnamentDepthSlot f1,
-        WallOrnamentDepthSlot f2,
-        WallOrnamentDepthSlot f3)
-    {
-      this.f1 = f1;
-      this.f2 = f2;
-      this.f3 = f3;
-    }
-  }
 
 
 
 
   // Generic wall-ornament coordinate profile: Champion Mirror front.
   // F1 includes the champion portrait; F2/F3 render frame only.
-  private static readonly WallOrnamentCoordinateSet ChampionMirrorFrontWallOrnamentSet =
-      new WallOrnamentCoordinateSet(
-          new WallOrnamentDepthSlot(
-              ChampionMirrorD1FrontWidth,
-              ChampionMirrorD1FrontHeight,
-              ChampionMirrorD1FrontX,
-              ChampionMirrorD1FrontY),
-          new WallOrnamentDepthSlot(
-              29,
-              27,
-              97,
-              106),
-          new WallOrnamentDepthSlot(
-              20,
-              19,
-              102,
-              114));
 
 
-  // Generic wall-ornament coordinate profile: Hook front.
-  // F2 is generated from the single 28x28 F1 source.
-  private static readonly WallOrnamentCoordinateSet HookFrontWallOrnamentSet =
-      new WallOrnamentCoordinateSet(
-          new WallOrnamentDepthSlot(
-              28, 28, HookD1FrontX, HookD1FrontY),
-          new WallOrnamentDepthSlot(
-              HookD2FrontWidth,
-              HookD2FrontHeight,
-              HookD2FrontX,
-              HookD2FrontY),
-          new WallOrnamentDepthSlot(
-              HookD3FrontWidth,
-              HookD3FrontHeight,
-              HookD3FrontX,
-              HookD3FrontY));
 
-  /// <summary>
-  /// Shared generated wall-ornament path.
-  /// The source art stays ornament-specific, but the scaling/palette algorithm
-  /// is common. The coordinate set supplies the depth-specific destination size.
-  /// </summary>
-  private static Texture2D GenerateWallOrnamentForDepth(
-      Texture2D source,
-      WallOrnamentDepthSlot slot,
-      byte[] colorMap,
-      string textureName)
-  {
-    return GenerateDmScaledWallDecoration(
-        source,
-        slot.width,
-        slot.height,
-        colorMap,
-        textureName);
-  }
 
-  private static void BlitWallOrnamentIntoPreview(
-      Color32[] dest,
-      Texture2D source,
-      int destinationX,
-      int destinationY,
-      bool mirrorHorizontally = false)
-  {
-    if (source == null || !source.isReadable)
-      return;
-
-    Color32[] sourcePixels = source.GetPixels32();
-
-    for (int sourceY = 0; sourceY < source.height; sourceY++)
-    {
-      int targetY = destinationY + sourceY;
-      if (targetY < 0 || targetY >= PreviewHeight)
-        continue;
-
-      for (int column = 0; column < source.width; column++)
-      {
-        int sourceX = mirrorHorizontally
-            ? source.width - 1 - column
-            : column;
-        int targetX = destinationX + column;
-
-        // Generic dungeon-wall rule: never paint into the HUD/right UI area.
-        if (targetX < 0 || targetX >= DungeonViewportWidth)
-          continue;
-
-        Color32 sourceColour =
-            sourcePixels[sourceY * source.width + sourceX];
-        if (sourceColour.a == 0)
-          continue;
-
-        dest[targetY * PreviewWidth + targetX] = sourceColour;
-      }
-    }
-  }
-
-  /// <summary>
-  /// ViewEdit test. Shrinks the 96x56 extract into the original F2 slot,
-  /// 64x37, with the medium-distance colour map.
-  /// </summary>
-  private Texture2D GetViAltarEngineF2TestTexture()
-  {
-    if (cachedViAltarEngineF2TestTexture != null)
-      return cachedViAltarEngineF2TestTexture;
-
-    Texture2D source = GetViAltarFrontTexture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    cachedViAltarEngineF2TestTexture = GenerateDmScaledWallDecoration(
-        source,
-        ViAltarEngineF2Width,
-        ViAltarEngineF2Height,
-        WallOrnamentMediumColorMap,
-        "VI Altar Engine F2 64x37");
-    return cachedViAltarEngineF2TestTexture;
-  }
-
-  /// <summary>
-  /// ViewEdit test. Shrinks the 96x56 extract into the measured F3 slot,
-  /// 42x24, with the far-distance colour map.
-  /// </summary>
-  private Texture2D GetViAltarEngineF3TestTexture()
-  {
-    if (cachedViAltarEngineF3TestTexture != null)
-      return cachedViAltarEngineF3TestTexture;
-
-    Texture2D source = GetViAltarFrontTexture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    cachedViAltarEngineF3TestTexture = GenerateDmScaledWallDecoration(
-        source,
-        ViAltarEngineF3Width,
-        ViAltarEngineF3Height,
-        WallOrnamentFarColorMap,
-        "VI Altar Engine F3 42x24");
-    return cachedViAltarEngineF3TestTexture;
-  }
-
-  /// <summary>
-  /// Applies a Dungeon Master distance colour map to an already-sized wall
-  /// decoration. Pixel positions are preserved 1:1; there is no scaling.
-  /// </summary>
-  private static Texture2D ApplyDmWallDecorationColorMap(
-      Texture2D source,
-      byte[] colorMap,
-      string textureName)
-  {
-    if (source == null
-        || !source.isReadable
-        || colorMap == null
-        || colorMap.Length < 16)
-    {
-      return null;
-    }
-
-    Color32[] sourcePixels = source.GetPixels32();
-    Color32[] targetPixels = new Color32[sourcePixels.Length];
-    Color32[] brightPalette = DungeonViewportLightPalettes[0];
-
-    for (int i = 0; i < sourcePixels.Length; i++)
-    {
-      Color32 sourcePixel = sourcePixels[i];
-      if (sourcePixel.a == 0)
-      {
-        targetPixels[i] = new Color32(0, 0, 0, 0);
-        continue;
-      }
-
-      int sourcePaletteIndex = FindExactDmPaletteIndexOrNearest(
-          sourcePixel,
-          brightPalette);
-      int mappedPaletteIndex = colorMap[sourcePaletteIndex];
-      mappedPaletteIndex = Mathf.Clamp(mappedPaletteIndex, 0, 15);
-
-      // Original wall-decoration blit uses palette index 10 as transparent.
-      if (mappedPaletteIndex == 10)
-      {
-        targetPixels[i] = new Color32(0, 0, 0, 0);
-        continue;
-      }
-
-      Color32 mapped = brightPalette[mappedPaletteIndex];
-      mapped.a = sourcePixel.a;
-      targetPixels[i] = mapped;
-    }
-
-    Texture2D generated = new Texture2D(
-        source.width,
-        source.height,
-        TextureFormat.RGBA32,
-        false);
-    generated.name = textureName;
-    generated.filterMode = FilterMode.Point;
-    generated.wrapMode = TextureWrapMode.Clamp;
-    generated.SetPixels32(targetPixels);
-    generated.Apply(false, false);
-    return generated;
-  }
 
 
   /// <summary>
@@ -37279,66 +31831,15 @@ private static void HandleGameViewPointerDown(
   /// source-coordinate sequence and colour-map lookup, then emulate the
   /// original wall-decoration blit transparency key (palette index 10).
   /// </summary>
-  private static Texture2D CropWallDecorationToOpaqueBounds(Texture2D source)
+
+  private static int DosSixBitStep(int sourceSize, int destinationSize)
   {
-    if (source == null || !source.isReadable)
-      return source;
+    return (int)(((long)sourceSize << 6) / destinationSize);
+  }
 
-    Color32[] pixels = source.GetPixels32();
-    int width = source.width;
-    int height = source.height;
-    int minX = width;
-    int minY = height;
-    int maxX = -1;
-    int maxY = -1;
-
-    for (int y = 0; y < height; y++)
-    {
-      int row = y * width;
-      for (int x = 0; x < width; x++)
-      {
-        if (pixels[row + x].a == 0)
-          continue;
-
-        if (x < minX)
-          minX = x;
-        if (x > maxX)
-          maxX = x;
-        if (y < minY)
-          minY = y;
-        if (y > maxY)
-          maxY = y;
-      }
-    }
-
-    if (maxX < minX || maxY < minY)
-      return source;
-
-    int cropWidth = maxX - minX + 1;
-    int cropHeight = maxY - minY + 1;
-    if (cropWidth == width && cropHeight == height)
-      return source;
-
-    Color32[] croppedPixels = new Color32[cropWidth * cropHeight];
-    for (int y = 0; y < cropHeight; y++)
-    {
-      int sourceRow = (minY + y) * width + minX;
-      int targetRow = y * cropWidth;
-      for (int x = 0; x < cropWidth; x++)
-        croppedPixels[targetRow + x] = pixels[sourceRow + x];
-    }
-
-    Texture2D cropped = new Texture2D(
-        cropWidth,
-        cropHeight,
-        TextureFormat.RGBA32,
-        false);
-    cropped.name = source.name + " Opaque";
-    cropped.filterMode = FilterMode.Point;
-    cropped.wrapMode = TextureWrapMode.Clamp;
-    cropped.SetPixels32(croppedPixels);
-    cropped.Apply(false, false);
-    return cropped;
+  private static int DosSixBitSample(int step, int destinationIndex, int sourceSize)
+  {
+    return Mathf.Clamp((int)(((long)(step >> 1) + (long)destinationIndex * step) >> 6), 0, sourceSize - 1);
   }
 
   private static Texture2D GenerateDmScaledWallDecoration(
@@ -37346,21 +31847,14 @@ private static void HandleGameViewPointerDown(
       int targetWidth,
       int targetHeight,
       byte[] colorMap,
-      string textureName,
-      int? roundBiasOverride = null,
-      bool sampleTopDown = false,
-      int virtualPaddingLeft = 0,
-      int virtualPaddingRight = 0,
-      bool sampleFromPixelZero = false)
+      string textureName)
   {
     if (source == null
         || !source.isReadable
         || targetWidth <= 0
         || targetHeight <= 0
         || colorMap == null
-        || colorMap.Length < 16
-        || virtualPaddingLeft < 0
-        || virtualPaddingRight < 0)
+        || colorMap.Length < 16)
     {
       return null;
     }
@@ -37368,22 +31862,11 @@ private static void HandleGameViewPointerDown(
     Color32[] sourcePixels = source.GetPixels32();
     Color32[] targetPixels = new Color32[targetWidth * targetHeight];
 
-    // Original PC DOS FIRES F0129 pixel selector (6 fractional bits).
-    // Truncation occurs BEFORE stepping: 28 -> 18 must sample source X=23
-    // at destination X=15, rather than X=24 as in the old 16-bit routine.
-    // Keep existing optional legacy start-bias inputs for other established
-    // decoration placements until their DOS views are independently tested.
-    int samplingSourceWidth = source.width + virtualPaddingLeft
-        + virtualPaddingRight;
-    int stepX = (int)(((long)samplingSourceWidth << 6) / targetWidth);
-    int stepY = (int)(((long)source.height << 6) / targetHeight);
-    bool farDistance = ReferenceEquals(colorMap, WallOrnamentFarColorMap);
-    int legacyRoundBias = roundBiasOverride ?? (farDistance ? 0 : 0x7fff);
-    int roundBias6 = legacyRoundBias >= 0
-        ? (legacyRoundBias + 512) / 1024
-        : -((-legacyRoundBias + 512) / 1024);
-    int startX = sampleFromPixelZero ? 0 : (stepX >> 1) + roundBias6;
-    int startY = sampleFromPixelZero ? 0 : (stepY >> 1) + roundBias6;
+    // ONE DOS 6-bit sampler for all generated ornament distance artwork.
+    // No legacy rounding, sampling-direction or virtual-padding options.
+    int samplingSourceWidth = source.width;
+    int stepX = DosSixBitStep(samplingSourceWidth, targetWidth);
+    int stepY = DosSixBitStep(source.height, targetHeight);
 
     Color32[] brightPalette = DungeonViewportLightPalettes[0];
 
@@ -37392,26 +31875,15 @@ private static void HandleGameViewPointerDown(
       // GetPixels32() rows are bottom-up. CSBwin's ShrinkBLT samples
       // top-down. Hook F2 uses the source/top-down orientation so both
       // the sampled source row and target row are mirrored together.
-      int samplingY = sampleTopDown ? (targetHeight - 1 - y) : y;
-      int sourceY = (int)(((long)startY + (long)samplingY * stepY) >> 6);
-      sourceY = Mathf.Clamp(sourceY, 0, source.height - 1);
-      if (sampleTopDown)
-        sourceY = source.height - 1 - sourceY;
+      int samplingY = targetHeight - 1 - y;
+      int sourceY = source.height - 1 - DosSixBitSample(stepY, samplingY, source.height);
       int sourceRow = sourceY * source.width;
       int targetRow = y * targetWidth;
 
       for (int x = 0; x < targetWidth; x++)
       {
-        int sourceX = (int)(((long)startX + (long)x * stepX) >> 6);
-        sourceX = Mathf.Clamp(sourceX, 0, samplingSourceWidth - 1);
-        int nativeSourceX = sourceX - virtualPaddingLeft;
-        if (nativeSourceX < 0 || nativeSourceX >= source.width)
-        {
-          targetPixels[targetRow + x] = new Color32(0, 0, 0, 0);
-          continue;
-        }
-
-        Color32 sourcePixel = sourcePixels[sourceRow + nativeSourceX];
+        int sourceX = DosSixBitSample(stepX, x, samplingSourceWidth);
+        Color32 sourcePixel = sourcePixels[sourceRow + sourceX];
         if (sourcePixel.a == 0)
         {
           targetPixels[targetRow + x] = new Color32(0, 0, 0, 0);
@@ -37440,8 +31912,6 @@ private static void HandleGameViewPointerDown(
       }
     }
 
-    if (farDistance)
-      MatchFarTopRowBlackToNeighbors(targetPixels, targetWidth, targetHeight);
 
     Texture2D generated = new Texture2D(
         targetWidth,
@@ -37461,50 +31931,9 @@ private static void HandleGameViewPointerDown(
   /// Those pixels should keep the colour of the other pixels on that row.
   /// A fully black top row is cleared so the wall colour shows through.
   /// </summary>
-  private static void MatchFarTopRowBlackToNeighbors(
-      Color32[] pixels,
-      int width,
-      int height)
-  {
-    int row = (height - 1) * width;
-    for (int x = 0; x < width; x++)
-    {
-      Color32 pixel = pixels[row + x];
-      if (pixel.a == 0 || pixel.r != 0 || pixel.g != 0 || pixel.b != 0)
-        continue;
 
-      bool found = false;
-      Color32 replacement = pixel;
-      for (int distance = 1; distance < width; distance++)
-      {
-        int left = x - distance;
-        if (left >= 0 && IsOpaqueNonBlack(pixels[row + left]))
-        {
-          replacement = pixels[row + left];
-          found = true;
-          break;
-        }
 
-        int right = x + distance;
-        if (right < width && IsOpaqueNonBlack(pixels[row + right]))
-        {
-          replacement = pixels[row + right];
-          found = true;
-          break;
-        }
-      }
 
-      pixels[row + x] = found
-          ? replacement
-          : new Color32(0, 0, 0, 0);
-    }
-  }
-
-  private static bool IsOpaqueNonBlack(Color32 pixel)
-  {
-    return pixel.a != 0
-        && (pixel.r != 0 || pixel.g != 0 || pixel.b != 0);
-  }
 
   /// <summary>
   /// Recover exact original DM palette indices whenever the RGBA source pixel
@@ -37596,4160 +32025,30 @@ private static void HandleGameViewPointerDown(
     return bestPaletteIndex;
   }
 
-  private Texture2D GetSlimeGeneratedF2FrontTexture()
-  {
-    if (cachedSlimeGeneratedF2FrontTexture != null)
-      return cachedSlimeGeneratedF2FrontTexture;
 
-    Texture2D source = GetSlimeFrontTexture();
-    if (source == null || !source.isReadable)
-      return null;
 
-    // Generic Dungeon Master F2 ornament scale: derive the medium-distance
-    // front image from the native F1 source. Position is calibrated separately
-    // in ViewEdit; the source artwork itself is never resized on disk.
-    int width = Mathf.Max(1, Mathf.RoundToInt(source.width * (2f / 3f)));
-    int height = Mathf.Max(1, Mathf.RoundToInt(source.height * (2f / 3f)));
 
-    cachedSlimeGeneratedF2FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        width,
-        height,
-        WallOrnamentMediumColorMap,
-        "Slime F2 Generated from F1");
-    return cachedSlimeGeneratedF2FrontTexture;
-  }
 
-  private Texture2D GetSlimeGeneratedF3FrontTexture()
-  {
-    if (cachedSlimeGeneratedF3FrontTexture != null)
-      return cachedSlimeGeneratedF3FrontTexture;
 
-    Texture2D source = GetSlimeFrontTexture();
-    if (source == null || !source.isReadable)
-      return null;
 
-    cachedSlimeGeneratedF3FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        SlimeD3FrontWidth,
-        SlimeD3FrontHeight,
-        WallOrnamentFarColorMap,
-        "Slime F3 Generated from F1");
-    return cachedSlimeGeneratedF3FrontTexture;
-  }
 
-  private void BlitSlimeD3FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
 
-    Texture2D slimeFront = GetSlimeGeneratedF3FrontTexture();
-    if (slimeFront == null || !slimeFront.isReadable)
-      return;
 
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
 
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    int wallTileX = previewX + forwardX * 3;
-    int wallTileY = previewY + forwardY * 3;
 
-    // F3 front is visible only through open D1 and D2 cells.
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2X, d2Y)
-        || previewMiniMap.GetTile(d2X, d2Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      return;
-    }
 
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
 
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsSlimeOrnament(ornament))
-        continue;
 
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d2X
-            && ornament.y == d2Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
 
-      if (!placementMatches)
-        continue;
 
-      BlitOrnamentPieceIntoPreview(
-          pixels, slimeFront, ornament, SlimeD3FrontX, SlimeD3FrontY, false);
-      return;
-    }
-  }
 
-  private void BlitSlimeD2FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
 
-    Texture2D slimeFront = GetSlimeGeneratedF2FrontTexture();
-    if (slimeFront == null || !slimeFront.isReadable)
-      return;
 
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
 
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int wallTileX = previewX + forwardX * 2;
-    int wallTileY = previewY + forwardY * 2;
 
-    // F2 front is visible only through an open D1 cell.
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsSlimeOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d1X
-            && ornament.y == d1Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      // Initial generic F2 slot. X/Y are intentionally exposed in ViewEdit
-      // so the original screenshot can be used for exact pixel calibration.
-      int x = (DungeonViewportWidth - slimeFront.width) / 2;
-      int y = SlimeD2SideY;
-
-      BlitOrnamentPieceIntoPreview(
-          pixels, slimeFront, ornament, x, y, false);
-      return;
-    }
-  }
-
-  private void BlitSlimeD1FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D slimeFront = GetSlimeFrontTexture();
-    if (slimeFront == null || !slimeFront.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int wallTileX = previewX + forwardX;
-    int wallTileY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsSlimeOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == previewX
-            && ornament.y == previewY
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      // Same D1 front wall-center anchor used by the verified Hook/Wood Ring.
-      // Native Slime front PNG is drawn 1:1.
-      // Original-vs-Unity comparison at (4,5) East showed the sprite shape
-      // and X position were already exact, but Unity was 59 screen pixels too
-      // high. Preview framebuffer Y runs opposite the screen direction here,
-      // so move the ornament anchor from Y=114 down to framebuffer Y=55.
-      int x = 112 - (slimeFront.width / 2);
-      int y = 55 - (slimeFront.height / 2);
-
-      BlitOrnamentPieceIntoPreview(
-          pixels, slimeFront, ornament, x, y, false);
-      return;
-    }
-  }
-
-  private static bool IsSlimeOrnament(WallOrnamentPlacement ornament)
-  {
-    if (ornament == null)
-      return false;
-
-    if (string.Equals(
-            ornament.type,
-            "Slime",
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      return true;
-    }
-
-    return ResolveHallOfChampionsWallOrnamentSourceId(ornament) == 33;
-  }
-
-  private Texture2D GetSlimeFrontTexture()
-  {
-    if (cachedSlimeFrontTexture != null)
-      return cachedSlimeFrontTexture;
-
-    string[] guids = AssetDatabase.FindAssets(
-        "Slime t:Texture2D",
-        new[] { OrnamentArtFolder });
-
-    Texture2D fallback = null;
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      string lower = path.ToLowerInvariant();
-      if (!lower.Contains("slime"))
-        continue;
-
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null)
-        continue;
-
-      if (lower.Contains("front"))
-      {
-        cachedSlimeFrontTexture = candidate;
-        return candidate;
-      }
-
-      if (fallback == null && !lower.Contains("side"))
-        fallback = candidate;
-    }
-
-    cachedSlimeFrontTexture = fallback;
-    return fallback;
-  }
-
-  private Texture2D GetSlimeSide1Texture()
-  {
-    if (cachedSlimeSide1Texture != null)
-      return cachedSlimeSide1Texture;
-
-    Texture2D exact = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        SlimeSide1AssetPath);
-    if (exact != null && exact.width == 16 && exact.height == 10)
-    {
-      cachedSlimeSide1Texture = exact;
-      return exact;
-    }
-
-    string[] guids = AssetDatabase.FindAssets(
-        "Slime t:Texture2D",
-        new[] { OrnamentArtFolder });
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string assetPath = AssetDatabase.GUIDToAssetPath(guids[i]);
-      string lower = assetPath.ToLowerInvariant();
-      if (!lower.Contains("slime") || !lower.Contains("side"))
-        continue;
-
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-      if (candidate != null
-          && candidate.width == 16
-          && candidate.height == 10)
-      {
-        cachedSlimeSide1Texture = candidate;
-        return candidate;
-      }
-    }
-
-    return null;
-  }
-
-  private Texture2D GetSlimeSide2Texture()
-  {
-    if (cachedSlimeSide2Texture != null)
-      return cachedSlimeSide2Texture;
-
-    Texture2D source = GetSlimeSide1Texture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    cachedSlimeSide2Texture = GenerateDmScaledWallDecoration(
-        source,
-        4,
-        3,
-        WallOrnamentMediumColorMap,
-        "Slime Side F2 Generated from F1");
-    return cachedSlimeSide2Texture;
-  }
-
-  private void BlitSlimeD1SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side1 = GetSlimeSide1Texture();
-    if (side1 == null
-        || !side1.isReadable
-        || side1.width != 16
-        || side1.height != 10)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    int frontX = previewX + forwardX;
-    int frontY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(frontX, frontY)
-        || previewMiniMap.GetTile(frontX, frontY).Type == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = frontX - rightX;
-    int leftWallTileY = frontY - rightY;
-    int rightWallTileX = frontX + rightX;
-    int rightWallTileY = frontY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsSlimeOrnament(ornament) || IsSlimeHiddenInCurrentPose(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side1, ornament, SlimeD1SideLeftX, SlimeD1SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side1, ornament, SlimeD1SideRightX, SlimeD1SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private void BlitSlimeD2SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side2 = GetSlimeSide2Texture();
-    if (side2 == null
-        || !side2.isReadable
-        || side2.width != 4
-        || side2.height != 3)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    int d1CenterX = previewX + forwardX;
-    int d1CenterY = previewY + forwardY;
-    int d2CenterX = previewX + forwardX * 2;
-    int d2CenterY = previewY + forwardY * 2;
-    if (!previewMiniMap.IsInside(d1CenterX, d1CenterY)
-        || previewMiniMap.GetTile(d1CenterX, d1CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2CenterX, d2CenterY)
-        || previewMiniMap.GetTile(d2CenterX, d2CenterY).Type
-            == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = d2CenterX - rightX;
-    int leftWallTileY = d2CenterY - rightY;
-    int rightWallTileX = d2CenterX + rightX;
-    int rightWallTileY = d2CenterY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsSlimeOrnament(ornament) || IsSlimeHiddenInCurrentPose(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == d2CenterX
-            && ornament.y == d2CenterY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == d2CenterX
-            && ornament.y == d2CenterY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side2, ornament, SlimeD2SideLeftX, SlimeD2SideY, true);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side2, ornament, SlimeD2SideRightX, SlimeD2SideY, false);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private void BlitWoodRingD3SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side3 = GetWoodRingSide3Texture();
-    if (side3 == null
-        || !side3.isReadable
-        || side3.width != 3
-        || side3.height != 5)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // D3 side face is visible only through open D1, D2 and D3 center cells.
-    int d1CenterX = previewX + forwardX;
-    int d1CenterY = previewY + forwardY;
-    int d2CenterX = previewX + forwardX * 2;
-    int d2CenterY = previewY + forwardY * 2;
-    int d3CenterX = previewX + forwardX * 3;
-    int d3CenterY = previewY + forwardY * 3;
-
-    if (!previewMiniMap.IsInside(d1CenterX, d1CenterY)
-        || previewMiniMap.GetTile(d1CenterX, d1CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2CenterX, d2CenterY)
-        || previewMiniMap.GetTile(d2CenterX, d2CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d3CenterX, d3CenterY)
-        || previewMiniMap.GetTile(d3CenterX, d3CenterY).Type
-            == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = d3CenterX - rightX;
-    int leftWallTileY = d3CenterY - rightY;
-    int rightWallTileX = d3CenterX + rightX;
-    int rightWallTileY = d3CenterY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsWoodRingOrnament(ornament))
-        continue;
-
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == d3CenterX
-            && ornament.y == d3CenterY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == d3CenterX
-            && ornament.y == d3CenterY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side3, ornament, WoodRingD3SideLeftX, WoodRingD3SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side3, ornament, WoodRingD3SideRightX, WoodRingD3SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private void BlitWoodRingD2SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side2 = GetWoodRingSide2Texture();
-    if (side2 == null
-        || !side2.isReadable
-        || side2.width != 5
-        || side2.height != 10)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // The D2 side face is visible only through open D1 and D2 center cells.
-    int d1CenterX = previewX + forwardX;
-    int d1CenterY = previewY + forwardY;
-    int d2CenterX = previewX + forwardX * 2;
-    int d2CenterY = previewY + forwardY * 2;
-    if (!previewMiniMap.IsInside(d1CenterX, d1CenterY)
-        || previewMiniMap.GetTile(d1CenterX, d1CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2CenterX, d2CenterY)
-        || previewMiniMap.GetTile(d2CenterX, d2CenterY).Type
-            == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = d2CenterX - rightX;
-    int leftWallTileY = d2CenterY - rightY;
-    int rightWallTileX = d2CenterX + rightX;
-    int rightWallTileY = d2CenterY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    // Screen-left solid wall faces inward with TurnRight(viewFacing), while
-    // screen-right faces inward with TurnLeft(viewFacing).
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-
-    // Keep compatibility with legacy/passable-cell Sensor representation.
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsWoodRingOrnament(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == d2CenterX
-            && ornament.y == d2CenterY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == d2CenterX
-            && ornament.y == d2CenterY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        // Native Side2 art is already the verified left-side perspective.
-        BlitOrnamentPieceIntoPreview(
-            pixels, side2, ornament, WoodRingD2SideLeftX, WoodRingD2SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side2, ornament, WoodRingD2SideRightX, WoodRingD2SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private void BlitHookD3SidesIntoPreview(Color32[] pixels)
-  {
-    BlitHookSidesAtDistance(
-        pixels,
-        3,
-        HookD3SideWidth,
-        HookD3SideHeight,
-        HookD3SideLeftX,
-        HookD3SideRightX,
-        HookD3SideY);
-  }
-
-  private void BlitHookD2SidesIntoPreview(Color32[] pixels)
-  {
-    BlitHookSidesAtDistance(
-        pixels,
-        2,
-        HookD2SideWidth,
-        HookD2SideHeight,
-        HookD2SideLeftX,
-        HookD2SideRightX,
-        HookD2SideY);
-  }
-
-  private string lastHookS2DrawDiagnostic;
-  private string lastHookS3DrawDiagnostic;
-
-  private void BlitHookSidesAtDistance(
-      Color32[] pixels,
-      int distance,
-      int destWidth,
-      int destHeight,
-      int leftX,
-      int rightX,
-      int y)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0
-        || distance < 2
-        || distance > 3)
-    {
-      return;
-    }
-
-    Texture2D side = distance == 3
-        ? GetHookSide3Texture()
-        : GetHookSide2Texture();
-    if (side == null
-        || !side.isReadable
-        || side.width != destWidth
-        || side.height != destHeight)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightOffsetX,
-        out int rightOffsetY);
-
-    int d1CenterX = previewX + forwardX;
-    int d1CenterY = previewY + forwardY;
-    int d2CenterX = previewX + forwardX * 2;
-    int d2CenterY = previewY + forwardY * 2;
-    int d3CenterX = previewX + forwardX * 3;
-    int d3CenterY = previewY + forwardY * 3;
-
-    if (!PreviewTileIsOpen(d1CenterX, d1CenterY)
-        || !PreviewTileIsOpen(d2CenterX, d2CenterY)
-        || (distance >= 3 && !PreviewTileIsOpen(d3CenterX, d3CenterY)))
-    {
-      return;
-    }
-
-    int laneCenterX = distance == 3 ? d3CenterX : d2CenterX;
-    int laneCenterY = distance == 3 ? d3CenterY : d2CenterY;
-    int leftWallTileX = laneCenterX - rightOffsetX;
-    int leftWallTileY = laneCenterY - rightOffsetY;
-    int rightWallTileX = laneCenterX + rightOffsetX;
-    int rightWallTileY = laneCenterY + rightOffsetY;
-
-    bool leftWallExists = PreviewTileIsWall(leftWallTileX, leftWallTileY);
-    bool rightWallExists = PreviewTileIsWall(rightWallTileX, rightWallTileY);
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsHookOrnament(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == laneCenterX
-            && ornament.y == laneCenterY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == laneCenterX
-            && ornament.y == laneCenterY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        // Supplied D2/D3 art is the right-wall crop, so the left slot is mirrored.
-        BlitOrnamentPieceIntoPreview(
-            pixels, side, ornament, leftX, y, true);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        // Hook S2 diagnostic: inspect effective mirror overrides and the
-        // pixels changed by the actual blit, not the source texture alone.
-        if (distance == 2 || distance == 3)
-        {
-          int dx = rightX, dy = y;
-          bool mirrored = false;
-          string key = MakePreviewFeatureKey(
-              "Ornament", ornament.x, ornament.y, ornament.wall);
-          if (TryGetWallOrnamentProjectionOverrideDescriptor(
-                  ornament, out string projectionKey, out _))
-          {
-            key = projectionKey;
-            ApplyAcceptedOrnamentReference(key, ref dx, ref dy, ref mirrored);
-          }
-          ApplyPreviewFeatureRenderOverrides(key, ref dx, ref dy, ref mirrored);
-          Color32[] before = (Color32[])pixels.Clone();
-          BlitOrnamentPieceIntoPreview(
-              pixels, side, ornament, rightX, y, false);
-          int changed = 0, minX = 320, minY = 200, maxX = -1, maxY = -1;
-          for (int py = 0; py < 200; ++py)
-            for (int px = 0; px < DungeonViewportWidth; ++px)
-            {
-              int index = py * 320 + px;
-              if (index >= pixels.Length) continue;
-              Color32 a = before[index], b = pixels[index];
-              if (a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a)
-                continue;
-              ++changed;
-              minX = Mathf.Min(minX, px); maxX = Mathf.Max(maxX, px);
-              minY = Mathf.Min(minY, py); maxY = Mathf.Max(maxY, py);
-            }
-          // Report source texture and opaque dimensions on every Refresh,
-          // independently of whether the generated texture is cached.
-          Color32[] hookTexels = side.GetPixels32();
-          int opaqueCount = 0, opaqueMinX = side.width, opaqueMinY = side.height;
-          int opaqueMaxX = -1, opaqueMaxY = -1;
-          for (int ty = 0; ty < side.height; ++ty)
-            for (int tx = 0; tx < side.width; ++tx)
-              if (hookTexels[ty * side.width + tx].a != 0)
-              {
-                ++opaqueCount;
-                opaqueMinX = Mathf.Min(opaqueMinX, tx);
-                opaqueMinY = Mathf.Min(opaqueMinY, ty);
-                opaqueMaxX = Mathf.Max(opaqueMaxX, tx);
-                opaqueMaxY = Mathf.Max(opaqueMaxY, ty);
-              }
-          string opaqueSize = opaqueCount == 0 ? "none"
-              : ((opaqueMaxX - opaqueMinX + 1) + "x" + (opaqueMaxY - opaqueMinY + 1));
-          string report = "HOOK S" + distance + " DRAW: right wall=(" + rightWallTileX
-              + "," + rightWallTileY + "), screen=(" + dx + "," + dy
-              + "), texture=" + side.width + "x" + side.height
-              + ", opaque=" + opaqueSize + ", opaquePixels=" + opaqueCount
-              + ", mirrored=" + mirrored + ", changedPixels=" + changed
-              + ", changedBounds=" + (changed == 0 ? "none"
-                  : (minX + "," + minY + ".." + maxX + "," + maxY));
-          string previousReport = distance == 2
-              ? lastHookS2DrawDiagnostic : lastHookS3DrawDiagnostic;
-          if (report != previousReport)
-          {
-            Debug.Log(report);
-            if (distance == 2) lastHookS2DrawDiagnostic = report;
-            else lastHookS3DrawDiagnostic = report;
-          }
-        }
-        else
-          BlitOrnamentPieceIntoPreview(
-              pixels, side, ornament, rightX, y, false);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private void BlitHookStyleD1SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // D1 side faces are only visible through an open D1 center square.
-    int frontX = previewX + forwardX;
-    int frontY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(frontX, frontY)
-        || previewMiniMap.GetTile(frontX, frontY).Type == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = frontX - rightX;
-    int leftWallTileY = frontY - rightY;
-    int rightWallTileX = frontX + rightX;
-    int rightWallTileY = frontY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    // Physical faces on the solid wall tiles.
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-
-    // Equivalent directions when an explicit Sensor is stored on the
-    // passable D1 center tile instead of on the wall tile itself.
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (ornament == null)
-        continue;
-
-      // S1 side projection uses the native 16x19 Hook artwork.
-      // Wood Ring S1 is not rendered by this path.
-      Texture2D sideTexture = null;
-      int sideY = HookD1SideY;
-      int sideLeftX = HookD1SideLeftX;
-      int sideRightX = HookD1SideRightX;
-      int expectedWidth = 16;
-      int expectedHeight = 19;
-      if (IsHookOrnament(ornament))
-      {
-        sideTexture = GetHookSideTexture();
-      }
-      else if (IsWoodRingOrnament(ornament))
-      {
-        sideTexture = GetWoodRingSideTexture();
-        sideY = WoodRingD1SideY;
-        sideLeftX = WoodRingD1SideLeftX;
-        sideRightX = WoodRingD1SideRightX;
-        expectedWidth = 14;
-      }
-      else
-      {
-        continue;
-      }
-
-      if (sideTexture == null
-          || !sideTexture.isReadable
-          || sideTexture.width != expectedWidth
-          || sideTexture.height != expectedHeight)
-      {
-        continue;
-      }
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, sideTexture, ornament, sideLeftX, sideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, sideTexture, ornament, sideRightX, sideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-
-  }
-
-  // Read-only F2 diagnostic. Alt+J avoids the existing Hook F3 Alt+H shortcut.
-  [MenuItem("Tools/Hook F2 Trace Current View &j", false, 183)]
-  private static void TraceHookF2CurrentViewFromMenu()
-  {
-    ViewportLayoutEditor window = FindOpenViewEditWindow();
-    if (window == null)
-    {
-      Debug.LogWarning("[Hook F2 Trace] ViewEdit is not open. Open Tools > ViewEdit first.");
-      return;
-    }
-
-    Debug.Log("[Hook F2 Trace] ViewEdit: level=" + window.previewDungeonLevel
-        + " x=" + window.previewX + " y=" + window.previewY
-        + " facing=" + window.previewFacing
-        + "; V17=" + window.IsViewport17WallAuthorityActive());
-    Debug.Log("[Hook F2 Trace] Source=" + HookDosF2AssetPath
-        + "; expected source=28x28; scaler=GenerateDmScaledWallDecoration (ShrinkBLT)"
-        + "; palette=WallOrnamentMediumColorMap; bias=0; topDown=true"
-        + "; defaults=" + HookDosF2X + "," + HookDosF2Y);
-
-    Texture2D source = window.GetHookDosF2SourceTexture();
-    Debug.Log("[Hook F2 Trace] Actual source="
-        + (source == null ? "MISSING" : source.width + "x" + source.height
-            + "; readable=" + source.isReadable));
-    Texture2D scaled = window.GetHookGeneratedF2FrontTexture();
-    if (scaled != null && scaled.isReadable)
-    {
-      Color32[] texels = scaled.GetPixels32();
-      int opaque = 0;
-      int minX = scaled.width, minY = scaled.height, maxX = -1, maxY = -1;
-      for (int y = 0; y < scaled.height; y++)
-        for (int x = 0; x < scaled.width; x++)
-        {
-          if (texels[y * scaled.width + x].a == 0) continue;
-          opaque++;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      Debug.Log("[Hook F2 Trace] Generated texture=" + scaled.width + "x"
-          + scaled.height + "; nontransparentPixels=" + opaque
-          + "; localBoundsBottomUp=" + (opaque == 0 ? "empty"
-              : minX + "," + minY + ".." + maxX + "," + maxY));
-
-      // Read-only pixel-source export for the DOS comparison. This does not
-      // replace sprites, update calibration, or alter the live framebuffer.
-      // Unity texture rows and source coordinates here are bottom-up.
-      if (source != null && source.isReadable)
-      {
-        try
-        {
-          string exportFolder = "Assets/Editor";
-          string csvPath = exportFolder + "/Hook_F2_PixelTrace.csv";
-          string pngPath = exportFolder + "/Hook_F2_Generated_"
-              + scaled.width + "x" + scaled.height + ".png";
-          Color32[] originalPixels = source.GetPixels32();
-          int stepX = ((source.width << 10) / scaled.width) << 6;
-          int stepY = ((source.height << 10) / scaled.height) << 6;
-          int startX = (stepX >> 1);  // Native DOS F2: zero rounding bias.
-          int startY = (stepY >> 1);
-          Color32[] brightPalette = DungeonViewportLightPalettes[0];
-          System.Text.StringBuilder csv = new System.Text.StringBuilder();
-          csv.AppendLine("targetX,targetYBottomUp,targetYTopDown,sourceX,sourceYBottomUp,sourcePaletteIndex,mappedPaletteIndex,sourceRGBA,generatedRGBA");
-          for (int ty = 0; ty < scaled.height; ty++)
-          {
-            int topDownY = scaled.height - 1 - ty;
-            int syTopDown = Mathf.Clamp((startY + topDownY * stepY) >> 16,
-                0, source.height - 1);
-            int sy = source.height - 1 - syTopDown;
-            for (int tx = 0; tx < scaled.width; tx++)
-            {
-              int sx = Mathf.Clamp((startX + tx * stepX) >> 16,
-                  0, source.width - 1);
-              Color32 src = originalPixels[sy * source.width + sx];
-              Color32 dst = texels[ty * scaled.width + tx];
-              int paletteIndex = src.a == 0 ? -1
-                  : FindExactDmPaletteIndexOrNearest(src, brightPalette);
-              int mappedIndex = paletteIndex < 0 ? -1
-                  : Mathf.Clamp(WallOrnamentMediumColorMap[paletteIndex], 0, 15);
-              csv.Append(tx).Append(',').Append(ty).Append(',')
-                  .Append(scaled.height - 1 - ty).Append(',')
-                  .Append(sx).Append(',').Append(sy).Append(',')
-                  .Append(paletteIndex).Append(',').Append(mappedIndex).Append(',')
-                  .Append(src.r).Append(':').Append(src.g).Append(':')
-                  .Append(src.b).Append(':').Append(src.a).Append(',')
-                  .Append(dst.r).Append(':').Append(dst.g).Append(':')
-                  .Append(dst.b).Append(':').Append(dst.a).AppendLine();
-            }
-          }
-          System.IO.File.WriteAllText(csvPath, csv.ToString());
-          System.IO.File.WriteAllBytes(pngPath, scaled.EncodeToPNG());
-          // Also export the unmodified original F1 source. The sampled-pixel
-          // CSV alone cannot reveal neighboring rows that DOS may select.
-          // Export-only: no changes to artwork, caches, or live rendering.
-          string sourcePngPath = exportFolder + "/Hook_F2_DOS_Source_28x28.png";
-          System.IO.File.WriteAllBytes(sourcePngPath, source.EncodeToPNG());
-          Debug.Log("[Hook F2 Trace] Original F1 source export: " + sourcePngPath);
-          Debug.Log("[Hook F2 Trace] Pixel exports: " + csvPath
-              + " and " + pngPath + "; rows="
-              + (scaled.width * scaled.height) + "; stepX=" + stepX
-              + "; stepY=" + stepY + "; biasX=0; biasY=0; sampleTopDown=true (DOS F2 candidate)");
-        }
-        catch (System.Exception exportError)
-        {
-          Debug.LogError("[Hook F2 Trace] Pixel export failed: " + exportError);
-        }
-      }
-    }
-    else
-      Debug.LogWarning("[Hook F2 Trace] Generated F2 texture unavailable/unreadable.");
-
-    Color32[] scratch = new Color32[PreviewWidth * PreviewHeight];
-    window.hookF2ManualTraceActive = true;
-    try
-    {
-      window.BlitHookD2FrontIntoPreview(scratch);
-      Debug.Log("[Hook F2 Trace] Diagnostic completed on scratch pixels only;"
-          + " no live pixels, scene, or calibration changes.");
-    }
-    catch (System.Exception error)
-    {
-      Debug.LogError("[Hook F2 Trace] Failed: " + error);
-    }
-    finally
-    {
-      window.hookF2ManualTraceActive = false;
-    }
-  }
-
-  private bool hookF2ManualTraceActive;
-
-  // Explicit, read-only diagnostic: unlike the render-stage logging, this can
-  // always be invoked from Tools, even if a depth-stage callback was skipped.
-  [MenuItem("Tools/Hook F3 Trace Current View &h", false, 182)]
-  private static void TraceHookF3CurrentViewFromMenu()
-  {
-    ViewportLayoutEditor window = FindOpenViewEditWindow();
-    if (window == null)
-    {
-      Debug.LogWarning("[Hook F3 Manual Trace] ViewEdit is not open. "
-          + "Open Tools > ViewEdit, then run this command again.");
-      return;
-    }
-
-    Debug.Log("[Hook F3 Manual Trace] ViewEdit state: level="
-        + window.previewDungeonLevel + " x=" + window.previewX
-        + " y=" + window.previewY + " facing=" + window.previewFacing
-        + "; V17=" + window.IsViewport17WallAuthorityActive()
-        + "; previewMiniMap=" + (window.previewMiniMap != null)
-        + "; ornamentCount=" + (window.previewWallOrnaments == null
-            ? -1 : window.previewWallOrnaments.Length));
-
-    // This calls the existing Hook F3 blitter against a disposable buffer,
-    // not the live viewport. Nothing is saved or displayed.
-    // The existing Hook-only diagnostic prints the exact gate/result at the
-    // test pose. The unconditional start/end messages prove menu execution.
-    Color32[] scratch = new Color32[PreviewWidth * PreviewHeight];
-    window.hookF3ManualTraceActive = true;
-    try
-    {
-      window.lastHookF3TraceMessage = null;
-      window.BlitHookD3FrontIntoPreview(scratch);
-      Debug.Log("[Hook F3 Manual Trace] Hook F3 test call finished; "
-          + "no live pixels, scenes, or calibrations were changed.");
-    }
-    catch (System.Exception error)
-    {
-      Debug.LogError("[Hook F3 Manual Trace] Hook F3 test threw: " + error);
-    }
-    finally
-    {
-      window.hookF3ManualTraceActive = false;
-    }
-  }
-
-  // Hook F3 uses the existing F3 slot and code-generated front artwork.
-  // Keep the same V17 depth ordering and placement/calibration blitter as F2.
-  // Diagnostic only: deduplicates messages across repaint operations.
-  // Does not alter any visibility, texture, or blitting decisions.
-  private string lastHookF3TraceMessage;
-  private bool hookF3ManualTraceActive;
-
-  private void TraceHookF3AtTestPose(string message)
-  {
-    if (!hookF3ManualTraceActive
-        && (previewDungeonLevel != 1 || previewX != 18 || previewY != 17
-            || previewFacing != DungeonFacing.West))
-      return;
-    if (string.Equals(lastHookF3TraceMessage, message,
-        System.StringComparison.Ordinal))
-      return;
-    lastHookF3TraceMessage = message;
-    Debug.Log("[Hook F3 Diagnostic] " + message);
-  }
-
-  // Hook F3 uses the existing F3 slot and code-generated front artwork.
-  // The additional diagnostic logs run only at Level 1 (18,17) West.
-  private void BlitHookD3FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      TraceHookF3AtTestPose("ENTRY; missing previewMiniMap="
-          + (previewMiniMap == null)
-          + "; missing/empty previewWallOrnaments="
-          + (previewWallOrnaments == null || previewWallOrnaments.Length == 0));
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing, out int forwardX, out int forwardY);
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    int wallTileX = previewX + forwardX * 3;
-    int wallTileY = previewY + forwardY * 3;
-
-    bool d1Inside = previewMiniMap.IsInside(d1X, d1Y);
-    bool d1Blocked = d1Inside
-        && previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall;
-    bool d2Inside = previewMiniMap.IsInside(d2X, d2Y);
-    bool d2Blocked = d2Inside
-        && previewMiniMap.GetTile(d2X, d2Y).Type == DungeonTileType.Wall;
-    bool f3Inside = previewMiniMap.IsInside(wallTileX, wallTileY);
-    if (!d1Inside || d1Blocked || !d2Inside || d2Blocked || !f3Inside)
-    {
-      TraceHookF3AtTestPose("BLOCKED: D1=" + d1X + "," + d1Y
-          + " inside=" + d1Inside + " wall=" + d1Blocked
-          + "; D2=" + d2X + "," + d2Y
-          + " inside=" + d2Inside + " wall=" + d2Blocked
-          + "; F3=" + wallTileX + "," + wallTileY
-          + " inside=" + f3Inside);
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-    int hooksFound = 0;
-    System.Text.StringBuilder hookChecks = new System.Text.StringBuilder();
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (!IsHookOrnament(ornament))
-        continue;
-      hooksFound++;
-      bool enabled = IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-          "Ornament", ornament.x, ornament.y, ornament.wall));
-      bool placementMatches = ornament.wallTilePlacement
-          ? ornament.x == wallTileX && ornament.y == wallTileY
-              && string.Equals(ornament.wall, visiblePhysicalWallFace,
-                  System.StringComparison.OrdinalIgnoreCase)
-          : ornament.x == d2X && ornament.y == d2Y
-              && string.Equals(ornament.wall, viewedWallSide,
-                  System.StringComparison.OrdinalIgnoreCase);
-
-      if (hookChecks.Length > 0)
-        hookChecks.Append(" | ");
-      hookChecks.Append("#").Append(i)
-          .Append(" at=").Append(ornament.x).Append(",").Append(ornament.y)
-          .Append(" face=").Append(ornament.wall)
-          .Append(" wallTilePlacement=").Append(ornament.wallTilePlacement)
-          .Append(" enabled=").Append(enabled)
-          .Append(" match=").Append(placementMatches);
-
-      // Preserve the original feature-enabled gate and matching behavior.
-      if (!enabled || !placementMatches)
-        continue;
-
-      Texture2D hookFront = GetHookGeneratedF3FrontTexture();
-      if (hookFront == null || !hookFront.isReadable)
-      {
-        TraceHookF3AtTestPose("MATCHED but F3 texture missing/unreadable. "
-            + hookChecks.ToString());
-        return;
-      }
-      TraceHookF3AtTestPose("BLIT reached; texture=" + hookFront.width
-          + "x" + hookFront.height
-          + "; target=" + HookFrontWallOrnamentSet.f3.x
-          + "," + HookFrontWallOrnamentSet.f3.y
-          + "; Hook candidates: " + hookChecks.ToString());
-      // CSBwin group 0, relative position 3: F3 top is Y=39 in the
-      // 224x136 dungeon viewport. Convert to the full 320x200 framebuffer.
-      // Apply this only to Hook F3; the shared coordinate set also serves Ring.
-      int hookF3OriginalY = DisplayYToUnityY(
-          GetOriginalWallDecorationRect(0, 3).y1 + 32, hookFront.height);
-      BlitOrnamentPieceIntoPreview(pixels, hookFront, ornament,
-          HookFrontWallOrnamentSet.f3.x,
-          hookF3OriginalY, false);
-      return;
-    }
-
-    TraceHookF3AtTestPose("NO MATCH; D1=" + d1X + "," + d1Y
-        + " D2=" + d2X + "," + d2Y
-        + " F3=" + wallTileX + "," + wallTileY
-        + "; expected physical face=" + visiblePhysicalWallFace
-        + ", boundary face=" + viewedWallSide
-        + "; Hook candidates=" + hooksFound
-        + (hooksFound > 0 ? "; " + hookChecks.ToString() : ""));
-  }
-  private void BlitHookD2FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      if (hookF2ManualTraceActive)
-        Debug.Log("[Hook F2 Trace] BLOCKED: minimap/ornament data unavailable.");
-      return;
-    }
-
-    Texture2D hookFront = GetHookGeneratedF2FrontTexture();
-    if (hookFront == null || !hookFront.isReadable)
-    {
-      if (hookF2ManualTraceActive)
-        Debug.Log("[Hook F2 Trace] BLOCKED: generated texture missing/unreadable.");
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int wallTileX = previewX + forwardX * 2;
-    int wallTileY = previewY + forwardY * 2;
-
-    // The authoritative ornament database already tells us that the feature
-    // belongs to a wall face. For F2 projection we only need an open D1 view
-    // corridor and the ornament's normalized D2 position. Do not require the
-    // minimap tile classifier to also call the D2 coordinate a Wall; that extra
-    // gate can incorrectly hide valid wall ornaments.
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      if (hookF2ManualTraceActive)
-        Debug.Log("[Hook F2 Trace] BLOCKED: D1=" + d1X + "," + d1Y
-            + " inside=" + previewMiniMap.IsInside(d1X, d1Y)
-            + "; F2=" + wallTileX + "," + wallTileY
-            + " inside=" + previewMiniMap.IsInside(wallTileX, wallTileY));
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsHookOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        // Explicit mechanisms at F2 are stored on the open cell one step
-        // before the decorated wall boundary.
-        placementMatches =
-            ornament.x == d1X
-            && ornament.y == d1Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      if (hookF2ManualTraceActive)
-        Debug.Log("[Hook F2 Trace] MATCH: ornament #" + i
-            + " at=" + ornament.x + "," + ornament.y
-            + " face=" + ornament.wall
-            + "; wallTilePlacement=" + ornament.wallTilePlacement);
-      BlitOrnamentPieceIntoPreview(
-          pixels, hookFront, ornament,
-          HookDosF2X, HookDosF2Y, false);
-      return;
-    }
-    if (hookF2ManualTraceActive)
-      Debug.Log("[Hook F2 Trace] NO MATCH: F2=" + wallTileX + ","
-          + wallTileY + " wallFace=" + visiblePhysicalWallFace
-          + "; boundaryFace=" + viewedWallSide);
-  }
-
-  // Use the existing S1-to-S2 palette-preserving distance scaler for S3 too.
-  // This replaces the obsolete standalone Manacles_S3_9x5.png dependency.
-  private Texture2D GetManaclesGeneratedD3SideTexture()
-  {
-    if (cachedManaclesGeneratedD3SideTexture != null)
-      return cachedManaclesGeneratedD3SideTexture;
-
-    Texture2D source = GetManaclesS1Texture();
-    if (source == null || !source.isReadable)
-    {
-      Debug.LogError("Manacles S3: requires readable native S1 artwork at "
-          + ManaclesS1AssetPath);
-      return null;
-    }
-
-    GetManaclesSideS3Rect(
-        true, out _, out _, out int width, out int height);
-    cachedManaclesGeneratedD3SideTexture = GenerateManaclesS3FromNativeS1(
-        source, width, height);
-    return cachedManaclesGeneratedD3SideTexture;
-  }
-
-  // S3 exact live shrink, verified against the 180-pixel CSBwin runtime
-  // trace for graphic 193 at Level 0 (4,12) facing North. The native 32x42
-  // Manacles_S1 artwork occupies rows 2..43 of the original 32x48 image.
-  // Do not change the approved S2 scaling path.
-  private static Texture2D GenerateManaclesS3FromNativeS1(
-      Texture2D source, int targetWidth, int targetHeight)
-  {
-    if (source == null || !source.isReadable)
-      return null;
-    if (source.width != 32 || source.height != 42
-        || targetWidth != 9 || targetHeight != 20)
-    {
-      Debug.LogError("Manacles S3 live scaling: expected 32x42 -> 9x20.");
-      return null;
-    }
-
-    // Active Palette11946, captured during the S3 rendering call.
-    Color32[] runtimePalette = {
-      new Color32(0, 0, 0, 255),
-      new Color32(109, 109, 109, 255),
-      new Color32(145, 145, 145, 255),
-      new Color32(109, 36, 0, 255),
-      new Color32(0, 218, 218, 255),
-      new Color32(145, 72, 0, 255),
-      new Color32(0, 145, 0, 255),
-      new Color32(0, 218, 0, 255),
-      new Color32(255, 0, 0, 255),
-      new Color32(255, 182, 0, 255),
-      new Color32(218, 145, 109, 255),
-      new Color32(255, 255, 0, 255),
-      new Color32(72, 72, 72, 255),
-      new Color32(182, 182, 182, 255),
-      new Color32(0, 0, 255, 255),
-      new Color32(255, 255, 255, 255)
-    };
-
-    const int paddedSourceWidth = 32;
-    const int paddedSourceHeight = 48;
-    const int topTransparentRows = 2;
-    // CSBwin Graphics.cpp ShrinkBLT uses 16.16 fixed-point steps,
-    // truncated at 1/1024 of a source pixel before the << 6 shift.
-    int horizontalStep = (int)CsbShrinkFixedStep(
-        paddedSourceWidth, targetWidth);
-    int verticalStep = (int)CsbShrinkFixedStep(
-        paddedSourceHeight, targetHeight);
-    int horizontalStart = (horizontalStep >> 1) + 0x7fff;
-    int verticalStart = (verticalStep >> 1) + 0x7fff;
-
-    Color32[] src = source.GetPixels32();
-    Color32[] dst = new Color32[targetWidth * targetHeight];
-    for (int topY = 0; topY < targetHeight; topY++)
-    {
-      // The row-base adjustment (-1) matches CSBwin's ShrinkBLT source
-      // pointer advancement. Verified against all 20 traced source rows.
-      int paddedTopY = (int)(
-          ((long)verticalStart + (long)topY * verticalStep) >> 16) - 1;
-      int sourceTopY = paddedTopY - topTransparentRows;
-      if (sourceTopY < 0 || sourceTopY >= source.height)
-        continue;
-      int sourceUnityY = source.height - 1 - sourceTopY;
-      int dstUnityY = targetHeight - 1 - topY;
-      for (int x = 0; x < targetWidth; x++)
-      {
-        int paddedX = (int)(
-            ((long)horizontalStart + (long)x * horizontalStep) >> 16);
-        Color32 color = src[sourceUnityY * source.width + paddedX];
-        if (color.a == 0)
-          continue;
-
-        int sourceIndex = -1;
-        for (int i = 0; i < runtimePalette.Length; i++)
-        {
-          Color32 candidate = runtimePalette[i];
-          if (color.r == candidate.r && color.g == candidate.g
-              && color.b == candidate.b)
-          {
-            sourceIndex = i;
-            break;
-          }
-        }
-        if (sourceIndex < 0)
-        {
-          Debug.LogError("Manacles S3: unrecognized source palette color "
-              + "at (" + paddedX + "," + sourceTopY + ").");
-          return null;
-        }
-        int mappedIndex = WallOrnamentFarColorMap[sourceIndex];
-        if (mappedIndex == 10)
-          continue;
-        dst[dstUnityY * targetWidth + x] = runtimePalette[mappedIndex];
-      }
-    }
-
-    Texture2D result = new Texture2D(
-        targetWidth, targetHeight, TextureFormat.RGBA32, false);
-    result.name = "Manacles S3 CSBwin Live ShrinkBLT";
-    result.filterMode = FilterMode.Point;
-    result.wrapMode = TextureWrapMode.Clamp;
-    result.SetPixels32(dst);
-    result.Apply(false, false);
-    return result;
-  }
-
-  private void BlitManaclesD3SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null || previewWallOrnaments == null)
-      return;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    // Each nearer corridor tile and the S3 center tile must be open.
-    for (int depth = 1; depth <= 3; depth++)
-      if (!PreviewTileIsOpen(previewX + fx * depth, previewY + fy * depth))
-        return;
-    int cx = previewX + fx * 3, cy = previewY + fy * 3;
-    int lx = cx - rx, ly = cy - ry;
-    int rtx = cx + rx, rty = cy + ry;
-    bool hasLeft = PreviewTileIsWall(lx, ly);
-    bool hasRight = PreviewTileIsWall(rtx, rty);
-    string leftFace = FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightFace = FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundary = FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundary = FacingName(TurnPreviewFacingRight(previewFacing));
-    bool drawnLeft = false, drawnRight = false;
-    Texture2D side = null;
-    foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
-    {
-      if (ornament == null || !IsManaclesOrnament(ornament)
-          || !IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-              "Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      bool left = hasLeft && (ornament.wallTilePlacement
-          ? ornament.x == lx && ornament.y == ly
-            && string.Equals(ornament.wall, leftFace,
-                System.StringComparison.OrdinalIgnoreCase)
-          : ornament.x == cx && ornament.y == cy
-            && string.Equals(ornament.wall, leftBoundary,
-                System.StringComparison.OrdinalIgnoreCase));
-      bool right = hasRight && (ornament.wallTilePlacement
-          ? ornament.x == rtx && ornament.y == rty
-            && string.Equals(ornament.wall, rightFace,
-                System.StringComparison.OrdinalIgnoreCase)
-          : ornament.x == cx && ornament.y == cy
-            && string.Equals(ornament.wall, rightBoundary,
-                System.StringComparison.OrdinalIgnoreCase));
-      // CSBwin table supplies each S3 position, not a saved calibration.
-      if ((left && !drawnLeft) || (right && !drawnRight))
-      {
-        // Generate S3 only when the map/feature checks require a draw.
-        if (side == null)
-          side = GetManaclesGeneratedD3SideTexture();
-        if (side == null)
-          return;
-      }
-      if (left && !drawnLeft)
-      {
-        if (IsSharedWallFeatureVisible(
-                ornament.x, ornament.y, ornament.wall,
-                ornament.wallTilePlacement, 3, 3))
-        {
-          GetManaclesSideS3Rect(
-              true, out int renderX, out int renderY, out _, out _);
-          bool renderMirror = false;
-          ApplyManaclesS3ExperimentalPlacement(
-              ornament, side, ref renderX, ref renderY, ref renderMirror);
-          BlitPieceIntoPreview(pixels, side, renderX, renderY, renderMirror);
-        }
-        drawnLeft = true;
-      }
-      if (right && !drawnRight)
-      {
-        if (IsSharedWallFeatureVisible(
-                ornament.x, ornament.y, ornament.wall,
-                ornament.wallTilePlacement, 3, 3))
-        {
-          GetManaclesSideS3Rect(
-              false, out int renderX, out int renderY, out _, out _);
-          bool renderMirror = true;
-          ApplyManaclesS3ExperimentalPlacement(
-              ornament, side, ref renderX, ref renderY, ref renderMirror);
-          BlitPieceIntoPreview(pixels, side, renderX, renderY, renderMirror);
-        }
-        drawnRight = true;
-      }
-    }
-  }
-
-  private void BlitManaclesD2SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side = GetManaclesGeneratedD2SideTexture();
-    if (side == null || !side.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    if (!PreviewTileIsOpen(d1X, d1Y) || !PreviewTileIsOpen(d2X, d2Y))
-      return;
-
-    int leftWallTileX = d2X - rightX;
-    int leftWallTileY = d2Y - rightY;
-    int rightWallTileX = d2X + rightX;
-    int rightWallTileY = d2Y + rightY;
-    bool leftWallExists = PreviewTileIsWall(leftWallTileX, leftWallTileY);
-    bool rightWallExists = PreviewTileIsWall(rightWallTileX, rightWallTileY);
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsManaclesOrnament(ornament) || !ornament.wallTilePlacement)
-        continue;
-
-      bool matchesLeft =
-          leftWallExists
-          && ornament.x == leftWallTileX
-          && ornament.y == leftWallTileY
-          && string.Equals(
-              ornament.wall,
-              leftPhysicalFace,
-              System.StringComparison.OrdinalIgnoreCase);
-      bool matchesRight =
-          rightWallExists
-          && ornament.x == rightWallTileX
-          && ornament.y == rightWallTileY
-          && string.Equals(
-              ornament.wall,
-              rightPhysicalFace,
-              System.StringComparison.OrdinalIgnoreCase);
-
-      if (matchesLeft && !leftDrawn)
-      {
-        if (IsSharedWallFeatureVisible(
-                ornament.x, ornament.y, ornament.wall,
-                ornament.wallTilePlacement, 3, 3))
-        {
-          GetManaclesSideS2Rect(
-              true, out int renderX, out int renderY, out _, out _);
-          // V17-gated direct blit: no legacy calibration/preview overrides.
-          BlitPieceIntoPreview(pixels, side, renderX,
-              GetOptionalManaclesDirectSideY(2, side, renderY), false);
-        }
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        if (IsSharedWallFeatureVisible(
-                ornament.x, ornament.y, ornament.wall,
-                ornament.wallTilePlacement, 3, 3))
-        {
-          GetManaclesSideS2Rect(
-              false, out int renderX, out int renderY, out _, out _);
-          BlitPieceIntoPreview(pixels, side, renderX,
-              GetOptionalManaclesDirectSideY(2, side, renderY), true);
-        }
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private Texture2D GetManaclesGeneratedD2SideTexture()
-  {
-    if (cachedManaclesGeneratedD2SideTexture != null)
-      return cachedManaclesGeneratedD2SideTexture;
-
-    Texture2D source = GetManaclesS1Texture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    GetManaclesSideS2Rect(
-        true, out _, out _, out int width, out int height);
-    // Reuse the same DOS 6-bit shrink routine as the verified front views.
-    // Native 32x42 side image; medium palette, zero bias, top-down sampling.
-    cachedManaclesGeneratedD2SideTexture = GenerateDmScaledWallDecoration(
-        source, width, height, WallOrnamentMediumColorMap,
-        "Manacles S2 DOS 6-bit Side", roundBiasOverride: 0,
-        sampleTopDown: true);
-    return cachedManaclesGeneratedD2SideTexture;
-  }
-
-  // Shared, cache-friendly ornament perspective texture generator.
-  // The default profile uses center-sampled nearest-neighbor and preserves
-  // the original RGB values. All dimensions are explicit; the caller still
-  // performs V17 visibility, occlusion, and viewport clipping independently.
-  private enum OrnamentPixelSampling
-  {
-    NearestCenter,
-    ApprovedManaclesS2
-  }
-
-  private static Texture2D BuildWallOrnamentPerspectiveTexture(
-      Texture2D source,
-      int canvasWidth,
-      int canvasHeight,
-      int paddingLeft,
-      int paddingTop,
-      int targetWidth,
-      int targetHeight,
-      bool mirror,
-      string textureName,
-      OrnamentPixelSampling sampling = OrnamentPixelSampling.NearestCenter,
-      Color32[] indexedPalette = null,
-      byte[] paletteMap = null)
-  {
-    if (source == null || !source.isReadable
-        || canvasWidth <= 0 || canvasHeight <= 0
-        || targetWidth <= 0 || targetHeight <= 0
-        || paddingLeft < 0 || paddingTop < 0
-        || source.width + paddingLeft > canvasWidth
-        || source.height + paddingTop > canvasHeight)
-    {
-      Debug.LogError("Wall ornament perspective: invalid source, "
-          + "canvas, padding, or target dimensions for " + textureName);
-      return null;
-    }
-    if ((indexedPalette == null) != (paletteMap == null))
-    {
-      Debug.LogError("Wall ornament perspective: palette and color map "
-          + "must both be set, or both omitted, for " + textureName);
-      return null;
-    }
-    if (sampling == OrnamentPixelSampling.ApprovedManaclesS2
-        && (canvasWidth != 32 || canvasHeight != 48
-            || paddingLeft != 0 || paddingTop != 2
-            || targetWidth != 16 || targetHeight != 30))
-    {
-      Debug.LogError("Approved Manacles S2 sampling requires "
-          + "32x48 canvas, top padding 2, and 16x30 output.");
-      return null;
-    }
-
-    Color32[] src = source.GetPixels32();
-    Color32[] dst = new Color32[targetWidth * targetHeight];
-    const int manaclesS2VerticalStep = 104832;
-    for (int topY = 0; topY < targetHeight; topY++)
-    {
-      int canvasY = sampling == OrnamentPixelSampling.ApprovedManaclesS2
-          ? (int)(((long)topY * manaclesS2VerticalStep + 0x4000) >> 16)
-          : (int)(((long)(2 * topY + 1) * canvasHeight)
-              / (2L * targetHeight));
-      int localY = canvasY - paddingTop;
-      if (localY < 0 || localY >= source.height)
-        continue;
-      int srcRow = (source.height - 1 - localY) * source.width;
-      int dstRow = (targetHeight - 1 - topY) * targetWidth;
-      for (int x = 0; x < targetWidth; x++)
-      {
-        int canvasX = sampling == OrnamentPixelSampling.ApprovedManaclesS2
-            ? 2 * x + 1
-            : (int)(((long)(2 * x + 1) * canvasWidth)
-                / (2L * targetWidth));
-        int localX = canvasX - paddingLeft;
-        if (localX < 0 || localX >= source.width)
-          continue;
-        Color32 color = src[srcRow + localX];
-        if (color.a == 0)
-          continue;
-        if (indexedPalette != null)
-        {
-          int paletteIndex = -1;
-          for (int i = 0; i < indexedPalette.Length; i++)
-          {
-            Color32 candidate = indexedPalette[i];
-            if (color.r == candidate.r && color.g == candidate.g
-                && color.b == candidate.b)
-            {
-              paletteIndex = i;
-              break;
-            }
-          }
-          if (paletteIndex < 0 || paletteIndex >= paletteMap.Length
-              || paletteMap[paletteIndex] >= indexedPalette.Length)
-          {
-            Debug.LogError("Wall ornament perspective: unknown palette "
-                + "color at (" + localX + "," + localY + ") for "
-                + textureName);
-            return null;
-          }
-          int mappedIndex = paletteMap[paletteIndex];
-          if (mappedIndex == 10) // Original ornament transparency key.
-            continue;
-          color = indexedPalette[mappedIndex];
-        }
-        int targetX = mirror ? targetWidth - 1 - x : x;
-        dst[dstRow + targetX] = color;
-      }
-    }
-    Texture2D result = new Texture2D(
-        targetWidth, targetHeight, TextureFormat.RGBA32, false);
-    result.name = textureName;
-    result.filterMode = FilterMode.Point;
-    result.wrapMode = TextureWrapMode.Clamp;
-    result.SetPixels32(dst);
-    result.Apply(false, false);
-    return result;
-  }
-
-  // The shared wall-ornament shrink remaps this side graphic's metal greys
-  // onto wall greys and samples through the chains, so the D2 shackles
-  // draw as separate specks. Cover each destination pixel with the opaque
-  // source colour that actually occupies that cell and keep the S1 palette.
-  private static Texture2D GenerateManaclesSideScaled(
-      Texture2D source,
-      int targetWidth,
-      int targetHeight,
-      string textureName)
-  {
-    if (source == null
-        || !source.isReadable
-        || targetWidth <= 0
-        || targetHeight <= 0)
-    {
-      return null;
-    }
-
-    Color32[] sourcePixels = source.GetPixels32();
-    Color32[] targetPixels = new Color32[targetWidth * targetHeight];
-    Color32[] palette = DungeonViewportLightPalettes[0];
-    int sourceWidth = source.width;
-    int sourceHeight = source.height;
-
-    for (int y = 0; y < targetHeight; y++)
-    {
-      int sourceY0 = y * sourceHeight / targetHeight;
-      int sourceY1 = (y + 1) * sourceHeight / targetHeight;
-      if (sourceY1 <= sourceY0)
-        sourceY1 = sourceY0 + 1;
-
-      for (int x = 0; x < targetWidth; x++)
-      {
-        int sourceX0 = x * sourceWidth / targetWidth;
-        int sourceX1 = (x + 1) * sourceWidth / targetWidth;
-        if (sourceX1 <= sourceX0)
-          sourceX1 = sourceX0 + 1;
-
-        int[] counts = new int[16];
-        int bestIndex = -1;
-        int bestCount = 0;
-        for (int sourceY = sourceY0; sourceY < sourceY1; sourceY++)
-        {
-          int sourceRow = sourceY * sourceWidth;
-          for (int sourceX = sourceX0; sourceX < sourceX1; sourceX++)
-          {
-            Color32 sourcePixel = sourcePixels[sourceRow + sourceX];
-            if (sourcePixel.a == 0)
-              continue;
-
-            int paletteIndex = FindExactDmPaletteIndexOrNearest(
-                sourcePixel,
-                palette);
-            counts[paletteIndex]++;
-            if (counts[paletteIndex] <= bestCount)
-              continue;
-
-            bestCount = counts[paletteIndex];
-            bestIndex = paletteIndex;
-          }
-        }
-
-        int destination = y * targetWidth + x;
-        if (bestIndex < 0)
-        {
-          targetPixels[destination] = new Color32(0, 0, 0, 0);
-          continue;
-        }
-
-        Color32 mapped = palette[bestIndex];
-        mapped.a = 255;
-        targetPixels[destination] = mapped;
-      }
-    }
-
-    Texture2D generated = new Texture2D(
-        targetWidth,
-        targetHeight,
-        TextureFormat.RGBA32,
-        false);
-    generated.name = textureName;
-    generated.filterMode = FilterMode.Point;
-    generated.wrapMode = TextureWrapMode.Clamp;
-    generated.SetPixels32(targetPixels);
-    generated.Apply(false, false);
-    return generated;
-  }
-
-  private void BlitManaclesD1SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side = GetManaclesS1Texture();
-    if (side == null || !side.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    int frontX = previewX + forwardX;
-    int frontY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(frontX, frontY)
-        || previewMiniMap.GetTile(frontX, frontY).Type == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = frontX - rightX;
-    int leftWallTileY = frontY - rightY;
-    int rightWallTileX = frontX + rightX;
-    int rightWallTileY = frontY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsManaclesOrnament(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side, ornament, ManaclesD1SideLeftX, ManaclesD1SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side, ornament, ManaclesD1SideRightX, ManaclesD1SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private Texture2D GetManaclesS1Texture()
-  {
-    if (cachedManaclesS1Texture != null)
-      return cachedManaclesS1Texture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(ManaclesS1AssetPath);
-    if (texture != null
-        && texture.width == ManaclesD1SideWidth
-        && texture.height == ManaclesD1SideHeight)
-    {
-      cachedManaclesS1Texture = texture;
-      return texture;
-    }
-
-    return null;
-  }
-
-  private void BlitManaclesD3FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    int wallTileX = previewX + forwardX * 3;
-    int wallTileY = previewY + forwardY * 3;
-
-    // F3 manacles are on the wall three steps ahead. Both nearer cells
-    // must stay open.
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2X, d2Y)
-        || previewMiniMap.GetTile(d2X, d2Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsManaclesOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d2X
-            && ornament.y == d2Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      // Generate F3 from the native F1 front sprite only when visible.
-      Texture2D manacles = GetManaclesGeneratedF3FrontTexture();
-      if (manacles == null || !manacles.isReadable)
-        return;
-      BlitOrnamentPieceIntoPreview(
-          pixels, manacles, ornament, ManaclesD3FrontX, ManaclesD3FrontY, false);
-      return;
-    }
-  }
-
-  private Texture2D GetManaclesGeneratedF3FrontTexture()
-  {
-    if (cachedManaclesGeneratedF3FrontTexture != null)
-      return cachedManaclesGeneratedF3FrontTexture;
-
-    Texture2D source = GetManaclesF1Texture();
-    if (source == null || !source.isReadable)
-    {
-      Debug.LogError("Manacles F3: requires readable native F1 artwork at "
-          + ManaclesF1AssetPath);
-      return null;
-    }
-
-    cachedManaclesGeneratedF3FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        ManaclesD3FrontWidth,
-        ManaclesD3FrontHeight,
-        WallOrnamentFarColorMap,
-        "Manacles F3 Generated from F1",
-        roundBiasOverride: 0,
-        sampleTopDown: true);
-    return cachedManaclesGeneratedF3FrontTexture;
-  }
-
-  private void BlitManaclesD2FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D manacles = GetManaclesGeneratedF2FrontTexture();
-    if (manacles == null || !manacles.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int wallTileX = previewX + forwardX * 2;
-    int wallTileY = previewY + forwardY * 2;
-
-    // F2 manacles are on the wall two steps ahead. The one-step cell must
-    // stay open or the nearer wall hides them.
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY))
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsManaclesOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d1X
-            && ornament.y == d1Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      GetManaclesFrontF2Rect(
-          out int renderX, out int renderY, out _, out _);
-      BlitOrnamentPieceIntoPreview(
-          pixels, manacles, ornament, renderX, renderY, false);
-      return;
-    }
-  }
-
-  // CSBwin: Left/Right F2 uses the CENTER-F2 rectangle for the full
-  // source bitmap (group 1, position 8) before the side crop (7/9).
-  // Keep the verified 58x31 standard ornament texture unchanged.
-  private Texture2D cachedManaclesOriginalCornerF2Texture;
-  private Texture2D GetManaclesOriginalCornerF2Texture()
-  {
-    if (cachedManaclesOriginalCornerF2Texture != null)
-      return cachedManaclesOriginalCornerF2Texture;
-    Texture2D source = GetManaclesF1Texture();
-    if (source == null || !source.isReadable)
-      return null;
-    OriginalWallDecorationRect center = GetOriginalWallDecorationRect(1, 8);
-    OriginalWallDecorationRect corner = GetOriginalWallDecorationRect(1, 7);
-    int width = center.x2 - center.x1 + 1;
-    cachedManaclesOriginalCornerF2Texture = GenerateDmScaledWallDecoration(
-        source, width, corner.height, WallOrnamentMediumColorMap,
-        "Manacles CSBwin Center F2 for Corner Crop");
-    return cachedManaclesOriginalCornerF2Texture;
-  }
-
-  private Texture2D GetManaclesGeneratedF2FrontTexture()
-  {
-    if (cachedManaclesGeneratedF2FrontTexture != null)
-      return cachedManaclesGeneratedF2FrontTexture;
-
-    Texture2D source = GetManaclesF1Texture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    GetManaclesFrontF2Rect(
-        out _, out _, out int targetWidth, out int targetHeight);
-    cachedManaclesGeneratedF2FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        targetWidth,
-        targetHeight,
-        WallOrnamentMediumColorMap,
-        "Manacles F2 Generated from F1",
-        roundBiasOverride: 0,
-        sampleTopDown: true,
-        sampleFromPixelZero: false);
-    return cachedManaclesGeneratedF2FrontTexture;
-  }
-
-  private void BlitManaclesD1FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D manacles = GetManaclesF1Texture();
-    if (manacles == null || !manacles.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int wallTileX = previewX + forwardX;
-    int wallTileY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-    string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsManaclesOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == previewX
-            && ornament.y == previewY
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      // D1/front wall ornaments are centered on the 224px dungeon viewport.
-      // Keep the native F1 artwork 1:1. The vertical anchor is shared by all
-      // Manacles F1 placements and can be pixel-calibrated from the original.
-      int destinationX = (DungeonViewportWidth - manacles.width) / 2;
-      const int destinationY = 77;
-      BlitOrnamentPieceIntoPreview(
-          pixels, manacles, ornament, destinationX, destinationY, false);
-      return;
-    }
-  }
-
-  private static bool IsManaclesOrnament(WallOrnamentPlacement ornament)
-  {
-    return ornament != null
-        && !string.IsNullOrEmpty(ornament.type)
-        && ornament.type.IndexOf(
-            "Manacles",
-            System.StringComparison.OrdinalIgnoreCase) >= 0;
-  }
-
-  private Texture2D GetManaclesF1Texture()
-  {
-    if (cachedManaclesF1Texture != null)
-      return cachedManaclesF1Texture;
-
-    Texture2D exact =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(ManaclesF1AssetPath);
-    if (exact != null)
-    {
-      cachedManaclesF1Texture = exact;
-      return exact;
-    }
-
-    // Filename-independent fallback in the ornament folder.
-    string[] guids = AssetDatabase.FindAssets(
-        "Manacles t:Texture2D",
-        new[] { OrnamentArtFolder });
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null)
-        continue;
-
-      if (path.IndexOf(
-              "manacles",
-              System.StringComparison.OrdinalIgnoreCase) < 0
-          || path.IndexOf(
-              "f1",
-              System.StringComparison.OrdinalIgnoreCase) < 0)
-      {
-        continue;
-      }
-
-      cachedManaclesF1Texture = candidate;
-      return candidate;
-    }
-
-    return null;
-  }
-
-  private void BlitHookD1FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D hookFront = GetHookFrontTexture();
-    if (hookFront == null || !hookFront.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    // A D1 front ornament can come from either an explicit mechanism on the
-    // party's current passable cell or a decoration encoded on the solid wall
-    // tile itself. In both cases the tile immediately ahead must be wall.
-    int wallTileX = previewX + forwardX;
-    int wallTileY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsHookOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        // Random wall-decoration bits belong to the solid wall tile. When the
-        // party looks North, for example, it sees that wall tile's South face.
-        string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        // Explicit mechanisms are stored on the passable cell and use the
-        // direction from that cell toward the wall boundary.
-        placementMatches =
-            ornament.x == previewX
-            && ornament.y == previewY
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      BlitOrnamentPieceIntoPreview(
-          pixels, hookFront, ornament, HookD1FrontX, HookD1FrontY, false);
-      return;
-    }
-  }
-
-  private static bool IsHookOrnament(WallOrnamentPlacement ornament)
-  {
-    if (ornament == null)
-      return false;
-
-    if (string.Equals(
-            ornament.type,
-            "Hook",
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      return true;
-    }
-
-    // Explicit Sensor ordinals are level-local. On Hall of Champions local
-    // ordinal 1 resolves to global wall ornament source ID 4 = Hook.
-    return ResolveHallOfChampionsWallOrnamentSourceId(ornament) == 4;
-  }
-
-  // Hook G2 isolated verification only. Nothing here is called by normal
-  // viewport rendering; running the menu item reads archived reference PNGs
-  // and prints differences without editing assets or calibrations.
-  [MenuItem("Tools/CSBwin Hook G2 Compare Pixels", false, 181)]
-  private static void CompareHookG2PixelsReadOnly()
-  {
-    const string archiveRoot = "Research_Results/CSBwin_Ornaments/Hook_G2";
-    if (!Directory.Exists(archiveRoot))
-    {
-      Debug.LogError("Hook G2 comparison: missing research folder: " + archiveRoot);
-      return;
-    }
-
-    Texture2D front = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        "Assets/Art/Ornaments/Hook_F1_32x28.png");
-    Texture2D side = AssetDatabase.LoadAssetAtPath<Texture2D>(HookSideAssetPath);
-    if (front == null || side == null || !front.isReadable || !side.isReadable
-        || front.width != 32 || front.height != 28
-        || side.width != 16 || side.height != 19)
-    {
-      Debug.LogError("Hook G2 comparison: requires readable 32x28 front and "
-          + "16x19 side source PNGs at the configured Hook asset paths.");
-      return;
-    }
-
-    // Stable representative positions: no mirrored source-offset crop or
-    // shared F2/F3 front-slice cache. Other positions remain untested.
-    int[] positions = { 0, 3, 5, 8, 10, 12 };
-    int checkedCount = 0;
-    for (int i = 0; i < positions.Length; i++)
-    {
-      int position = positions[i];
-      bool isFront = position == 3 || position == 8 || position == 12;
-      Texture2D source = isFront ? front : side;
-      OriginalWallDecorationRect rect = GetOriginalWallDecorationRect(0, position);
-      int width = rect.x2 - rect.x1 + 1;
-      int height = rect.y2 - rect.y1 + 1;
-      string referenceName = "Hook_G2_P" + position.ToString("00") + "_*_Viewport.png";
-      string[] matches = Directory.GetFiles(
-          archiveRoot, referenceName, SearchOption.AllDirectories);
-      if (matches.Length != 1)
-      {
-        Debug.LogError("Hook G2 comparison: expected exactly one "
-            + referenceName + " in " + archiveRoot + ", found " + matches.Length);
-        return;
-      }
-
-      Texture2D reference = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-      try
-      {
-        if (!reference.LoadImage(File.ReadAllBytes(matches[0]), false)
-            || reference.width != width || reference.height != height)
-        {
-          Debug.LogError("Hook G2 comparison: invalid reference dimensions: "
-              + matches[0] + " (expected " + width + "x" + height + ")");
-          return;
-        }
-
-        Color32[] actual = reference.GetPixels32();
-        Color32[] original = source.GetPixels32();
-        Color32[] palette = DungeonViewportLightPalettes[0];
-        byte[] map = position < 5 ? WallOrnamentFarColorMap
-            : position < 10 ? WallOrnamentMediumColorMap : null;
-        int sourceWidth = isFront ? 32 : 16;
-        int sourceHeight = source.height;
-        int stepX = ((sourceWidth << 10) / width) << 6;
-        int stepY = ((sourceHeight << 10) / height) << 6;
-        int startX = (stepX >> 1) + 0x7fff;
-        int startY = (stepY >> 1) + 0x7fff;
-        int alphaDiff = 0;
-        int colorDiff = 0;
-        int unknownPalette = 0;
-        for (int y = 0; y < height; y++)
-        {
-          int sourceTopY = position >= 10 ? y : (startY + y * stepY) >> 16;
-          for (int x = 0; x < width; x++)
-          {
-            int sourceX = position >= 10 ? x : (startX + x * stepX) >> 16;
-            bool inside = sourceX >= 0 && sourceX < source.width
-                && sourceTopY >= 0 && sourceTopY < sourceHeight;
-            Color32 expected = new Color32(0, 0, 0, 0);
-            if (inside)
-            {
-              Color32 input = original[(sourceHeight - 1 - sourceTopY)
-                  * source.width + sourceX];
-              if (input.a != 0)
-              {
-                int sourceIndex = -1;
-                for (int paletteIndex = 0; paletteIndex < 16; paletteIndex++)
-                {
-                  Color32 candidate = palette[paletteIndex];
-                  if (input.r == candidate.r && input.g == candidate.g
-                      && input.b == candidate.b)
-                  {
-                    sourceIndex = paletteIndex;
-                    break;
-                  }
-                }
-                if (sourceIndex < 0)
-                {
-                  unknownPalette++;
-                  continue;  // Strictly no nearest-colour fallback.
-                }
-                int mappedIndex = map == null ? sourceIndex : map[sourceIndex];
-                if (mappedIndex != 10)
-                  expected = palette[mappedIndex];
-              }
-            }
-            Color32 observed = actual[(height - 1 - y) * width + x];
-            if ((expected.a == 0) != (observed.a == 0)) alphaDiff++;
-            else if (expected.a != 0 && (expected.r != observed.r
-                || expected.g != observed.g || expected.b != observed.b))
-              colorDiff++;
-          }
-        }
-        checkedCount++;
-        Debug.Log("Hook G2 comparison P" + position.ToString("00")
-            + " " + width + "x" + height + ": alpha mismatches=" + alphaDiff
-            + ", RGB mismatches=" + colorDiff
-            + ", unknown source palette pixels=" + unknownPalette
-            + ". Reference=" + matches[0]);
-      }
-      finally
-      {
-        UnityEngine.Object.DestroyImmediate(reference);
-      }
-    }
-    Debug.Log("Hook G2: compared " + checkedCount + " representative positions. "
-        + "No rendering, calibration, or asset modifications. "
-        + "RGB differences can reflect captured CSBwin lighting palette; "
-        + "mirrored and front-slice positions are not tested by this tool.");
-  }
-
-  private Texture2D GetHookGeneratedF3FrontTexture()
-  {
-    if (cachedHookGeneratedF3FrontTexture != null)
-      return cachedHookGeneratedF3FrontTexture;
-
-    // F2 and F3 share the verified native DOS 28x28 image. F3's existing
-    // 32-wide sampling grid is retained as *virtual* transparent padding:
-    // two transparent columns to the left and right, without a second asset.
-    Texture2D source = GetHookDosF2SourceTexture();
-    if (source == null)
-      return null;
-
-    try
-    {
-      cachedHookGeneratedF3FrontTexture = GenerateDmScaledWallDecoration(
-          source,
-          HookFrontWallOrnamentSet.f3.width,
-          HookFrontWallOrnamentSet.f3.height,
-          WallOrnamentFarColorMap,
-          "Hook F3 Generated From DOS F1 With Virtual Padding",
-          virtualPaddingLeft: 2,
-          virtualPaddingRight: 2);
-    }
-    finally
-    {
-      UnityEngine.Object.DestroyImmediate(source);
-    }
-    if (cachedHookGeneratedF3FrontTexture == null)
-      Debug.LogError("Hook F3: failed to generate from " + HookDosF2AssetPath);
-    return cachedHookGeneratedF3FrontTexture;
-  }
-
-  private Texture2D GetHookGeneratedF2FrontTexture()
-  {
-    if (cachedHookGeneratedF2FrontTexture != null)
-      return cachedHookGeneratedF2FrontTexture;
-
-    // Do not trim/pad dynamically: use the verified native DOS 28x28 file
-    // and fail explicitly if it is missing or has been changed in size.
-    Texture2D source = GetHookDosF2SourceTexture();
-    if (source == null)
-      return null;
-
-    cachedHookGeneratedF2FrontTexture = GenerateDmScaledWallDecoration(
-        source,
-        HookDosF2Width,
-        HookDosF2Height,
-        WallOrnamentMediumColorMap,
-        "Hook F2 DOS native 28x28 to 18x18",
-        roundBiasOverride: 0,
-        sampleTopDown: true);
-    if (cachedHookGeneratedF2FrontTexture == null)
-      Debug.LogError("Hook F2: DOS-native scaling failed: " + HookDosF2AssetPath);
-    return cachedHookGeneratedF2FrontTexture;
-  }
-
-  private Texture2D GetHookDosF2SourceTexture()
-  {
-    // Decode file bytes directly because newly imported Unity PNGs may
-    // default to Read/Write disabled. Do not alter importer settings.
-    if (!System.IO.File.Exists(HookDosF2AssetPath))
-    {
-      Debug.LogError("Hook F2: required native DOS source missing: "
-          + HookDosF2AssetPath);
-      return null;
-    }
-    Texture2D source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-    if (!UnityEngine.ImageConversion.LoadImage(source,
-            System.IO.File.ReadAllBytes(HookDosF2AssetPath), false)
-        || source.width != 28 || source.height != 28)
-    {
-      Debug.LogError("Hook F2: native DOS image could not decode as 28x28: "
-          + HookDosF2AssetPath);
-      UnityEngine.Object.DestroyImmediate(source);
-      return null;
-    }
-    source.filterMode = FilterMode.Point;
-    return source;
-  }
-
-  private Texture2D GetHookFrontTexture()
-  {
-    if (cachedHookFrontTexture != null)
-      return cachedHookFrontTexture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(HookFrontAssetPath);
-    if (texture == null || texture.width != 32 || texture.height != 28)
-    {
-      Debug.LogError("Hook F1: required original 32x28 CSBwin front asset missing "
-          + "or has wrong dimensions: " + HookFrontAssetPath);
-      return null;
-    }
-
-    cachedHookFrontTexture = texture;
-    return texture;
-  }
-
-  private Texture2D GetHookSideTexture()
-  {
-    if (cachedHookSideTexture != null)
-      return cachedHookSideTexture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(HookSideAssetPath);
-    if (texture != null && texture.width == 16 && texture.height == 19)
-    {
-      cachedHookSideTexture = texture;
-      return texture;
-    }
-
-    string[] guids = AssetDatabase.FindAssets(
-        "Hook t:Texture2D",
-        new[] { OrnamentArtFolder });
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null || candidate.width != 16 || candidate.height != 19)
-        continue;
-
-      if (path.IndexOf(
-              "hook",
-              System.StringComparison.OrdinalIgnoreCase) < 0
-          || path.IndexOf(
-              "side",
-              System.StringComparison.OrdinalIgnoreCase) < 0)
-      {
-        continue;
-      }
-
-      cachedHookSideTexture = candidate;
-      return candidate;
-    }
-
-    return null;
-  }
-
-  private Texture2D GetHookSide2Texture()
-  {
-    if (cachedHookSide2Texture != null)
-      return cachedHookSide2Texture;
-
-    Texture2D source = GetHookSideTexture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    // Use the original 14x19 unpadded side art, not the legacy
-    // center-nearest S2 approximation. The recovered 6-bit scaler is shared
-    // with Hook/Manacles F2/F3 and Manacles S2; no Hook-specific pixel rules.
-    Texture2D cropped = CropWallDecorationToOpaqueBounds(source);
-    bool ownsCrop = !ReferenceEquals(cropped, source);
-    try
-    {
-      if (cropped == null || cropped.width != 14 || cropped.height != 19)
-      {
-        Debug.LogError("Hook S2: expected 14x19 unpadded side source; got "
-            + (cropped == null ? "null"
-                : cropped.width + "x" + cropped.height));
-        return null;
-      }
-      cachedHookSide2Texture = GenerateDmScaledWallDecoration(
-          cropped, HookD2SideWidth, HookD2SideHeight,
-          WallOrnamentMediumColorMap, "Hook S2 DOS 6-bit Side",
-          roundBiasOverride: 0, sampleTopDown: true);
-    }
-    finally
-    {
-      if (ownsCrop)
-        UnityEngine.Object.DestroyImmediate(cropped);
-    }
-    return cachedHookSide2Texture;
-  }
-
-  private Texture2D GetHookSide3Texture()
-  {
-    if (cachedHookSide3Texture != null)
-      return cachedHookSide3Texture;
-
-    // Generate Hook S3 from the original side-view source instead of loading
-    // an obsolete distance-specific 3x5 PNG. Keep the existing dimensions,
-    // placement, visibility and calibration paths unchanged. This result
-    // still needs comparison against the captured CSBwin S3 pixels.
-    Texture2D source = GetHookSideTexture();
-    if (source == null || !source.isReadable)
-    {
-      Debug.LogError("Hook S3: required readable 16x19 side source missing: "
-          + HookSideAssetPath);
-      return null;
-    }
-
-    cachedHookSide3Texture = GenerateDmScaledWallDecoration(
-        source,
-        HookD3SideWidth,
-        HookD3SideHeight,
-        WallOrnamentFarColorMap,
-        "Hook S3 Generated From Side");
-    if (cachedHookSide3Texture == null)
-      Debug.LogError("Hook S3: failed to generate 3x5 from " + HookSideAssetPath);
-    return cachedHookSide3Texture;
-  }
-
-  private void BlitGrateD3SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side3 = GetGrateSide3Texture();
-    if (side3 == null
-        || !side3.isReadable
-        || side3.width != 4
-        || side3.height != 6)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // D3 side faces are visible only through open D1, D2, and D3 centers.
-    int d1CenterX = previewX + forwardX;
-    int d1CenterY = previewY + forwardY;
-    int d2CenterX = previewX + forwardX * 2;
-    int d2CenterY = previewY + forwardY * 2;
-    int d3CenterX = previewX + forwardX * 3;
-    int d3CenterY = previewY + forwardY * 3;
-    if (!previewMiniMap.IsInside(d1CenterX, d1CenterY)
-        || previewMiniMap.GetTile(d1CenterX, d1CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2CenterX, d2CenterY)
-        || previewMiniMap.GetTile(d2CenterX, d2CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d3CenterX, d3CenterY)
-        || previewMiniMap.GetTile(d3CenterX, d3CenterY).Type
-            == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = d3CenterX - rightX;
-    int leftWallTileY = d3CenterY - rightY;
-    int rightWallTileX = d3CenterX + rightX;
-    int rightWallTileY = d3CenterY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsGrateOrnament(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == d3CenterX
-            && ornament.y == d3CenterY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == d3CenterX
-            && ornament.y == d3CenterY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        // Native Side3 art is the left-wall perspective.
-        BlitOrnamentPieceIntoPreview(
-            pixels, side3, ornament,
-            GrateD3SideLeftX, GrateD3SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side3, ornament,
-            GrateD3SideRightX, GrateD3SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private Texture2D GetGrateSide3Texture()
-  {
-    if (cachedGrateSide3Texture != null)
-      return cachedGrateSide3Texture;
-
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(GrateS3AssetPath);
-    if (texture == null || texture.width != 4 || texture.height != 6
-        || !texture.isReadable)
-    {
-      Debug.LogError("ViewEdit: Required Grate S3 artwork missing, unreadable, "
-          + "or not 4x6: " + GrateS3AssetPath);
-      return null;
-    }
-
-    cachedGrateSide3Texture = texture;
-    return cachedGrateSide3Texture;
-  }
-
-  // Face at the *front* of the right-hand D2 side tile, not the standard
-  // side-facing wall ornament. The map-relative test rotates with the party.
-  // It is deliberately separate from the already verified S3 Grate pass.
-  private bool IsGrateF2SideCornerVisible(WallOrnamentPlacement ornament)
-  {
-    if (!IsGrateOrnament(ornament) || previewMiniMap == null)
-      return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    for (int step = 1; step <= 2; step++)
-    {
-      int x = previewX + fx * step;
-      int y = previewY + fy * step;
-      if (!previewMiniMap.IsInside(x, y)
-          || previewMiniMap.GetTile(x, y).Type == DungeonTileType.Wall)
-        return false;
-    }
-    int tileX = previewX + fx * 2 + rx;
-    int tileY = previewY + fy * 2 + ry;
-    return previewMiniMap.IsInside(tileX, tileY)
-        && string.Equals(ornament.wall, OppositeFacingName(previewFacing),
-            System.StringComparison.OrdinalIgnoreCase)
-        && ornament.x == tileX && ornament.y == tileY;
-  }
-
-  private Texture2D GetGrateF2SideCornerTexture()
-  {
-    if (cachedGrateF2SideTexture != null)
-      return cachedGrateF2SideTexture;
-    Texture2D image = AssetDatabase.LoadAssetAtPath<Texture2D>(GrateF2SideAssetPath);
-    if (image == null || image.width != 20 || image.height != 13 || !image.isReadable)
-    {
-      Debug.LogError("ViewEdit: Grate F2 Side requires readable native 20x13 asset: "
-          + GrateF2SideAssetPath);
-      return null;
-    }
-    cachedGrateF2SideTexture = image;
-    return image;
-  }
-
-  private void BlitGrateF2SideCornerIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewWallOrnaments == null)
-      return;
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (!IsGrateF2SideCornerVisible(ornament))
-        continue;
-      if (!IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-              "Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      Texture2D image = GetGrateF2SideCornerTexture();
-      if (image == null)
-        return;
-      BlitOrnamentPieceIntoPreview(pixels, image, ornament,
-          GrateF2SideCornerX, GrateF2SideCornerY, false);
-      return;
-    }
-  }
-
-  // F3 corner: the same forward-facing right-side wall face as the accepted
-  // F2 corner, but one tile farther away. Keep separate from the native S3 side.
-  // Uses player-relative coordinates so it works for all four directions.
-  private bool IsGrateF3SideCornerVisible(WallOrnamentPlacement ornament)
-  {
-    if (!IsGrateOrnament(ornament) || previewMiniMap == null)
-      return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    for (int step = 1; step <= 3; step++)
-    {
-      int x = previewX + fx * step;
-      int y = previewY + fy * step;
-      if (!previewMiniMap.IsInside(x, y)
-          || previewMiniMap.GetTile(x, y).Type == DungeonTileType.Wall)
-        return false;
-    }
-    int tileX = previewX + fx * 3 + rx;
-    int tileY = previewY + fy * 3 + ry;
-    return previewMiniMap.IsInside(tileX, tileY)
-        && string.Equals(ornament.wall, OppositeFacingName(previewFacing),
-            System.StringComparison.OrdinalIgnoreCase)
-        && ornament.x == tileX && ornament.y == tileY;
-  }
-
-  private Texture2D GetGrateF3SideCornerTexture()
-  {
-    if (cachedGrateF3SideTexture != null)
-      return cachedGrateF3SideTexture;
-    Texture2D image = AssetDatabase.LoadAssetAtPath<Texture2D>(GrateF3SideAssetPath);
-    if (image == null || image.width != 14 || image.height != 8 || !image.isReadable)
-    {
-      Debug.LogError("ViewEdit: Grate F3 Side requires readable native 14x8 asset: "
-          + GrateF3SideAssetPath);
-      return null;
-    }
-    cachedGrateF3SideTexture = image;
-    return image;
-  }
-
-  private void BlitGrateF3SideCornerIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewWallOrnaments == null)
-      return;
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (!IsGrateF3SideCornerVisible(ornament))
-        continue;
-      if (!IsPreviewFeatureEnabled(MakePreviewFeatureKey(
-              "Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      Texture2D image = GetGrateF3SideCornerTexture();
-      if (image == null)
-        return;
-      BlitOrnamentPieceIntoPreview(pixels, image, ornament,
-          GrateF3SideCornerX, GrateF3SideCornerY, false);
-      return;
-    }
-  }
-
-  private void BlitGrateD2SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side2 = GetGrateSide2Texture();
-    if (side2 == null
-        || !side2.isReadable
-        || side2.width != 6
-        || side2.height != 11)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // D2 side faces are visible only through open D1 and D2 center cells.
-    int d1CenterX = previewX + forwardX;
-    int d1CenterY = previewY + forwardY;
-    int d2CenterX = previewX + forwardX * 2;
-    int d2CenterY = previewY + forwardY * 2;
-    if (!previewMiniMap.IsInside(d1CenterX, d1CenterY)
-        || previewMiniMap.GetTile(d1CenterX, d1CenterY).Type
-            == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2CenterX, d2CenterY)
-        || previewMiniMap.GetTile(d2CenterX, d2CenterY).Type
-            == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = d2CenterX - rightX;
-    int leftWallTileY = d2CenterY - rightY;
-    int rightWallTileX = d2CenterX + rightX;
-    int rightWallTileY = d2CenterY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsGrateOrnament(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == d2CenterX
-            && ornament.y == d2CenterY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == d2CenterX
-            && ornament.y == d2CenterY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        // Native Side2 art is the left-wall perspective.
-        BlitOrnamentPieceIntoPreview(
-            pixels, side2, ornament,
-            GrateD2SideLeftX, GrateD2SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side2, ornament,
-            GrateD2SideRightX, GrateD2SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private Texture2D GetGrateSide2Texture()
-  {
-    if (cachedGrateSide2Texture != null)
-      return cachedGrateSide2Texture;
-
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(GrateS2AssetPath);
-    if (texture == null)
-    {
-      Debug.LogError("ViewEdit: required native Grate S2 artwork missing: "
-          + GrateS2AssetPath);
-      return null;
-    }
-    if (texture.width != 6 || texture.height != 11)
-    {
-      Debug.LogError("ViewEdit: Grate S2 native artwork must be 6x11: "
-          + GrateS2AssetPath + " (actual " + texture.width + "x"
-          + texture.height + ").");
-      return null;
-    }
-    if (!texture.isReadable)
-    {
-      Debug.LogError("ViewEdit: Grate S2 native artwork must be readable: "
-          + GrateS2AssetPath + ". Enable Read/Write in Import Settings.");
-      return null;
-    }
-
-    cachedGrateSide2Texture = texture;
-    return texture;
-  }
-
-  private void BlitGrateD1SidesIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D side1 = GetGrateSide1Texture();
-    if (side1 == null
-        || !side1.isReadable
-        || side1.width != 16
-        || side1.height != 19)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-    DungeonMap.GetRightOffset(
-        previewFacing,
-        out int rightX,
-        out int rightY);
-
-    // D1 side faces are visible only when the square directly ahead is open.
-    int frontX = previewX + forwardX;
-    int frontY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(frontX, frontY)
-        || previewMiniMap.GetTile(frontX, frontY).Type == DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    int leftWallTileX = frontX - rightX;
-    int leftWallTileY = frontY - rightY;
-    int rightWallTileX = frontX + rightX;
-    int rightWallTileY = frontY + rightY;
-
-    bool leftWallExists =
-        previewMiniMap.IsInside(leftWallTileX, leftWallTileY)
-        && previewMiniMap.GetTile(leftWallTileX, leftWallTileY).Type
-            == DungeonTileType.Wall;
-    bool rightWallExists =
-        previewMiniMap.IsInside(rightWallTileX, rightWallTileY)
-        && previewMiniMap.GetTile(rightWallTileX, rightWallTileY).Type
-            == DungeonTileType.Wall;
-
-    string leftPhysicalFace =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-    string rightPhysicalFace =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string leftBoundaryDirection =
-        FacingName(TurnPreviewFacingLeft(previewFacing));
-    string rightBoundaryDirection =
-        FacingName(TurnPreviewFacingRight(previewFacing));
-
-    bool leftDrawn = false;
-    bool rightDrawn = false;
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsGrateOrnament(ornament))
-        continue;
-
-      bool matchesLeft;
-      bool matchesRight;
-      if (ornament.wallTilePlacement)
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == leftWallTileX
-            && ornament.y == leftWallTileY
-            && string.Equals(
-                ornament.wall,
-                leftPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == rightWallTileX
-            && ornament.y == rightWallTileY
-            && string.Equals(
-                ornament.wall,
-                rightPhysicalFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        matchesLeft =
-            leftWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                leftBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-        matchesRight =
-            rightWallExists
-            && ornament.x == frontX
-            && ornament.y == frontY
-            && string.Equals(
-                ornament.wall,
-                rightBoundaryDirection,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (matchesLeft && !leftDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side1, ornament,
-            GrateD1SideLeftX, GrateD1SideY, false);
-        leftDrawn = true;
-      }
-
-      if (matchesRight && !rightDrawn)
-      {
-        BlitOrnamentPieceIntoPreview(
-            pixels, side1, ornament,
-            GrateD1SideRightX, GrateD1SideY, true);
-        rightDrawn = true;
-      }
-
-      if (leftDrawn && rightDrawn)
-        return;
-    }
-  }
-
-  private Texture2D GetGrateSide1Texture()
-  {
-    if (cachedGrateSide1Texture != null)
-      return cachedGrateSide1Texture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(GrateSide1AssetPath);
-    if (texture != null && texture.width == 16 && texture.height == 19)
-    {
-      cachedGrateSide1Texture = texture;
-      return texture;
-    }
-
-    string[] guids = AssetDatabase.FindAssets(
-        "Grate t:Texture2D",
-        new[] { OrnamentArtFolder });
-    for (int i = 0; i < guids.Length; i++)
-    {
-      string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-      Texture2D candidate = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (candidate == null || candidate.width != 16 || candidate.height != 19)
-        continue;
-
-      string lower = path.ToLowerInvariant();
-      if (!lower.Contains("grate") || !lower.Contains("side1"))
-        continue;
-
-      cachedGrateSide1Texture = candidate;
-      return candidate;
-    }
-
-    return null;
-  }
-
-  private void BlitGrateD3FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    // F3 front is the wall three steps ahead, seen through open D1 and D2.
-    int d1X = previewX + forwardX;
-    int d1Y = previewY + forwardY;
-    int d2X = previewX + forwardX * 2;
-    int d2Y = previewY + forwardY * 2;
-    int wallTileX = previewX + forwardX * 3;
-    int wallTileY = previewY + forwardY * 3;
-    if (!previewMiniMap.IsInside(d1X, d1Y)
-        || previewMiniMap.GetTile(d1X, d1Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(d2X, d2Y)
-        || previewMiniMap.GetTile(d2X, d2Y).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsGrateOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == d2X
-            && ornament.y == d2Y
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      // Only request F3 artwork when the JSON geometry and ornament
-      // placement actually require a visible front F3 Grate.
-      Texture2D grateFront = GetGrateFront3Texture();
-      if (grateFront == null || !grateFront.isReadable
-          || grateFront.width != 14 || grateFront.height != 9)
-        return;
-
-      BlitOrnamentPieceIntoPreview(
-            pixels, grateFront, ornament,
-            GrateD3FrontX, GrateD3FrontY, false);
-      return;
-    }
-  }
-
-  private Texture2D GetGrateFront3Texture()
-  {
-    if (cachedGrateFront3Texture != null)
-      return cachedGrateFront3Texture;
-
-    Texture2D source = GetGrateDistantScalingSourceTexture();
-    if (source == null || !source.isReadable)
-      return null;
-
-    cachedGrateFront3Texture = GenerateDmScaledWallDecoration(
-        source,
-        14,
-        9,
-        WallOrnamentFarColorMap,
-        "Grate F3 Generated from F1");
-    return cachedGrateFront3Texture;
-  }
-
-  private void BlitGrateD2FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D grateFront = GetGrateFront2Texture();
-    if (grateFront == null
-        || !grateFront.isReadable
-        || grateFront.width != 21
-        || grateFront.height != 13)
-    {
-      return;
-    }
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    // F2 front is the wall two steps ahead, seen through an open D1 cell.
-    int openX = previewX + forwardX;
-    int openY = previewY + forwardY;
-    int wallTileX = previewX + forwardX * 2;
-    int wallTileY = previewY + forwardY * 2;
-    if (!previewMiniMap.IsInside(openX, openY)
-        || previewMiniMap.GetTile(openX, openY).Type == DungeonTileType.Wall
-        || !previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsGrateOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == openX
-            && ornament.y == openY
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      BlitOrnamentPieceIntoPreview(
-            pixels, grateFront, ornament,
-            GrateD2FrontX, GrateD2FrontY, false);
-      return;
-    }
-  }
-
-  private Texture2D GetGrateFront2Texture()
-  {
-    if (cachedGrateFront2Texture != null)
-      return cachedGrateFront2Texture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(GrateF2FrontAssetPath);
-    if (texture == null || texture.width != 21 || texture.height != 13)
-    {
-      Debug.LogError("Grate F2 must exist as a 21x13 texture: "
-          + GrateF2FrontAssetPath);
-      return null;
-    }
-    cachedGrateFront2Texture = texture;
-    return texture;
-  }
-
-  private void BlitGrateD1FrontIntoPreview(Color32[] pixels)
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null
-        || previewWallOrnaments == null
-        || previewWallOrnaments.Length == 0)
-    {
-      return;
-    }
-
-    Texture2D grateFront = GetGrateFrontTexture();
-    if (grateFront == null || !grateFront.isReadable)
-      return;
-
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int forwardX,
-        out int forwardY);
-
-    int wallTileX = previewX + forwardX;
-    int wallTileY = previewY + forwardY;
-    if (!previewMiniMap.IsInside(wallTileX, wallTileY)
-        || previewMiniMap.GetTile(wallTileX, wallTileY).Type
-            != DungeonTileType.Wall)
-    {
-      return;
-    }
-
-    string viewedWallSide = FacingName(previewFacing);
-
-    for (int i = 0; i < previewWallOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = previewWallOrnaments[i];
-      if (ornament != null
-          && !IsPreviewFeatureEnabled(
-              MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-        continue;
-      if (!IsGrateOrnament(ornament))
-        continue;
-
-      bool placementMatches;
-      if (ornament.wallTilePlacement)
-      {
-        string visiblePhysicalWallFace = OppositeFacingName(previewFacing);
-        placementMatches =
-            ornament.x == wallTileX
-            && ornament.y == wallTileY
-            && string.Equals(
-                ornament.wall,
-                visiblePhysicalWallFace,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-      else
-      {
-        placementMatches =
-            ornament.x == previewX
-            && ornament.y == previewY
-            && string.Equals(
-                ornament.wall,
-                viewedWallSide,
-                System.StringComparison.OrdinalIgnoreCase);
-      }
-
-      if (!placementMatches)
-        continue;
-
-      BlitOrnamentPieceIntoPreview(
-            pixels, grateFront, ornament,
-            GrateD1FrontX, GrateD1FrontY, false);
-      return;
-    }
-  }
-
-  private bool GetPreviewFeatureMirrorValue(
-      WallOrnamentPlacement ornament,
-      bool defaultMirror)
-  {
-    if (ornament == null)
-      return defaultMirror;
-
-    string key = MakePreviewFeatureKey(
-        "Ornament", ornament.x, ornament.y, ornament.wall);
-    return previewFeatureMirrorOverrides.TryGetValue(key, out bool value)
-        ? value
-        : defaultMirror;
-  }
-
-  // Shared by the renderer and ViewEdit: only the directly facing F1 wall
-  // can display this asset. Position comes from the feature-placement data.
-  // First pickup milestone: one held torch, with a stable identity derived from
-  // its original wall fixture. No champion inventory/drop/throw behavior yet.
+  // Holder state is independent of viewing distance and facing. Only an
+  // original full fixture can own a torch; pickup/return uses rendered F1
+  // bounds and preserves the existing holder-derived item identity.
   private readonly HashSet<string> previewRemovedTorchHolderKeys =
       new HashSet<string>();
   private string previewHeldTorchId;
@@ -41965,10 +32264,6 @@ private static void HandleGameViewPointerDown(
         previewHeldChampionItemIndex = identity.itemIndex;
         previewHeldChampionSourceSlot = identity.previousSlot;
         previewHeldChampionCursor = swordCursor;
-        Debug.Log("F1 FLOOR PICKUP SUCCESS: item=" + swordItemName
-            + ", id=" + id + ", level=" + item.level
-            + ", tile=(" + item.x + "," + item.y + "), corner=" + item.cell
-            + ", player=(" + previewX + "," + previewY + ") " + previewFacing);
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
         RefreshEditModePreview();
         return true;
@@ -41979,7 +32274,7 @@ private static void HandleGameViewPointerDown(
       if (cursor == null || cursor.width != 16 || cursor.height != 16
           || !cursor.isReadable)
       {
-        Debug.LogError("FLOOR ITEM PICKUP: expected readable 16x16 inventory "
+        LogMissingArtworkCyan("FLOOR ITEM PICKUP: expected readable 16x16 inventory "
             + "texture for '" + item.type + "'. No fallback used.");
         return true; // Leave the item on the ground.
       }
@@ -42002,10 +32297,6 @@ private static void HandleGameViewPointerDown(
       };
       previewHeldFloorItemCursor = cursor;
       previewFloorPickupCompleted = true;
-      Debug.Log("F1 FLOOR PICKUP SUCCESS: item=" + item.type
-          + ", id=" + id + ", level=" + item.level
-          + ", tile=(" + item.x + "," + item.y + "), corner=" + item.cell
-          + ", player=(" + previewX + "," + previewY + ") " + previewFacing);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
       RefreshEditModePreview();
       return true;
@@ -42604,7 +32895,7 @@ private static void HandleGameViewPointerDown(
     }
     if (texture == null || !texture.isReadable)
     {
-      Debug.LogError("THROW: missing readable item art, id=" + id);
+      LogMissingArtworkCyan("THROW: missing readable item art, id=" + id);
       return true;
     }
     string thrownChampionName = heldChampion ? previewHeldChampionName : null;
@@ -42754,7 +33045,7 @@ private static void HandleGameViewPointerDown(
     GroundArtworkEntry artwork = GetRegisteredGroundArtwork(itemName);
     if (artwork == null)
     {
-      Debug.LogError("CHAMPION FLOOR DROP: no unique registered ground artwork for '"
+      LogMissingArtworkCyan("CHAMPION FLOOR DROP: no unique registered ground artwork for '"
           + itemName + "'; item remains on cursor. No fallback.");
       return true;
     }
@@ -42824,7 +33115,7 @@ private static void HandleGameViewPointerDown(
     Texture2D texture = GetFloorItemTexture(previewHeldFloorItem);
     if (texture == null)
     {
-      Debug.LogError("F1 FLOOR DROP: missing world artwork for '"
+      LogMissingArtworkCyan("F1 FLOOR DROP: missing world artwork for '"
           + previewHeldFloorItem.type + "'; item remains on cursor.");
       return true;
     }
@@ -42848,10 +33139,6 @@ private static void HandleGameViewPointerDown(
     previewMovedFloorItemOrder.Add(previewHeldFloorItemId);
     MoveItemInstance(floorDropInstance, "Floor", level: previewDungeonLevel,
         tileX: dropX, tileY: dropY, corner: dropCorner);
-    Debug.Log("F1 FLOOR DROP SUCCESS: item=" + previewHeldFloorItem.type
-        + ", id=" + previewHeldFloorItemId + ", level=" + previewDungeonLevel
-        + ", tile=(" + dropX + "," + dropY + "), corner=" + dropCorner
-        + ", player=(" + previewX + "," + previewY + ") " + previewFacing);
     previewHeldFloorItemId = null;
     previewHeldFloorItem = null;
     previewHeldFloorItemCursor = null;
@@ -42923,14 +33210,14 @@ private static void HandleGameViewPointerDown(
     Texture2D heldCursor = owner.GetHeldItemCursorTexture();
     if (heldCursor == null)
     {
-      Debug.LogError("HELD ITEM CURSOR: held item has no inventory sprite.");
+      LogMissingArtworkCyan("HELD ITEM CURSOR: held item has no inventory sprite.");
       HideHeldItemPointerOverlay();
       return;
     }
     if (owner.previewHeldChampionCursor != null
         && (heldCursor.width != 16 || heldCursor.height != 16))
     {
-      Debug.LogError("CHAMPION EQUIPMENT CURSOR: Expected 16x16 inventory sprite, got "
+      LogMissingArtworkCyan("CHAMPION EQUIPMENT CURSOR: Expected 16x16 inventory sprite, got "
           + heldCursor.width + "x" + heldCursor.height + " for held item.");
       HideHeldItemPointerOverlay();
       return;
@@ -43090,21 +33377,33 @@ private static void HandleGameViewPointerDown(
       UnityEngine.UIElements.PointerMoveEvent evt)
   {
     if (evt != null)
+    {
+      ViewportLayoutEditor owner = FindOpenViewEditWindow();
+      if (owner != null) owner.UpdateDosDoorButtonPressPointer(s_hookedGameView, evt.position);
       UpdateHeldItemPointerOverlay(s_hookedGameView, evt.position);
+    }
   }
 
   private static void GameViewHeldItemMouseMove(
       UnityEngine.UIElements.MouseMoveEvent evt)
   {
     if (evt != null)
+    {
+      ViewportLayoutEditor owner = FindOpenViewEditWindow();
+      if (owner != null) owner.UpdateDosDoorButtonPressPointer(s_hookedGameView, evt.mousePosition);
       UpdateHeldItemPointerOverlay(s_hookedGameView, evt.mousePosition);
+    }
   }
 
   private static void GameViewHeldItemPointerLeave(
       UnityEngine.UIElements.PointerLeaveEvent evt)
   {
     ViewportLayoutEditor owner = FindOpenViewEditWindow();
-    if (owner != null) owner.SetChampionHeldItemOverEye(false);
+    if (owner != null)
+    {
+      owner.CancelDosDoorButtonPress(true);
+      owner.SetChampionHeldItemOverEye(false);
+    }
     if (s_heldItemPointerOverlay != null)
       s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
   }
@@ -43115,14 +33414,90 @@ private static void HandleGameViewPointerDown(
         + ":" + ornament.wall.ToUpperInvariant() + ":Weapon:2";
   }
 
-  private WallOrnamentPlacement FindVisibleEmptyTorchHolderF1()
+  // A full map fixture owns one original torch. Its state changes without
+  // modifying map data or allocating a replacement item. An authored empty
+  // fixture stays empty; only the existing same-fixture return is supported.
+  private string GetCurrentDosWallOrnamentFamily(WallOrnamentPlacement ornament)
   {
-    if (previewWallOrnaments == null)
-      return null;
-    foreach (WallOrnamentPlacement candidate in previewWallOrnaments)
-      if (IsEmptyTorchHolderF1Visible(candidate))
-        return candidate;
-    return null;
+    string family = ornament.type ?? "Unknown";
+    if (string.Equals(family, "FullTorchHolder", System.StringComparison.OrdinalIgnoreCase)
+        && previewRemovedTorchHolderKeys.Contains(MakeTorchHolderInstanceKey(ornament)))
+      return "EmptyTorchHolder";
+    return family;
+  }
+
+  // Generic hit-test: use the last composed frame, not a second projection.
+  // Original reach rule: only the central front F1 wall is interactive.
+  private bool TryGetRenderedDosFrontOrnamentHit(string family, float x, float y,
+      out WallOrnamentPlacement ornament)
+  {
+    ornament = null;
+    if (championSheetVisible || editModePreviewTexture == null
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing) return false;
+    var point = new Vector2(x, y);
+    for (int i = renderedDosWallOrnaments.Count - 1; i >= 0; --i)
+    {
+      RenderedDosWallOrnament hit = renderedDosWallOrnaments[i];
+      if (!IsPreviewFeatureEnabled(GetStrictDosWallFeatureKey(hit.placement, hit.family))) continue;
+      if (!hit.screenBounds.Contains(point)) continue;
+      if (hit.view != 14 || !string.Equals(hit.family, family,
+          System.StringComparison.OrdinalIgnoreCase)) return false;
+      string featureFamily = string.Equals(hit.family, "ChampionMirror",
+          System.StringComparison.OrdinalIgnoreCase) ? "ChampionMirror" : "Ornament";
+      if (!IsPreviewFeatureEnabled(MakePreviewFeatureKey(featureFamily, hit.placement.x,
+          hit.placement.y, hit.placement.wall)) || !string.Equals(hit.family,
+          GetCurrentDosWallOrnamentFamily(hit.placement), System.StringComparison.OrdinalIgnoreCase))
+        return false;
+      ornament = hit.placement;
+      return true;
+    }
+    return false;
+  }
+
+  // Never move an item until the opposite holder state has valid native art
+  // and can be resolved by the same DOS geometry / calibration mechanism.
+  private bool CanDrawStrictDosFrontOrnament(string family, WallOrnamentPlacement placement)
+  {
+    if (!DosWallOrnamentRegistry.TryGetValue(family, out DosWallOrnamentRegistration registration))
+    {
+      ReportStrictOrnamentMissing(family, "F1", "verified native DOS registration", placement);
+      return false;
+    }
+    if (!TryGetStrictDosGeometry(out DosOrnamentGeometryResolver resolver)
+        || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return false;
+    Texture2D scaled = null;
+    try
+    {
+      GetStrictDosOrnamentOffset(calibration, family, 14, out int dx, out int dy);
+      var r = resolver.Resolve(registration.type, 14, dx, dy);
+      if (!r.ClippedX.HasValue || !r.ClippedY.HasValue || !r.SourceX.HasValue
+          || !r.SourceY.HasValue || r.ClippedWidth <= 0 || r.ClippedHeight <= 0)
+      {
+        ReportStrictOrnamentMissing(family, "F1", "visible clipped DOS geometry", placement);
+        return false;
+      }
+      if (!TryLoadStrictDosOrnamentSource(family, registration, r, placement, out Texture2D source)) return false;
+      if (r.PaletteGroup != "native")
+      {
+        ReportStrictOrnamentMissing(family, "F1", "verified DOS native palette", placement);
+        return false;
+      }
+      scaled = GenerateDmScaledWallDecoration(source, r.Width, r.Height,
+          DosNativeOrnamentColorMap, "DOS ornament " + r.Graphic + " view " + r.View);
+      if (scaled != null) return true;
+      ReportStrictOrnamentMissing(family, "F1", "scaled DOS artwork", placement);
+      return false;
+    }
+    catch (System.Exception ex)
+    {
+      ReportStrictOrnamentMissing(family, "F1", "valid DOS draw data: " + ex.Message, placement);
+      return false;
+    }
+    finally
+    {
+      if (scaled != null) UnityEngine.Object.DestroyImmediate(scaled);
+    }
   }
 
   private static Texture2D FindExactTorchTexture(string name, int width, int height)
@@ -43143,7 +33518,7 @@ private static void HandleGameViewPointerDown(
     if (count != 1 || result == null || result.width != width
         || result.height != height || !result.isReadable)
     {
-      Debug.LogError("TORCH PICKUP: expected one readable " + width + "x"
+      LogMissingArtworkCyan("TORCH PICKUP: expected one readable " + width + "x"
           + height + " texture '" + name + "'; matches=" + count);
       return null;
     }
@@ -43229,7 +33604,7 @@ private static void HandleGameViewPointerDown(
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(TorchGroundPath);
     if (sprite == null || sprite.width != 61 || sprite.height != 7 || !sprite.isReadable)
     {
-      Debug.LogError("TORCH GROUND: expected readable 61x7 PNG at " + TorchGroundPath);
+      LogMissingArtworkCyan("TORCH GROUND: expected readable 61x7 PNG at " + TorchGroundPath);
       return null;
     }
     return sprite;
@@ -43459,37 +33834,18 @@ private static void HandleGameViewPointerDown(
   private bool TryReturnHeldTorchToVisibleHolder(float logicalX, float logicalY)
   {
     ClearStaleHeldTorchState();
-    if (!HasPickedUpTorchOnCursor() || championSheetVisible)
-      return false;
-
-    WallOrnamentPlacement ornament = FindVisibleEmptyTorchHolderF1();
-    if (ornament == null || !IsPreviewFeatureEnabled(
-        MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-      return false;
-
+    if (!HasPickedUpTorchOnCursor() || championSheetVisible) return false;
+    if (!TryGetRenderedDosFrontOrnamentHit("EmptyTorchHolder", logicalX, logicalY,
+        out WallOrnamentPlacement ornament)) return false;
     string id = MakeTorchHolderInstanceKey(ornament);
-    if (id != previewHeldTorchId || !previewRemovedTorchHolderKeys.Contains(id))
-      return false; // An unrelated fixture cannot accept this held item.
-
-    // Use the exact existing F1 holder calibration for the mouse hit test.
-    string key = "OrnamentProjection:EmptyTorchHolder:F1";
-    int x = 100;
-    int y = DisplayYToUnityY(60, 54);
-    bool mirror = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-    int top = PreviewHeight - y - 54;
-    if (logicalX < x || logicalX >= x + 24
-        || logicalY < top || logicalY >= top + 54)
-      return false;
-
-    // A missing asset must never remove the item from the hand.
-    if (FindExactTorchTexture("Torch_Holder_Full_F1_24x53.png", 24, 53) == null)
-      return true; // Click consumed; FindExactTorchTexture logged an error.
-
-    if (!previewItemInstances.TryGetValue(id, out ItemInstance returnedTorchInstance))
+    if (!string.Equals(ornament.type, "FullTorchHolder", System.StringComparison.OrdinalIgnoreCase)
+        || id != previewHeldTorchId || !previewRemovedTorchHolderKeys.Contains(id))
+      return true; // Empty but unrelated fixture: consume the click, do not drop/throw.
+    if (!CanDrawStrictDosFrontOrnament("FullTorchHolder", ornament)) return true;
+    if (!previewItemInstances.TryGetValue(id, out ItemInstance returnedTorchInstance)
+        || returnedTorchInstance.Location != "Cursor")
     {
-      Debug.LogError("ITEM INSTANCE: missing returned torch " + id);
+      LogMissingArtworkCyan("TORCH HOLDER: missing held item instance " + id);
       return true;
     }
     MoveItemInstance(returnedTorchInstance, "Holder", level: previewDungeonLevel,
@@ -43507,549 +33863,33 @@ private static void HandleGameViewPointerDown(
 
   private bool TryPickupVisibleTorchAt(float logicalX, float logicalY)
   {
-    if (championSheetVisible)
-    {
-
-      return false;
-    }
     ClearStaleHeldTorchState();
-    if (HasAnyItemOnCursor())
-    {
-      Debug.LogWarning("TORCH PICKUP TRACE: blocked because item is already held: "
-          + previewHeldTorchId + ". Return or drop the held item before retrying.");
-      return false;
-    }
-    WallOrnamentPlacement ornament = FindVisibleEmptyTorchHolderF1();
-    if (ornament == null)
-    {
-
-      return false;
-    }
-    if (logicalX < 0 || logicalX >= 224 || logicalY < 0 || logicalY >= 136)
-    {
-      Debug.Log("TORCH PICKUP DEBUG: click outside viewport: " + logicalX + "," + logicalY);
-      return false;
-    }
-    if (!IsPreviewFeatureEnabled(
-        MakePreviewFeatureKey("Ornament", ornament.x, ornament.y, ornament.wall)))
-    {
-      Debug.Log("TORCH PICKUP DEBUG: ornament disabled");
-      return false;
-    }
-
+    if (championSheetVisible || HasAnyItemOnCursor()) return false;
+    if (!TryGetRenderedDosFrontOrnamentHit("FullTorchHolder", logicalX, logicalY,
+        out WallOrnamentPlacement ornament)) return false;
     string id = MakeTorchHolderInstanceKey(ornament);
-    if (previewRemovedTorchHolderKeys.Contains(id))
-    {
-      Debug.LogWarning("TORCH PICKUP TRACE: holder already marked emptied: " + id);
-      return false;
-    }
-
-    // Match the existing ViewEdit X/Y/Mirror calibration and its live overrides.
-    string key = "OrnamentProjection:EmptyTorchHolder:F1";
-    int x = 100;
-    int y = DisplayYToUnityY(60, 54);
-    bool mirror = false;
-    ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-    int top = PreviewHeight - y - 54;
-    if (logicalX < x || logicalX >= x + 24
-        || logicalY < top || logicalY >= top + 54)
-    {
-      Debug.Log("TORCH PICKUP DEBUG: hitbox miss; click=(" + logicalX + ","
-          + logicalY + ") calibrated holder bounds X=" + x + ".." + (x + 23)
-          + ", topY=" + top + ".." + (top + 53)
-          + "; mirrored=" + mirror);
-      return false;
-    }
-    Debug.Log("TORCH PICKUP DEBUG: hitbox matched; validating inventory sprite");
-
-    // Never remove an item if its cursor graphic is unavailable.
+    if (previewRemovedTorchHolderKeys.Contains(id)) return true;
+    // Do not allocate or transfer the torch if its empty-holder state or
+    // cursor artwork is unavailable. Use the registered native geometry.
+    if (!CanDrawStrictDosFrontOrnament("EmptyTorchHolder", ornament)) return true;
     Texture2D cursorImage = FindExactTorchTexture("Torch_Unlit_16x16.png", 16, 16);
-    if (cursorImage == null)
-      return true; // consume the hit; error has already been logged
-    Texture2D fullImage = FindExactTorchTexture("Torch_Holder_Full_F1_24x53.png", 24, 53);
-    if (fullImage == null)
-      return true;
-
+    if (cursorImage == null) return true;
     ItemInstance heldTorchInstance = EnsureWorldItemInstance(id, "Torch",
         "Holder", previewDungeonLevel, ornament.x, ornament.y, null);
     if (heldTorchInstance == null) return true;
+    if (heldTorchInstance.Location != "Holder")
+    {
+      LogMissingArtworkCyan("TORCH HOLDER: item is not in its fixture " + id);
+      return true;
+    }
     MoveItemInstance(heldTorchInstance, "Cursor");
     previewHeldTorchId = id;
     previewHeldTorchCursor = cursorImage;
     previewRemovedTorchHolderKeys.Add(id);
-    // GameView often ignores EditorWindow Cursor.SetCursor. The UITK overlay
-    // follows subsequent pointer moves without touching the viewport texture.
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-    Debug.Log("TORCH PICKUP: picked up unique item " + id
-        + "; holder remains empty. Inventory, drop, and throw not yet implemented.");
     RefreshEditModePreview();
+    Debug.Log("TORCH PICKUP: picked up unique item " + id + "; holder empty.");
     return true;
-  }
-
-  private bool IsEmptyTorchHolderF1Visible(WallOrnamentPlacement ornament)
-  {
-    if (ornament == null || !ornament.wallTilePlacement
-        || !string.Equals(ornament.type, "EmptyTorchHolder",
-            System.StringComparison.OrdinalIgnoreCase))
-      return false;
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null)
-      return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int dx, out int dy);
-    int wallX = previewX + dx;
-    int wallY = previewY + dy;
-    return previewMiniMap.IsInside(wallX, wallY)
-        && previewMiniMap.GetTile(wallX, wallY).Type == DungeonTileType.Wall
-        && ornament.x == wallX && ornament.y == wallY
-        && string.Equals(ornament.wall, OppositeFacingName(previewFacing),
-            System.StringComparison.OrdinalIgnoreCase);
-  }
-
-  // Native Atari S1 torch-holder art. Never substitute F1 or scaled art.
-  private const string TorchHolderS1Asset = "Torch_Holder_S1_32x48.png";
-  private const string TorchHolderS1CalibrationKey =
-      "OrnamentProjection:EmptyTorchHolder:S1";
-
-  private bool TryGetTorchHolderS1Projection(
-      WallOrnamentPlacement ornament, out bool onRight)
-  {
-    onRight = false;
-    if (ornament == null || !ornament.wallTilePlacement
-        || !string.Equals(ornament.type, "EmptyTorchHolder",
-            System.StringComparison.OrdinalIgnoreCase))
-      return false;
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null) return false;
-
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
-    int cx = previewX + fx, cy = previewY + fy;
-    if (!previewMiniMap.IsInside(cx, cy)
-        || previewMiniMap.GetTile(cx, cy).Type == DungeonTileType.Wall)
-      return false;
-
-    int lx = cx - rx, ly = cy - ry;
-    int sx = cx + rx, sy = cy + ry;
-    bool left = previewMiniMap.IsInside(lx, ly)
-        && previewMiniMap.GetTile(lx, ly).Type == DungeonTileType.Wall
-        && ornament.x == lx && ornament.y == ly
-        && string.Equals(ornament.wall,
-            FacingName(TurnPreviewFacingRight(previewFacing)),
-            System.StringComparison.OrdinalIgnoreCase);
-    bool right = previewMiniMap.IsInside(sx, sy)
-        && previewMiniMap.GetTile(sx, sy).Type == DungeonTileType.Wall
-        && ornament.x == sx && ornament.y == sy
-        && string.Equals(ornament.wall,
-            FacingName(TurnPreviewFacingLeft(previewFacing)),
-            System.StringComparison.OrdinalIgnoreCase);
-    if (!left && !right) return false;
-    onRight = right;
-    return true;
-  }
-
-  private void BlitTorchHolderS1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || previewWallOrnaments == null) return;
-    Texture2D image = null;
-    foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
-    {
-      if (!TryGetTorchHolderS1Projection(ornament, out bool onRight))
-        continue;
-      string featureKey = MakePreviewFeatureKey(
-          "Ornament", ornament.x, ornament.y, ornament.wall);
-      if (!IsPreviewFeatureEnabled(featureKey)
-          || !IsPreviewFeatureEnabled(TorchHolderS1CalibrationKey))
-        continue;
-      if (image == null)
-        image = FindExactTorchTexture(TorchHolderS1Asset, 32, 48);
-      if (image == null) return; // Exact asset required. No fallback.
-      // These are initial UI calibration values, NOT verified Atari positions.
-      int x = onRight ? 160 : 32;
-      int y = 81;
-      bool mirror = !onRight;
-      ApplyAcceptedOrnamentReference(
-          TorchHolderS1CalibrationKey + (onRight ? ":Right" : ":Left"),
-          ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(
-          TorchHolderS1CalibrationKey + (onRight ? ":Right" : ":Left"),
-          ref x, ref y, ref mirror);
-      BlitPieceIntoPreview(pixels, image, x, y, mirror);
-    }
-  }
-
-  private void DrawTorchHolderS1CalibrationRows()
-  {
-    if (previewWallOrnaments == null) return;
-    foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
-    {
-      if (!TryGetTorchHolderS1Projection(ornament, out bool onRight))
-        continue;
-      string key = TorchHolderS1CalibrationKey + (onRight ? ":Right" : ":Left");
-      int x = onRight ? 160 : 32;
-      int y = 81;
-      bool mirror = !onRight;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      int defaultX = x, defaultY = y;
-      bool acceptedMirror = mirror;
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-      EditorGUILayout.BeginHorizontal();
-      GUIStyle labelStyle = new GUIStyle(EditorStyles.boldLabel);
-      labelStyle.normal.textColor = Color.yellow;
-      string label = "Torch Holder S1 " + (onRight ? "Right" : "Left");
-      GUILayout.Label(label, labelStyle,
-          GUILayout.Width(GetViewEditItemCaptionWidth(labelStyle, label)));
-      bool wasEnabled = IsPreviewFeatureEnabled(key);
-      bool newEnabled = DrawCompactMouseOnlyToggle("Set", wasEnabled, false);
-      if (newEnabled != wasEnabled)
-      {
-        SetPreviewFeatureEnabled(key, newEnabled);
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-      int newX = x, newY = y;
-      bool cx = DrawIntStepperInline("X", ref newX, snap,
-          x != defaultX, true, 24f, ViewEditCoordinateInputWidth);
-      bool cy = DrawIntStepperInline("Y", ref newY, snap,
-          y != defaultY, true, 24f, ViewEditCoordinateInputWidth);
-      bool newMirror = EditorGUILayout.ToggleLeft(
-          "Mirror", mirror, GUILayout.Width(56f));
-      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-      EditorGUILayout.EndHorizontal();
-      if (apply)
-      {
-        if (SaveAcceptedOrnamentReference(key, newX, newY, newMirror))
-        {
-          previewFeaturePositionOverrides.Remove(key);
-          previewFeatureMirrorOverrides.Remove(key);
-          RefreshEditModePreview();
-          RepaintGameViews();
-          Repaint();
-        }
-      }
-      else if (cx || cy || newMirror != mirror)
-      {
-        previewFeaturePositionOverrides[key] = new Vector2Int(newX, newY);
-        previewFeatureMirrorOverrides[key] = newMirror;
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
-    }
-  }
-
-  // Empty torch holders are wall ornaments, not floor items. The position and
-  // face come from DungeonFeaturePlacements.json; no player-pose exception.
-  // A FullTorchHolder sensor can coexist on the same face and represents a
-  // separate mechanism/state. It must not create a second empty-holder image.
-  private void BlitEmptyTorchHolderF1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || previewWallOrnaments == null)
-      return;
-
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null)
-      return;
-
-    WallOrnamentPlacement matched = null;
-    for (int i = 0; i < previewWallOrnaments.Length; ++i)
-    {
-      if (IsEmptyTorchHolderF1Visible(previewWallOrnaments[i]))
-      {
-        matched = previewWallOrnaments[i];
-        break;
-      }
-    }
-
-    if (matched == null || !IsPreviewFeatureEnabled(
-        MakePreviewFeatureKey("Ornament", matched.x, matched.y, matched.wall)))
-      return;
-
-    bool removed = previewRemovedTorchHolderKeys.Contains(
-        MakeTorchHolderInstanceKey(matched));
-    string assetFile = removed
-        ? "Torch_Holder_Empty_F1_24x54.png"
-        : "Torch_Holder_Full_F1_24x53.png";
-    int height = removed ? 54 : 53;
-    Texture2D texture = FindExactTorchTexture(assetFile, 24, height);
-    if (texture == null)
-      return;
-
-    // Keep both states at the same top edge, including ViewEdit overrides.
-    int x = 100;
-    int emptyBaseY = DisplayYToUnityY(60, 54);
-    bool mirror = false;
-    string projectionKey = "OrnamentProjection:EmptyTorchHolder:F1";
-    ApplyAcceptedOrnamentReference(projectionKey, ref x, ref emptyBaseY, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(projectionKey, ref x, ref emptyBaseY, ref mirror);
-    int actualY = emptyBaseY + 54 - height;
-    BlitPieceIntoPreview(pixels, texture, x, actualY, mirror);
-  }
-
-  // Shared projection math for wall-mounted sprite tops; no geometry,
-  // scaling, visibility, or calibration changes. Each artwork category may
-  // define its own horizon/attachment height while using the same camera.
-  private int GetWallProjectedTopY(
-      int sideDepth, float topHorizon, float mountHeight)
-  {
-    float focalPixels = (PreviewHeight * 0.5f)
-        / Mathf.Tan(hookProjectionVerticalFov * 0.5f * Mathf.Deg2Rad);
-    float distance = hookProjectionS1Distance
-        + (sideDepth - 1) * hookProjectionDistanceStep;
-    return Mathf.RoundToInt(topHorizon - focalPixels * mountHeight / distance);
-  }
-
-  private int GetHookProjectedTopY(int sideDepth)
-  {
-    return GetWallProjectedTopY(
-        sideDepth, hookProjectionHorizonTopY, hookProjectionMountHeight);
-  }
-
-  private static bool TryParseSideProjectionDepth(
-      string projectionKey, string ornamentName, out int depth)
-  {
-    depth = 0;
-    if (string.IsNullOrEmpty(projectionKey))
-      return false;
-    string prefix = "OrnamentProjection:" + ornamentName + ":S";
-    if (!projectionKey.StartsWith(prefix, System.StringComparison.Ordinal)
-        || projectionKey.Length <= prefix.Length)
-      return false;
-    char c = projectionKey[prefix.Length];
-    if (c < '1' || c > '3')
-      return false;
-    if (projectionKey.Length > prefix.Length + 1
-        && projectionKey[prefix.Length + 1] != ':')
-      return false;
-    depth = c - '0';
-    return true;
-  }
-
-  private bool TryGetOrnamentProjectionExperimentY(
-      WallOrnamentPlacement ornament, string projectionKey,
-      Texture2D texture, out int projectedBottomY)
-  {
-    projectedBottomY = 0;
-    if (ornament == null || texture == null)
-      return false;
-    if (hookProjectionExperimentEnabled && IsHookOrnament(ornament)
-        && TryParseSideProjectionDepth(projectionKey, "Hook", out int hookDepth))
-    {
-      projectedBottomY = PreviewHeight - GetHookProjectedTopY(hookDepth)
-          - texture.height;
-      return true;
-    }
-    // S1 and approved S2 always retain their existing Y positions.
-    if (manaclesProjectionExperimentEnabled && IsManaclesOrnament(ornament)
-        && TryParseSideProjectionDepth(
-            projectionKey, "Manacles", out int manaclesDepth)
-        && manaclesDepth == 3)
-    {
-      projectedBottomY = PreviewHeight - GetWallProjectedTopY(
-          manaclesDepth, manaclesProjectionHorizonTopY,
-          manaclesProjectionMountHeight) - texture.height;
-      return true;
-    }
-    return false;
-  }
-
-  // Load accepted Manacles S3 calibration independently of the optional
-  // perspective-Y experiment. Left/right have separate ViewEdit references.
-  private void ApplyManaclesS3AcceptedReference(
-      string key, ref int x, ref int y, ref bool mirror)
-  {
-    if (string.IsNullOrEmpty(key))
-      return;
-    EnsureAcceptedOrnamentReferencesLoaded();
-    if (cachedAcceptedOrnamentReferences.TryGetValue(
-        key, out AcceptedOrnamentReference accepted))
-    {
-      x = accepted.x;
-      y = accepted.y;
-      mirror = accepted.mirror;
-    }
-  }
-
-  // The S3 sprite uses a direct V17-gated drawing path. Always apply
-  // its accepted ViewEdit X/Y/Mirror, regardless of the 3D-Y experiment.
-  private void ApplyManaclesS3ExperimentalPlacement(
-      WallOrnamentPlacement ornament, Texture2D texture,
-      ref int x, ref int y, ref bool mirror)
-  {
-    if (texture == null)
-      return;
-    if (manaclesProjectionExperimentEnabled)
-      y = PreviewHeight - GetWallProjectedTopY(
-          3, manaclesProjectionHorizonTopY,
-          manaclesProjectionMountHeight) - texture.height;
-    if (!TryGetWallOrnamentProjectionOverrideDescriptor(
-        ornament, out string key, out _))
-      return;
-    ApplyManaclesS3AcceptedReference(key, ref x, ref y, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-  }
-
-  // Manacles S2 bypasses the shared blit function and remains untouched.
-  private int GetOptionalManaclesDirectSideY(int depth, Texture2D texture, int originalY)
-  {
-    if (!manaclesProjectionExperimentEnabled || depth != 3 || texture == null)
-      return originalY;
-    return PreviewHeight - GetWallProjectedTopY(
-        depth, manaclesProjectionHorizonTopY,
-        manaclesProjectionMountHeight) - texture.height;
-  }
-
-  private void BlitOrnamentPieceIntoPreview(
-      Color32[] pixels,
-      Texture2D texture,
-      WallOrnamentPlacement ornament,
-      int defaultX,
-      int defaultY,
-      bool defaultMirror)
-  {
-    if (ornament == null)
-      return;
-
-    // One V17-authorized wall-face gate shared with champion mirrors.
-    // The legacy ornament dispatchers still choose artwork and calibration,
-    // but can no longer paint a feature onto an invisible/nonexistent wall.
-    // Restrict this gate to the mapped wall-feature types; the other special
-    // effects have their own geometry and are deliberately not reclassified.
-    if ((IsWoodRingOrnament(ornament)
-          || IsHookOrnament(ornament)
-          || IsSlimeOrnament(ornament)
-          || IsManaclesOrnament(ornament)
-          || IsViAltarOrnament(ornament))
-        && !IsSharedWallFeatureVisible(
-            ornament.x, ornament.y, ornament.wall,
-            ornament.wallTilePlacement,
-            3,
-            IsViAltarOrnament(ornament) ? 0
-              : IsSlimeOrnament(ornament) ? 2 : 3))
-      return;
-
-    string key = MakePreviewFeatureKey(
-        "Ornament", ornament.x, ornament.y, ornament.wall);
-    bool hasGenericProjection =
-        TryGetWallOrnamentProjectionOverrideDescriptor(
-            ornament,
-            out string projectionKey,
-            out _);
-    if (hasGenericProjection)
-      key = projectionKey;
-
-    int x = defaultX;
-    int y = defaultY;
-    bool mirror = defaultMirror;
-    // Front F2 and F3 Manacles use native renderer positions rather than
-    // saved or temporary ViewEdit calibration overrides.
-    bool useBuiltInManaclesFrontDistance = IsManaclesOrnament(ornament)
-        && (string.Equals(key, "OrnamentProjection:Manacles:F2",
-                System.StringComparison.Ordinal)
-            || string.Equals(key, "OrnamentProjection:Manacles:F3",
-                System.StringComparison.Ordinal));
-    if (!useBuiltInManaclesFrontDistance)
-    {
-      if (hasGenericProjection)
-        ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-    }
-    // Read-only manual diagnostics: record the exact coordinates after
-    // accepted calibration and temporary ViewEdit overrides.
-    if (hookF3ManualTraceActive && IsHookOrnament(ornament))
-    {
-      Debug.Log("[Hook F3 Manual Trace] Placement: key=" + key
-          + "; genericProjection=" + hasGenericProjection
-          + "; texture=" + (texture == null ? "null"
-              : texture.width + "x" + texture.height)
-          + "; defaults=" + defaultX + "," + defaultY
-          + "; afterCalibration=" + x + "," + y
-          + "; Y top-down=" + (texture == null ? -1
-              : PreviewHeight - y - texture.height)
-          + "; deltaFromDefault=" + (x - defaultX) + "," + (y - defaultY)
-          + "; mirror=" + mirror);
-    }
-    // Opt-in projection changes Y only, after normal calibration.
-    // Off immediately restores original approved positions.
-    if (TryGetOrnamentProjectionExperimentY(
-            ornament, key, texture, out int experimentY))
-    {
-      y = experimentY;
-      if (manaclesProjectionExperimentEnabled
-          && IsManaclesOrnament(ornament)
-          && key.StartsWith("OrnamentProjection:Manacles:S3:",
-              System.StringComparison.Ordinal))
-      {
-        ApplyManaclesS3AcceptedReference(key, ref x, ref y, ref mirror);
-        ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
-      }
-    }
-    if (hookF3ManualTraceActive && IsHookOrnament(ornament))
-      Debug.Log("[Hook F3 Manual Trace] Final draw: key=" + key
-          + "; X=" + x + "; Y(bottom-up)=" + y
-          + "; Y(top-down)=" + (PreviewHeight - y - texture.height)
-          + "; size=" + texture.width + "x" + texture.height
-          + "; mirror=" + mirror);
-    if (hookF2ManualTraceActive && IsHookOrnament(ornament))
-      Debug.Log("[Hook F2 Trace] Final placement: key=" + key
-          + "; genericProjection=" + hasGenericProjection
-          + "; defaults=" + defaultX + "," + defaultY
-          + "; finalBottomUp=" + x + "," + y
-          + "; screenTop=" + (texture == null ? -1
-              : PreviewHeight - y - texture.height)
-          + "; size=" + (texture == null ? "null"
-              : texture.width + "x" + texture.height)
-          + "; delta=" + (x - defaultX) + "," + (y - defaultY)
-          + "; mirror=" + mirror);
-    BlitPieceIntoPreview(pixels, texture, x, y, mirror);
-  }
-
-  private static bool IsGrateOrnament(WallOrnamentPlacement ornament)
-  {
-    if (ornament == null)
-      return false;
-
-    if (string.Equals(
-            ornament.type,
-            "Grate",
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      return true;
-    }
-
-    // Hall of Champions local ordinal 3 -> global source ID 34 = Grate.
-    return ResolveHallOfChampionsWallOrnamentSourceId(ornament) == 34;
-  }
-
-  private Texture2D GetGrateDistantScalingSourceTexture()
-  {
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        GrateDistantScalingSourceAssetPath);
-    if (texture == null || texture.width != 32 || texture.height != 28)
-    {
-      Debug.LogError("Grate F3 source must exist as a 32x28 texture: "
-          + GrateDistantScalingSourceAssetPath);
-      return null;
-    }
-    return texture;
-  }
-
-  private Texture2D GetGrateFrontTexture()
-  {
-    if (cachedGrateFrontTexture != null)
-      return cachedGrateFrontTexture;
-
-    Texture2D texture =
-        AssetDatabase.LoadAssetAtPath<Texture2D>(GrateFrontAssetPath);
-    if (texture == null || texture.width != 32 || texture.height != 28)
-    {
-      Debug.LogError("Grate F1 must exist as a 32x28 texture: "
-          + GrateFrontAssetPath);
-      return null;
-    }
-    cachedGrateFrontTexture = texture;
-    return texture;
   }
 
   private static string FacingName(DungeonFacing facing)
@@ -44244,6 +34084,7 @@ private static void HandleGameViewPointerDown(
 
   private void RestoreViewportTextureAndDestroyPreview()
   {
+    renderedDosWallOrnaments.Clear();
     RestoreEditModePresentationOverrides();
 
     if (TryGetViewportRawImage(out RawImage dungeonImage)
@@ -44482,12 +34323,6 @@ private static void HandleGameViewPointerDown(
     if (piece == null || graphics == null)
       return 1;
 
-    if (piece.Name == "BlackDoorF3")
-    {
-      Texture2D f3Texture = GetBlackDoorF3SourceTexture();
-      if (f3Texture != null && f3Texture.height > 0)
-        return f3Texture.height;
-    }
 
     if (IsFrontWallF1Card(piece))
     {

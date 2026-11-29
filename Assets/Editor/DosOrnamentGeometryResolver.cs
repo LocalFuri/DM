@@ -93,7 +93,7 @@ internal sealed class DosOrnamentGeometryResolver
         return r;
     }
     // FIRES G2030/G2028/G0217/G0223; native floor objects use resource 696.
-    public Result ResolveFloor(int graphic,int depth,int lane,int cell,int absoluteCell,int pileOrder,bool flipOnRight)
+    public Result ResolveFloor(int graphic,int depth,int lane,int cell,int absoluteCell,int pileOrder,bool flipOnRight,int dx=0,int dy=0)
     {
         if(graphic<0 || graphic>=widths.Length || cell<0 || cell>3 || absoluteCell<0 || absoluteCell>3 || pileOrder<0)
             throw new ArgumentOutOfRangeException("floor object arguments");
@@ -113,7 +113,7 @@ internal sealed class DosOrnamentGeometryResolver
         r.Width=idx<0?r.NativeWidth:Scaled(r.NativeWidth,scale);
         r.Height=idx<0?r.NativeHeight:Scaled(r.NativeHeight,scale);
         if(r.Width<=0 || r.Height<=0) throw new InvalidDataException("Invalid floor bitmap dimensions");
-        ResolveZone(r,shifts[set,pairs[pile,0]],shifts[set,pairs[pile,1]],0,0);
+        ResolveZone(r,shifts[set,pairs[pile,0]],shifts[set,pairs[pile,1]],dx,dy);
         return r;
     }
     private void ResolveZone(Result r,int shiftX,int shiftY,int dx,int dy)

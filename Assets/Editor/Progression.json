@@ -17,7 +17,8 @@
       "MANDATORY: For each delivered file, explicitly state its full Windows destination path unless its destination directory is C:\\Unity\\DM\\Assets\\Editor\\, which is the default. For ZIPs with mixed destinations, identify the destination of each non-default file individually. Never leave the user to guess a destination.",
       "MANDATORY: External research is strictly read-only; it may audit and recommend changes but must not modify, create, delete, rename or revert project files or Progression.json. ChatGPT prepares changes for the user to install.",
       "Before each delivery audit all available Editor C# MenuItem declarations for nested Tools paths and duplicate menu commands; report audit scope and correct violations without altering tool functionality.",
-      "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only."
+      "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only.",
+      "MANDATORY: For collectible floor-item migration use only verified original DOS native artwork; delete superseded CSBwin images and duplicates, remove obsolete registry references and calibration for migrated items, never retain fallback artwork. Inventory images are outside this floor-artwork rule."
     ],
     "limitation": "This protocol applies once Progression.json is supplied/read; a rule inside the file alone cannot trigger loading an absent file.",
     "recommended_new_session_message": "Dungeon Master — read the complete Progression.json, apply all permanent rules, and continue from the latest checkpoint."
@@ -61,7 +62,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "Gold Key F1/F2/F3 owner-approved; palette development and Claude floor-item palette research postponed. Next: HALK outer D3 special wall-ornament palette.",
+  "checkpoint": "D24G: Bread F1/F2/F3 owner-approved pixel-exact; F2 zero offsets confirmed. Bread permanent DOS floor-item regression reference. Next: full Waterskin F1/F2/F3.",
   "verified_today": [
     {
       "champion": "ZED",
@@ -117,11 +118,9 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
-    "Resume HALK outer D3 special wall-ornament palette research.",
-    "Keep Gold Key F1/F2/F3 approved; postpone floor-item palette research and custom palette development.",
-    "Test blocked movement in all four directions at a closed or moving door, then verify passage once fully open.",
-    "Confirm closed door blocks movement again after closing; verify Portcullis sensor regression.",
-    "Wooden Door lateral verification deferred at user request."
+    "Verify full Waterskin F1/F2/F3 with native DOS graphic 505; target zero offsets.",
+    "Verify native DOS artwork before migrating remaining collectible items; remove superseded CSBwin artwork and legacy rendering after migration.",
+    "Preserve Bread and Gold Key approved baselines; palette development postponed."
   ],
   "constraints": [
     "No fallback for missing artwork or data; report Unity Console errors",
@@ -10205,10 +10204,77 @@
   },
   "generic_native_floor_pilot_D24E_20261129-194036": {
     "timestamp": "2026-11-29T19:40:36.982530+01:00",
-    "status": "Prepared, Unity compilation and live regression pending",
+    "status": "User confirmed Bread F2 pixel-exact in Unity after Refresh and installing native artwork at correct path; other distances pending.",
     "baseline": "User uploaded ViewportLayoutEditor(20261129-183600).zip plus D24D progression checkpoint",
     "change": "Generic DOS native graphic registration, six depth scales, shared resource 696 zone walk and six-bit sampler, verified pile tables, Y33 shared clipped blitter. Bread graphic 524 27x16 registered, remove obsolete Bread calibration; other items remain on prior path during migration. Native rows show read-only DOS geometry rather than obsolete controls.",
     "limitations": "Existing floor visibility and draw ordering retained for pilot; full lateral visibility, pickup/throw paths and other item migration require regression. Unity unavailable.",
     "test": "Level 0 (4,11) East, Bread zone 2532 viewport X72 Y88 W18 H10, Reference palette."
+  },
+  "native_floor_artwork_D24F_20261129-200554": {
+    "timestamp": "2026-11-29T20:05:54.261273+01:00",
+    "status": "Prepared; Waterskin live comparison pending",
+    "baseline": "D24E; user approved Bread F2 pixel exact at L0 (4,11) East",
+    "rule": "For collectible floor-item migration use only verified original DOS native artwork; delete superseded CSBwin images and duplicates, remove obsolete registry references and calibration for migrated items, never retain fallback artwork. Inventory images are outside this floor-artwork rule.",
+    "change": "Waterskin full registered at Assets/Art/Food/Waterskin_Full_F1_40x13.png, graphic 505, no right flip. Removed dedicated F2/F3 references and two obsolete Waterskin calibration entries. Existing generic native DOS renderer is selected by registration; no C# edits.",
+    "evidence": "Claude ObjectAspects table object_info_index 128, graphic 505, graphic_info 0; user confirms replacement path and old legacy files deleted.",
+    "limitations": "New PNG not supplied after relocation; local contents and Unity runtime not independently verified. Other registry entries including empty Waterskin unchanged. Old dedicated F2/F3 files no longer referenced by full Waterskin; local deletion not performed.",
+    "next": "Compare full Waterskin in DOS and Unity at all visible distances; no manual calibration.",
+    "menu_audit": "Available D24E ViewportLayoutEditor.cs and DosOrnamentGeometryResolver.cs: five MenuItem declarations, all top-level Tools, no duplicates within these two files."
+  },
+  "native_floor_offsets_D24G_20261129-201545": {
+    "timestamp": "2026-11-29T20:15:45.417298+01:00",
+    "status": "Prepared; Unity compilation and live verification pending",
+    "baseline": "D24E C# and D24F Progression.json; Bread F2 user approved pixel-exact",
+    "change": "Restore X/Y controls, one-pixel step buttons and Apply for all registered native DOS floor items. Display viewport coordinates; save only translation offsets keyed by item type, native graphic and resource 696 zone in existing FloorItemRenderingCalibration.json with DOS_NATIVE_OFFSET_ prefix. Apply offsets before DOS clipping, preserve scale, mirror, palette, pile shifts and baseline with zero offset. Unapplied changes follow existing tile-scoped drafts. No old CSBwin calibration imported.",
+    "next": "Compare Bread F1; use X/Y and Apply only if required. Preserve Bread F2 approved baseline.",
+    "validation": "Static source diff; JSON/ZIP validation; five existing top-level Tools menu entries unchanged; Unity unavailable."
+  },
+  "bread_native_dos_all_front_approval_20261129-202955": {
+    "timestamp": "2026-11-29T20:29:55.157856+01:00",
+    "baseline": "D24G",
+    "status": "Owner-approved Bread F1/F2/F3 pixel-exact in Unity against original DOS",
+    "native_graphic": 524,
+    "native_dimensions": [
+      27,
+      16
+    ],
+    "artwork": "Assets/Art/Food/Bread_F1_27x16.png",
+    "renderer": "Generic native DOS floor renderer: six distance bands, shared 6-bit sampler, resource 696 zones, pile shifts, viewport origin 33.",
+    "approval": {
+      "F1": {
+        "pixel_exact": true,
+        "offset": "Zero expected by owner; actual local calibration not independently inspected."
+      },
+      "F2": {
+        "pixel_exact": true,
+        "offset": [
+          0,
+          0
+        ],
+        "test": "Level 0 (4,11) East",
+        "viewport_rect": [
+          72,
+          88,
+          18,
+          10
+        ]
+      },
+      "F3": {
+        "pixel_exact": true,
+        "offset": "Not explicitly reported."
+      }
+    },
+    "evidence": "Owner visual comparison and F2 explicit zero-offset confirmation; previous offline F2 comparison 118/118 opaque pixels recorded in D24D.",
+    "regression_rule": "Preserve Bread F1/F2/F3 as permanent regression reference. Verify native DOS artwork before investigating geometry or applying calibration. Retain X/Y controls for research; target zero offsets.",
+    "next": "Verify full Waterskin (graphic 505, 40x13) at F1/F2/F3 using original DOS artwork and generic renderer; then audit/migrate remaining items.",
+    "previous_checkpoint_summary": "Gold Key F1/F2/F3 owner-approved; palette development and Claude floor-item palette research postponed. Next: HALK outer D3 special wall-ornament palette.",
+    "previous_next_actions": [
+      "Resume HALK outer D3 special wall-ornament palette research.",
+      "Keep Gold Key F1/F2/F3 approved; postpone floor-item palette research and custom palette development.",
+      "Test blocked movement in all four directions at a closed or moving door, then verify passage once fully open.",
+      "Confirm closed door blocks movement again after closing; verify Portcullis sensor regression.",
+      "Wooden Door lateral verification deferred at user request."
+    ],
+    "delivery": "Progression.json only; no code or calibration changes. Menu audit limited to two C# files in D24G archive."
   }
 }

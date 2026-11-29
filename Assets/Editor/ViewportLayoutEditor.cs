@@ -29552,14 +29552,57 @@ private static void HandleGameViewPointerDown(
     return a != null && a.dosNativeGraphic > 0;
   }
 
-  private DosOrnamentGeometryResolver.Result ResolveNativeDosFloorItem(FloorItemPlacement item, int pileOrder)
+  private DosOrnamentGeometryResolver.Result ResolveNativeDosFloorItem(FloorItemPlacement item, int pileOrder, bool calibrated = true)
   {
     var a = GetRegisteredGroundArtwork(item.type);
     if (a == null || a.dosNativeGraphic <= 0 || !TryGetStrictDosGeometry(out var resolver)) return null;
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     int dx = item.x-previewX, dy = item.y-previewY;
-    return resolver.ResolveFloor(a.dosNativeGraphic, dx*fx+dy*fy, dx*rx+dy*ry,
-        GetFloorScreenCorner(item), CsbFloorAbsoluteCorner(item.cell), pileOrder, a.dosFlipOnRight);
+    int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
+    int cell = GetFloorScreenCorner(item), absoluteCell = CsbFloorAbsoluteCorner(item.cell);
+    var result = resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight);
+    if (!calibrated || result == null) return result;
+    var offset = FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(result), 0);
+    if (offset == null || (offset.x == 0 && offset.y == 0)) return result;
+    return resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight, offset.x, offset.y);
+  }
+
+  // Separate namespace: old CSBwin absolute-position entries cannot affect DOS items.
+  private const string NativeDosFloorCalibrationPrefix = "DOS_NATIVE_OFFSET_";
+  private static string NativeDosFloorCalibrationView(DosOrnamentGeometryResolver.Result r)
+  { return NativeDosFloorCalibrationPrefix + r.Graphic + "_" + r.Zone; }
+
+  private void DrawNativeDosFloorCalibration(FloorItemPlacement item)
+  {
+    var r = ResolveNativeDosFloorItem(item, GetNativeDosInspectionPile(item), false);
+    if (r == null) return;
+    string view = NativeDosFloorCalibrationView(r);
+    string key = FloorCalibrationKey(item.type, view, 0);
+    var accepted = FindSavedFloorProjectionCalibration(item.type, view, 0);
+    var current = FindFloorProjectionCalibration(item.type, view, 0);
+    int x = r.X + (current == null ? 0 : current.x);
+    int y = r.Y + (current == null ? 0 : current.y);
+    Color normal = GUI.contentColor;
+    float previousLabelWidth = EditorGUIUtility.labelWidth;
+    EditorGUIUtility.labelWidth = 12f;
+    GUI.contentColor = x != r.X + (accepted == null ? 0 : accepted.x) ? Color.red : normal;
+    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
+    GUI.contentColor = y != r.Y + (accepted == null ? 0 : accepted.y) ? Color.red : normal;
+    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
+    EditorGUIUtility.labelWidth = previousLabelWidth;
+    GUI.contentColor = normal;
+    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+    GUILayout.Label(r.Width + "x" + r.Height + " DOS", EditorStyles.miniLabel);
+    if (changedX || changedY || apply)
+    {
+      var updated = new FloorProjectionCalibrationEntry { itemType = item.type, view = view, corner = 0,
+        x = (int)System.Math.Max(-224L, System.Math.Min(224L, (long)x-r.X)),
+        y = (int)System.Math.Max(-136L, System.Math.Min(136L, (long)y-r.Y)),
+        width = r.Width, height = r.Height, mirror = r.Mirrored };
+      if (changedX || changedY) floorProjectionDrafts[key] = updated;
+      if (apply) SaveFloorProjectionCalibration(updated);
+      RefreshEditModePreview(); RepaintGameViews(); Repaint();
+    }
   }
 
   private int GetNativeDosInspectionPile(FloorItemPlacement item)
@@ -29857,9 +29900,10 @@ private static void HandleGameViewPointerDown(
   }
   private bool SaveFloorProjectionCalibration(FloorProjectionCalibrationEntry entry)
   {
+    bool nativeOffset = entry != null && entry.view != null && entry.view.StartsWith(NativeDosFloorCalibrationPrefix, System.StringComparison.Ordinal);
     if (entry == null || entry.width < 1 || entry.height < 1
-        || entry.x < 0 || entry.y < 32 || entry.x + entry.width > 224
-        || entry.y + entry.height > 168)
+        || (nativeOffset ? (entry.x < -224 || entry.x > 224 || entry.y < -136 || entry.y > 136)
+            : (entry.x < 0 || entry.y < 32 || entry.x + entry.width > 224 || entry.y + entry.height > 168)))
     { Debug.LogError("FLOOR CALIBRATION: Rectangle must fit within the 224x136 viewport."); return false; }
     try
     {
@@ -31551,8 +31595,7 @@ private static void HandleGameViewPointerDown(
       {
         try
         {
-          var r = ResolveNativeDosFloorItem(item, GetNativeDosInspectionPile(item));
-          if (r != null) GUILayout.Label("X="+r.X+" Y="+r.Y+" "+r.Width+"x"+r.Height+" DOS", GUILayout.Width(180f));
+          DrawNativeDosFloorCalibration(item);
         }
         catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
       }
