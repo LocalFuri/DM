@@ -19008,6 +19008,7 @@ private static void HandleGameViewPointerDown(
       bool viewport17NativeD3Drawn = false;
       bool viewport17D3LateralFramesDrawn = false;
       bool viewport17NativeD2Drawn = false;
+      bool f2LateralDoorPanelsDrawn = false;
       bool viewport17NativeD1Drawn = false;
       // Draw the S1 floor plate once, immediately before the first near wall.
       // This is not conditional on any wall's Enabled setting.
@@ -19025,6 +19026,15 @@ private static void HandleGameViewPointerDown(
         {
           BlitDosDoorLateralFramesAtDepth(pixels, 3);
           viewport17D3LateralFramesDrawn = true;
+        }
+
+        // D23A: finish the F2 lateral door layer before any nearer wall.
+        // The actual nearer wall artwork occludes the panel, including X/Y drafts.
+        if (!f2LateralDoorPanelsDrawn && IsNormalWallPiece(piece)
+            && GetNormalWallRenderDepth(piece) < 2)
+        {
+          BlitDosDoorPanels(pixels, lateralF2Only: true);
+          f2LateralDoorPanelsDrawn = true;
         }
 
         // The plate belongs behind the F1/F0 wall bands. Draw it before
@@ -19539,6 +19549,10 @@ private static void HandleGameViewPointerDown(
       if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn)
         BlitDosDoorLateralFramesAtDepth(pixels, 3);
 
+      // If the layout has no nearer wall cards, complete the F2 layer here.
+      if (!f2LateralDoorPanelsDrawn)
+        BlitDosDoorPanels(pixels, lateralF2Only: true);
+
       // Maps without near wall cards still draw the independently detected S1.
       if (!pressurePadS1Drawn)
         BlitPressurePadS1IntoPreview(pixels);
@@ -19653,13 +19667,14 @@ private static void HandleGameViewPointerDown(
       BlitWallInscriptionsIntoPreview(pixels);
     BlitFloorItemsIntoPreview(pixels);
     BlitDosNativeMonstersIntoPreview(pixels);
-    // D16A test: shared door panel pass is last before lighting/HUD.
+    // Preserve the approved D16A center panel order. F2 lateral panels
+    // are drawn only in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
     BlitDosOccupiedDoorWall(pixels);
     BlitDosDoorButtonF3(pixels);
     BlitDosDoorButtonF2(pixels);
     BlitDosDoorButtonF1(pixels);
-    BlitDosDoorPanels(pixels);
+    BlitDosDoorPanels(pixels, lateralF2Only: false);
   }
 
 
@@ -19728,10 +19743,11 @@ private static void HandleGameViewPointerDown(
   {
     var signature = new System.Text.StringBuilder();
     for (int depth = 1; depth <= 3; depth++)
+    for (int lane = (depth == 2 ? -1 : 0); lane <= (depth == 2 ? 1 : 0); lane++)
     {
-      if (!TryGetFrontDoorCell(depth, out Viewport17Cell cell)) continue;
+      if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)) continue;
-      signature.Append(depth).Append(':').Append(cell.MapX).Append(':').Append(cell.MapY)
+      signature.Append(depth).Append(':').Append(lane).Append(':').Append(cell.MapX).Append(':').Append(cell.MapY)
           .Append(':').Append(GetDoorPresentationState(door)).Append(':')
           .Append((int)System.Math.Round(GetQuantizedDoorFraction(door) * (DoorAnimationFrames / 4))).Append(';');
     }
@@ -20141,12 +20157,14 @@ private static void HandleGameViewPointerDown(
     return generated;
   }
 
-  private void BlitDosDoorPanels(Color32[] pixels)
+  private void BlitDosDoorPanels(Color32[] pixels, bool lateralF2Only)
   {
     if (pixels == null || previewMiniMap == null) return;
-    for (int depth = 3; depth >= 1; depth--)
+    for (int depth = (lateralF2Only ? 2 : 3); depth >= (lateralF2Only ? 2 : 1); depth--)
+    for (int lane = (lateralF2Only ? -1 : 0); lane <= (lateralF2Only ? 1 : 0); lane++)
     {
-      if (!TryGetFrontDoorCell(depth, out Viewport17Cell cell)) continue;
+      if (lateralF2Only && lane == 0) continue;
+      if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door))
       { ReportDoorArtworkProblem("missing original door metadata at " + cell.MapX + "," + cell.MapY); continue; }
       int presentationState = GetDoorPresentationState(door);
@@ -20184,11 +20202,14 @@ private static void HandleGameViewPointerDown(
       string key = "DoorPanelProjection:Set" + door.GraphicSet
           + (door.OrnamentOrdinal == 0 ? "" : ":L" + previewDungeonLevel + ":O" + door.OrnamentOrdinal)
           + ":F" + depth;
-      string feature = MakePreviewFeatureKey("DoorPanel:" + previewDungeonLevel + ":F" + depth, cell.MapX, cell.MapY, null);
+      string laneSuffix = lane == 0 ? "" : (lane < 0 ? ":Left" : ":Right");
+      key += laneSuffix;
+      string feature = MakePreviewFeatureKey("DoorPanel:" + previewDungeonLevel + ":F" + depth + laneSuffix, cell.MapX, cell.MapY, null);
       if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) continue;
-      var reference = new Vector2Int(view.x, view.y);
+      // F2 adjacent lane pitch: 112 px, from the DOS 32-pixel edge crop.
+      var reference = new Vector2Int(view.x + lane * (DungeonViewportWidth / 2), view.y);
       renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
-      { caption = view.caption, featureKey = feature, offsetKey = key, reference = reference, offset = offset });
+      { caption = (view.caption.StartsWith("Door ", System.StringComparison.Ordinal) ? view.caption.Substring(5) : view.caption) + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset });
       if (!IsPreviewFeatureEnabled(feature)) continue;
       Vector2Int dest = reference + offset;
       int lift = 0;
@@ -20251,6 +20272,24 @@ private static void HandleGameViewPointerDown(
       new List<DosDoorFramePreviewRow>();
   private readonly Dictionary<string, Vector2Int> dosDoorFrameOffsetDrafts =
       new Dictionary<string, Vector2Int>(System.StringComparer.Ordinal);
+
+  // D23: F2 adjacent panels share the front artwork, state, lift and clipped blit.
+  // Side-lane sight check is a candidate pending DOS occlusion regression.
+  private bool TryGetDoorPanelCell(int depth, int lane, out Viewport17Cell cell)
+  {
+    if (lane == 0) return TryGetFrontDoorCell(depth, out cell);
+    cell = default;
+    if (previewMiniMap == null || depth != 2 || (lane != -1 && lane != 1)) return false;
+    if (IsViewport17Solid(SampleViewport17Cell(lane, 1))) return false;
+    cell = SampleViewport17Cell(lane, depth);
+    if (!cell.IsInside) return false;
+    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+    if (tile == null || tile.SourceType != DungeonSourceTileType.Door) return false;
+    bool northSouth = (tile.Raw & 8) != 0;
+    bool facingNorthSouth = previewFacing == DungeonFacing.North
+        || previewFacing == DungeonFacing.South;
+    return northSouth == facingNorthSouth;
+  }
 
   private bool TryGetFrontDoorCell(int depth, out Viewport17Cell cell)
   {

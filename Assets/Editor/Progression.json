@@ -9556,5 +9556,37 @@
     "unavailable_since": "2026-11-28 19:00 CET",
     "rule": "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only.",
     "pending_research": "DOS generic floor-item F2/F3 palette remapping and sampling; preserve verified F1 artwork and F2 geometry; no item-specific exceptions."
+  },
+  "door_panel_lateral_F2_D23_20261129-131001": {
+    "timestamp": "2026-11-29T13:10:01.491401+01:00",
+    "status": "Prepared candidate; compile and visual verification pending",
+    "reference": "Level 0 (7,10) West, closed F2 Right portcullis missing; user measured visible width 32 px",
+    "root_cause": "BlitDosDoorPanels and GetDoorVisualSignature enumerated only center lane.",
+    "changes": [
+      "Shared F2 panel loop now enumerates lanes -1,0,+1; 112 px pitch inferred from center x80 and right edge x192. Existing clipped blit, artwork, lift, state and palette reused.",
+      "Separate lateral calibration keys; center keys preserved. Side-lane nearer wall check candidate. Animation signature includes F2 lateral panels."
+    ],
+    "preserved": "Gold Key palette research pending with Claude; F1 artwork and F2 geometry frozen. No changes to door registry, source artwork, global lighting, center panels, F3 frames or timing.",
+    "limitations": "No map or installed geometry registry supplied in this turn; exact lateral occlusion and left symmetry unverified. Unity compile/live test unavailable. F1/F3 lateral panels not included.",
+    "next": "Compare 7,10 West closed F2 Right, verify x192 to 223; test left symmetry and wall occlusion; regress center F2 at 7,9 West.",
+    "menu_audit": "Supplied ViewportLayoutEditor.cs only: five unique top-level Tools declarations; no nested paths."
+  },
+  "door_panel_lateral_F2_occlusion_D23A_20261129-131910": {
+    "timestamp": "2026-11-29T13:19:10.951231+01:00",
+    "status": "Prepared; D23 F2 Right panel visible per user, X alignment and occlusion not approved. D23A compilation and visual test pending.",
+    "reference": "Level 0 (7,10) West. User confirms Y looks exact; moving F2 panel left draws in front of F1 wall. Visible DOS width 32 px.",
+    "root_cause": "D23 drew lateral F2 panels in the post-map feature pass after all nearer walls.",
+    "implementation": "Split shared door-panel enumeration by pass: F2 lanes -1 and +1 drawn once before first nearer normal wall (after F2 wall layer), with end-of-wall-loop completion only if no nearer wall cards. Center F3/F2/F1 remain in existing final feature pass. No duplicated artwork or blitter. No fixed wall clipping rectangle.",
+    "preserved": "Existing source artwork, X/Y calibration values, width, scaling, lighting, door states, lift, signature, approved center panels, all other renderers. Gold Key generic 16-index palette investigation with Claude remains pending; Claude external research read-only.",
+    "next": "Compile; test Level 0 (7,10) West; adjust only X and verify F1 wall masks shifted panel. Test left symmetry, open/close motion, and center panels for regression.",
+    "limitations": "Static source review only; Unity unavailable. Other post-map features not reordered. Exact X correction not established.",
+    "menu_audit": "Supplied ViewportLayoutEditor.cs only: 5 unique menu declarations; no nested Tools paths."
+  },
+  "door_panel_caption_D23B_20261129-133018": {
+    "timestamp": "2026-11-29T13:30:18.326257+01:00",
+    "status": "Prepared UI-only change; user reports D23A calibration adjusted to X164 Y23 for Level 0 (7,10) West, Portcullis F2 Right. Explicit pixel-perfect approval not yet recorded.",
+    "implementation": "Door panel preview captions omit leading Door and abbreviate lateral Left/Right to L/R. Example Portcullis F2 R.",
+    "preserved": "All calibration keys, feature keys, existing geometry, occlusion, artwork, palettes and animation unchanged. Local calibration JSON not supplied or overwritten.",
+    "limitations": "Static validation only; Unity compile/live test pending."
   }
 }
