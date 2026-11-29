@@ -10102,5 +10102,13 @@
     "change": "Both D3 and D3 special cases use existing WallOrnamentFarColorMap, checked identical to reported raw bytes. This is the verified shared palette, not a fallback. Preserve resolver group validation and unknown-group rejection.",
     "preserved": "No other C# changes, no geometry, sampling, clipping, mirroring, artwork, floor-item palettes or calibration changes. Gold Key F1/F2/F3 approvals retained. Bread final approval not yet recorded; generic floor-item positioning research pending.",
     "validation": "Exact single-block source replacement; table matches JSON and raw hexadecimal; five available ViewportLayoutEditor MenuItem declarations flat and unique; progression historical entries preserved; ZIP CRC and timestamps checked. Unity unavailable."
+  },
+  "viewedit_direction_abbreviations_D23Z_20261129-183650": {
+    "timestamp": "2026-11-29T18:36:50+01:00",
+    "status": "Implemented in supplied patch; Unity compile and visual verification pending",
+    "baseline": "D23Y outer D3 shared DOS palette patch",
+    "change": "Abbreviate user-visible ViewEdit row directions from North/South/East/West to N/S/E/W in strict wall-ornament calibration rows, generic floor-item rows and pressure-pad calibration rows. Reuse shared ShortDirectionLabel helper and add ShortFacingLabel for DungeonFacing captions.",
+    "preserved": "No rendering, geometry, palettes, scaling, calibration values, mirroring, diagnostics or search logic changes. HALK outer D3 and Gold Key approvals preserved.",
+    "validation": "Static source diff limited to caption formatting helpers and caption construction sites; no MenuItem changes; ZIP CRC pending archive creation."
   }
 }

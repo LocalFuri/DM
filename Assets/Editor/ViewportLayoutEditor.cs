@@ -20743,7 +20743,7 @@ private static void HandleGameViewPointerDown(
         Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
         if (sprite == null || !sprite.isReadable || sprite.width != view.width || sprite.height != view.height)
         { ReportDosFloorPreview("missing or invalid readable native artwork " + view.path); continue; }
-        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + projection + " " + x + "," + y + " " + previewFacing, featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
+        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + projection + " " + x + "," + y + " " + ShortFacingLabel(previewFacing), featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
         bool enabled = IsPreviewFeatureEnabled(feature);
         int left = view.x - (view.mode == 8 ? 0 : view.mode == 6 ? sprite.width - 1 : ((sprite.width + 1) >> 1)) + offset.x;
         int top = view.y - ((sprite.height + 1) >> 1) + offset.y;
@@ -24085,6 +24085,11 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  private static string ShortFacingLabel(DungeonFacing facing)
+  {
+    return ShortDirectionLabel(facing.ToString());
+  }
+
   // The currently displayed item rows share one caption column. Recompute
   // when the map pose changes; never pin it to a particular item (Waterskin).
   private float viewEditItemCaptionMaxWidth;
@@ -25098,7 +25103,7 @@ private static void HandleGameViewPointerDown(
       string displayName = row.family == "ChampionMirror" && !string.IsNullOrEmpty(row.placement.champion)
           ? row.placement.champion : row.family;
       string caption = displayName + " " + projection + " " + row.placement.x + "," + row.placement.y
-          + " " + row.placement.wall;
+          + " " + ShortDirectionLabel(row.placement.wall);
       GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f));
       int dx = current.x, dy = current.y;
       DrawIntStepperInline("X", ref dx, 1, dirty, true, 19f, 34f);
@@ -25548,7 +25553,7 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
     int tileX = previewX + depth * forwardX - lane * forwardY;
     int tileY = previewY + depth * forwardY + lane * forwardX;
-    return "PressurePad " + projection + " " + tileX + "," + tileY + " " + previewFacing;
+    return "PressurePad " + projection + " " + tileX + "," + tileY + " " + ShortFacingLabel(previewFacing);
   }
 
   private void DrawPressurePadF1CalibrationRow()
@@ -26028,7 +26033,7 @@ private static void HandleGameViewPointerDown(
     bool mirror = !pressurePadS1Mirror;
     renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
     {
-      caption = "PressurePad F2 R " + right.MapX + "," + right.MapY + " " + previewFacing,
+      caption = "PressurePad F2 R " + right.MapX + "," + right.MapY + " " + ShortFacingLabel(previewFacing),
       featureKey = feature, offsetKey = key, reference = reference, offset = offset,
       inspectionSource = sprite, inspectionMirror = mirror
     });
@@ -26064,7 +26069,7 @@ private static void HandleGameViewPointerDown(
       var reference = new Vector2Int(mirror ? DungeonViewportWidth - sprite.width : 0, 130);
       renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
       {
-        caption = "PressurePad F1 " + (mirror ? "R" : "L") + " " + cell.MapX + "," + cell.MapY + " " + previewFacing,
+        caption = "PressurePad F1 " + (mirror ? "R" : "L") + " " + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing),
         featureKey = feature, offsetKey = key, reference = reference, offset = offset,
         inspectionSource = sprite, inspectionMirror = mirror
       });
