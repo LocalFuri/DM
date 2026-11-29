@@ -18,7 +18,8 @@
       "MANDATORY: External research is strictly read-only; it may audit and recommend changes but must not modify, create, delete, rename or revert project files or Progression.json. ChatGPT prepares changes for the user to install.",
       "Before each delivery audit all available Editor C# MenuItem declarations for nested Tools paths and duplicate menu commands; report audit scope and correct violations without altering tool functionality.",
       "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only.",
-      "MANDATORY: For collectible floor-item migration use only verified original DOS native artwork; delete superseded CSBwin images and duplicates, remove obsolete registry references and calibration for migrated items, never retain fallback artwork. Inventory images are outside this floor-artwork rule."
+      "MANDATORY: For collectible floor-item migration use only verified original DOS native artwork; delete superseded CSBwin images and duplicates, remove obsolete registry references and calibration for migrated items, never retain fallback artwork. Inventory images are outside this floor-artwork rule.",
+      "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification."
     ],
     "limitation": "This protocol applies once Progression.json is supplied/read; a rule inside the file alone cannot trigger loading an absent file.",
     "recommended_new_session_message": "Dungeon Master — read the complete Progression.json, apply all permanent rules, and continue from the latest checkpoint."
@@ -62,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24G: Bread F1/F2/F3 owner-approved pixel-exact; F2 zero offsets confirmed. Bread permanent DOS floor-item regression reference. Next: full Waterskin F1/F2/F3.",
+  "checkpoint": "D24G: mandatory DOS-only collectible floor-item migration and legacy removal pending. Bread F1/F2/F3 approved; Apple F1 provisional legacy calibration (-2,0), reverify after native migration.",
   "verified_today": [
     {
       "champion": "ZED",
@@ -118,15 +119,16 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
-    "Verify full Waterskin F1/F2/F3 with native DOS graphic 505; target zero offsets.",
-    "Verify native DOS artwork before migrating remaining collectible items; remove superseded CSBwin artwork and legacy rendering after migration.",
-    "Preserve Bread and Gold Key approved baselines; palette development postponed."
+    "Audit current registry and actual native floor artwork against original DOS graphic IDs, dimensions, indexed pixels and transparency; replace incorrect images and delete superseded CSBwin artwork and references.",
+    "Migrate all collectible floor items to the shared generic DOS renderer; completely remove obsolete CSBwin floor rendering paths, tables, fixed corrections and fallbacks. Preserve ViewEdit X/Y controls with zero default.",
+    "Reverify Bread F1/F2/F3 and Gold Key baseline; compare native Apple at L0 (2,11) North and full Waterskin at all applicable distances. No further legacy calibration."
   ],
   "constraints": [
     "No fallback for missing artwork or data; report Unity Console errors",
     "Keep original item IDs and independent instance state",
     "Source deliverables ZIP root only, no subdirectories",
-    "Do not alter accepted placement or verified equipment without explicit request"
+    "Do not alter accepted placement or verified equipment without explicit request",
+    "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification."
   ],
   "developmentDefaults": {
     "gameView": {
@@ -10276,5 +10278,47 @@
       "Wooden Door lateral verification deferred at user request."
     ],
     "delivery": "Progression.json only; no code or calibration changes. Menu audit limited to two C# files in D24G archive."
+  },
+  "mandatory_dos_only_floor_items_20261129-210846": {
+    "timestamp": "2026-11-29T21:08:46.816957+01:00",
+    "status": "Mandatory owner instruction recorded; implementation and local artwork cleanup not yet completed.",
+    "baseline": "D24G",
+    "rule": "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification.",
+    "renderer": {
+      "scales": [
+        32,
+        27,
+        21,
+        18,
+        14,
+        12
+      ],
+      "sampling": "shared DOS 6-bit",
+      "positioning": "resource 696 zones and original pile shifts",
+      "viewport_screen_y": 33,
+      "palettes": "verified original DOS distance palettes; preserve existing Reference/Custom controls"
+    },
+    "apple_checkpoint": {
+      "pose": "Level 0 (2,11) North",
+      "projection": "F1",
+      "owner_applied_offset": [
+        -2,
+        0
+      ],
+      "status": "Owner confirmed correction and pressed Apply; historical/provisional legacy result only. Reverify after migration; do not carry the legacy correction into the native DOS path automatically.",
+      "native_graphic_candidate": 526,
+      "native_dimensions_candidate": [
+        19,
+        13
+      ]
+    },
+    "regressions": "Preserve Bread F1/F2/F3 approved pixel-exact, F2 confirmed zero offsets; preserve Gold Key approvals as comparison baselines, not as permission to keep legacy code.",
+    "previous_checkpoint": "D24G: Bread F1/F2/F3 owner-approved pixel-exact; F2 zero offsets confirmed. Bread permanent DOS floor-item regression reference. Next: full Waterskin F1/F2/F3.",
+    "previous_next_actions": [
+      "Verify full Waterskin F1/F2/F3 with native DOS graphic 505; target zero offsets.",
+      "Verify native DOS artwork before migrating remaining collectible items; remove superseded CSBwin artwork and legacy rendering after migration.",
+      "Preserve Bread and Gold Key approved baselines; palette development postponed."
+    ],
+    "limitations": "Progression.json only. No C# changes, artwork deletion, registry changes or local calibration edits performed. Local Unity files not inspected in this turn. Menu audit limited to D24G archive: five top-level Tools menu declarations, no duplicates."
   }
 }
