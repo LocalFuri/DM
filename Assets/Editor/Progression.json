@@ -9636,5 +9636,41 @@
       "Tools/ViewEdit &v",
       "Tools/DOS Ornament Visibility Diagnostic"
     ]
+  },
+  "pressure_pad_lateral_right_D23H_20261129-143636": {
+    "timestamp": "2026-11-29T14:36:36.048573+01:00",
+    "status": "Prepared; compile and DOS visual verification pending",
+    "reference": "Level 0 (7,10) West; missing lateral pressure plate",
+    "root_cause": "Existing depth-2 lateral S1 pressure pad renderer supports only lane -1.",
+    "implementation": "Reuse existing 60x11 S1 artwork and alpha/clipped blit for lane +1, using shared floor visibility, code mirroring and symmetric candidate anchor X=163 Y=110 from left default X=1 Y=110. Existing shared pre-F1 wall pass provides occlusion. Right row uses existing X/Y Apply and cyan inspection, independent offset key.",
+    "preserved": "Existing center and left pressure pad rendering, door geometry, door panel calibration and Gold Key palette investigation.",
+    "limitations": "Map and artwork not supplied; exact right geometry and visibility not DOS verified. Unity compile unavailable. Existing S1 left calibration remains source-based; right relative offset stored in existing calibration file.",
+    "next": "Test 7,10 West; adjust right X/Y and Apply if needed; compare with DOS.",
+    "menu_audit": [
+      "Tools/Check Original Ground Items",
+      "Tools/Restore Original Ground Items",
+      "Tools/Audio Settings",
+      "Tools/ViewEdit &v",
+      "Tools/DOS Ornament Visibility Diagnostic"
+    ]
+  },
+  "dos_graphics_browser_v2_20261129-145714": {
+    "status": "Prepared; browser live verification pending",
+    "changes": "Rebuilt search and catalog interface, retained 542 original rows and embedded images, added candidate names for floor families and pressure plate aliases. Graphic 395 (25x20) is candidate F1 side pressure pad based on visual family and dimensions; DOS verification pending. No Unity code or artwork changes."
+  },
+  "catalogue_search_repair_20261129-153517": {
+    "timestamp": "2026-11-29T15:35:17.263260+01:00",
+    "status": "Search predicate tested; browser live test pending",
+    "changes": "Preserved indexed-pixel catalogue UI and all source pixels; merged candidate names and aliases from V2 by ID and dimensions. Multiword search, filename, aliases, normalized dimensions. Pressure pad identification provisional."
+  },
+  "pressure_pad_F1_lateral_D23I_20261129-154313": {
+    "timestamp": "2026-11-29T15:43:13.566502+01:00",
+    "status": "Prepared; DOS right artwork geometry pixel-verified from supplied catalogue and screenshot; Unity compilation and live visual approval pending.",
+    "reference": "Level 0 (7,10) West. DOS graphic 395, 25x20. Horizontal mirror at full GameView X199 Y130 (viewport Y97) matches all 208 non-index-10 pixels exactly using catalogue full-light palette. Left symmetric candidate X0 Y130 unverified.",
+    "implementation": "Native F1 lateral lane -1/+1 detection using existing floor-ornament visibility. Existing shared pre-F1 wall pass and clipped alpha blit; independent calibration and cyan inspection rows. Installed asset assumed Assets/Art/Ornaments/Square_Pressure_Pad_S1_25x20.png, readable with alpha transparency.",
+    "preserved": "Existing F1/F2/F3 center and depth-2 lateral pressure pads, including D23H right candidate; all door, clipboard and Gold Key paths unchanged. Latest catalogue progression retained.",
+    "next": "Compile and test 7,10 West. Check right pressure pad artwork transparency, row and clipboard; test left symmetry and existing projections.",
+    "limitations": "Installed PNG and map unavailable, source path inferred from existing pressure pad folder. Unity compile/live test unavailable. D23H depth-2 right candidate still unverified.",
+    "menu_audit": "Five unique top-level Tools menu declarations in supplied C# source."
   }
 }

@@ -19055,6 +19055,7 @@ private static void HandleGameViewPointerDown(
             && GetNormalWallRenderDepth(piece) <= 1)
         {
           BlitPressurePadS1IntoPreview(pixels);
+          BlitPressurePadF1LateralIntoPreview(pixels);
           pressurePadS1Drawn = true;
         }
 
@@ -19565,7 +19566,10 @@ private static void HandleGameViewPointerDown(
 
       // Maps without near wall cards still draw the independently detected S1.
       if (!pressurePadS1Drawn)
+      {
         BlitPressurePadS1IntoPreview(pixels);
+        BlitPressurePadF1LateralIntoPreview(pixels);
+      }
 
       // The right S1 slot is resolved with the wall geometry above, and its
       // exact 32x91 source is emitted here as the last right-wall contribution.
@@ -25938,8 +25942,12 @@ private static void HandleGameViewPointerDown(
 
   private void BlitPressurePadS1IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsPressurePadS1ReferencePose() || !pressurePadS1Enabled)
-      return;
+    if (pixels == null || previewMiniMap == null) return;
+    bool drawLeft = IsPressurePadS1ReferencePose() && pressurePadS1Enabled;
+    Viewport17Cell right = SampleViewport17Cell(1, 2);
+    bool hasRight = right.IsInside && IsFloorOrnamentProjectionVisibleInCurrentPose(
+        previewPressurePadFloors, right.MapX, right.MapY, 2, 1);
+    if (!drawLeft && !hasRight) return;
     const string assetPath =
         "Assets/Art/Ornaments/Square_Pressure_Pad_S1_60x11.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -25953,8 +25961,65 @@ private static void HandleGameViewPointerDown(
       LogMissingArtworkCyan("PRESSURE PAD S1: expected readable 60x11 image: " + assetPath);
       return;
     }
-    BlitPieceIntoPreview(pixels, sprite, pressurePadS1X,
-        DisplayYToUnityY(pressurePadS1Y, sprite.height), pressurePadS1Mirror);
+    // Both lanes share the native image and the existing clipped floor blit.
+    if (drawLeft)
+      BlitPieceIntoPreview(pixels, sprite, pressurePadS1X,
+          DisplayYToUnityY(pressurePadS1Y, sprite.height), pressurePadS1Mirror);
+    if (!hasRight || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+    const string key = "FloorOrnamentProjection:SquarePressurePad:S1:Right";
+    string feature = MakePreviewFeatureKey("SquarePressurePad", right.MapX, right.MapY, null);
+    if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+    // Symmetric candidate anchor; independent right-lane calibration in ViewEdit.
+    var reference = new Vector2Int(DungeonViewportWidth - sprite.width - pressurePadS1X,
+        pressurePadS1Y);
+    bool mirror = !pressurePadS1Mirror;
+    renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+    {
+      caption = "PressurePad F2 R " + right.MapX + "," + right.MapY + " " + previewFacing,
+      featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+      inspectionSource = sprite, inspectionMirror = mirror
+    });
+    if (!IsPreviewFeatureEnabled(feature)) return;
+    Vector2Int dest = reference + offset;
+    BlitPieceIntoPreview(pixels, sprite, dest.x,
+        DisplayYToUnityY(dest.y, sprite.height), mirror);
+  }
+
+  // D23I: native F1 lateral floor projection, graphic 395. The right-hand
+  // reference matches all 208 opaque DOS screenshot pixels at X199/Y130
+  // (full GameView coordinates). Left geometry is its symmetric candidate.
+  private void BlitPressurePadF1LateralIntoPreview(Color32[] pixels)
+  {
+    if (pixels == null || previewMiniMap == null || previewPressurePadFloors.Count == 0) return;
+    for (int lane = -1; lane <= 1; lane += 2)
+    {
+      Viewport17Cell cell = SampleViewport17Cell(lane, 1);
+      if (!cell.IsInside || !IsFloorOrnamentProjectionVisibleInCurrentPose(
+          previewPressurePadFloors, cell.MapX, cell.MapY, 1, lane)) continue;
+      const string path = "Assets/Art/Ornaments/Square_Pressure_Pad_S1_25x20.png";
+      Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+      if (sprite == null || !sprite.isReadable || sprite.width != 25 || sprite.height != 20)
+      {
+        LogMissingArtworkCyan("PRESSURE PAD F1 lateral: expected readable 25x20 image: " + path);
+        return;
+      }
+      if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+      bool mirror = lane > 0;
+      string key = "FloorOrnamentProjection:SquarePressurePad:F1:" + (mirror ? "Right" : "Left");
+      string feature = MakePreviewFeatureKey("SquarePressurePad", cell.MapX, cell.MapY, null);
+      if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) continue;
+      var reference = new Vector2Int(mirror ? DungeonViewportWidth - sprite.width : 0, 130);
+      renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+      {
+        caption = "PressurePad F1 " + (mirror ? "R" : "L") + " " + cell.MapX + "," + cell.MapY + " " + previewFacing,
+        featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+        inspectionSource = sprite, inspectionMirror = mirror
+      });
+      if (!IsPreviewFeatureEnabled(feature)) continue;
+      Vector2Int dest = reference + offset;
+      BlitPieceIntoPreview(pixels, sprite, dest.x,
+          DisplayYToUnityY(dest.y, sprite.height), mirror);
+    }
   }
 
   private bool SavePressurePadS1Calibration()
