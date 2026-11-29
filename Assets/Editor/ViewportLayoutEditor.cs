@@ -19515,6 +19515,8 @@ private static void HandleGameViewPointerDown(
               resolvedX,
               resolvedY,
               mirror);
+          if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
+            RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
           continue;
         }
@@ -19545,6 +19547,8 @@ private static void HandleGameViewPointerDown(
             resolvedX,
             resolvedY,
             mirror);
+        if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
+          RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
         if (piece.Graphic == DungeonGraphicType.FrontWallF3)
         {
@@ -21246,6 +21250,10 @@ private static void HandleGameViewPointerDown(
       view = depth == 1 ? 12 : depth == 2 ? 7 : 2;
     else if (lane == 1 && string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
       view = depth == 1 ? 13 : depth == 2 ? 8 : 3;
+    else if (depth == 3 && lane == -2 && string.Equals(face, right, System.StringComparison.OrdinalIgnoreCase))
+      view = 0;
+    else if (depth == 3 && lane == 2 && string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
+      view = 1;
     return view >= 0;
   }
 
@@ -21303,20 +21311,37 @@ private static void HandleGameViewPointerDown(
       }
     }
     else report.AppendLine("ChampionMirror registry MISSING");
+    // D23M: expose each shared visibility gate separately, without changing
+    // any visibility or rendering decision. Include the blocked center lane.
+    DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
+    for (int d = 1; d <= 3; d++)
+    {
+      int cx = previewX + d * fx, cy = previewY + d * fy;
+      report.AppendLine("Center depth " + d + " (" + cx + "," + cy + ") open="
+          + PreviewTileIsOpen(cx, cy) + " wall=" + PreviewTileIsWall(cx, cy));
+    }
     if (previewChampionMirrors != null)
     foreach (var mirror in previewChampionMirrors)
     {
       if (mirror == null) continue;
-      if (!string.Equals(mirror.champion, "Chani", System.StringComparison.OrdinalIgnoreCase)
-          && (Mathf.Abs(mirror.x - previewX) > 4 || Mathf.Abs(mirror.y - previewY) > 4)) continue;
+      int dx = mirror.x - previewX, dy = mirror.y - previewY;
+      int depth = dx * fx + dy * fy, lane = dx * rx + dy * ry;
       var placement = new WallOrnamentPlacement { type = "ChampionMirror", x = mirror.x,
           y = mirror.y, wall = mirror.wall, wallTilePlacement = true };
+      bool enabled = IsPreviewFeatureEnabled(MakePreviewFeatureKey("ChampionMirror", mirror.x, mirror.y, mirror.wall));
+      bool candidate = TryGetStandardWallOrnamentProjectionInCurrentPose(placement, 3, 3, out _, out _, out _);
+      bool drawn = IsV17DrawnWallFeatureFace(mirror.x, mirror.y, mirror.wall, true);
+      bool visible = IsChampionMirrorVisibleFromPlayerSide(mirror);
       bool mapped = TryGetStrictDosStandardView(placement, out int view);
+      string reason = string.IsNullOrEmpty(mirror.champion) ? "missing champion name"
+          : !enabled ? "disabled" : !candidate ? "projection rejected"
+          : !drawn ? "V17 wall face rejected" : !visible ? "visibility rejected"
+          : !mapped ? "DOS mapping rejected" : "eligible for shared renderer";
       report.AppendLine("Champion " + mirror.champion + " wall (" + mirror.x + "," + mirror.y + ") " + mirror.wall
-          + " taken=" + IsPreviewChampionTaken(mirror.champion)
-          + " enabled=" + IsPreviewFeatureEnabled(MakePreviewFeatureKey("ChampionMirror", mirror.x, mirror.y, mirror.wall))
-          + " visible=" + IsChampionMirrorVisibleFromPlayerSide(mirror)
-          + " DOSview=" + (mapped ? view.ToString() : "NONE"));
+          + " floor=" + (mirror.hasViewingFloor ? "(" + mirror.viewingFloorX + "," + mirror.viewingFloorY + ") " + mirror.viewingFloorDirection : "not recorded")
+          + " depth=" + depth + " lane=" + lane + " taken=" + IsPreviewChampionTaken(mirror.champion)
+          + " enabled=" + enabled + " projection=" + candidate + " drawnWall=" + drawn + " visible=" + visible
+          + " DOSview=" + (mapped ? view.ToString() : "NONE") + " result=" + reason);
     }
     foreach (var row in renderedDosWallOrnaments)
       if (row.family == "ChampionMirror")
@@ -21329,8 +21354,8 @@ private static void HandleGameViewPointerDown(
   private void BlitStrictDosWallOrnaments(Color32[] pixels)
   {
     if (!IsViewport17WallAuthorityActive()) return;
-    // DOS view order is far to near. Only standard V17-owned faces are
-    // connected in this stage; lateral fronts and extended lanes need audit.
+    // DOS view order is far to near. Standard and outer D3 side faces
+    // share this draw list; lateral front faces remain outside this stage.
     var pending = new List<KeyValuePair<int, WallOrnamentPlacement>>();
     if (previewWallOrnaments != null)
     foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
@@ -21401,12 +21426,20 @@ private static void HandleGameViewPointerDown(
               source, out portraitCanvas)) continue;
           source = portraitCanvas;
         }
+        if ((entry.Key == 0 || entry.Key == 1) && r.PaletteGroup != "D3 special")
+        {
+          ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS outer D3 palette group; resolver returned " + r.PaletteGroup);
+          continue;
+        }
         byte[] palette;
         switch (r.PaletteGroup)
         {
           case "native": palette = DosNativeOrnamentColorMap; break;
           case "D2": palette = WallOrnamentMediumColorMap; break;
           case "D3": palette = WallOrnamentFarColorMap; break;
+          case "D3 special":
+            ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS D3 special palette (16 indices)");
+            continue;
           default:
             ReportStrictOrnamentMissing(family, r.ViewName, "verified DOS palette group");
             continue;
@@ -21459,6 +21492,8 @@ private static void HandleGameViewPointerDown(
       case 8: projection = "S2"; side = "Right"; break;
       case 2: projection = "S3"; side = "Left"; break;
       case 3: projection = "S3"; side = "Right"; break;
+      case 0: projection = "OuterD3"; side = "Left"; break;
+      case 1: projection = "OuterD3"; side = "Right"; break;
       default: throw new System.ArgumentOutOfRangeException(nameof(view));
     }
     sharedKey = "OrnamentProjection:" + family + ":" + projection;
@@ -23312,6 +23347,18 @@ private static void HandleGameViewPointerDown(
         && IsVisibleSideWallFace(physicalFace,
             FacingName(TurnPreviewFacingLeft(previewFacing)), wallX, wallY))
       family = "RightF" + depth;
+    else if (depth == 3 && (lane == -2 || lane == 2)
+        && string.Equals(physicalFace, lane < 0
+            ? FacingName(TurnPreviewFacingRight(previewFacing))
+            : FacingName(TurnPreviewFacingLeft(previewFacing)),
+            System.StringComparison.OrdinalIgnoreCase)
+        && PreviewTileIsOpen(wallX - (lane < 0 ? -1 : 1) * rx,
+            wallY - (lane < 0 ? -1 : 1) * ry))
+    {
+      // Outer side is owned by the actual V17 draw, not the center corridor.
+      if (!IsViewport17WallAuthorityActive()) return false;
+      return WasV17WallBlittedOnScreen(lane < 0 ? "LeftD3" : "RightD3");
+    }
     if (family == null)
       return false;
 
@@ -24450,6 +24497,25 @@ private static void HandleGameViewPointerDown(
         FacingName(TurnPreviewFacingLeft(previewFacing));
     string rightBoundaryDirection =
         FacingName(TurnPreviewFacingRight(previewFacing));
+
+    // Outer D3 side faces (DOS views 0/1) are accessible from the parallel
+    // lateral lane. Final visibility is checked by the actual V17 wall blit.
+    if (maxSideDepth >= 3 && TryGetStrictDosStandardView(ornament, out int outerView)
+        && (outerView == 0 || outerView == 1))
+    {
+      int side = outerView == 0 ? -1 : 1;
+      int outerX = previewX + 3 * forwardX + 2 * side * rightX;
+      int outerY = previewY + 3 * forwardY + 2 * side * rightY;
+      int innerX = outerX - side * rightX;
+      int innerY = outerY - side * rightY;
+      if (PreviewTileIsWall(outerX, outerY) && PreviewTileIsOpen(innerX, innerY))
+      {
+        dungeonFeatureX = innerX;
+        dungeonFeatureY = innerY;
+        dungeonFeatureFace = side < 0 ? leftBoundaryDirection : rightBoundaryDirection;
+        return true;
+      }
+    }
 
     // Side S1..S3. This mirrors the renderer exactly: the center corridor
     // must stay open through the requested depth and only the immediate wall

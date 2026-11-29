@@ -9943,5 +9943,37 @@
     "status": "Prepared, Unity compilation and live verification pending",
     "implementation": "Single click or search-selected pressure pad uses shared door-style popup with green caption, F1 icon, coordinates and orange connector; preserves double click navigation and existing door popup. Pressure pad popup takes priority over collectible popup on same tile.",
     "preserved": "GameView renderer, approved F1 R pressure pad, search, map icons and player highlight unchanged."
+  },
+  "floor_ornament_popup_D23L_20261129-161829": {
+    "timestamp": "2026-11-29T16:18:29.013651+01:00",
+    "status": "Prepared; Unity compilation and live verification pending",
+    "implementation": "Shared floor ornament popup selection for all three currently registered map families: Pressure Pad, Puddle, Moss. Reuses existing F1 icon textures and door-style popup, connector, click handling and space reservation. Door priority preserved; on shared tiles order is Pressure Pad, Puddle, Moss, then collectible items. Future unregistered floor ornament families require map registration.",
+    "preserved": "GameView renderer, artwork, search and double-click navigation unchanged.",
+    "validation": "Static source review and archive integrity; Unity unavailable."
+  },
+  "champion_mirror_visibility_D23M_20261129-163041": {
+    "timestamp": "2026-11-29T16:30:41.672343+01:00",
+    "status": "Diagnostic prepared; live compile and trace pending",
+    "reference": "Level 0 (4,10) East; user identifies missing DOS Champion Mirror S2 Left; no console warning reported.",
+    "finding": "Shared side projection requires all center-lane cells through requested depth open. This may reject a visible lateral corridor when a central wall is present. Exact mirror wall placement and V17 draw commands not supplied; no root cause confirmed.",
+    "implementation": "Extend existing Tools/DOS Ornament Visibility Diagnostic: center depth 1–3 openness, all loaded mirror placements, depth/lane, viewing floor, enabled, shared projection, V17 face, visibility, DOS index and first rejection. No rendering changes. Normal Console logs must be visible.",
+    "next": "Run diagnostic at pose and provide trace; if required provide DungeonMaster_Level00.json and ChampionMirrorVerifiedFaces.json. Preserve approved F1, generic renderer and D23L floor popup.",
+    "validation": "Static source diff; no Unity compilation available."
+  },
+  "outer_d3_visibility_D23N_20261129-164143": {
+    "timestamp": "2026-11-29T16:41:43.786870+01:00",
+    "archive": "Outer_D3_Visibility_D23N_20261129-164143.zip",
+    "status": "Partial generic integration; pending exact D3 special palette and live Unity verification",
+    "test_pose": "Level 0 (4,10) East; HALK floor (7,9) N, physical wall (7,8) S; outer D3 view 0",
+    "changes": [
+      "Map outer physical side faces to views 0/1 for all wall ornaments.",
+      "Record actual V17 outer wall draws and require drawn wall plus open adjacent lane.",
+      "Add independent OuterD3 Left/Right calibration keys.",
+      "Do not substitute ordinary D3 palette; report cyan missing diagnostic."
+    ],
+    "pending": [
+      "Obtain DOS D3 special 16-entry palette and current geometry resolver source; verify view 0/1 output and occlusion; Unity compile and visual comparison."
+    ],
+    "preserved": "Existing standard view mappings, palettes, wall pixels, floor items and F1 portrait composition unchanged."
   }
 }

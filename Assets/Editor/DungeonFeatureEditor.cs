@@ -1131,10 +1131,24 @@ public class DungeonFeatureEditor : EditorWindow
     DrawSelectedFeaturePopup(popup, tileCenter, "door", name,
         DoorDetails(inspectedDoorX,inspectedDoorY,door), texture, "Door");
   }
-  private bool HasInspectedPressurePad()
+  // All currently registered floor ornaments share the door-style inspection popup.
+  private bool TryGetInspectedFloorOrnament(out string name, out Texture2D texture)
   {
-    return map != null && map.IsInside(inspectedDoorX, inspectedDoorY)
-        && resolvedPressurePadFloors.Contains(PackFloorFeatureTile(inspectedDoorX, inspectedDoorY));
+    name = null;
+    texture = null;
+    if (map == null || !map.IsInside(inspectedDoorX, inspectedDoorY)) return false;
+    int key = PackFloorFeatureTile(inspectedDoorX, inspectedDoorY);
+    if (resolvedPressurePadFloors.Contains(key))
+    { name = "Pressure Pad"; texture = pressurePadMapIcon; }
+    else if (resolvedPuddleFloors.Contains(key))
+    { name = "Puddle"; texture = puddleMapIcon; }
+    else if (resolvedMossFloors.Contains(key))
+    { name = "Moss"; texture = mossMapIcon; }
+    return name != null;
+  }
+  private bool HasInspectedFloorOrnament()
+  {
+    return TryGetInspectedFloorOrnament(out _, out _);
   }
   private void DrawSelectedFeaturePopup(Rect popup, Vector3 tileCenter,
       string kind, string name, string details, Texture2D texture, string fallback)
@@ -1802,7 +1816,7 @@ public class DungeonFeatureEditor : EditorWindow
         selectedOrnaments.Count > 0 ? 170f * mapZoom : 0f);
     if (!searchOverviewActive && TryGetInspectedDoor(out var reserveDoor))
       popupReserve = Mathf.Max(popupReserve, GetDoorPopupWidth(reserveDoor) + 16f);
-    if (!searchOverviewActive && HasInspectedPressurePad())
+    if (!searchOverviewActive && HasInspectedFloorOrnament())
       popupReserve = Mathf.Max(popupReserve, 156f);
     if (searchOverviewActive)
       popupReserve = Mathf.Max(popupReserve, 170f);
@@ -1912,13 +1926,13 @@ public class DungeonFeatureEditor : EditorWindow
     DungeonMap.DoorData popupDoor;
     bool hasPopupDoor = TryGetInspectedDoor(out popupDoor);
     bool showDoorPopup = !searchOverviewActive && hasPopupDoor;
-    bool showPressurePopup = !showDoorPopup && !searchOverviewActive && HasInspectedPressurePad();
-    bool showFloorPopup = !showDoorPopup && !showPressurePopup && !searchOverviewActive
+    bool showOrnamentPopup = !showDoorPopup && !searchOverviewActive && HasInspectedFloorOrnament();
+    bool showFloorPopup = !showDoorPopup && !showOrnamentPopup && !searchOverviewActive
         && GetInscriptionRecordsAt(
         inspectedInscriptionX, inspectedInscriptionY).Count == 0
         && GetInspectedFloorItems() != null
         && GetInspectedFloorItems().Count > 0;
-    if (!showDoorPopup && !showPressurePopup && !showFloorPopup && !searchOverviewActive)
+    if (!showDoorPopup && !showOrnamentPopup && !showFloorPopup && !searchOverviewActive)
     {
       if (GetInscriptionRecordsAt(inspectedInscriptionX, inspectedInscriptionY).Count > 0)
         DrawSelectedInscriptionPreview(mapRect);
@@ -1951,7 +1965,7 @@ public class DungeonFeatureEditor : EditorWindow
           - mapScroll.y + scrollViewport.y, 0f);
       DrawSelectedDoorPopup(popup, center, popupDoor);
     }
-    else if (showPressurePopup)
+    else if (showOrnamentPopup)
     {
       Rect scrollViewport = GUILayoutUtility.GetLastRect();
       Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x,
@@ -1960,9 +1974,10 @@ public class DungeonFeatureEditor : EditorWindow
           - mapScroll.x + scrollViewport.x, mapRect.y + (inspectedDoorY + .5f) * CellSize
           - mapScroll.y + scrollViewport.y, 0f);
       EnsureOrnamentTexturesResolved();
-      DrawSelectedFeaturePopup(popup, center, "floor ornament", "Pressure Pad",
-          "Pressure Pad " + inspectedDoorX + "," + inspectedDoorY,
-          pressurePadMapIcon, "Pad");
+      if (TryGetInspectedFloorOrnament(out string name, out Texture2D texture))
+        DrawSelectedFeaturePopup(popup, center, "floor ornament", name,
+            name + " " + inspectedDoorX + "," + inspectedDoorY,
+            texture, name);
     }
     else if (showFloorPopup)
     {
@@ -4121,7 +4136,7 @@ public class DungeonFeatureEditor : EditorWindow
       Repaint();
       return;
     }
-    if (!doubleClick && HasInspectedPressurePad())
+    if (!doubleClick && HasInspectedFloorOrnament())
     {
       inspectedFloorItemX = inspectedFloorItemY = -1;
       inspectedOrnamentX = inspectedOrnamentY = -1;
