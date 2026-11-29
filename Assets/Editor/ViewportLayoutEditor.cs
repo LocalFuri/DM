@@ -2578,8 +2578,8 @@ public class ViewportLayoutEditor : EditorWindow
       ApplyPendingFloorArtworkInspection();
       ApplyPendingFeatureArtworkInspection();
     }
-    if (HandleFeatureArtworkInspectionRightClick()) return;
-    if (HandleFloorArtworkInspectionRightClick())
+    if (HandleFeatureArtworkInspectionClick()) return;
+    if (HandleFloorArtworkInspectionClick())
       return;
     if (HandleViewEditRightClick())
       return;
@@ -30828,12 +30828,15 @@ private static void HandleGameViewPointerDown(
     featureInspectionLevel = previewDungeonLevel; featureInspectionX = previewX;
     featureInspectionY = previewY; featureInspectionFacing = previewFacing;
   }
-  private bool HandleFeatureArtworkInspectionRightClick()
+  private bool HandleFeatureArtworkInspectionClick()
   {
     Event e = Event.current;
-    if (e.type != EventType.MouseDown || e.button != 1 || !featureArtworkInspectionRectValid ||
-        featureArtworkInspection == null || !featureArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition))) return false;
-    pendingFeatureArtworkClose = true; e.Use(); Repaint(); return true;
+    if (e.type != EventType.MouseDown || (e.button != 0 && e.button != 1) ||
+        !featureArtworkInspectionRectValid || featureArtworkInspection == null ||
+        !featureArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition))) return false;
+    if (e.button == 1) pendingFeatureArtworkClose = true;
+    else CopyInspectionArtwork(featureArtworkInspection);
+    e.Use(); Repaint(); return true;
   }
   private void DrawFeatureArtworkInspection()
   {
@@ -30852,11 +30855,7 @@ private static void HandleGameViewPointerDown(
     if (e.button == 1) { pendingFeatureArtworkClose = true; e.Use(); Repaint(); }
     else if (e.button == 0)
     {
-#if UNITY_EDITOR_WIN
-      if (CopyFloorInspectionBitmap(t))
-        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
-      else LogMissingArtworkCyan("ViewEdit feature inspection: clipboard unavailable.");
-#endif
+      CopyInspectionArtwork(t);
       e.Use();
     }
   }
@@ -30905,16 +30904,15 @@ private static void HandleGameViewPointerDown(
       RepaintGameViews();
     }
   }
-  private bool HandleFloorArtworkInspectionRightClick()
+  private bool HandleFloorArtworkInspectionClick()
   {
     Event e = Event.current;
-    if (e.type != EventType.MouseDown || e.button != 1 ||
+    if (e.type != EventType.MouseDown || (e.button != 0 && e.button != 1) ||
         !floorArtworkInspectionRectValid || floorArtworkInspection == null ||
-        !floorArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition)))
-      return false;
-    pendingFloorArtworkClose = true;
-    e.Use(); Repaint();
-    return true;
+        !floorArtworkInspectionScreenRect.Contains(GUIUtility.GUIToScreenPoint(e.mousePosition))) return false;
+    if (e.button == 1) pendingFloorArtworkClose = true;
+    else CopyInspectionArtwork(floorArtworkInspection);
+    e.Use(); Repaint(); return true;
   }
   private string FloorArtworkInspectionKey(FloorItemPlacement item)
   {
@@ -31007,15 +31005,24 @@ private static void HandleGameViewPointerDown(
     }
     else if (e.button == 0)
     {
-#if UNITY_EDITOR_WIN
-      if (CopyFloorInspectionBitmap(floorArtworkInspection))
-        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
-      else LogMissingArtworkCyan("ViewEdit floor inspection: clipboard unavailable.");
-#endif
+      CopyInspectionArtwork(floorArtworkInspection);
       e.Use();
     }
   }
+  private void CopyInspectionArtwork(Texture2D texture)
+  {
 #if UNITY_EDITOR_WIN
+    if (CopyFloorInspectionBitmap(texture))
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Click06.wav"));
+    else LogMissingArtworkCyan("ViewEdit artwork inspection: clipboard unavailable.");
+#else
+    LogMissingArtworkCyan("ViewEdit artwork inspection: Windows bitmap clipboard unavailable.");
+#endif
+  }
+#if UNITY_EDITOR_WIN
+  [DllImport("user32.dll", EntryPoint = "GetActiveWindow")] private static extern System.IntPtr FloorClipboardActiveWindow();
+  [DllImport("user32.dll", EntryPoint = "GetForegroundWindow")] private static extern System.IntPtr FloorClipboardForegroundWindow();
+  [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] private static extern uint FloorClipboardWindowProcess(System.IntPtr window, out uint processId);
   [DllImport("user32.dll", EntryPoint = "OpenClipboard")] private static extern bool FloorClipboardOpen(System.IntPtr owner);
   [DllImport("user32.dll", EntryPoint = "CloseClipboard")] private static extern bool FloorClipboardClose();
   [DllImport("user32.dll", EntryPoint = "EmptyClipboard")] private static extern bool FloorClipboardEmpty();
@@ -31052,7 +31059,18 @@ private static void HandleGameViewPointerDown(
       try { Marshal.Copy(bytes, 0, ptr, bytes.Length); }
       finally { FloorClipboardUnlock(mem); }
       // A real owner window is needed when EmptyClipboard assigns ownership.
-      System.IntPtr owner = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+      System.IntPtr owner = FloorClipboardActiveWindow();
+      using (var process = System.Diagnostics.Process.GetCurrentProcess())
+      {
+        if (owner == System.IntPtr.Zero)
+        {
+          System.IntPtr foreground = FloorClipboardForegroundWindow();
+          if (foreground != System.IntPtr.Zero &&
+              FloorClipboardWindowProcess(foreground, out uint pid) != 0 && pid == (uint)process.Id)
+            owner = foreground;
+        }
+        if (owner == System.IntPtr.Zero) owner = process.MainWindowHandle;
+      }
       if (owner == System.IntPtr.Zero || !FloorClipboardOpen(owner)) return false;
       try
       {

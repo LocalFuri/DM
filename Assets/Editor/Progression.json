@@ -9595,5 +9595,12 @@
     "implementation": "Clickable magenta door panels, door frames, native puddle and pressure pad F1/F2/F3/S1 captions show shared isolated native artwork below all feature rows. Cyan replaces transparent pixels only in inspection; mirror and panel lift/bottom clipping reflected; integer zoom, native clipboard with Click06, right-click closes within rectangle. Preview before global lighting and scene occlusion. Existing floor-item inspector unchanged.",
     "preserved": "No palette, artwork, geometry, calibration key, animation or GameView compositor changes. Other legacy magenta captions (e.g. stairs) not yet wired.",
     "limitations": "Static review only; source based on D23B, local edits not supplied."
+  },
+  "feature_cyan_clipboard_D23D_20261129-133855": {
+    "timestamp": "2026-11-29T13:38:55+01:00",
+    "status": "Prepared; Unity compilation and live clipboard verification pending.",
+    "implementation": "Left-click on cyan feature or floor-item preview handled before scroll view via existing screen rectangle; shared native CF_DIB clipboard callback, Click06 only on success. Windows owner uses active window, same-process foreground window, then main window. Right-click still closes only inside preview.",
+    "preserved": "Native bitmap size and cyan background; no changes to artwork, geometry, calibration, palette or GameView.",
+    "limitations": "Static review only; Windows clipboard not testable here."
   }
 }
