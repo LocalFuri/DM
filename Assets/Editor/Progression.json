@@ -9937,5 +9937,11 @@
     "preserved": "GameView renderer, all artwork and prior features. Catalogue remaining 36 postponed.",
     "limitations": "Static review only; placement database and installed asset not supplied; no Unity compile.",
     "menu_audit": "DungeonFeatureEditor and D23I ViewportLayoutEditor: six unique top-level Tools paths, no nested paths."
+  },
+  "pressure_pad_popup_D23K_20261129-161610": {
+    "timestamp": "2026-11-29T16:16:10.232559+01:00",
+    "status": "Prepared, Unity compilation and live verification pending",
+    "implementation": "Single click or search-selected pressure pad uses shared door-style popup with green caption, F1 icon, coordinates and orange connector; preserves double click navigation and existing door popup. Pressure pad popup takes priority over collectible popup on same tile.",
+    "preserved": "GameView renderer, approved F1 R pressure pad, search, map icons and player highlight unchanged."
   }
 }

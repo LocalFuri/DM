@@ -1124,6 +1124,21 @@ public class DungeonFeatureEditor : EditorWindow
   }
   private void DrawSelectedDoorPopup(Rect popup, Vector3 tileCenter, DungeonMap.DoorData door)
   {
+    string name = DoorName(door);
+    string path = DoorPreviewAssetPath(name);
+    Texture2D texture = path != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(path) : null;
+    if (texture == null && path != null) ReportMissingMapIcon(path,"door inspection icon");
+    DrawSelectedFeaturePopup(popup, tileCenter, "door", name,
+        DoorDetails(inspectedDoorX,inspectedDoorY,door), texture, "Door");
+  }
+  private bool HasInspectedPressurePad()
+  {
+    return map != null && map.IsInside(inspectedDoorX, inspectedDoorY)
+        && resolvedPressurePadFloors.Contains(PackFloorFeatureTile(inspectedDoorX, inspectedDoorY));
+  }
+  private void DrawSelectedFeaturePopup(Rect popup, Vector3 tileCenter,
+      string kind, string name, string details, Texture2D texture, string fallback)
+  {
     Handles.BeginGUI();
     Color previous = Handles.color;
     Handles.color = new Color(1f, 0.55f, 0f, 1f);
@@ -1137,20 +1152,14 @@ public class DungeonFeatureEditor : EditorWindow
     EditorGUI.DrawRect(new Rect(popup.x,popup.y,1f,popup.height),border);
     EditorGUI.DrawRect(new Rect(popup.xMax-1f,popup.y,1f,popup.height),border);
     GUI.Label(new Rect(popup.x+8f,popup.y+8f,popup.width-16f,18f),
-        "("+inspectedDoorX+","+inspectedDoorY+")  1 door", EditorStyles.miniBoldLabel);
+        "("+inspectedDoorX+","+inspectedDoorY+")  1 " + kind, EditorStyles.miniBoldLabel);
     var style = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter,
         fontStyle = FontStyle.Bold, normal = { textColor = Color.green } };
     GUI.Label(new Rect(popup.x+8f,popup.y+26f,popup.width-16f,26f),
-        new GUIContent(DoorName(door), DoorDetails(inspectedDoorX,inspectedDoorY,door)),style);
-    string path = DoorPreviewAssetPath(DoorName(door));
-    Texture2D texture = path != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(path) : null;
+        new GUIContent(name, details),style);
     Rect icon = new Rect(popup.center.x-24f,popup.y+54f,48f,48f);
     if (texture != null) GUI.DrawTexture(icon,texture,ScaleMode.ScaleToFit,true);
-    else
-    {
-      if (path != null) ReportMissingMapIcon(path,"door inspection icon");
-      GUI.Label(icon, new GUIContent("Door",DoorDetails(inspectedDoorX,inspectedDoorY,door)),EditorStyles.centeredGreyMiniLabel);
-    }
+    else GUI.Label(icon, new GUIContent(fallback,details),EditorStyles.centeredGreyMiniLabel);
   }
   private string mapLoadError;
   private Vector2 mapScroll;
@@ -1793,6 +1802,8 @@ public class DungeonFeatureEditor : EditorWindow
         selectedOrnaments.Count > 0 ? 170f * mapZoom : 0f);
     if (!searchOverviewActive && TryGetInspectedDoor(out var reserveDoor))
       popupReserve = Mathf.Max(popupReserve, GetDoorPopupWidth(reserveDoor) + 16f);
+    if (!searchOverviewActive && HasInspectedPressurePad())
+      popupReserve = Mathf.Max(popupReserve, 156f);
     if (searchOverviewActive)
       popupReserve = Mathf.Max(popupReserve, 170f);
     List<DungeonInscriptionRecord> selectedInscriptions =
@@ -1901,12 +1912,13 @@ public class DungeonFeatureEditor : EditorWindow
     DungeonMap.DoorData popupDoor;
     bool hasPopupDoor = TryGetInspectedDoor(out popupDoor);
     bool showDoorPopup = !searchOverviewActive && hasPopupDoor;
-    bool showFloorPopup = !showDoorPopup && !searchOverviewActive
+    bool showPressurePopup = !showDoorPopup && !searchOverviewActive && HasInspectedPressurePad();
+    bool showFloorPopup = !showDoorPopup && !showPressurePopup && !searchOverviewActive
         && GetInscriptionRecordsAt(
         inspectedInscriptionX, inspectedInscriptionY).Count == 0
         && GetInspectedFloorItems() != null
         && GetInspectedFloorItems().Count > 0;
-    if (!showDoorPopup && !showFloorPopup && !searchOverviewActive)
+    if (!showDoorPopup && !showPressurePopup && !showFloorPopup && !searchOverviewActive)
     {
       if (GetInscriptionRecordsAt(inspectedInscriptionX, inspectedInscriptionY).Count > 0)
         DrawSelectedInscriptionPreview(mapRect);
@@ -1938,6 +1950,19 @@ public class DungeonFeatureEditor : EditorWindow
           - mapScroll.x + scrollViewport.x, mapRect.y + (inspectedDoorY + .5f) * CellSize
           - mapScroll.y + scrollViewport.y, 0f);
       DrawSelectedDoorPopup(popup, center, popupDoor);
+    }
+    else if (showPressurePopup)
+    {
+      Rect scrollViewport = GUILayoutUtility.GetLastRect();
+      Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x,
+          29f, 140f, 110f);
+      Vector3 center = new Vector3(mapRect.x + (inspectedDoorX + .5f) * CellSize
+          - mapScroll.x + scrollViewport.x, mapRect.y + (inspectedDoorY + .5f) * CellSize
+          - mapScroll.y + scrollViewport.y, 0f);
+      EnsureOrnamentTexturesResolved();
+      DrawSelectedFeaturePopup(popup, center, "floor ornament", "Pressure Pad",
+          "Pressure Pad " + inspectedDoorX + "," + inspectedDoorY,
+          pressurePadMapIcon, "Pad");
     }
     else if (showFloorPopup)
     {
@@ -4087,6 +4112,16 @@ public class DungeonFeatureEditor : EditorWindow
     inspectedDoorX = x;
     inspectedDoorY = y;
     if (!doubleClick && map.TryGetDoorData(x,y,out _))
+    {
+      inspectedFloorItemX = inspectedFloorItemY = -1;
+      inspectedOrnamentX = inspectedOrnamentY = -1;
+      inspectedInscriptionX = inspectedInscriptionY = -1;
+      current.Use();
+      GUI.changed = true;
+      Repaint();
+      return;
+    }
+    if (!doubleClick && HasInspectedPressurePad())
     {
       inspectedFloorItemX = inspectedFloorItemY = -1;
       inspectedOrnamentX = inspectedOrnamentY = -1;
