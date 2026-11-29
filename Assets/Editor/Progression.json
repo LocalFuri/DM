@@ -5812,7 +5812,7 @@
     "session_start": "Read the complete latest Assets/Editor/Progression.json at every session start before technical work; request it if absent. Apply all permanent rules.",
     "default_destination": "C:\\Unity\\DM\\Assets\\Editor\\",
     "delivery_rule": "Explicitly state the full Windows destination path of every delivered file outside the default directory, including individual ZIP members. The default directory is the only exception.",
-    "external_research_rule": "Read-only audits and recommendations only. ChatGPT reviews and corrects recommendations and implements approved changes; user installs and verifies. External research must never change project files."
+    "external_research_rule": "Claude is the designated independent research and code examination partner. Cursor is retired; do not assign it tasks. Claude performs strictly read-only audits, DOS reverse engineering and recommendations only; use Manual permissions where available and never authorize project writes. ChatGPT reviews recommendations and implements approved changes; user installs and verifies. External research must never change project files or Progression.json."
   },
   "strict_ornament_reset_stage3a_20261124": {
     "recorded_at": "2026-11-24T18:36:57.478582+01:00",
@@ -10110,5 +10110,24 @@
     "change": "Abbreviate user-visible ViewEdit row directions from North/South/East/West to N/S/E/W in strict wall-ornament calibration rows, generic floor-item rows and pressure-pad calibration rows. Reuse shared ShortDirectionLabel helper and add ShortFacingLabel for DungeonFacing captions.",
     "preserved": "No rendering, geometry, palettes, scaling, calibration values, mirroring, diagnostics or search logic changes. HALK outer D3 and Gold Key approvals preserved.",
     "validation": "Static source diff limited to caption formatting helpers and caption construction sites; no MenuItem changes; ZIP CRC pending archive creation."
+  },
+  "viewedit_side_abbreviations_D24A_20261129-184806": {
+    "timestamp": "2026-11-29T18:48:06.782449+01:00",
+    "baseline": "D23Z",
+    "change": "Display-only L/R side abbreviations for wall and floor ornament projections, pressure pads, collectible floor items, door frame captions and listed stair captions. Full calibration keys unchanged.",
+    "status": "Source patch prepared; Unity verification pending",
+    "validation": "JSON parsing, ZIP CRC, unchanged MenuItem declarations."
+  },
+  "research_partner_claude_20261129": {
+    "timestamp": "2026-11-29T18:53:43.654040+01:00",
+    "status": "ACTIVE — user confirmed Claude replaces Cursor permanently unless explicitly changed by user",
+    "supersedes": "All prior Cursor-specific research assignments and Ask-mode policies as active workflow; historical records retained.",
+    "roles": {
+      "Claude": "Strictly read-only independent research, DOS reverse engineering and code examination; Manual permissions where available; no modifications to project files or Progression.json.",
+      "ChatGPT": "Architecture, implementation of approved changes and maintenance of Progression.json.",
+      "User": "Project direction, installation, testing and final approval."
+    },
+    "next_research": "Generic DOS floor-item scaling, sampling, bitmap dimensions and anchoring; Bread F2 at Level 0 (4,11) East, seven-pixel initial X discrepancy. Preserve approved Gold Key F1/F2/F3 and current renderer until evidence and authorization. Palette research postponed.",
+    "baseline": "D24A delivered archive; user confirmed cosmetic change works. No C# changes in this delivery."
   }
 }

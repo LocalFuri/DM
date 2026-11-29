@@ -20449,7 +20449,7 @@ private static void HandleGameViewPointerDown(
           + ":S" + depth + ":" + sideName, cell.MapX, cell.MapY, null);
       var reference = new Vector2Int(mirror ? view.rightX : view.leftX, view.topY);
       BlitDosDoorFrameProjection(pixels, source, art, calibration, key, feature,
-          "Door " + sideName + " S" + depth, reference, mirror);
+          "Door " + ShortProjectionLabel(sideName) + " S" + depth, reference, mirror);
     }
   }
 
@@ -20553,7 +20553,7 @@ private static void HandleGameViewPointerDown(
         string feature = MakePreviewFeatureKey("DoorLateralFrame:" + previewDungeonLevel + ":" + slot,
             cell.MapX, cell.MapY, null);
         BlitDosDoorFrameProjection(pixels, source, source.GetPixels32(), calibration,
-            key, feature, "Door " + name + " F" + depth + " Side",
+            key, feature, "Door " + ShortProjectionLabel(name) + " F" + depth + " Side",
             new Vector2Int(mirror ? view.rightX : view.leftX, view.y), mirror);
       }
     }
@@ -20743,7 +20743,7 @@ private static void HandleGameViewPointerDown(
         Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
         if (sprite == null || !sprite.isReadable || sprite.width != view.width || sprite.height != view.height)
         { ReportDosFloorPreview("missing or invalid readable native artwork " + view.path); continue; }
-        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + projection + " " + x + "," + y + " " + ShortFacingLabel(previewFacing), featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
+        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + ShortProjectionLabel(projection) + " " + x + "," + y + " " + ShortFacingLabel(previewFacing), featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
         bool enabled = IsPreviewFeatureEnabled(feature);
         int left = view.x - (view.mode == 8 ? 0 : view.mode == 6 ? sprite.width - 1 : ((sprite.width + 1) >> 1)) + offset.x;
         int top = view.y - ((sprite.height + 1) >> 1) + offset.y;
@@ -24085,6 +24085,14 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // Display only: preserve the full side names in calibration keys.
+  private static string ShortProjectionLabel(string projection)
+  {
+    if (projection == "Left") return "L";
+    if (projection == "Right") return "R";
+    return projection.Replace(":Left", ":L").Replace(":Right", ":R");
+  }
+
   private static string ShortFacingLabel(DungeonFacing facing)
   {
     return ShortDirectionLabel(facing.ToString());
@@ -25102,7 +25110,7 @@ private static void HandleGameViewPointerDown(
       style.normal.textColor = Color.yellow;
       string displayName = row.family == "ChampionMirror" && !string.IsNullOrEmpty(row.placement.champion)
           ? row.placement.champion : row.family;
-      string caption = displayName + " " + projection + " " + row.placement.x + "," + row.placement.y
+      string caption = displayName + " " + ShortProjectionLabel(projection) + " " + row.placement.x + "," + row.placement.y
           + " " + ShortDirectionLabel(row.placement.wall);
       GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f));
       int dx = current.x, dy = current.y;
@@ -25553,7 +25561,7 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
     int tileX = previewX + depth * forwardX - lane * forwardY;
     int tileY = previewY + depth * forwardY + lane * forwardX;
-    return "PressurePad " + projection + " " + tileX + "," + tileY + " " + ShortFacingLabel(previewFacing);
+    return "PressurePad " + ShortProjectionLabel(projection) + " " + tileX + "," + tileY + " " + ShortFacingLabel(previewFacing);
   }
 
   private void DrawPressurePadF1CalibrationRow()
@@ -26581,7 +26589,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "StairsUp_Front_S1 Left (32x100)";
+    const string caption = "StairsUp_Front_S1 L (32x100)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -26873,7 +26881,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "StairsUp_S2 Right (20x43)";
+    const string caption = "StairsUp_S2 R (20x43)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -27164,7 +27172,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    const string caption = "StairsUp_S3 Right (16x5)";
+    const string caption = "StairsUp_S3 R (16x5)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -27368,7 +27376,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    string caption = right ? "Stairs_S0 Right (30x44)" : "Stairs_S0 Left (30x44)";
+    string caption = right ? "Stairs_S0 R (30x44)" : "Stairs_S0 L (30x44)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -27540,7 +27548,7 @@ private static void HandleGameViewPointerDown(
     Color oldColor = GUI.contentColor;
     GUIStyle style = new GUIStyle(EditorStyles.boldLabel);
     style.normal.textColor = Color.magenta;
-    string caption = right ? "Stairs_Down_S0 Right (30x60)" : "Stairs_Down_S0 Left (30x60)";
+    string caption = right ? "Stairs_Down_S0 R (30x60)" : "Stairs_Down_S0 L (30x60)";
     GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
     float enabledWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
@@ -28187,7 +28195,7 @@ private static void HandleGameViewPointerDown(
     style.normal.textColor = Color.magenta;
     style.hover.textColor = Color.magenta;
     style.focused.textColor = Color.magenta;
-    const string caption = "Stairs Down S3 Right";
+    const string caption = "Stairs Down S3 R";
     GUILayout.Label(caption, style,
         GUILayout.Width(style.CalcSize(new GUIContent(caption)).x));
     GUILayout.Space(8f);
@@ -31444,7 +31452,7 @@ private static void HandleGameViewPointerDown(
       // Show the descriptive item text in the requested order:
       // item name [distance] [left/right] [direction].
       string floorItemCaption = item.type + " " + depthLabel + " "
-          + (isRight ? "Right" : "Left") + " " + item.cell;
+          + (isRight ? "R" : "L") + " " + item.cell;
       // Keep Set immediately after each item caption, regardless of item type.
       float floorItemCaptionWidth = GetViewEditItemCaptionWidth(pickableLabelStyle, floorItemCaption);
       bool inspectFloorItem = GUILayout.Button(floorItemCaption, pickableLabelStyle,
