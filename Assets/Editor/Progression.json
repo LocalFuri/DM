@@ -119,9 +119,9 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
-    "Audit current registry and actual native floor artwork against original DOS graphic IDs, dimensions, indexed pixels and transparency; replace incorrect images and delete superseded CSBwin artwork and references.",
-    "Migrate all collectible floor items to the shared generic DOS renderer; completely remove obsolete CSBwin floor rendering paths, tables, fixed corrections and fallbacks. Preserve ViewEdit X/Y controls with zero default.",
-    "Reverify Bread F1/F2/F3 and Gold Key baseline; compare native Apple at L0 (2,11) North and full Waterskin at all applicable distances. No further legacy calibration."
+    "Install D24H code and native artwork ZIP; remove listed obsolete local assets/tables after checking other project scripts do not reference them.",
+    "Compile Unity, verify Bread F1/F2/F3, then Apple F1/F2/F3 and Gold Key under native renderer.",
+    "Resolve unverified item-to-graphic mappings; never fall back. Audit remaining project scripts and unregistered art."
   ],
   "constraints": [
     "No fallback for missing artwork or data; report Unity Console errors",
@@ -10320,5 +10320,56 @@
       "Preserve Bread and Gold Key approved baselines; palette development postponed."
     ],
     "limitations": "Progression.json only. No C# changes, artwork deletion, registry changes or local calibration edits performed. Local Unity files not inspected in this turn. Menu audit limited to D24G archive: five top-level Tools menu declarations, no duplicates."
+  },
+  "strict_dos_floor_cleanup_D24H_20261129-220108": {
+    "timestamp": "2026-11-29T22:01:08.155278+01:00",
+    "status": "Source cleanup and native registry migration delivered; Unity compilation/live comparison pending.",
+    "registered_count": 58,
+    "blocked_unverified": [
+      "Wand",
+      "Drumstick",
+      "Waterskin Empty"
+    ],
+    "artwork_replacements": [
+      "Graphic_0511_72x8.png",
+      "Graphic_0568_61x18.png",
+      "Apple_F1_19x13.png",
+      "Graphic_0574_15x9.png",
+      "Graphic_0527_27x10.png",
+      "Graphic_0525_29x15.png",
+      "Graphic_0565_25x10.png",
+      "Graphic_0570_21x24.png",
+      "Graphic_0569_30x23.png",
+      "Graphic_0500_39x8.png"
+    ],
+    "obsolete_artwork_paths_to_delete_locally": [
+      "Assets/Art/Amulets/Choker_F1_16x9.png",
+      "Assets/Art/Armor/Gunna_64x18_F1.png",
+      "Assets/Art/Armor/Kirtle_F1_64x18.png",
+      "Assets/Art/Food/Apple_F1_32x13.png",
+      "Assets/Art/Food/Cheese_F1_32x15.png",
+      "Assets/Art/Food/Corn_F1_32x10.png",
+      "Assets/Art/Food/Dragon_Steak_F1_32x10.png",
+      "Assets/Art/Food/Drumstick_F1_32x11.png",
+      "Assets/Art/Food/Screamer_Slice_F1_32x24.png",
+      "Assets/Art/Food/Worm_Round_F1_32x23.png",
+      "Assets/Art/Misc/Scroll_F1_48x8.png",
+      "Assets/Art/Misc/Scroll_F2_30x5.png",
+      "Assets/Art/Misc/Scroll_F3_24x4.png",
+      "Assets/Art/Misc/Waterskin_empty_48x14.png",
+      "Assets/Art/Weapons/Sword_F1_72x8.png",
+      "Assets/Art/Weapons/Sword_F1_80x8.png",
+      "Assets/Art/Weapons/Wand_F1_22x3.png"
+    ],
+    "changes": [
+      "Removed CSBwin floor table loading, geometry, scaling, dedicated projection paths, item-specific correction routines and old calibration records.",
+      "All registered collectible floor art uses native DOS path only; missing/unverified art fails closed with cyan diagnostic.",
+      "Dropped torches use DOS resolver, sampling and calibration; floor hit testing uses clipped DOS rectangle.",
+      "Removed CSBwin projectile visual fallback; only existing measured Apple projectile visual remains; other projectiles may be invisible in flight pending DOS research.",
+      "Kept existing map visibility, item physics/drop interaction, inventory, and wall systems unchanged; not a whole-project removal of historical CSBwin references."
+    ],
+    "mapping_evidence": "Audit exact/transparent-border matches, existing approved native registrations, catalogue Sword identification; pixel matches are not independent proof of item identity for every alias.",
+    "tests": "C# lexical delimiters and targeted source-reference checks; JSON validation; no Unity compile available.",
+    "regression": "Bread F1/F2/F3 owner approved, F2 zero offsets. Apple F1 legacy -2 must not carry over. Gold Key requires native retest."
   }
 }

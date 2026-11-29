@@ -19943,7 +19943,7 @@ private static void HandleGameViewPointerDown(
   private void BlitDosDoorButtonF3(Color32[] pixels)
   {
     renderedDoorButtonF3 = BlitDosScaledDoorButton(pixels, 3,
-        DosDoorButtonF3Rect, CsbFloorFarPalette, out renderedDoorButtonF3Tile);
+        DosDoorButtonF3Rect, DosFloorFarPalette, out renderedDoorButtonF3Tile);
   }
 
   private bool BlitDosScaledDoorButton(Color32[] pixels, int depth, RectInt r,
@@ -28890,21 +28890,6 @@ private static void HandleGameViewPointerDown(
   private sealed class GroundArtworkRegistry
   {
     public GroundArtworkEntry[] entries;
-    public GroundF1Anchors groundF1Anchors;
-  }
-
-  [System.Serializable]
-  private sealed class GroundF1Anchors
-  {
-    public GroundF1Anchor left;
-    public GroundF1Anchor right;
-  }
-
-  [System.Serializable]
-  private sealed class GroundF1Anchor
-  {
-    public int x;
-    public int y;
   }
 
   [System.Serializable]
@@ -28914,17 +28899,8 @@ private static void HandleGameViewPointerDown(
     public string groundF1Path;
     public int width;
     public int height;
-    public bool generateDistantFromF1;
     public int dosNativeGraphic;
     public bool dosFlipOnRight;
-    public int generatedF2FarLeftOffsetX;
-    public int generatedF2OffsetY;
-    public string groundF2Path;
-    public int widthF2;
-    public int heightF2;
-    public string groundF3Path;
-    public int widthF3;
-    public int heightF3;
   }
 
   private GroundArtworkRegistry ReadGroundArtworkRegistry()
@@ -28979,6 +28955,7 @@ private static void HandleGameViewPointerDown(
           "has no unique ground F1 mapping");
       return null;
     }
+    if (entry.dosNativeGraphic <= 0) { ReportFloorItemTextureProblem(itemType, ItemArtworkRegistryPath, "missing verified DOS native registration"); return null; }
     if (string.IsNullOrEmpty(entry.groundF1Path) || entry.width <= 0 || entry.height <= 0)
     {
       ReportFloorItemTextureProblem(itemType, ItemArtworkRegistryPath,
@@ -29003,106 +28980,14 @@ private static void HandleGameViewPointerDown(
     return item == null ? null : LoadRegisteredF1GroundArtwork(item.type);
   }
 
-  // Extracted original CSBwin graphic 0x22e: per-distance sixteen-entry
-  // displacement sequence. Reference data is kept in Assets/Editor.
-  private const string CsbFloorOffsetsPath =
-      "Assets/Editor/CSBwin_Floor_Item_Offsets.json";
-  private Vector2Int[][] csbFloorOffsetRows;
-  private string csbFloorOffsetsLastError;
-
-  private bool EnsureCsbFloorOffsetsLoaded()
-  {
-    if (csbFloorOffsetRows != null) return true;
-
-    // Read the one authoritative JSON in Assets/Editor directly. Unity can
-    // import .json as an asset type other than TextAsset, so a failed
-    // LoadAssetAtPath<TextAsset> must not permanently suppress floor piles.
-    // A previous failure is not cached: a corrected file can load on the
-    // next repaint without requiring an EditorWindow restart.
-    try
-    {
-      string diskPath = Path.GetFullPath(CsbFloorOffsetsPath);
-      if (!File.Exists(diskPath))
-        throw new FileNotFoundException("Required CSBwin JSON is missing", diskPath);
-      string json = File.ReadAllText(diskPath);
-      Match block = Regex.Match(json,
-          @"""computedOffsetsByDistance""\s*:\s*\[(.*?)\]\s*,\s*""implementationNotes""",
-          RegexOptions.Singleline);
-      if (!block.Success)
-        throw new System.FormatException("computedOffsetsByDistance block is missing or malformed");
-      MatchCollection pairs = Regex.Matches(block.Groups[1].Value,
-          @"\{\s*""x""\s*:\s*(-?\d+)\s*,\s*""y""\s*:\s*(-?\d+)\s*\}");
-      if (pairs.Count != 48)
-        throw new System.FormatException("expected 48 X/Y pairs, found " + pairs.Count);
-
-      Vector2Int[][] parsed = new Vector2Int[3][];
-      for (int depth = 0; depth < 3; depth++)
-      {
-        parsed[depth] = new Vector2Int[16];
-        for (int i = 0; i < 16; i++)
-        {
-          Match pair = pairs[depth * 16 + i];
-          parsed[depth][i] = new Vector2Int(
-              int.Parse(pair.Groups[1].Value), int.Parse(pair.Groups[2].Value));
-        }
-      }
-      csbFloorOffsetRows = parsed;
-      csbFloorOffsetsLastError = null;
-      return true;
-    }
-    catch (System.Exception ex)
-    {
-      string message = "CSBwin floor offsets: cannot load " + CsbFloorOffsetsPath
-          + ": " + ex.Message;
-      if (message != csbFloorOffsetsLastError)
-      {
-        Debug.LogError(message);
-        csbFloorOffsetsLastError = message;
-      }
-      return false;
-    }
-  }
-
-  private static int CsbFloorAbsoluteCorner(string cell)
+  private static int DosFloorAbsoluteCorner(string cell)
   {
     if (string.Equals(cell, "N", System.StringComparison.OrdinalIgnoreCase)) return 0;
     if (string.Equals(cell, "E", System.StringComparison.OrdinalIgnoreCase)) return 1;
     if (string.Equals(cell, "S", System.StringComparison.OrdinalIgnoreCase)) return 2;
     if (string.Equals(cell, "W", System.StringComparison.OrdinalIgnoreCase)) return 3;
-    Debug.LogError("CSBwin floor offsets: unknown floor sub-square '" + cell + "'.");
+    Debug.LogError("DOS floor: unknown floor sub-square '" + cell + "'.");
     return -1;
-  }
-
-  private Vector2Int GetCsbPileDisplacement(FloorItemPlacement item,
-      FloorItemDepth depth, int pileIndex)
-  {
-    if (pileIndex == 0 || csbFloorOffsetRows == null) return Vector2Int.zero;
-    int corner = CsbFloorAbsoluteCorner(item.cell);
-    if (corner < 0) return Vector2Int.zero;
-    // Per Code51a4.cpp: initial index = (CurAbsPos & 1) << 3.
-    // Use delta relative to the first item so existing ViewEdit single-item
-    // screen anchors remain calibrated and unchanged.
-    int initial = (corner & 1) << 3;
-    int depthIndex = depth == FloorItemDepth.SameTile ? 0 :
-        depth == FloorItemDepth.OneAhead ? 1 : 2;
-    Vector2Int[] offsets = csbFloorOffsetRows[depthIndex];
-    return offsets[(initial + pileIndex) & 15] - offsets[initial];
-  }
-
-  // CSBwin supplies both X and Y displacements for additional items in a
-  // floor pile. Keep each sprite's separately calibrated F1 base position;
-  // do not replace CSBwin's Y displacement with a shared-bottom calculation.
-  // The same offset calculation works for any registered ground artwork.
-  private bool TryGetPileAlignedOffset(FloorItemPlacement item,
-      FloorItemPlacement[] items, FloorItemDepth depth, int pileIndex,
-      out Vector2Int offset)
-  {
-    offset = Vector2Int.zero;
-    if (pileIndex == 0) return true;
-    if (!EnsureCsbFloorOffsetsLoaded()) return false;
-    if (CsbFloorAbsoluteCorner(item.cell) < 0) return false;
-    offset = GetCsbPileDisplacement(item, depth, pileIndex);
-    return true;
   }
 
   private void BlitFloorItemsIntoPreview(Color32[] pixels)
@@ -29115,9 +29000,7 @@ private static void HandleGameViewPointerDown(
       return;
 
     FloorItemPlacement[] items = GetCurrentFloorItems();
-    // Individual floor items use their calibrated screen positions. Later
-    // pile items inherit the first item's bottom edge; their X offsets still
-    // come from CSBwin. Do not hide single items if the offset JSON fails.
+    // Original DOS pile order; no legacy geometry.
     var pileCounts = new Dictionary<string, int>(System.StringComparer.Ordinal);
     for (int i = 0; i < items.Length; i++)
     {
@@ -29151,18 +29034,7 @@ private static void HandleGameViewPointerDown(
       string pileKey = item.x + ":" + item.y + ":" + item.cell;
       pileCounts.TryGetValue(pileKey, out int indexInPile);
       pileCounts[pileKey] = indexInPile + 1;
-      string projectionBand = GetViewEditFloorItemDistance(item);
-      bool dedicatedF2 = projectionBand == "F2" && HasDedicatedF2Artwork(item.type);
-      bool dedicatedF3 = projectionBand == "F3" && HasDedicatedF3Artwork(item.type);
       Vector2Int pileOffset = Vector2Int.zero;
-      bool nativeDos = IsNativeDosFloorItem(item);
-      if (!nativeDos && !dedicatedF2 && !dedicatedF3
-          && !TryGetPileAlignedOffset(item, items, depth, indexInPile,
-              out pileOffset))
-      {
-        if (trace) floorTrace = "Pile offset rejected, index=" + indexInPile;
-        continue;
-      }
       bool flying = false;
       for (int f = 0; f < genericThrowsInFlight.Count; f++)
         if (genericThrowsInFlight[f].id == GetFloorItemInstanceId(item))
@@ -29231,321 +29103,6 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  // A single editable anchor translation per floor side applies to every registered
-  // ground item, regardless of name or native sprite dimensions.
-  private readonly Dictionary<string, Vector2Int> draftF1RegionShifts =
-      new Dictionary<string, Vector2Int>(System.StringComparer.OrdinalIgnoreCase);
-
-  // ViewEdit Apply changes the anchor for an entire floor side, never an
-  // individual item's coordinates. The original CSBwin rendering rule is
-  // horizontal center + bottom edge anchoring, followed by pile offsets.
-  private bool SaveF1PlacementRegionShift(bool isRight, Vector2Int shift)
-  {
-    GroundArtworkRegistry registry = ReadGroundArtworkRegistry();
-    GroundF1Anchor anchor = registry == null || registry.groundF1Anchors == null
-        ? null : (isRight ? registry.groundF1Anchors.right : registry.groundF1Anchors.left);
-    if (anchor == null)
-    {
-      Debug.LogError("F1 ANCHOR: Missing shared left/right anchor. No save.");
-      return false;
-    }
-    if (anchor.x + shift.x < 0 || anchor.x + shift.x >= 224
-        || anchor.y + shift.y < 0 || anchor.y + shift.y >= 200)
-    {
-      Debug.LogError("F1 ANCHOR: Anchor shift exceeds screen bounds. No save.");
-      return false;
-    }
-    anchor.x += shift.x;
-    anchor.y += shift.y;
-    try
-    {
-      WriteViewEditTextWithTimestamp(ItemArtworkRegistryPath, JsonUtility.ToJson(registry, true) + "\n");
-      AssetDatabase.ImportAsset(ItemArtworkRegistryPath);
-      return true;
-    }
-    catch (System.Exception ex)
-    {
-      Debug.LogError("F1 ANCHOR: Could not save shared anchor: " + ex.Message);
-      return false;
-    }
-  }
-
-  // A single CSBwin-style horizontal center / bottom anchor per side.
-  // Sprite sizes come directly from the registered ground PNG, so no
-  // per-item or per-artwork X/Y overrides are used. The anchor coordinates
-  // are converted into our full 320x200 top-origin image in the JSON file.
-  // Pile offsets are applied later by BlitProjectedFloorItem.
-  private bool TryGetAutomaticF1FloorItemRect(string itemType, bool isRight,
-      Texture2D texture, out Rect rect)
-  {
-    rect = new Rect();
-    if (texture == null || texture.width <= 0 || texture.height <= 0)
-      return false;
-    GroundArtworkRegistry registry = ReadGroundArtworkRegistry();
-    GroundF1Anchor anchor = registry == null || registry.groundF1Anchors == null
-        ? null : (isRight ? registry.groundF1Anchors.right : registry.groundF1Anchors.left);
-    if (anchor == null || anchor.x < 0 || anchor.x >= 224
-        || anchor.y < 0 || anchor.y >= 200)
-    {
-      ReportFloorItemTextureProblem(itemType, ItemArtworkRegistryPath,
-          "has missing or invalid groundF1Anchors " + (isRight ? "right" : "left"));
-      return false;
-    }
-    int x = anchor.x - texture.width / 2 + 1;
-    int y = anchor.y - texture.height + 1;
-    if (draftF1RegionShifts.TryGetValue(isRight ? "R" : "L", out Vector2Int shift))
-    {
-      x += shift.x;
-      y += shift.y;
-    }
-    if (x < 0 || y < 0 || x + texture.width > 224 || y + texture.height > 200)
-    {
-      ReportFloorItemTextureProblem(itemType, ItemArtworkRegistryPath,
-          "has F1 anchor outside the screen for " + texture.width + "x" + texture.height);
-      return false;
-    }
-    rect = new Rect(x, y, texture.width, texture.height);
-    return true;
-  }
-
-  // One registry-based F1 rectangle for all item types.
-  private bool TryGetF1FloorItemRect(FloorItemPlacement item, bool isRight,
-      Texture2D texture, out Rect rect)
-  {
-    rect = new Rect();
-    if (item == null || texture == null) return false;
-    if (GetRegisteredGroundArtwork(item.type) == null) return false;
-    return TryGetAutomaticF1FloorItemRect(item.type, isRight, texture, out rect);
-  }
-
-  private readonly HashSet<string> missingDedicatedF2Calibrations =
-      new HashSet<string>(System.StringComparer.Ordinal);
-
-  private void ReportMissingDedicatedF2Calibration(FloorItemPlacement item, int corner)
-  {
-    string key = FloorCalibrationKey(item.type, "F2", corner);
-    if (missingDedicatedF2Calibrations.Add(key))
-      Debug.Log("<color=cyan>ViewEdit F2 CALIBRATION MISSING | " + key
-          + " | Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.</color>");
-  }
-
-  private bool HasDedicatedF2Artwork(string itemType)
-  {
-    GroundArtworkEntry entry = GetRegisteredGroundArtwork(itemType);
-    return entry != null && !string.IsNullOrEmpty(entry.groundF2Path);
-  }
-
-  private readonly HashSet<string> missingDedicatedF3Calibrations =
-      new HashSet<string>(System.StringComparer.Ordinal);
-  private readonly HashSet<string> missingDedicatedProjectionArtwork =
-      new HashSet<string>(System.StringComparer.Ordinal);
-
-  private void ReportMissingDedicatedF3Calibration(FloorItemPlacement item, int corner)
-  {
-    string key = FloorCalibrationKey(item.type, "F3", corner);
-    if (missingDedicatedF3Calibrations.Add(key))
-      Debug.Log("<color=cyan>ViewEdit F3 CALIBRATION MISSING | " + key
-          + " | Set X/Y in ViewEdit and press Apply. No CSBwin position fallback.</color>");
-  }
-
-  private void ReportMissingDedicatedProjectionArtwork(FloorItemPlacement item, string view)
-  {
-    string key = FloorCalibrationKey(item.type, view, GetFloorScreenCorner(item));
-    if (missingDedicatedProjectionArtwork.Add(key))
-      Debug.Log("<color=cyan>ViewEdit " + view + " ARTWORK MISSING | " + item.type
-          + " requires registered native " + view + " artwork. Old CSBwin render is disabled.</color>");
-  }
-
-  private bool HasDedicatedF3Artwork(string itemType)
-  {
-    GroundArtworkEntry entry = GetRegisteredGroundArtwork(itemType);
-    return entry != null && !string.IsNullOrEmpty(entry.groundF3Path);
-  }
-
-  // Automatic native floor artwork positioning from the original CSBwin
-  // viewportPosition and smallOffsets tables. Existing ViewEdit calibrations
-  // still take priority. This method does NOT change map visibility or artwork.
-  private bool TryGetNativeCsbFloorRect(FloorItemPlacement item, Texture2D art,
-      int distance, out Rect rect, out bool mirror)
-  {
-    rect = new Rect();
-    mirror = false;
-    if (item == null || art == null || !EnsureCsbF2Tables()
-        || !EnsureCsbFloorOffsetsLoaded()) return false;
-
-    CsbObjectDescriptionRecord descriptor = null;
-    DungeonOriginalItemLoader.Record original = null;
-    foreach (DungeonOriginalItemLoader.Record record in DungeonOriginalItemLoader.Load())
-      if (record.id == item.instanceId) { original = record; break; }
-    if (original != null)
-    {
-      foreach (CsbObjectDescriptionRecord candidate in csbObjectTable.entries)
-        if (candidate != null && candidate.dbSubtype == original.thing.Type
-            && string.Equals((candidate.dbCategory ?? "").Trim(),
-                (original.recordType ?? "").Trim(),
-                System.StringComparison.OrdinalIgnoreCase))
-        { descriptor = candidate; break; }
-    }
-    else
-    {
-      foreach (CsbObjectDescriptionRecord candidate in csbObjectTable.entries)
-      {
-        if (candidate == null) continue;
-        string decoded = DungeonOriginalItemLoader.DecodeFloorItemName(
-            candidate.dbCategory, candidate.dbSubtype);
-        bool bow = string.Equals(item.type, "Bow", System.StringComparison.OrdinalIgnoreCase)
-            && string.Equals(candidate.dbCategory, "Weapon", System.StringComparison.OrdinalIgnoreCase)
-            && candidate.dbSubtype == 25;
-        if (!bow && !string.Equals(decoded, item.type,
-            System.StringComparison.OrdinalIgnoreCase)) continue;
-        if (descriptor != null && descriptor.graphicClassIndex != candidate.graphicClassIndex)
-        {
-          ReportCsbF2Issue("Ambiguous native graphic class for " + item.type);
-          return false;
-        }
-        descriptor = candidate;
-      }
-    }
-    if (descriptor == null || descriptor.graphicClassIndex < 0
-        || descriptor.graphicClassIndex >= csbGraphicTable.entries.Length)
-    {
-      ReportCsbF2Issue("Missing native graphic descriptor for " + item.type);
-      return false;
-    }
-    CsbGraphicClassRecord graphic = csbGraphicTable.entries[descriptor.graphicClassIndex];
-    if (graphic == null || graphic.viewportPositionClass < 0
-        || graphic.viewportPositionClass >= csbViewportTable.classes.Length) return false;
-
-    int absoluteCorner = CsbFloorAbsoluteCorner(item.cell);
-    if (absoluteCorner < 0) return false;
-    int facing = previewFacing == DungeonFacing.North ? 0 :
-        previewFacing == DungeonFacing.East ? 1 :
-        previewFacing == DungeonFacing.South ? 2 : 3;
-    int relativeCorner = (absoluteCorner - facing + 4) & 3;
-    GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out _, out _);
-    int tileDistance = (item.x - previewX) * fx + (item.y - previewY) * fy;
-
-    // CSBwin trace: center lane = relative cells 6 (near), 3, 0 (far).
-    // Native F2 may be a far-side subtile of cell 6 or near-side of cell 3;
-    // native F3 may be far-side of cell 3 or near-side of cell 0.
-    int relativeCell = tileDistance == 1 ? 6 :
-        tileDistance == 2 ? 3 : tileDistance == 3 ? 0 : -1;
-    if (relativeCell < 0 || (distance == 1 && tileDistance != 1)
-        || (distance == 2 && tileDistance != 2 && tileDistance != 1)
-        || (distance == 3 && tileDistance != 2 && tileDistance != 3))
-      return false;
-    CsbViewportCell[] cells = csbViewportTable.classes[graphic.viewportPositionClass].cells;
-    if (cells == null || cells.Length <= relativeCell || cells[relativeCell] == null
-        || cells[relativeCell].positions == null
-        || cells[relativeCell].positions.Length <= relativeCorner) return false;
-    CsbViewportPoint point = cells[relativeCell].positions[relativeCorner];
-    if (point == null || !point.valid || point.y == 0) return false;
-
-    // The trace's distance index is chosen by subtile proximity as well as tile distance.
-    // The dedicated native PNG already has its final F2/F3 dimensions: never shrink it again.
-    int offsetRow = distance - 1;
-    int offsetSlot = (absoluteCorner & 1) << 3;
-    Vector2Int delta = csbFloorOffsetRows[offsetRow][offsetSlot];
-    int left = point.x + delta.x - art.width / 2 + 1;
-    int top = 32 + point.y + delta.y - art.height + 1;
-    rect = new Rect(left, top, art.width, art.height);
-    mirror = (graphic.flags & 1) != 0 && (relativeCorner == 1 || relativeCorner == 2);
-    return true;
-  }
-
-  private bool TryBlitRegisteredF3FloorItem(Color32[] pixels, FloorItemPlacement item)
-  {
-    GroundArtworkEntry entry = GetRegisteredGroundArtwork(item.type);
-    if (entry == null || string.IsNullOrEmpty(entry.groundF3Path))
-      return false;
-
-    if (entry.widthF3 <= 0 || entry.heightF3 <= 0)
-    {
-      ReportFloorItemTextureProblem(item.type, entry.groundF3Path,
-          "has invalid dedicated F3 dimensions");
-      return true;
-    }
-    Texture2D f3 = AssetDatabase.LoadAssetAtPath<Texture2D>(entry.groundF3Path);
-    if (f3 == null || !f3.isReadable
-        || f3.width != entry.widthF3 || f3.height != entry.heightF3)
-    {
-      ReportFloorItemTextureProblem(item.type, entry.groundF3Path,
-          "F3 texture missing, not readable, or dimensions mismatch; expected "
-          + entry.widthF3 + "x" + entry.heightF3);
-      return true;
-    }
-
-    int corner = GetFloorScreenCorner(item);
-    FloorProjectionCalibrationEntry saved = corner < 0 ? null :
-        FindFloorProjectionCalibration(item.type, "F3", corner);
-    if (saved == null)
-    {
-      if (!TryGetNativeCsbFloorRect(item, f3, 3, out Rect automatic, out bool autoMirror))
-      {
-        ReportMissingDedicatedF3Calibration(item, corner);
-        return true;
-      }
-      BlitPieceIntoPreview(pixels, f3, Mathf.RoundToInt(automatic.x),
-          PreviewHeight - Mathf.RoundToInt(automatic.y) - f3.height, autoMirror);
-      return true;
-    }
-    BlitPieceIntoPreview(pixels, f3, saved.x,
-        PreviewHeight - saved.y - f3.height, saved.mirror);
-    return true;
-  }
-
-  // Registered F2 image: native 1:1 artwork and explicit ViewEdit X/Y.
-  // Keep the existing F2 visibility and floor subtile geometry unchanged.
-  // A missing registered F2 texture is an error, never an F1 fallback.
-  private bool TryBlitRegisteredF2FloorItem(
-      Color32[] pixels, FloorItemPlacement item, Texture2D sourceF1,
-      Vector2Int pileOffset)
-  {
-    GroundArtworkEntry entry = GetRegisteredGroundArtwork(item.type);
-    if (entry == null || string.IsNullOrEmpty(entry.groundF2Path))
-      return false; // Items not yet migrated keep their existing F2 renderer.
-
-    if (entry.widthF2 <= 0 || entry.heightF2 <= 0)
-    {
-      ReportFloorItemTextureProblem(item.type, entry.groundF2Path,
-          "has invalid dedicated F2 dimensions");
-      return true;
-    }
-    Texture2D f2 = AssetDatabase.LoadAssetAtPath<Texture2D>(entry.groundF2Path);
-    if (f2 == null || !f2.isReadable
-        || f2.width != entry.widthF2 || f2.height != entry.heightF2)
-    {
-      ReportFloorItemTextureProblem(item.type, entry.groundF2Path,
-          "F2 texture missing, not readable, or dimensions mismatch; expected "
-          + entry.widthF2 + "x" + entry.heightF2);
-      return true;
-    }
-
-    // Dedicated native F2 artwork uses only explicit ViewEdit coordinates.
-    // Drafts are permitted for live calibration; no CSBwin position predictor.
-    int corner = GetFloorScreenCorner(item);
-    FloorProjectionCalibrationEntry saved = corner < 0 ? null :
-        FindFloorProjectionCalibration(item.type, "F2", corner);
-    if (saved == null)
-    {
-      if (!TryGetNativeCsbFloorRect(item, f2, 2, out Rect automatic, out bool autoMirror))
-      {
-        ReportMissingDedicatedF2Calibration(item, corner);
-        return true;
-      }
-      BlitPieceIntoPreview(pixels, f2, Mathf.RoundToInt(automatic.x),
-          PreviewHeight - Mathf.RoundToInt(automatic.y) - f2.height, autoMirror);
-      return true;
-    }
-    // Do not add CSBwin pile displacements to explicitly calibrated art.
-    BlitPieceIntoPreview(pixels, f2, saved.x,
-        PreviewHeight - saved.y - f2.height, saved.mirror);
-    return true;
-  }
-
-  // Cleanup stage: render only the generic near-floor projection.
-  // Distant items remain in the source data, but await CSBwin projection.
-  // Explicit native DOS registration; never use legacy offsets for a migrated item.
   private bool IsNativeDosFloorItem(FloorItemPlacement item)
   {
     var a = item == null ? null : GetRegisteredGroundArtwork(item.type);
@@ -29559,7 +29116,7 @@ private static void HandleGameViewPointerDown(
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     int dx = item.x-previewX, dy = item.y-previewY;
     int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
-    int cell = GetFloorScreenCorner(item), absoluteCell = CsbFloorAbsoluteCorner(item.cell);
+    int cell = GetFloorScreenCorner(item), absoluteCell = DosFloorAbsoluteCorner(item.cell);
     var result = resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight);
     if (!calibrated || result == null) return result;
     var offset = FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(result), 0);
@@ -29567,14 +29124,14 @@ private static void HandleGameViewPointerDown(
     return resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight, offset.x, offset.y);
   }
 
-  // Separate namespace: old CSBwin absolute-position entries cannot affect DOS items.
+  // DOS-native per-zone calibration offsets.
   private const string NativeDosFloorCalibrationPrefix = "DOS_NATIVE_OFFSET_";
   private static string NativeDosFloorCalibrationView(DosOrnamentGeometryResolver.Result r)
   { return NativeDosFloorCalibrationPrefix + r.Graphic + "_" + r.Zone; }
 
-  private void DrawNativeDosFloorCalibration(FloorItemPlacement item)
+  private void DrawNativeDosFloorCalibration(FloorItemPlacement item, int pile = -1)
   {
-    var r = ResolveNativeDosFloorItem(item, GetNativeDosInspectionPile(item), false);
+    var r = ResolveNativeDosFloorItem(item, pile < 0 ? GetNativeDosInspectionPile(item) : pile, false);
     if (r == null) return;
     string view = NativeDosFloorCalibrationView(r);
     string key = FloorCalibrationKey(item.type, view, 0);
@@ -29611,7 +29168,7 @@ private static void HandleGameViewPointerDown(
     foreach (var other in GetCurrentFloorItems())
     {
       if (GetFloorItemInstanceId(other) == GetFloorItemInstanceId(item)) break;
-      if (other.x == item.x && other.y == item.y && other.cell == item.cell && IsPreviewFeatureEnabled(GetFloorItemFeatureKey(other))) pile++;
+      if (other.x == item.x && other.y == item.y && other.cell == item.cell && IsPreviewFeatureEnabled(GetFloorItemFeatureKey(other)) && GetFloorItemTexture(other) != null) pile++;
     }
     return pile;
   }
@@ -29649,188 +29206,10 @@ private static void HandleGameViewPointerDown(
     finally { if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled); }
   }
 
-  private void BlitProjectedFloorItem(
-      Color32[] pixels, FloorItemPlacement item, Texture2D texture,
-      FloorItemDepth depth, bool isRight, Vector2Int pileOffset, int pileOrder = 0)
-  {
-    if (IsNativeDosFloorItem(item))
-    {
-      BlitNativeDosFloorItem(pixels, item, texture, pileOrder);
-      return;
-    }
-    // Explicit registry opt-in: reuse the existing perspective renderer.
-    // Native registered F2/F3 artwork continues to take priority.
-    GroundArtworkEntry projectionArtwork = item == null ? null :
-        GetRegisteredGroundArtwork(item.type);
-    if (projectionArtwork != null && projectionArtwork.generateDistantFromF1)
-    {
-      string generatedBand = GetViewEditFloorItemDistance(item);
-      if (string.Equals(generatedBand, "F2", System.StringComparison.Ordinal)
-          && string.IsNullOrEmpty(projectionArtwork.groundF2Path))
-      {
-        if (texture == null || !texture.isReadable)
-        {
-          ReportFloorItemTextureProblem(item.type, "registered F1 texture",
-              "cannot generate F2 from a missing or unreadable F1 texture");
-          return;
-        }
-        BlitCsbF2Item(pixels, item, texture, pileOffset);
-        return;
-      }
-      if (string.Equals(generatedBand, "F3", System.StringComparison.Ordinal)
-          && string.IsNullOrEmpty(projectionArtwork.groundF3Path))
-      {
-        if (texture == null || !texture.isReadable)
-        {
-          ReportFloorItemTextureProblem(item.type, "registered F1 texture",
-              "cannot generate F3 from a missing or unreadable F1 texture");
-          return;
-        }
-        BlitCsbF3Item(pixels, item, texture, pileOffset);
-        return;
-      }
-    }
-    if (depth == FloorItemDepth.TwoAhead)
-    {
-      string distance = GetViewEditFloorItemDistance(item);
-      if (string.Equals(distance, "F2", System.StringComparison.Ordinal))
-      {
-        if (TryBlitRegisteredF2FloorItem(pixels, item, texture, pileOffset)) return;
-        ReportMissingDedicatedProjectionArtwork(item, "F2");
-        return;
-      }
-      if (string.Equals(distance, "F3", System.StringComparison.Ordinal))
-      {
-        if (TryBlitRegisteredF3FloorItem(pixels, item)) return;
-        ReportMissingDedicatedProjectionArtwork(item, "F3");
-        return;
-      }
-      return;
-    }
-    if (depth == FloorItemDepth.OneAhead)
-    {
-      if (string.Equals(GetViewEditFloorItemDistance(item), "F1",
-              System.StringComparison.Ordinal))
-      {
-        // One-tile-ahead F1 uses CSBwin's graphic-class/relative-cell/subtile
-        // table and its native first-object offset, not the shared F0 anchor.
-        // Do not silently fall back to the old F1 position when tables fail.
-        if (TryGetNativeCsbFloorRect(item, texture, 1,
-            out Rect f1Rect, out bool f1Mirror))
-          BlitPieceIntoPreview(pixels, texture,
-              Mathf.RoundToInt(f1Rect.xMin) + pileOffset.x,
-              PreviewHeight - Mathf.RoundToInt(f1Rect.yMin) - texture.height - pileOffset.y,
-              f1Mirror);
-        else
-          ReportCsbF2Issue("Cannot calculate native F1 placement for " + item.type
-              + " at " + item.x + "," + item.y + " (" + item.cell + ")");
-        return;
-      }
-      if (string.Equals(GetViewEditFloorItemDistance(item), "F2",
-              System.StringComparison.Ordinal))
-      {
-        if (TryBlitRegisteredF2FloorItem(pixels, item, texture, pileOffset)) return;
-        ReportMissingDedicatedProjectionArtwork(item, "F2");
-        return;
-      }
-      return;
-    }
-    if (depth != FloorItemDepth.SameTile) return;
-    if (TryGetF1FloorItemRect(item, isRight, texture, out Rect rect))
-      BlitPieceIntoPreview(pixels, texture,
-          Mathf.RoundToInt(rect.xMin) + pileOffset.x,
-          PreviewHeight - Mathf.RoundToInt(rect.yMin) - texture.height - pileOffset.y,
-          false);
-  }
+  private void BlitProjectedFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture, FloorItemDepth depth, bool isRight, Vector2Int pileOffset, int pileOrder = 0)
+  { BlitNativeDosFloorItem(pixels, item, texture, pileOrder); }
 
-
-  // Original CSBwin tables. These contain data, not rendered sprites.
-  [System.Serializable] private sealed class CsbViewportTable
-  { public CsbViewportClass[] classes; }
-  [System.Serializable] private sealed class CsbViewportClass
-  { public int graphicClass; public CsbViewportCell[] cells; }
-  [System.Serializable] private sealed class CsbViewportCell
-  { public int relativeCell; public CsbViewportPoint[] positions; }
-  [System.Serializable] private sealed class CsbViewportPoint
-  { public int positionIndex; public int x; public int y; public bool valid; }
-  [System.Serializable] private sealed class CsbGraphicClassTable
-  { public CsbGraphicClassRecord[] entries; }
-  [System.Serializable] private sealed class CsbGraphicClassRecord
-  { public int graphicClassIndex; public int originalWidthBytes; public int originalHeight; public int viewportPositionClass; public int flags; }
-  [System.Serializable] private sealed class CsbObjectDescriptionTable
-  { public CsbObjectDescriptionRecord[] entries; }
-  [System.Serializable] private sealed class CsbObjectDescriptionRecord
-  { public string dbCategory; public int dbSubtype; public int graphicClassIndex; }
-
-  private const string CsbViewportTablePath = "Assets/Editor/CSBwin_ViewportPosition_Original.json";
-  private const string CsbGraphicClassTablePath = "Assets/Editor/CSBwin_GraphicClasses_Original.json";
-  private const string CsbObjectDescriptionTablePath = "Assets/Editor/CSBwin_ObjectDescriptors_Original.json";
-  private CsbViewportTable csbViewportTable;
-  private CsbGraphicClassTable csbGraphicTable;
-  private CsbObjectDescriptionTable csbObjectTable;
-  private readonly HashSet<string> csbF2Diagnostics = new HashSet<string>();
-
-  private void ReportCsbF2Issue(string message)
-  {
-    if (csbF2Diagnostics.Add(message)) Debug.LogError("CSBwin F2: " + message);
-  }
-
-  private bool EnsureCsbF2Tables()
-  {
-    // Editor-window reloads may clear the cached table fields.
-    bool complete = csbViewportTable?.classes != null && csbViewportTable.classes.Length == 3
-        && csbGraphicTable?.entries != null && csbGraphicTable.entries.Length == 85
-        && csbObjectTable?.entries != null && csbObjectTable.entries.Length == 180
-        && csbObjectTable.entries[158] != null
-        && string.Equals((csbObjectTable.entries[158].dbCategory ?? "").Trim(),
-            "Junk", System.StringComparison.OrdinalIgnoreCase)
-        && csbObjectTable.entries[158].dbSubtype == 31
-        && csbObjectTable.entries[158].graphicClassIndex == 25;
-    if (complete) return true;
-
-    // Reload when a prior attempt failed or nonserialized table data was lost.
-    try
-    {
-      if (!File.Exists(CsbViewportTablePath) || !File.Exists(CsbGraphicClassTablePath)
-          || !File.Exists(CsbObjectDescriptionTablePath))
-        throw new FileNotFoundException("One of the three CSBwin original JSON tables is missing in Assets/Editor.");
-      CsbViewportTable newViewport = JsonUtility.FromJson<CsbViewportTable>(File.ReadAllText(CsbViewportTablePath));
-      CsbGraphicClassTable newGraphics = JsonUtility.FromJson<CsbGraphicClassTable>(File.ReadAllText(CsbGraphicClassTablePath));
-      CsbObjectDescriptionTable newObjects = JsonUtility.FromJson<CsbObjectDescriptionTable>(File.ReadAllText(CsbObjectDescriptionTablePath));
-      int vpCount = newViewport?.classes?.Length ?? 0;
-      int graphicCount = newGraphics?.entries?.Length ?? 0;
-      int objectCount = newObjects?.entries?.Length ?? 0;
-      if (vpCount != 3 || graphicCount != 85 || objectCount != 180)
-        throw new InvalidDataException("Incorrect CSBwin table sizes: viewport=" + vpCount
-            + ", graphics=" + graphicCount + ", descriptors=" + objectCount
-            + "; object descriptor path=" + CsbObjectDescriptionTablePath);
-      CsbObjectDescriptionRecord bread = newObjects.entries[158];
-      if (bread == null || !string.Equals((bread.dbCategory ?? "").Trim(), "Junk",
-            System.StringComparison.OrdinalIgnoreCase) || bread.dbSubtype != 31
-          || bread.graphicClassIndex != 25)
-        throw new InvalidDataException("CSBwin descriptor[158] is not Junk:31 => class 25; actual="
-            + (bread == null ? "<null>" : "[" + (bread.dbCategory ?? "<null>")
-            + ":" + bread.dbSubtype + " => " + bread.graphicClassIndex + "]")
-            + "; path=" + CsbObjectDescriptionTablePath);
-      csbViewportTable = newViewport;
-      csbGraphicTable = newGraphics;
-      csbObjectTable = newObjects;
-      return true;
-    }
-    catch (System.Exception ex)
-    {
-      // Invalidate all three together; never render from partially loaded data.
-      csbViewportTable = null;
-      csbGraphicTable = null;
-      csbObjectTable = null;
-      ReportCsbF2Issue("Cannot load validated original tables: " + ex.Message);
-      return false;
-    }
-  }
-
-  // Explicitly accepted adjustments for ground-artwork geometry. All values are
-  // top-left coordinates in the complete 320x200 preview. A missing record
-  // means the unchanged CSBwin-derived projection is used.
+  // DOS-native offsets only.
   [System.Serializable] private sealed class FloorProjectionCalibrationDatabase
   { public FloorProjectionCalibrationEntry[] entries = new FloorProjectionCalibrationEntry[0]; }
   [System.Serializable] private sealed class FloorProjectionCalibrationEntry
@@ -29902,8 +29281,7 @@ private static void HandleGameViewPointerDown(
   {
     bool nativeOffset = entry != null && entry.view != null && entry.view.StartsWith(NativeDosFloorCalibrationPrefix, System.StringComparison.Ordinal);
     if (entry == null || entry.width < 1 || entry.height < 1
-        || (nativeOffset ? (entry.x < -224 || entry.x > 224 || entry.y < -136 || entry.y > 136)
-            : (entry.x < 0 || entry.y < 32 || entry.x + entry.width > 224 || entry.y + entry.height > 168)))
+        || !nativeOffset || entry.x < -224 || entry.x > 224 || entry.y < -136 || entry.y > 136)
     { Debug.LogError("FLOOR CALIBRATION: Rectangle must fit within the 224x136 viewport."); return false; }
     try
     {
@@ -29929,7 +29307,7 @@ private static void HandleGameViewPointerDown(
   }
   private int GetFloorScreenCorner(FloorItemPlacement item)
   {
-    int absolute = CsbFloorAbsoluteCorner(item.cell);
+    int absolute = DosFloorAbsoluteCorner(item.cell);
     if (absolute < 0) return -1;
     int facing = previewFacing == DungeonFacing.North ? 0 :
         previewFacing == DungeonFacing.East ? 1 :
@@ -29937,114 +29315,6 @@ private static void HandleGameViewPointerDown(
     return (absolute - facing + 4) & 3;
   }
   // Dedicated F2 artwork: no predictor, fixed native dimensions and editable X/Y.
-  private void DrawDedicatedF2FloorCalibration(FloorItemPlacement item)
-  {
-    DiscardFloorDraftsAfterTileChange();
-    int corner = GetFloorScreenCorner(item);
-    if (corner < 0) return;
-    GroundArtworkEntry artwork = GetRegisteredGroundArtwork(item.type);
-    if (artwork == null || artwork.widthF2 <= 0 || artwork.heightF2 <= 0) return;
-    string key = FloorCalibrationKey(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry accepted =
-        FindSavedFloorProjectionCalibration(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry current =
-        FindFloorProjectionCalibration(item.type, "F2", corner);
-    int x = current != null ? current.x : 0;
-    int y = current != null ? current.y : 0;
-    bool mirror = current != null && current.mirror;
-    Color normal = GUI.contentColor;
-    float previousLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 12f;
-    GUI.contentColor = accepted != null && x != accepted.x ? Color.red : normal;
-    bool changedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = accepted != null && y != accepted.y ? Color.red : normal;
-    bool changedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    EditorGUIUtility.labelWidth = previousLabelWidth;
-    GUI.contentColor = normal;
-    EditorGUI.BeginChangeCheck();
-    mirror = EditorGUILayout.ToggleLeft("Mirror", mirror, GUILayout.Width(56f));
-    bool changedMirror = EditorGUI.EndChangeCheck();
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    if (changedX || changedY || changedMirror || apply)
-    {
-      var updated = new FloorProjectionCalibrationEntry {
-        itemType = item.type, view = "F2", corner = corner, x = x, y = y,
-        width = artwork.widthF2, height = artwork.heightF2,
-        mirror = mirror, verified = false
-      };
-      if (changedX || changedY || changedMirror)
-        floorProjectionDrafts[key] = updated;
-      if (apply && SaveFloorProjectionCalibration(updated))
-        missingDedicatedF2Calibrations.Remove(key);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (accepted == null)
-      GUILayout.Label("F2 calibration missing", EditorStyles.miniLabel);
-  }
-
-  private void DrawF2FloorCalibration(FloorItemPlacement item, Texture2D texture)
-  {
-    DiscardFloorDraftsAfterTileChange();
-    int corner = GetFloorScreenCorner(item);
-    if (corner < 0) return;
-    // Compute the uncalibrated prediction without changing the renderer.
-    bool generated = UsesGeneratedF2Artwork(item);
-    Rect predicted;
-    bool predictedMirror;
-    if (generated)
-    {
-      if (!TryGetGeneratedF2Geometry(item, texture, out predicted, out predictedMirror,
-          out _, out _)) return;
-    }
-    else if (!TryGetCsbF2RectBase(item, texture, out predicted, out predictedMirror)) return;
-    string view = generated ? GeneratedF2CalibrationView : "F2";
-    string key = FloorCalibrationKey(item.type, view, corner);
-    FloorProjectionCalibrationEntry accepted = FindSavedFloorProjectionCalibration(item.type, view, corner);
-    FloorProjectionCalibrationEntry current = FindFloorProjectionCalibration(item.type, view, corner);
-    if (current == null)
-      current = new FloorProjectionCalibrationEntry { itemType = item.type,
-          view = view, corner = corner, x = Mathf.RoundToInt(predicted.x),
-          y = Mathf.RoundToInt(predicted.y), width = Mathf.RoundToInt(predicted.width),
-          height = Mathf.RoundToInt(predicted.height), mirror = predictedMirror };
-    int x = current.x, y = current.y, w = current.width, h = current.height;
-    bool m = current.mirror;
-    if (generated) { w = Mathf.RoundToInt(predicted.width); h = Mathf.RoundToInt(predicted.height); m = predictedMirror; }
-    // Red indicates values differing from the last accepted calibration (or
-    // the uncalibrated projection when no saved calibration exists).
-    int baseX = accepted != null ? accepted.x : Mathf.RoundToInt(predicted.x);
-    int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
-    int baseW = accepted != null ? accepted.width : Mathf.RoundToInt(predicted.width);
-    int baseH = accepted != null ? accepted.height : Mathf.RoundToInt(predicted.height);
-    bool baseMirror = accepted != null ? accepted.mirror : predictedMirror;
-    Color normalColor = GUI.contentColor;
-    Color changedColor = Color.red;
-    EditorGUI.BeginChangeCheck();
-    float previousLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 12f;
-    GUI.contentColor = x != baseX ? changedColor : normalColor;
-    bool steppedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = y != baseY ? changedColor : normalColor;
-    bool steppedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f, ViewEditCoordinateInputWidth);
-    EditorGUIUtility.labelWidth = previousLabelWidth;
-    GUI.contentColor = normalColor;
-    // Image dimensions are determined by artwork, not edited in ViewEdit.
-    GUI.contentColor = m != baseMirror ? changedColor : normalColor;
-    using (new EditorGUI.DisabledScope(generated))
-      m = EditorGUILayout.ToggleLeft("Mirror", m, GUILayout.Width(56f));
-    GUI.contentColor = normalColor;
-    bool changed = EditorGUI.EndChangeCheck() || steppedX || steppedY;
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    if (changed || apply)
-    {
-      var updated = new FloorProjectionCalibrationEntry { itemType = item.type,
-          view = view, corner = corner, x = x, y = y, width = w,
-          height = h, mirror = m, verified = false };
-      if (changed && w > 0 && h > 0)
-      { floorProjectionDrafts[key] = updated; RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
-      if (apply && SaveFloorProjectionCalibration(updated))
-      { RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
-    }
-  }
   private FloorProjectionCalibrationEntry FindSavedFloorProjectionCalibration(
       string type, string view, int corner)
   {
@@ -30064,460 +29334,12 @@ private static void HandleGameViewPointerDown(
     return null;
   }
 
-  private bool TryGetCsbF2RectBase(FloorItemPlacement item, Texture2D texture,
-      out Rect rect, out bool mirror)
-  {
-    rect = new Rect();
-    mirror = false;
-    if (!EnsureCsbF2Tables() || item == null || texture == null) return false;
-    // Original dungeon items retain their exact DB category/subtype metadata.
-    // Champion-created and transferred items must resolve the same descriptor
-    // by canonical item type, never by treating their unique ID as graphics data.
-    CsbObjectDescriptionRecord desc = null;
-    DungeonOriginalItemLoader.Record original = null;
-    foreach (DungeonOriginalItemLoader.Record record in DungeonOriginalItemLoader.Load())
-      if (record.id == item.instanceId) { original = record; break; }
-    if (original != null)
-      foreach (CsbObjectDescriptionRecord entry in csbObjectTable.entries)
-        if (entry != null && entry.dbSubtype == original.thing.Type
-            && string.Equals((entry.dbCategory ?? string.Empty).Trim(),
-                (original.recordType ?? string.Empty).Trim(),
-                System.StringComparison.OrdinalIgnoreCase))
-        { desc = entry; break; }
-    if (original != null && desc == null)
-    {
-      ReportCsbF2Issue("No original graphic descriptor for " + original.recordType
-          + ":" + original.thing.Type + " (" + item.instanceId + ").");
-      return false;
-    }
-    // For non-original instances, match the canonical DB item-name decoder
-    // against the original descriptor table. Ambiguity remains an explicit error.
-    if (original == null)
-    {
-      string wantedType = (item.type ?? string.Empty).Trim();
-      int matchingTypes = 0;
-      string candidateDescriptions = string.Empty;
-      foreach (CsbObjectDescriptionRecord entry in csbObjectTable.entries)
-      {
-        if (entry == null) continue;
-        string decodedName = DungeonOriginalItemLoader.DecodeFloorItemName(
-            entry.dbCategory, entry.dbSubtype);
-        // CSBwin Objects.h: weapon_ClawBow = 25. The project's item name
-        // for this original weapon is "Bow". Resolve its original descriptor,
-        // not an invented graphic class, while retaining its unique instance ID.
-        bool originalBowName = string.Equals(wantedType, "Bow",
-            System.StringComparison.OrdinalIgnoreCase)
-            && string.Equals((entry.dbCategory ?? string.Empty).Trim(), "Weapon",
-                System.StringComparison.OrdinalIgnoreCase)
-            && entry.dbSubtype == 25;
-        if (!originalBowName && !string.Equals((decodedName ?? string.Empty).Trim(), wantedType,
-            System.StringComparison.OrdinalIgnoreCase)) continue;
-        matchingTypes++;
-        if (candidateDescriptions.Length < 300)
-          candidateDescriptions += " [" + entry.dbCategory + ":" + entry.dbSubtype
-              + " => " + entry.graphicClassIndex + "]";
-        if (desc == null) desc = entry;
-        else if (desc.graphicClassIndex != entry.graphicClassIndex)
-        {
-          ReportCsbF2Issue("Ambiguous original graphic mappings for type '"
-              + wantedType + "' (" + item.instanceId + "): "
-              + candidateDescriptions + ". No guessed graphic class.");
-          return false;
-        }
-      }
-      if (desc == null || desc.graphicClassIndex < 0
-          || desc.graphicClassIndex >= csbGraphicTable.entries.Length)
-      {
-        ReportCsbF2Issue("No original graphic mapping for floor item type '"
-            + wantedType + "' (" + item.instanceId
-            + "). Checked " + csbObjectTable.entries.Length
-            + " original descriptors. No guessed graphic class.");
-        return false;
-      }
-    }
-    CsbGraphicClassRecord graphic = csbGraphicTable.entries[desc.graphicClassIndex];
-    if (graphic.viewportPositionClass < 0 || graphic.viewportPositionClass >= csbViewportTable.classes.Length)
-    { ReportCsbF2Issue("Invalid viewport class for " + item.instanceId); return false; }
-    // CSBwin positions: 0=far left, 1=far right, 2=near right, 3=near left.
-    // The original object sub-square is an absolute N/E/S/W direction, rotated
-    // into the player's view. OneAhead is the immediate forward cell (CSBwin
-    // relative cell 6), NOT the farther row's relative cell 3.
-    // FloorItemDepth values are renderer-relative and must not be confused with
-    // CSBwin's absolute relative-cell numbering.
-    int absCorner = CsbFloorAbsoluteCorner(item.cell);
-    if (absCorner < 0) return false;
-    int facingCorner = previewFacing == DungeonFacing.North ? 0 :
-        previewFacing == DungeonFacing.East ? 1 :
-        previewFacing == DungeonFacing.South ? 2 : 3;
-    int relCorner = (absCorner - facingCorner + 4) & 3;
-    CsbViewportCell[] cells = csbViewportTable.classes[graphic.viewportPositionClass].cells;
-    // F2 may be the far half of the adjacent tile (cell 6) OR the
-    // near half of the second tile (cell 3). Both require the F2 artwork,
-    // but the latter must not use the unscaled near-half-of-cell-6 path.
-    GetFloorItemViewBasis(previewFacing,
-        out int fwdX, out int fwdY, out _, out _);
-    int mapTilesAhead = (item.x - previewX) * fwdX
-        + (item.y - previewY) * fwdY;
-    int relativeCell = mapTilesAhead == 1 ? 6 : mapTilesAhead == 2 ? 3 : -1;
-    if (relativeCell < 0 || cells == null || cells.Length != 10
-        || cells[relativeCell]?.positions == null
-        || cells[relativeCell].positions.Length != 5)
-    { ReportCsbF2Issue("Invalid F2 relative cell or viewport positions table."); return false; }
-    CsbViewportCell cell = cells[relativeCell];
-    CsbViewportPoint point = cell.positions[relCorner];
-    if (!point.valid || point.y == 0)
-      return false;
-    bool nativeNearCorner = relativeCell == 6 && relCorner >= 2;
-    // Only the near half of cell 6 uses native F1 dimensions. Cell 3 is
-    // farther away: even its near corners must be projected at F2 size.
-    int numerator = nativeNearCorner ? 32 : 20;
-    int rounding = nativeNearCorner ? 0 : 10;
-    // Source PNGs hold visible pixels rather than original padded bitplanes.
-    // Keep their artwork sizes generic; no per-item correction.
-    int width = Mathf.Max(1, (texture.width * numerator + rounding) / 32);
-    int height = Mathf.Max(1, (texture.height * numerator + rounding) / 32);
-    // CSBwin viewport is 224x136; editor's complete 320x200 image has
-    // viewport at screen-top 32 (pixel-alignment subject to Unity comparison).
-    // Code51a4.cpp DrawSingleObject applies d.smallOffsets to the viewport
-    // anchor BEFORE constructing the sprite rectangle, including the FIRST
-    // object in a cell. Our pile logic already applies relative displacements
-    // for subsequent objects, but previously omitted the first displacement.
-    // Apply it generically at F2 using the existing extracted CSBwin table.
-    if (!EnsureCsbFloorOffsetsLoaded()) return false;
-    int initialSmallOffset = (absCorner & 1) << 3;
-    Vector2Int firstObjectOffset = csbFloorOffsetRows[1][initialSmallOffset];
-    int top = 32 + point.y + firstObjectOffset.y - height + 1;
-    // Position all F2 objects from the original CSBwin viewport anchor and
-    // small-offset table. No temporary item-specific Y compensation.
-    // CSBwin DrawSingleObject: width_LOCAL_22 is half the sprite pixel width.
-    // Its horizontal anchor is the center; vertical anchor is the bottom scanline.
-    // Keep the established F2 scaling and Y calculation unchanged.
-    int left = point.x + firstObjectOffset.x - (width / 2) + 1;
-    rect = new Rect(left, top, width, height);
-    mirror = (graphic.flags & 1) != 0 && (relCorner == 1 || relCorner == 2);
-    return true;
-  }
-
-  private bool TryGetCsbF3RectBase(FloorItemPlacement item, Texture2D texture,
-      out Rect rect, out bool mirror)
-  {
-    rect = new Rect();
-    mirror = false;
-    if (!EnsureCsbF2Tables() || item == null || texture == null) return false;
-    // Original dungeon items retain their exact DB category/subtype metadata.
-    // Champion-created and transferred items must resolve the same descriptor
-    // by canonical item type, never by treating their unique ID as graphics data.
-    CsbObjectDescriptionRecord desc = null;
-    DungeonOriginalItemLoader.Record original = null;
-    foreach (DungeonOriginalItemLoader.Record record in DungeonOriginalItemLoader.Load())
-      if (record.id == item.instanceId) { original = record; break; }
-    if (original != null)
-      foreach (CsbObjectDescriptionRecord entry in csbObjectTable.entries)
-        if (entry != null && entry.dbSubtype == original.thing.Type
-            && string.Equals((entry.dbCategory ?? string.Empty).Trim(),
-                (original.recordType ?? string.Empty).Trim(),
-                System.StringComparison.OrdinalIgnoreCase))
-        { desc = entry; break; }
-    if (original != null && desc == null)
-    {
-      ReportCsbF3Issue("No original graphic descriptor for " + original.recordType
-          + ":" + original.thing.Type + " (" + item.instanceId + ").");
-      return false;
-    }
-    // For non-original instances, match the canonical DB item-name decoder
-    // against the original descriptor table. Ambiguity remains an explicit error.
-    if (original == null)
-    {
-      string wantedType = (item.type ?? string.Empty).Trim();
-      int matchingTypes = 0;
-      string candidateDescriptions = string.Empty;
-      foreach (CsbObjectDescriptionRecord entry in csbObjectTable.entries)
-      {
-        if (entry == null) continue;
-        string decodedName = DungeonOriginalItemLoader.DecodeFloorItemName(
-            entry.dbCategory, entry.dbSubtype);
-        // CSBwin Objects.h: weapon_ClawBow = 25. The project's item name
-        // for this original weapon is "Bow". Resolve its original descriptor,
-        // not an invented graphic class, while retaining its unique instance ID.
-        bool originalBowName = string.Equals(wantedType, "Bow",
-            System.StringComparison.OrdinalIgnoreCase)
-            && string.Equals((entry.dbCategory ?? string.Empty).Trim(), "Weapon",
-                System.StringComparison.OrdinalIgnoreCase)
-            && entry.dbSubtype == 25;
-        if (!originalBowName && !string.Equals((decodedName ?? string.Empty).Trim(), wantedType,
-            System.StringComparison.OrdinalIgnoreCase)) continue;
-        matchingTypes++;
-        if (candidateDescriptions.Length < 300)
-          candidateDescriptions += " [" + entry.dbCategory + ":" + entry.dbSubtype
-              + " => " + entry.graphicClassIndex + "]";
-        if (desc == null) desc = entry;
-        else if (desc.graphicClassIndex != entry.graphicClassIndex)
-        {
-          ReportCsbF3Issue("Ambiguous original graphic mappings for type '"
-              + wantedType + "' (" + item.instanceId + "): "
-              + candidateDescriptions + ". No guessed graphic class.");
-          return false;
-        }
-      }
-      if (desc == null || desc.graphicClassIndex < 0
-          || desc.graphicClassIndex >= csbGraphicTable.entries.Length)
-      {
-        ReportCsbF3Issue("No original graphic mapping for floor item type '"
-            + wantedType + "' (" + item.instanceId
-            + "). Checked " + csbObjectTable.entries.Length
-            + " original descriptors. No guessed graphic class.");
-        return false;
-      }
-    }
-    CsbGraphicClassRecord graphic = csbGraphicTable.entries[desc.graphicClassIndex];
-    if (graphic.viewportPositionClass < 0 || graphic.viewportPositionClass >= csbViewportTable.classes.Length)
-    { ReportCsbF3Issue("Invalid viewport class for " + item.instanceId); return false; }
-    // CSBwin positions: 0=far left, 1=far right, 2=near right, 3=near left.
-    // The original object sub-square is an absolute N/E/S/W direction, rotated
-    // into the player's view. TwoAhead is relative cell 3.
-    int absCorner = CsbFloorAbsoluteCorner(item.cell);
-    if (absCorner < 0) return false;
-    int facingCorner = previewFacing == DungeonFacing.North ? 0 :
-        previewFacing == DungeonFacing.East ? 1 :
-        previewFacing == DungeonFacing.South ? 2 : 3;
-    int relCorner = (absCorner - facingCorner + 4) & 3;
-    // The F3 band has two physical positions: far half of tile 2 (cell 3),
-    // or near half of tile 3 (cell 0). Use the actual tile's native CSBwin
-    // viewport cell, never move a cell-3 sprite with a guessed pixel offset.
-    GetFloorItemViewBasis(previewFacing,
-        out int fwdX, out int fwdY, out _, out _);
-    int tileDistance = (item.x - previewX) * fwdX
-        + (item.y - previewY) * fwdY;
-    int viewportCell = tileDistance == 2 ? 3 : tileDistance == 3 ? 0 : -1;
-    if (viewportCell < 0)
-    { ReportCsbF3Issue("Unsupported F3 tile distance " + tileDistance); return false; }
-    CsbViewportCell[] cells = csbViewportTable.classes[graphic.viewportPositionClass].cells;
-    if (cells == null || cells.Length != 10 || cells[viewportCell]?.positions == null
-        || cells[viewportCell].positions.Length != 5)
-    { ReportCsbF3Issue("Invalid F3 viewport positions table for cell " + viewportCell); return false; }
-    CsbViewportCell cell = cells[viewportCell];
-    CsbViewportPoint point = cell.positions[relCorner];
-    if (!point.valid || point.y == 0)
-      return false;
-    bool near = relCorner >= 2;
-    // The near half of a tile THREE squares ahead is the last visible F3
-    // band. Give it the far (16/32) scale instead of the medium F2-sized
-    // (20/32) scale. Preserve the already-established two-tile F3 path.
-    bool thirdTileNear = tileDistance == 3 && near;
-    int numerator = thirdTileNear ? 16 : (near ? 20 : 16);
-    int rounding = thirdTileNear ? 8 : (near ? 10 : 8);
-    // Source PNGs hold visible pixels rather than original padded bitplanes.
-    // Keep their artwork sizes generic; no per-item correction.
-    int width = Mathf.Max(1, (texture.width * numerator + rounding) / 32);
-    int height = Mathf.Max(1, (texture.height * numerator + rounding) / 32);
-    // CSBwin viewport is 224x136; editor's complete 320x200 image has
-    // viewport at screen-top 32 (pixel-alignment subject to Unity comparison).
-    // Code51a4.cpp DrawSingleObject applies d.smallOffsets to the viewport
-    // anchor BEFORE constructing the sprite rectangle, including the FIRST
-    // object in a cell. Our pile logic already applies relative displacements
-    // for subsequent objects, but previously omitted the first displacement.
-    // Apply it generically at F3 using the existing extracted CSBwin table.
-    if (!EnsureCsbFloorOffsetsLoaded()) return false;
-    int initialSmallOffset = (absCorner & 1) << 3;
-    Vector2Int firstObjectOffset = csbFloorOffsetRows[2][initialSmallOffset];
-    int top = 32 + point.y + firstObjectOffset.y - height + 1;
-    // Position all F3 objects from the original CSBwin viewport anchor and
-    // small-offset table. No temporary item-specific Y compensation.
-    // CSBwin DrawSingleObject: width_LOCAL_22 is half the sprite pixel width.
-    // Its horizontal anchor is the center; vertical anchor is the bottom scanline.
-    // Keep this F3 calculation independent of the verified F2 code.
-    int left = point.x + firstObjectOffset.x - (width / 2) + 1;
-    rect = new Rect(left, top, width, height);
-    mirror = (graphic.flags & 1) != 0 && (relCorner == 1 || relCorner == 2);
-    return true;
-  }
-
-  private static readonly HashSet<string> csbF3Diagnostics =
-      new HashSet<string>(System.StringComparer.Ordinal);
-  private static void ReportCsbF3Issue(string message)
-  {
-    if (csbF3Diagnostics.Add(message)) Debug.LogError("CSBwin F3: " + message);
-  }
-
-  // Isolated CSBwin F3 implementation; does not change verified CSBwin F2.
-  private void BlitCsbF3Item(Color32[] pixels, FloorItemPlacement item,
-      Texture2D texture, Vector2Int pileOffset)
-  {
-    if (!TryGetCsbF3RectBase(item, texture, out Rect rect, out bool mirror))
-      return;
-    int width = Mathf.RoundToInt(rect.width);
-    int height = Mathf.RoundToInt(rect.height);
-    if (width < 1 || height < 1)
-    {
-      ReportCsbF3Issue("Invalid scaled dimensions for " + item.type);
-      return;
-    }
-    int absCorner = CsbFloorAbsoluteCorner(item.cell);
-    int facingIndex = previewFacing == DungeonFacing.North ? 0 :
-        previewFacing == DungeonFacing.East ? 1 :
-        previewFacing == DungeonFacing.South ? 2 : 3;
-    int relCorner = (absCorner - facingIndex + 4) & 3;
-    // Original Code51a4.cpp DrawSingleObject, relative cell 3:
-    // far corners 0/1 use Byte5728 (16/32); near corners 2/3 use
-    // Byte5744 (20/32). F3 geometry and sampling remain unchanged.
-    GetFloorItemViewBasis(previewFacing,
-        out int fwdX, out int fwdY, out _, out _);
-    int tileDistance = (item.x - previewX) * fwdX
-        + (item.y - previewY) * fwdY;
-    bool thirdTileNear = tileDistance == 3 && relCorner >= 2;
-    int[] f3ColorMap = GetFloorDepthPalette(relCorner < 2 || thirdTileNear);
-    Color32[] source = texture.GetPixels32();
-    Color32[] originalPalette = DungeonViewportLightPalettes[0];
-    Color32[] scaled = new Color32[width * height];
-    long stepX = CsbShrinkFixedStep(texture.width, width);
-    long stepY = CsbShrinkFixedStep(texture.height, height);
-    for (int y = 0; y < height; y++)
-    {
-      int dstTopY = height - 1 - y;
-      int srcTopY = Mathf.Clamp((int)((0x7fffL + (stepY >> 1)
-          + dstTopY * stepY) >> 16), 0, texture.height - 1);
-      int srcY = texture.height - 1 - srcTopY;
-      for (int x = 0; x < width; x++)
-      {
-        int srcX = Mathf.Clamp((int)((0x7fffL + (stepX >> 1)
-            + x * stepX) >> 16), 0, texture.width - 1);
-        if (mirror) srcX = texture.width - 1 - srcX;
-        Color32 c = source[srcY * texture.width + srcX];
-        if (c.a != 0)
-        {
-          int paletteIndex = -1;
-          for (int k = 0; k < originalPalette.Length; k++)
-          {
-            Color32 reference = originalPalette[k];
-            if (c.r == reference.r && c.g == reference.g && c.b == reference.b)
-            { paletteIndex = k; break; }
-          }
-          if (paletteIndex < 0)
-          {
-            ReportCsbF3Issue("Unrecognized source RGB " + c.r + "," + c.g
-                + "," + c.b + " for " + item.type + "; no color fallback.");
-            return;
-          }
-          c = originalPalette[f3ColorMap[paletteIndex]];
-        }
-        scaled[y * width + x] = c;
-      }
-    }
-    // Apply explicit ViewEdit placement to all F3 items, not only swords.
-    // Preserve F1/F2 sword-specific calibrations for those visible bands.
-    int calibratedCorner = GetFloorScreenCorner(item);
-    string calibratedBand = GetViewEditFloorItemDistance(item);
-    FloorProjectionCalibrationEntry placement = FindFloorProjectionCalibration(
-        item.type, calibratedBand, calibratedCorner);
-    if (placement != null)
-    {
-      rect.x = placement.x;
-      rect.y = placement.y;
-      // The mirrored artwork is flipped after palette conversion below.
-      if (placement.mirror != mirror)
-      {
-        for (int row = 0; row < height; row++)
-          for (int col = 0; col < width / 2; col++)
-          {
-            int a = row * width + col;
-            int b = row * width + (width - 1 - col);
-            Color32 tmp = scaled[a]; scaled[a] = scaled[b]; scaled[b] = tmp;
-          }
-      }
-    }
-    int left = Mathf.RoundToInt(rect.x) + pileOffset.x;
-    int top = Mathf.RoundToInt(rect.y) - pileOffset.y;
-    for (int y = 0; y < height; y++)
-    {
-      int topY = top + height - 1 - y;
-      if (topY < 32 || topY >= 168) continue;
-      int screenY = PreviewHeight - 1 - topY;
-      if (screenY < 0 || screenY >= PreviewHeight) continue;
-      for (int x = 0; x < width; x++)
-      {
-        int screenX = left + x;
-        if (screenX < 0 || screenX >= 224) continue;
-        Color32 color = scaled[y * width + x];
-        if (color.a == 0) continue;
-        pixels[screenY * PreviewWidth + screenX] = color;
-      }
-    }
-    // Display the actual floor-contact reference used for this F3 sprite.
-    // Magenta cross: center = rectangle's horizontal midpoint, bottom scanline.
-    // Overlay only; never stored in the item texture or placement calibration.
-    if (showSamuraiSwordF3Anchor
-        && string.Equals(item.type, "Samurai Sword", System.StringComparison.OrdinalIgnoreCase))
-    {
-      int anchorX = left + (width / 2);
-      int anchorY = top + height - 1;
-      for (int d = -3; d <= 3; d++)
-      {
-        int px = anchorX + d;
-        if (px >= 0 && px < 224 && anchorY >= 32 && anchorY < 168)
-          pixels[(PreviewHeight - 1 - anchorY) * PreviewWidth + px] = new Color32(255, 0, 255, 255);
-        int py = anchorY + d;
-        if (anchorX >= 0 && anchorX < 224 && py >= 32 && py < 168)
-          pixels[(PreviewHeight - 1 - py) * PreviewWidth + anchorX] = new Color32(255, 0, 255, 255);
-      }
-    }
-  }
-
-  private bool TryGetCsbF2Rect(FloorItemPlacement item, Texture2D texture,
-      out Rect rect, out bool mirror, bool applySwordCalibration = true)
-  {
-    // Generic CSBwin-only F2 position experiment: do not apply saved
-    // per-item ViewEdit F2 calibration rectangles or mirror overrides.
-    // All F2 objects use the original viewport and small-offset tables.
-    if (!TryGetCsbF2RectBase(item, texture, out rect, out mirror)) return false;
-    // Generic F2 floor-contact adjustment (2026-10-24): move all current and
-    // future F2 floor items down by three screen pixels. Keep the CSBwin scaling,
-    // sprite dimensions, horizontal anchor and wall rendering unchanged.
-    rect.y += 3f;
-    // Original-DM-wall alignment (2026-10-24): the F2 far-left floor-item
-    // anchor originally required an 8-pixel shift, refined to 5 pixels
-    // using the Cheese F2 screenshot and Unity's ORIGINAL DM wall joint.
-    // CSBwin's mortar layout is different, so do not reuse its horizontal
-    // anchor unchanged. Mirror the correction for the far-right sub-cell;
-    // near sub-cells and all F1 positions remain untouched. This is a shared
-    // F2 floor-cell alignment correction, not a Cheese-specific sprite tweak.
-    int mortarCorner = CsbFloorAbsoluteCorner(item.cell);
-    int mortarFacing = previewFacing == DungeonFacing.North ? 0 :
-        previewFacing == DungeonFacing.East ? 1 :
-        previewFacing == DungeonFacing.South ? 2 : 3;
-    int mortarRelativeCorner = (mortarCorner - mortarFacing + 4) & 3;
-    if (mortarRelativeCorner == 0) rect.x += 5f;
-    else if (mortarRelativeCorner == 1) rect.x -= 5f;
-    // Keep F2 sword placement independent of the saved F3 calibration.
-    // Preserve existing F2 geometry and scaling for all other items.
-    // F2 calibration applies only at visible F2 distance. A sword in the
-    // nearer subtile of the next map square may use this blitter while its
-    // visible band is F1: do not leak the saved F2 coordinates into F1.
-    string swordVisibleBand = GetViewEditFloorItemDistance(item);
-    if (applySwordCalibration && (swordVisibleBand == "F1" || swordVisibleBand == "F2")
-        && string.Equals(item.type, "Samurai Sword",
-        System.StringComparison.OrdinalIgnoreCase))
-    {
-      int swordCorner = GetFloorScreenCorner(item);
-      FloorProjectionCalibrationEntry swordCalibration =
-          FindFloorProjectionCalibration(item.type, swordVisibleBand, swordCorner);
-      if (swordCalibration != null)
-      {
-        rect.x = swordCalibration.x;
-        rect.y = swordCalibration.y;
-      }
-    }
-    return true;
-  }
-
-  // Original (CSBwin) d.Byte5728: decoded Atari graphics.dat resource 558
-  // (0x22E), offsets 1518..1533. Byte values are palette indices * 10.
-  // Applies only to F3 far corners (0,1), at 16/32 scale.
-  private static readonly int[] CsbFloorFarPalette =
+  // Original DOS FIRES DS:2D52 floor distance remap.
+  private static readonly int[] DosFloorFarPalette =
       { 0, 12, 1, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 14, 13 };
 
-  // CSBwin d.Byte5744 decoded from graphics.dat 0x22E, offsets 1502..1517.
-  // Stored bytes / 10 = the output palette indices used by ShrinkBLT.
-  private static readonly int[] CsbFloorMediumPalette =
+  // Original DOS FIRES DS:2D62 floor distance remap.
+  private static readonly int[] DosFloorMediumPalette =
       { 0, 1, 2, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 13, 14, 15 };
 
   // Experimental collectible floor-item distance palettes. Reference arrays
@@ -30627,8 +29449,8 @@ private static void HandleGameViewPointerDown(
     EditorGUILayout.BeginHorizontal();
     if (GUILayout.Button("Reset to Reference", GUILayout.Width(130f)))
     {
-      customFloorDepthPalette.F2 = (int[])CsbFloorMediumPalette.Clone();
-      customFloorDepthPalette.F3 = (int[])CsbFloorFarPalette.Clone();
+      customFloorDepthPalette.F2 = (int[])DosFloorMediumPalette.Clone();
+      customFloorDepthPalette.F3 = (int[])DosFloorFarPalette.Clone();
       customFloorPaletteDirty = true;
       RefreshCustomFloorPalettePreview();
     }
@@ -30659,267 +29481,9 @@ private static void HandleGameViewPointerDown(
   {
     if (useCustomFloorDepthPalette)
       return far ? customFloorDepthPalette.F3 : customFloorDepthPalette.F2;
-    return far ? CsbFloorFarPalette : CsbFloorMediumPalette;
+    return far ? DosFloorFarPalette : DosFloorMediumPalette;
   }
 
-  // CSBwin Graphics.cpp ShrinkBLT: quantize the 16.16 sampling step
-  // to six fractional-bit increments and start each axis at half a step.
-  private static long CsbShrinkFixedStep(int source, int destination)
-  {
-    return (((long)source << 10) / destination & 0xffffL) << 6;
-  }
-
-  private bool TryGetGeneratedF2Geometry(FloorItemPlacement item, Texture2D texture,
-      out Rect rect, out bool mirror, out bool mediumDistance, out bool hasOriginalPaddedGraphic)
-  {
-    mediumDistance = false;
-    hasOriginalPaddedGraphic = false;
-    if (!TryGetCsbF2Rect(item, texture, out rect, out mirror)) return false;
-    int width = Mathf.RoundToInt(rect.width);
-    int height = Mathf.RoundToInt(rect.height);
-    // CSBwin Code51a4.cpp: cell 6 far corners (0,1) use distance 1
-    // and Byte5744; near corners (2,3) are native distance 0.
-    // Byte5744 stores palette indices multiplied by ten; these are the
-    // actual resulting indices decoded from graphics.dat graphic 0x22E.
-    int absoluteCorner = CsbFloorAbsoluteCorner(item.cell);
-    int facingIndex = previewFacing == DungeonFacing.North ? 0 :
-        previewFacing == DungeonFacing.East ? 1 :
-        previewFacing == DungeonFacing.South ? 2 : 3;
-    int screenCorner = (absoluteCorner - facingIndex + 4) & 3;
-    GetFloorItemViewBasis(previewFacing,
-        out int fwdX, out int fwdY, out _, out _);
-    int mapTilesAhead = (item.x - previewX) * fwdX
-        + (item.y - previewY) * fwdY;
-    // Near corners in cell 3 are still F2-sized. Do not reuse the native
-    // image path reserved for near corners of cell 6.
-    mediumDistance = mapTilesAhead == 2 || screenCorner < 2;
-    // The registry is the single authoritative link between a floor item and
-    // its CSBwin padded artwork; do not search filenames or silently substitute.
-    hasOriginalPaddedGraphic = false;
-    if (mediumDistance)
-    {
-      GroundArtworkEntry artwork = GetRegisteredGroundArtwork(item.type);
-      if (artwork == null)
-      {
-        return false; // Registry loader already reports missing mappings.
-      }
-      string registeredPath = artwork.groundF1Path ?? string.Empty;
-      string registeredName = System.IO.Path.GetFileNameWithoutExtension(registeredPath);
-      // Accept the registered F0 padded source texture by its declared dimensions, not its origin label.
-      // The registry path must point to the actual bitmap; no alternative artwork is loaded.
-      int f1Marker = registeredName.LastIndexOf("_F1_", System.StringComparison.OrdinalIgnoreCase);
-      string suffix = f1Marker >= 0
-          ? registeredName.Substring(f1Marker + "_F1_".Length)
-          : null;
-      if (suffix != null)
-      {
-        string[] dimensions = suffix.Split('x');
-        if (dimensions.Length != 2 || !int.TryParse(dimensions[0], out int declaredWidth)
-            || !int.TryParse(dimensions[1], out int declaredHeight)
-            || declaredWidth != texture.width || declaredHeight != texture.height
-            || !texture.isReadable || texture.width % 16 != 0)
-        {
-          ReportCsbF2Issue("Invalid registered CSBwin padded graphic: " + registeredPath);
-          return false;
-        }
-        hasOriginalPaddedGraphic = true;
-        int sourceUnits = texture.width / 2;
-        // Verified CSBwin F2 sizing; preserve its original rounding.
-        int targetWidth = ((sourceUnits * 20 + 10) >> 5) * 2;
-        int targetHeight = (texture.height * 20 + 10) >> 5;
-        if (targetWidth < 1 || targetHeight < 1)
-        {
-          ReportCsbF2Issue("Invalid CSBwin scaled dimensions: " + registeredPath);
-          return false;
-        }
-        rect.x -= targetWidth - width;
-        width = targetWidth;
-        height = targetHeight;
-      }
-    }
-    // Explicit measured DOS geometry for generated F2 artwork only.
-    // Native art and entries without measured dimensions retain their existing path.
-    GroundArtworkEntry generatedGeometry = GetRegisteredGroundArtwork(item.type);
-    if (mediumDistance && generatedGeometry != null
-        && generatedGeometry.generateDistantFromF1
-        && string.IsNullOrEmpty(generatedGeometry.groundF2Path)
-        && generatedGeometry.widthF2 > 0 && generatedGeometry.heightF2 > 0)
-    {
-      width = generatedGeometry.widthF2;
-      height = generatedGeometry.heightF2;
-      rect.y += generatedGeometry.generatedF2OffsetY;
-      if (screenCorner == 0) rect.x += generatedGeometry.generatedF2FarLeftOffsetX;
-      else if (screenCorner == 1) rect.x -= generatedGeometry.generatedF2FarLeftOffsetX;
-    }
-    rect.width = width;
-    rect.height = height;
-    return true;
-  }
-
-  // Separate generated-art calibration namespace: do not activate stale
-  // native-art rectangles or previously ignored calibration records.
-  private const string GeneratedF2CalibrationView = "F2Generated";
-  private bool UsesGeneratedF2Artwork(FloorItemPlacement item)
-  {
-    GroundArtworkEntry entry = item == null ? null : GetRegisteredGroundArtwork(item.type);
-    return entry != null && entry.generateDistantFromF1
-        && string.IsNullOrEmpty(entry.groundF2Path)
-        && GetViewEditFloorItemDistance(item) == "F2";
-  }
-
-  private void BlitCsbF2Item(Color32[] pixels, FloorItemPlacement item,
-      Texture2D texture, Vector2Int pileOffset)
-  {
-    if (!TryGetGeneratedF2Geometry(item, texture, out Rect rect, out bool mirror,
-        out bool mediumDistance, out bool hasOriginalPaddedGraphic)) return;
-    int width = Mathf.RoundToInt(rect.width);
-    int height = Mathf.RoundToInt(rect.height);
-    if (UsesGeneratedF2Artwork(item))
-    {
-      FloorProjectionCalibrationEntry position = FindFloorProjectionCalibration(
-          item.type, GeneratedF2CalibrationView, GetFloorScreenCorner(item));
-      if (position != null)
-      {
-        rect.x = position.x;
-        rect.y = position.y;
-      }
-    }
-    int[] mediumColorMap = GetFloorDepthPalette(false);
-    Color32[] originalPalette = DungeonViewportLightPalettes[0];
-    Color32[] src = texture.GetPixels32();
-    var scaled = new Color32[width * height];
-    int sourceWidth = texture.width;
-    // Fixed-point sampling from the verified CSBwin F2 path.
-    long stepX = hasOriginalPaddedGraphic
-        ? CsbShrinkFixedStep(sourceWidth, width)
-        : ((long)sourceWidth << 16) / width;
-    long stepY = hasOriginalPaddedGraphic
-        ? CsbShrinkFixedStep(texture.height, height)
-        : ((long)texture.height << 16) / height;
-    // Match CSBwin's original sampling phase; no item-specific adjustments.
-    long horizontalPhaseOffset = 0L;
-    for (int y = 0; y < height; y++)
-      for (int x = 0; x < width; x++)
-      {
-        int sourceX = Mathf.Clamp((int)((0x7fffL
-                + (hasOriginalPaddedGraphic ? stepX >> 1 : 0L)
-                + horizontalPhaseOffset + x * stepX) >> 16), 0, sourceWidth - 1);
-        if (mirror) sourceX = sourceWidth - 1 - sourceX;
-        // CSBwin ShrinkBLT traverses bitmap rows from top to bottom.
-        // Unity GetPixels32() stores row zero at the bottom. Convert the
-        // destination row to CSBwin top-down order before applying its
-        // fixed-point sampling, then convert the source row back to Unity.
-        int sourceY;
-        if (hasOriginalPaddedGraphic)
-        {
-          int destinationTopY = height - 1 - y;
-          int sourceTopY = Mathf.Clamp((int)((0x7fffL + (stepY >> 1)
-                  + destinationTopY * stepY) >> 16), 0, texture.height - 1);
-          sourceY = texture.height - 1 - sourceTopY;
-        }
-        else
-        {
-          sourceY = Mathf.Clamp((int)((0x7fffL + y * stepY) >> 16),
-              0, texture.height - 1);
-        }
-        Color32 sourceColor = src[sourceY * sourceWidth + sourceX];
-        if (sourceColor.a == 0)
-        {
-          scaled[y * width + x] = sourceColor;
-          continue;
-        }
-        if (!mediumDistance)
-        {
-          scaled[y * width + x] = sourceColor;
-          continue;
-        }
-        int paletteIndex = -1;
-        for (int p = 0; p < originalPalette.Length; p++)
-        {
-          Color32 candidate = originalPalette[p];
-          if (sourceColor.r == candidate.r && sourceColor.g == candidate.g
-              && sourceColor.b == candidate.b)
-          { paletteIndex = p; break; }
-        }
-        if (paletteIndex < 0)
-        {
-          ReportCsbF2Issue("Unrecognized source RGB (" + sourceColor.r + ","
-              + sourceColor.g + "," + sourceColor.b + ") in " + item.type
-              + " (" + item.instanceId + "). F2 requires original DM palette colors.");
-          return; // No guessed nearest-colour fallback.
-        }
-        scaled[y * width + x] = originalPalette[mediumColorMap[paletteIndex]];
-      }
-    // Preview pixels use bottom-origin indexing; CSBwin table coordinates are
-    // top-origin. Clip against the 224x136 viewport to avoid the HUD.
-    int targetX = Mathf.RoundToInt(rect.x) + pileOffset.x;
-    int targetTop = Mathf.RoundToInt(rect.y) - pileOffset.y;
-    for (int y = 0; y < height; y++)
-    {
-      int screenTop = targetTop + (height - 1 - y);
-      if (screenTop < 32 || screenTop >= 168) continue;
-      for (int x = 0; x < width; x++)
-      {
-        int screenX = targetX + x;
-        if (screenX < 0 || screenX >= 224) continue;
-        Color32 c = scaled[y * width + x];
-        if (c.a == 0) continue;
-        int screenY = PreviewHeight - 1 - screenTop;
-        if (screenY < 0 || screenY >= PreviewHeight) continue;
-        pixels[screenY * PreviewWidth + screenX] = c;
-      }
-    }
-  }
-
-  private void DrawRegisteredF1FloorCalibration(string itemType, bool isRight)
-  {
-    // X/Y edits translate the SAME CSBwin-style anchor for every item on this side.
-    // They do not create hidden item-specific calibrations.
-    GroundArtworkEntry mapping = GetRegisteredGroundArtwork(itemType);
-    if (mapping == null) return;
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(mapping.groundF1Path);
-    if (texture == null || !TryGetAutomaticF1FloorItemRect(itemType, isRight,
-        texture, out Rect calculated)) return;
-    string key = isRight ? "R" : "L";
-    Vector2Int appliedShift = draftF1RegionShifts.TryGetValue(key,
-        out Vector2Int existing) ? existing : Vector2Int.zero;
-    int originalX = Mathf.RoundToInt(calculated.xMin) - appliedShift.x;
-    int originalY = Mathf.RoundToInt(calculated.yMin) - appliedShift.y;
-    float oldWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("X")).x;
-    int editX = Mathf.RoundToInt(calculated.xMin);
-    bool changedX = DrawIntStepperInline("X", ref editX, snap,
-        editX != originalX, true, 25f, ViewEditCoordinateInputWidth);
-    EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-    int editY = Mathf.RoundToInt(calculated.yMin);
-    bool changedY = DrawIntStepperInline("Y", ref editY, snap,
-        editY != originalY, true, 25f, ViewEditCoordinateInputWidth);
-    using (new EditorGUI.DisabledScope(true))
-      EditorGUILayout.ToggleLeft(new GUIContent("Mirror", "Not available for this floor projection"), false, GUILayout.Width(56f));
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUIUtility.labelWidth = oldWidth;
-    Vector2Int newShift = new Vector2Int(editX - originalX, editY - originalY);
-    if (changedX || changedY)
-    {
-      draftF1RegionShifts[key] = newShift;
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-    if (apply && SaveF1PlacementRegionShift(isRight, newShift))
-    {
-      draftF1RegionShifts.Remove(key);
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
-  }
-
-  // ViewEdit distance reflects the visible half-tile occupied by an item,
-  // rather than simply the number of complete map squares ahead. Keep this
-  // informational label separate from the renderer until its projection is
-  // updated and verified against the original.
   private string GetViewEditFloorItemDistance(FloorItemPlacement item)
   {
     GetFloorItemViewBasis(previewFacing,
@@ -30947,289 +29511,6 @@ private static void HandleGameViewPointerDown(
     }
     return "F" + visibleDistance;
   }
-
-  // Temporary diagnostic overlay for the actual F3 sprite contact point.
-  // Not saved; does not alter calibration, wall geometry or item scaling.
-  private bool showSamuraiSwordF3Anchor;
-
-  private void DrawSamuraiSwordF3Position(FloorItemPlacement item, Texture2D texture)
-  {
-    DiscardFloorDraftsAfterTileChange();
-    if (!TryGetCsbF3RectBase(item, texture, out Rect predicted, out bool mirror)) return;
-    int corner = GetFloorScreenCorner(item);
-    if (corner < 0) return;
-    string key = FloorCalibrationKey(item.type, "F3", corner);
-    FloorProjectionCalibrationEntry accepted = FindSavedFloorProjectionCalibration(item.type, "F3", corner);
-    FloorProjectionCalibrationEntry current = FindFloorProjectionCalibration(item.type, "F3", corner);
-    int baseX = accepted != null ? accepted.x : Mathf.RoundToInt(predicted.x);
-    int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
-    int x = current != null ? current.x : baseX;
-    int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.contentColor;
-    float previousLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 12f;
-    GUI.contentColor = x != baseX ? Color.red : normalColor;
-    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = y != baseY ? Color.red : normalColor;
-    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = normalColor;
-    EditorGUIUtility.labelWidth = previousLabelWidth;
-    bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
-    bool showAnchor = GUILayout.Toggle(showSamuraiSwordF3Anchor, "Anchor", GUILayout.Width(75f));
-    if (showAnchor != showSamuraiSwordF3Anchor)
-    {
-      showSamuraiSwordF3Anchor = showAnchor;
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (changedX || changedY || apply)
-    {
-      var updated = new FloorProjectionCalibrationEntry {
-        itemType = item.type, view = "F3", corner = corner,
-        x = x, y = y, width = Mathf.RoundToInt(predicted.width),
-        height = Mathf.RoundToInt(predicted.height), mirror = mirror,
-        verified = false
-      };
-      if (changedX || changedY)
-      {
-        floorProjectionDrafts[key] = updated;
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-      if (apply && SaveFloorProjectionCalibration(updated))
-      { RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
-    }
-  }
-
-  // Consistent Hook-style controls for all F3 floor items.
-  // Dedicated native F3 artwork uses explicit ViewEdit X/Y + Mirror only.
-  private void DrawGenericF3FloorCalibration(FloorItemPlacement item, Texture2D texture)
-  {
-    DiscardFloorDraftsAfterTileChange();
-    int corner = GetFloorScreenCorner(item);
-    if (corner < 0) return;
-    string key = FloorCalibrationKey(item.type, "F3", corner);
-    FloorProjectionCalibrationEntry accepted =
-        FindSavedFloorProjectionCalibration(item.type, "F3", corner);
-    FloorProjectionCalibrationEntry current =
-        FindFloorProjectionCalibration(item.type, "F3", corner);
-    int x = current != null ? current.x : 0;
-    int y = current != null ? current.y : 32;
-    bool mirror = current != null && current.mirror;
-    Color oldColor = GUI.contentColor;
-    float oldLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 12f;
-    GUI.contentColor = accepted != null && x != accepted.x ? Color.red : oldColor;
-    bool changedX = DrawIntStepperInline("X", ref x, snap, false, true, 24f,
-        ViewEditCoordinateInputWidth);
-    GUI.contentColor = accepted != null && y != accepted.y ? Color.red : oldColor;
-    bool changedY = DrawIntStepperInline("Y", ref y, snap, false, true, 24f,
-        ViewEditCoordinateInputWidth);
-    GUI.contentColor = accepted != null && mirror != accepted.mirror ? Color.red : oldColor;
-    EditorGUI.BeginChangeCheck();
-    mirror = EditorGUILayout.ToggleLeft("Mirror", mirror, GUILayout.Width(56f));
-    bool changedMirror = EditorGUI.EndChangeCheck();
-    GUI.contentColor = oldColor;
-    EditorGUIUtility.labelWidth = oldLabelWidth;
-    bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    GroundArtworkEntry entry = GetRegisteredGroundArtwork(item.type);
-    bool hasDedicatedF3 = entry != null && !string.IsNullOrEmpty(entry.groundF3Path);
-    if (changedX || changedY || changedMirror || apply)
-    {
-      int w = current != null ? current.width : 0;
-      int h = current != null ? current.height : 0;
-      if (w <= 0 || h <= 0)
-      {
-        if (!hasDedicatedF3 || entry.widthF3 <= 0 || entry.heightF3 <= 0)
-        {
-          LogMissingArtworkCyan("F3 CALIBRATION: dedicated F3 artwork is not registered for "
-              + item.type + ". No calibration was saved.");
-          return;
-        }
-        w = entry.widthF3;
-        h = entry.heightF3;
-      }
-      var updated = new FloorProjectionCalibrationEntry {
-        itemType = item.type, view = "F3", corner = corner,
-        x = x, y = y, width = w, height = h,
-        mirror = mirror, verified = false
-      };
-      if (changedX || changedY || changedMirror)
-        floorProjectionDrafts[key] = updated;
-      if (apply) SaveFloorProjectionCalibration(updated);
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
-    if (!hasDedicatedF3)
-      GUILayout.Label("No dedicated F3 art", EditorStyles.miniLabel);
-    else if (accepted == null)
-      GUILayout.Label("Calibration missing", EditorStyles.miniLabel);
-  }
-
-  private bool samuraiF2CalibrationDiagnosticLogged;
-  // Samurai Sword F2 has its own position draft and saved calibration.
-  // F3 remains completely independent and does not share X/Y values.
-  // Separate visible-F1 position editing; never read F2 or F3 calibration.
-  private void DrawSamuraiSwordF1Position(FloorItemPlacement item, Texture2D texture,
-      FloorItemDepth mapDepth)
-  {
-    DiscardFloorDraftsAfterTileChange();
-    Rect predicted;
-    bool mirror;
-    bool projected = mapDepth == FloorItemDepth.TwoAhead
-        ? TryGetCsbF3RectBase(item, texture, out predicted, out mirror)
-        : TryGetCsbF2Rect(item, texture, out predicted, out mirror, false);
-    if (!projected) return;
-    int corner = GetFloorScreenCorner(item);
-    if (corner < 0) return;
-    const string band = "F1";
-    string key = FloorCalibrationKey(item.type, band, corner);
-    FloorProjectionCalibrationEntry accepted =
-        FindSavedFloorProjectionCalibration(item.type, band, corner);
-    FloorProjectionCalibrationEntry current =
-        FindFloorProjectionCalibration(item.type, band, corner);
-    int baseX = accepted != null ? accepted.x : Mathf.RoundToInt(predicted.x);
-    int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
-    int x = current != null ? current.x : baseX;
-    int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.contentColor;
-    float previousLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 12f;
-    GUI.contentColor = x != baseX ? Color.red : normalColor;
-    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = y != baseY ? Color.red : normalColor;
-    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = normalColor;
-    EditorGUIUtility.labelWidth = previousLabelWidth;
-    // Keep the F1 item row visually consistent; mirroring is not editable here.
-    using (new EditorGUI.DisabledScope(true))
-      EditorGUILayout.ToggleLeft(new GUIContent("Mirror", "Not available for this floor projection"),
-          false, GUILayout.Width(56f));
-    bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
-    if (changedX || changedY || apply)
-    {
-      FloorProjectionCalibrationEntry updated = new FloorProjectionCalibrationEntry {
-        itemType = item.type, view = band, corner = corner,
-        x = x, y = y, width = Mathf.RoundToInt(predicted.width),
-        height = Mathf.RoundToInt(predicted.height), mirror = mirror,
-        verified = false
-      };
-      if (changedX || changedY)
-      {
-        floorProjectionDrafts[key] = updated;
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-      if (apply)
-      {
-        FloorProjectionCalibrationEntry toSave =
-            floorProjectionDrafts.TryGetValue(key, out FloorProjectionCalibrationEntry draft)
-            ? CloneFloorProjectionCalibration(draft) : updated;
-        if (changedX) toSave.x = x;
-        if (changedY) toSave.y = y;
-        if (SaveFloorProjectionCalibration(toSave))
-        { RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
-      }
-    }
-  }
-
-  private void DrawSamuraiSwordF2Position(FloorItemPlacement item, Texture2D texture)
-  {
-    DiscardFloorDraftsAfterTileChange();
-    // F2 subtile label can correspond to the second map tile (TwoAhead),
-    // which is actually rendered by the CSBwin F3 blitter in this codebase.
-    if (!TryGetCsbF3RectBase(item, texture, out Rect predicted, out bool mirror)) return;
-    int corner = GetFloorScreenCorner(item);
-    if (corner < 0) return;
-    string key = FloorCalibrationKey(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry accepted =
-        FindSavedFloorProjectionCalibration(item.type, "F2", corner);
-    FloorProjectionCalibrationEntry current =
-        FindFloorProjectionCalibration(item.type, "F2", corner);
-    // Temporary diagnostic: explain precisely why a valid calibration on disk
-    // is not being shown in ViewEdit. Log once per EditorWindow instance.
-    if (!samuraiF2CalibrationDiagnosticLogged)
-    {
-      samuraiF2CalibrationDiagnosticLogged = true;
-      string fullPath = System.IO.Path.GetFullPath(FloorProjectionCalibrationPath);
-      string message = "SAMURAI F2 CALIBRATION CHECK: path=" + fullPath
-          + ", exists=" + File.Exists(FloorProjectionCalibrationPath)
-          + ", key=" + FloorCalibrationKey(item.type, "F2", corner)
-          + ", saved=" + (accepted == null ? "MISSING" : accepted.x + "/" + accepted.y)
-          + ", displayed=" + (current == null ? "DEFAULT" : current.x + "/" + current.y);
-      if (File.Exists(FloorProjectionCalibrationPath))
-      {
-        try
-        {
-          FloorProjectionCalibrationDatabase diagnosticDb =
-              JsonUtility.FromJson<FloorProjectionCalibrationDatabase>(
-                  File.ReadAllText(FloorProjectionCalibrationPath));
-          if (diagnosticDb == null || diagnosticDb.entries == null)
-            message += ", jsonEntries=NULL";
-          else
-          {
-            message += ", jsonEntries=" + diagnosticDb.entries.Length;
-            foreach (FloorProjectionCalibrationEntry diagnosticEntry in diagnosticDb.entries)
-              if (diagnosticEntry != null)
-                message += ", entry=" + FloorCalibrationKey(diagnosticEntry.itemType,
-                    diagnosticEntry.view, diagnosticEntry.corner)
-                    + ":" + diagnosticEntry.x + "/" + diagnosticEntry.y;
-          }
-        }
-        catch (System.Exception ex) { message += ", JSON ERROR=" + ex.Message; }
-      }
-      Debug.LogWarning(message);
-    }
-    int baseX = accepted != null ? accepted.x : Mathf.RoundToInt(predicted.x);
-    int baseY = accepted != null ? accepted.y : Mathf.RoundToInt(predicted.y);
-    int x = current != null ? current.x : baseX;
-    int y = current != null ? current.y : baseY;
-    Color normalColor = GUI.contentColor;
-    float previousLabelWidth = EditorGUIUtility.labelWidth;
-    EditorGUIUtility.labelWidth = 12f;
-    GUI.contentColor = x != baseX ? Color.red : normalColor;
-    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = y != baseY ? Color.red : normalColor;
-    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
-    GUI.contentColor = normalColor;
-    EditorGUIUtility.labelWidth = previousLabelWidth;
-    bool apply = GUILayout.Toggle(false, "Apply", GUILayout.Width(58f));
-    if (changedX || changedY || apply)
-    {
-      var updated = new FloorProjectionCalibrationEntry {
-        itemType = item.type, view = "F2", corner = corner,
-        x = x, y = y, width = Mathf.RoundToInt(predicted.width),
-        height = Mathf.RoundToInt(predicted.height), mirror = mirror,
-        verified = false
-      };
-      if (changedX || changedY)
-      {
-        floorProjectionDrafts[key] = updated;
-        RefreshEditModePreview(); RepaintGameViews(); Repaint();
-      }
-      if (apply)
-      {
-        // The last displayed red draft is authoritative when Apply is clicked.
-        // GUI events may redraw the inline steppers before the toggle fires.
-        FloorProjectionCalibrationEntry toSave =
-            floorProjectionDrafts.TryGetValue(key, out FloorProjectionCalibrationEntry draft)
-            ? CloneFloorProjectionCalibration(draft) : updated;
-        if (changedX) toSave.x = x;
-        if (changedY) toSave.y = y;
-        if (SaveFloorProjectionCalibration(toSave))
-        {
-          FloorProjectionCalibrationEntry verified =
-              FindSavedFloorProjectionCalibration(item.type, "F2", corner);
-          if (verified == null || verified.x != toSave.x || verified.y != toSave.y)
-            Debug.LogError("SAMURAI F2: calibration read-back mismatch. Expected "
-                + toSave.x + "/" + toSave.y + ", got "
-                + (verified == null ? "missing" : verified.x + "/" + verified.y));
-          else
-            Debug.Log("SAMURAI F2: saved and verified X=" + verified.x
-                + " Y=" + verified.y);
-          RefreshEditModePreview(); RepaintGameViews(); Repaint();
-        }
-      }
-    }
-  }
-
-  // Editor-only inspection: reuse the existing blitter on an isolated buffer.
   // The crop is the visible sprite footprint, not the padded source dimensions.
   // D23C: shared native artwork inspection, separate from scene composition.
   private Texture2D featureArtworkInspection, pendingFeatureArtworkSource;
@@ -31564,9 +29845,8 @@ private static void HandleGameViewPointerDown(
       if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool isRight))
         continue;
 
-      // Distant projection is not available during the cleanup stage.
-      if (depth != FloorItemDepth.SameTile && depth != FloorItemDepth.OneAhead
-          && depth != FloorItemDepth.TwoAhead) continue;
+
+
 
       string key = GetFloorItemFeatureKey(item);
       EditorGUILayout.BeginHorizontal(GUILayout.ExpandWidth(false));
@@ -31599,50 +29879,7 @@ private static void HandleGameViewPointerDown(
         }
         catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
       }
-      else if (enabledAfter)
-      {
-        // All visible F1 floor items share the same anchor and X/Y + Apply
-        // controls, including near subtiles located one map tile ahead.
-        if (depthLabel == "F1" &&
-            (depth == FloorItemDepth.SameTile || depth == FloorItemDepth.OneAhead))
-          DrawRegisteredF1FloorCalibration(item.type, isRight);
-        else
-        {
-          Texture2D ground = GetFloorItemTexture(item);
-          if (ground != null && depth == FloorItemDepth.OneAhead)
-          {
-            if (depthLabel == "F2" && HasDedicatedF2Artwork(item.type))
-              DrawDedicatedF2FloorCalibration(item);
-            else if (string.Equals(item.type, "Samurai Sword", System.StringComparison.OrdinalIgnoreCase)
-                && depthLabel == "F2")
-              DrawSamuraiSwordF2Position(item, ground);
-            else if (depthLabel == "F1")
-              DrawSamuraiSwordF1Position(item, ground, depth);
-            else
-              DrawF2FloorCalibration(item, ground);
-          }
-          else if (ground != null && depth == FloorItemDepth.TwoAhead)
-          {
-            if (depthLabel == "F2" && HasDedicatedF2Artwork(item.type))
-              DrawDedicatedF2FloorCalibration(item);
-            else if (string.Equals(item.type, "Samurai Sword", System.StringComparison.OrdinalIgnoreCase))
-            {
-              if (depthLabel == "F2")
-                DrawSamuraiSwordF2Position(item, ground);
-              else if (depthLabel == "F3")
-                DrawSamuraiSwordF3Position(item, ground);
-              else if (depthLabel == "F1")
-                DrawSamuraiSwordF1Position(item, ground, depth);
-              else
-                GUILayout.Label("Unsupported depth " + depthLabel, GUILayout.Width(160f));
-            }
-            else if (depthLabel == "F2")
-              DrawF2FloorCalibration(item, ground);
-            else
-              DrawGenericF3FloorCalibration(item, ground);
-          }
-        }
-      }
+      else if (enabledAfter) GUILayout.Label("Missing verified DOS registration", EditorStyles.miniLabel);
       EditorGUILayout.EndHorizontal();
 
       if (inspectFloorItem)
@@ -31652,21 +29889,6 @@ private static void HandleGameViewPointerDown(
         Repaint();
       }
       DrawFloorArtworkInspection(item);
-
-      // Always-visible diagnostic: avoids Console filtering and one-shot logs.
-      // This is informational only; it does not alter saved values or rendering.
-      if (string.Equals(item.type, "Samurai Sword", System.StringComparison.OrdinalIgnoreCase)
-          && depthLabel == "F2")
-      {
-        int observedCorner = GetFloorScreenCorner(item);
-        bool calibrationFilePresent = File.Exists(FloorProjectionCalibrationPath);
-        FloorProjectionCalibrationEntry observed = observedCorner < 0 ? null
-            : FindSavedFloorProjectionCalibration(item.type, "F2", observedCorner);
-        string status = "F2 JSON " + (calibrationFilePresent ? "found" : "MISSING")
-            + " | corner=" + observedCorner
-            + " | saved=" + (observed == null ? "NOT FOUND" : observed.x + "/" + observed.y);
-        EditorGUILayout.LabelField(status, EditorStyles.miniLabel);
-      }
 
       if (enabledAfter != enabledBefore)
       {
@@ -31825,11 +30047,8 @@ private static void HandleGameViewPointerDown(
 
 
   /// <summary>
-  /// Unity-friendly port of CSBwin Graphics.cpp ShrinkBLT for an already
-  /// unpacked RGBA source texture. The original routine samples a 4-bit
-  /// planar bitmap with 16.16 fixed-point stepping. We reproduce the exact
-  /// source-coordinate sequence and colour-map lookup, then emulate the
-  /// original wall-decoration blit transparency key (palette index 10).
+  /// Original DOS FIRES 6-bit fixed-point sampler for indexed artwork
+  /// represented by exact RGBA palette colours; transparency index 10.
   /// </summary>
 
   private static int DosSixBitStep(int sourceSize, int destinationSize)
@@ -31872,9 +30091,7 @@ private static void HandleGameViewPointerDown(
 
     for (int y = 0; y < targetHeight; y++)
     {
-      // GetPixels32() rows are bottom-up. CSBwin's ShrinkBLT samples
-      // top-down. Hook F2 uses the source/top-down orientation so both
-      // the sampled source row and target row are mirrored together.
+      // Unity rows are bottom-up; DOS samples top-down.
       int samplingY = targetHeight - 1 - y;
       int sourceY = source.height - 1 - DosSixBitSample(stepY, samplingY, source.height);
       int sourceRow = sourceY * source.width;
@@ -31896,8 +30113,7 @@ private static void HandleGameViewPointerDown(
         int mappedPaletteIndex = colorMap[sourcePaletteIndex];
         mappedPaletteIndex = Mathf.Clamp(mappedPaletteIndex, 0, 15);
 
-        // CSBwin DrawWallDecoration() does not blit the ShrinkBLT result
-        // opaquely. It calls TAG0088b2(..., transparentColor: 10).
+        // Original DOS blit uses transparency index 10.
         // Therefore palette index 10 in the distance-scaled bitmap is a
         // transparency key and must reveal the wall behind the ornament.
         if (mappedPaletteIndex == 10)
@@ -32068,13 +30284,11 @@ private static void HandleGameViewPointerDown(
   // Explicit drop/landing order: the last torch added to a floor pile is
   // the first one picked up. Do not rely on Dictionary iteration order.
   private readonly List<string> previewDroppedTorchOrder = new List<string>();
-  private const string TorchGroundPath = "Assets/Art/Weapons/Torch_Ground_61x7.png";
+
   // Near-floor (F1 visual band): the torch lies on the visible front half
   // of the player's own map square, not on the vertical F1 wall.
   // Keep this screen-space calibration independent of item map position.
-  private const int TorchGroundLeftX = 30;
-  private const int TorchGroundRightX = 133;
-  private const int TorchGroundTop = 151;
+
 
 
   // The held item is authoritative only when its original fixture was emptied.
@@ -32106,52 +30320,13 @@ private static void HandleGameViewPointerDown(
   private Texture2D previewHeldFloorItemCursor;
 
   // Near-floor click rectangles share the exact generic drawing geometry.
-  private bool TryGetUnstackedFloorItemScreenRect(FloorItemPlacement item,
-      out Rect rect)
+  private bool TryGetFloorItemScreenRect(FloorItemPlacement item, out Rect rect)
   {
     rect = new Rect();
-    if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool right)
-        || GetViewEditFloorItemDistance(item) != "F1") return false;
-    Texture2D texture = GetFloorItemTexture(item);
-    if (texture == null) return false;
-    // A near subtile in the next map tile is still visible at F1.
-    // Hit-test the same projection that draws it, not the SameTile-only rect.
-    if (depth == FloorItemDepth.SameTile)
-      return TryGetF1FloorItemRect(item, right, texture, out rect);
-    if (depth == FloorItemDepth.OneAhead)
-      return TryGetNativeCsbFloorRect(item, texture, 1,
-          out rect, out bool unusedMirror);
-    return false;
-  }
-
-  // Picking uses the exact same translated rectangle as pile rendering.
-  private bool TryGetFloorItemScreenRect(FloorItemPlacement item,
-      out Rect rect)
-  {
-    if (!TryGetUnstackedFloorItemScreenRect(item, out rect)) return false;
-    FloorItemPlacement[] items = GetCurrentFloorItems();
-    int pileIndex = 0;
-    bool found = false;
-    for (int i = 0; i < items.Length; ++i)
-    {
-      FloorItemPlacement current = items[i];
-      if (!IsPreviewFeatureEnabled(GetFloorItemFeatureKey(current)) ||
-          !TryGetUnstackedFloorItemScreenRect(current, out Rect unusedRect))
-        continue;
-      if (GetFloorItemInstanceId(current) == GetFloorItemInstanceId(item))
-      {
-        found = true;
-        break;
-      }
-      if (current.x == item.x && current.y == item.y &&
-          string.Equals(current.cell, item.cell, System.StringComparison.OrdinalIgnoreCase))
-        pileIndex++;
-    }
-    if (!found) return false;
-    if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool right)) return false;
-    if (!TryGetPileAlignedOffset(item, items, depth, pileIndex,
-        out Vector2Int offset)) return false;
-    rect = new Rect(rect.x + offset.x, rect.y + offset.y, rect.width, rect.height);
+    if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool right) || GetViewEditFloorItemDistance(item) != "F1" || GetFloorItemTexture(item) == null) return false;
+    var r = ResolveNativeDosFloorItem(item, GetNativeDosInspectionPile(item));
+    if (r == null || !r.ClippedX.HasValue || !r.ClippedY.HasValue) return false;
+    rect = new Rect(r.ClippedX.Value, r.ClippedY.Value + 33, r.ClippedWidth, r.ClippedHeight);
     return true;
   }
 
@@ -32304,86 +30479,8 @@ private static void HandleGameViewPointerDown(
     return false;
   }
 
-  // CSBwin DrawSingleObject(..., drawingMissiles=true): use the original
-  // relative-cell/subtile viewport X anchor; missiles have a constant viewport
-  // bottom Y=47 and DO NOT receive ordinary floor-pile small offsets.
-  // Do not extrapolate F3 beyond the last visible perspective cell.
-  private bool TryGetOriginalMissileRect(SuspendedThrownItem item, out Rect rect)
-  {
-    rect = new Rect();
-    if (item == null || item.texture == null || !EnsureCsbF2Tables()) return false;
-    int facing = ((int)item.direction) & 3;
-    int corner = ThrowCornerIndex(item.landingCorner);
-    int relativeCorner = (corner - facing + 4) & 3;
-    int depth = (item.tileX - previewX) * item.forwardX
-        + (item.tileY - previewY) * item.forwardY;
-    // This straight-ahead missile renderer covers the front-center cells.
-    // Side cells and distances beyond F3 must be handled by the original
-    // visibility rules; never freeze the sprite at a default F3 coordinate.
-    int lateral = (item.tileX - previewX) * (-item.forwardY)
-        + (item.tileY - previewY) * item.forwardX;
-    if (depth < 0 || depth > 3 || lateral != 0) return false;
-    int relativeCell = 9 - depth * 3;
-
-    // Resolve the original graphic's positioning class. No guessed mapping.
-    string itemType = null;
-    if (previewItemInstances.TryGetValue(item.id, out ItemInstance physical)
-        && physical != null) itemType = physical.ItemType;
-    if (string.IsNullOrEmpty(itemType)) return false;
-    CsbObjectDescriptionRecord found = null;
-    DungeonOriginalItemLoader.Record original = null;
-    foreach (DungeonOriginalItemLoader.Record entry in DungeonOriginalItemLoader.Load())
-      if (entry.id == item.id) { original = entry; break; }
-    foreach (CsbObjectDescriptionRecord entry in csbObjectTable.entries)
-    {
-      if (entry == null) continue;
-      bool matches = original != null
-          ? entry.dbSubtype == original.thing.Type && string.Equals(
-              (entry.dbCategory ?? "").Trim(), (original.recordType ?? "").Trim(),
-              System.StringComparison.OrdinalIgnoreCase)
-          : string.Equals((DungeonOriginalItemLoader.DecodeFloorItemName(
-              entry.dbCategory, entry.dbSubtype) ?? "").Trim(), itemType.Trim(),
-              System.StringComparison.OrdinalIgnoreCase);
-      if (!matches) continue;
-      if (found != null && found.graphicClassIndex != entry.graphicClassIndex)
-      {
-        Debug.LogError("MISSILE VISUAL: ambiguous original graphic class for " + itemType);
-        return false;
-      }
-      found = entry;
-    }
-    if (found == null || found.graphicClassIndex < 0
-        || found.graphicClassIndex >= csbGraphicTable.entries.Length)
-    {
-      Debug.LogError("MISSILE VISUAL: missing original graphic class for " + itemType);
-      return false;
-    }
-    CsbGraphicClassRecord graphic = csbGraphicTable.entries[found.graphicClassIndex];
-    if (graphic == null || graphic.viewportPositionClass < 0
-        || graphic.viewportPositionClass >= csbViewportTable.classes.Length) return false;
-    CsbViewportCell[] cells = csbViewportTable.classes[graphic.viewportPositionClass].cells;
-    if (cells == null || relativeCell >= cells.Length || cells[relativeCell] == null
-        || cells[relativeCell].positions == null
-        || relativeCorner >= cells[relativeCell].positions.Length) return false;
-    CsbViewportPoint point = cells[relativeCell].positions[relativeCorner];
-    if (point == null || !point.valid || point.x == 0) return false;
-
-    bool nearSide = relativeCorner >= 2;
-    int scale = depth == 0 || (depth == 1 && nearSide) ? 32
-        : depth == 1 || (depth == 2 && nearSide) ? 20 : 16;
-    int rounding = scale == 20 ? 10 : scale == 16 ? 8 : 0;
-    int width = Mathf.Max(1, (item.texture.width * scale + rounding) / 32);
-    int height = Mathf.Max(1, (item.texture.height * scale + rounding) / 32);
-    // The CSBwin viewport starts at logical screen Y=32 in our 320x200 image.
-    int x = point.x - width / 2 + 1;
-    int top = 32 + 47 - height + 1;
-    rect = new Rect(x, top, width, height);
-    return true;
-  }
-
   // Diagnostic of the ACTUAL flying sprite rectangle, after the chosen flight
-  // projection. A separate filename prevents mixing old CSBwin-based rectangles
-  // with the new DOS Apple measurements. Floor graphics are not affected.
+  // projection. Floor graphics are not affected.
   private const string UnityThrowTraceFileName = "Unity_DOS_Flight_Trace.csv";
   private static string UnityThrowTraceCsv(string value)
   {
@@ -32725,8 +30822,7 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  // Work from the SINGLE existing texture; crop its transparent border in
-  // memory for flying sprites only. Floor blits continue using padded artwork.
+  // Crop transparent borders for the measured DOS flying-sprite experiment only.
   private static bool TryGetFlyingVisiblePixels(Color32[] pixels, int width, int height,
       out RectInt bounds)
   {
@@ -32745,10 +30841,7 @@ private static void HandleGameViewPointerDown(
     return maxX >= minX;
   }
 
-  // The SAME selection is used for drawing and CSV output. For Apple flights,
-  // DOS projection is authoritative and never falls through to CSBwin positions.
-  // Other thrown items keep their existing behavior until their DOS projection
-  // has been measured and verified independently.
+  // Only measured DOS projectile projection is permitted.
   private bool TryGetActiveFlyingRect(SuspendedThrownItem item, out Rect rect)
   {
     if (item != null && previewItemInstances.TryGetValue(item.id,
@@ -32756,7 +30849,9 @@ private static void HandleGameViewPointerDown(
         && string.Equals(instance.ItemType, "Apple",
             System.StringComparison.OrdinalIgnoreCase))
       return TryGetDosAppleFlightRect(item, out rect);
-    return TryGetOriginalMissileRect(item, out rect);
+    rect = new Rect();
+    ReportFloorItemTextureProblem("Projectile", ItemArtworkRegistryPath, "DOS missile projection not verified");
+    return false;
   }
 
   // Visual overlay only. Never put suspended items in the floor collection.
@@ -33600,137 +31695,33 @@ private static void HandleGameViewPointerDown(
   }
 
   private Texture2D GetTorchGroundTexture()
+  { return LoadRegisteredF1GroundArtwork("Torch"); }
+
+  private FloorItemPlacement DroppedTorchPlacement(DroppedTorch item)
+  { return new FloorItemPlacement { type = "Torch", x = item.x, y = item.y, cell = item.corner, level = item.level, instanceId = item.id }; }
+  private int DroppedTorchPile(DroppedTorch item)
   {
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(TorchGroundPath);
-    if (sprite == null || sprite.width != 61 || sprite.height != 7 || !sprite.isReadable)
-    {
-      LogMissingArtworkCyan("TORCH GROUND: expected readable 61x7 PNG at " + TorchGroundPath);
-      return null;
+    int n = 0;
+    foreach(var other in GetCurrentFloorItems())
+      if(other.x == item.x && other.y == item.y && other.cell == item.corner && IsPreviewFeatureEnabled(GetFloorItemFeatureKey(other)) && GetFloorItemTexture(other) != null) n++;
+    foreach(string id in previewDroppedTorchOrder) {
+      if(id == item.id) break;
+      if(previewDroppedTorches.TryGetValue(id, out DroppedTorch other) && other.x == item.x && other.y == item.y && other.corner == item.corner) n++;
     }
-    return sprite;
+    return n;
   }
-
-  // The F1 torch uses a shared pixel calibration for every map tile/corner.
-  // Show this row only while an actual dropped torch is rendered at this pose.
-  private const string TorchDownF1CalibrationKey = "FloorItemProjection:TorchDown:F1";
-
-  private void GetTorchDownF1Calibration(bool right, out int x, out int top)
-  {
-    x = right ? TorchGroundRightX : TorchGroundLeftX;
-    top = TorchGroundTop;
-    bool mirror = false;
-    string key = TorchDownF1CalibrationKey + (right ? ":Right" : ":Left");
-    ApplyAcceptedOrnamentReference(key, ref x, ref top, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref top, ref mirror);
-  }
-
-  // Landed torch at one tile ahead: separate from the centered flight frames.
-  // X/Y calibrate the visible floor placement for each screen-side corner.
-  private const string TorchDownF2CalibrationKey = "FloorItemProjection:TorchDown:F2";
-
-  private void GetTorchDownF2Calibration(bool right, out int x, out int top)
-  {
-    const int width = 37;
-    x = (right ? 140 : 84) - width / 2;
-    top = 116;
-    bool mirror = false;
-    string key = TorchDownF2CalibrationKey + (right ? ":Right" : ":Left");
-    ApplyAcceptedOrnamentReference(key, ref x, ref top, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref top, ref mirror);
-  }
-
-  // F3 floor position (two map tiles ahead when observed). The same
-  // perspective is used for the last flight stage before the item settles.
-  private const string TorchDownF3CalibrationKey = "FloorItemProjection:TorchDown:F3";
-
-  private void GetTorchDownF3Calibration(bool right, out int x, out int top)
-  {
-    const int width = 24;
-    x = (right ? 126 : 98) - width / 2;
-    top = 99;
-    bool mirror = false;
-    string key = TorchDownF3CalibrationKey + (right ? ":Right" : ":Left");
-    ApplyAcceptedOrnamentReference(key, ref x, ref top, ref mirror);
-    ApplyPreviewFeatureRenderOverrides(key, ref x, ref top, ref mirror);
-  }
-
   private void DrawTorchDownCalibrationRow()
   {
-    foreach (DroppedTorch item in previewDroppedTorches.Values)
-    {
-      if (!TryGetDroppedTorchFloorSlot(item,
-              out FloorItemDepth depth, out bool right)
-          ) continue;
-
-      bool f2 = depth == FloorItemDepth.OneAhead;
-      bool f3 = depth == FloorItemDepth.TwoAhead;
-      string key = (f3 ? TorchDownF3CalibrationKey
-          : f2 ? TorchDownF2CalibrationKey : TorchDownF1CalibrationKey)
-          + (right ? ":Right" : ":Left");
-      int defaultX, defaultY;
-      if (f3) GetTorchDownF3Calibration(right, out defaultX, out defaultY);
-      else if (f2) GetTorchDownF2Calibration(right, out defaultX, out defaultY);
-      else GetTorchDownF1Calibration(right, out defaultX, out defaultY);
-      // Get*Calibration already accounts for applied and temporary overrides.
-      // Recover the accepted values for the red unsaved-change indicators.
-      int acceptedX = f3 ? (right ? 126 : 98) - 24 / 2
-          : f2 ? (right ? 140 : 84) - 37 / 2
-          : (right ? TorchGroundRightX : TorchGroundLeftX);
-      int acceptedY = f3 ? 99 : f2 ? 116 : TorchGroundTop;
-      bool mirror = false;
-      ApplyAcceptedOrnamentReference(key, ref acceptedX, ref acceptedY, ref mirror);
-      int x = defaultX, y = defaultY;
-
+    foreach(var item in previewDroppedTorches.Values) {
+      if(!TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right)) continue;
+      var placement = DroppedTorchPlacement(item);
       EditorGUILayout.BeginHorizontal();
-      float oldWidth = EditorGUIUtility.labelWidth;
-      GUIStyle torchDownStyle = new GUIStyle(EditorStyles.boldLabel);
-      torchDownStyle.normal.textColor = Color.yellow;
-      torchDownStyle.hover.textColor = Color.yellow;
-      torchDownStyle.focused.textColor = Color.yellow;
-      GUILayout.Label("TorchDown " + (f3 ? "F3" : f2 ? "F2" : "F1") + " ["
-          + item.x + "," + item.y + "] " + (right ? "R" : "L"),
-          torchDownStyle, GUILayout.Width(195f));
-      EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("X")).x;
-      int newX = x;
-      bool xChanged = DrawIntStepperInline("X", ref newX, snap,
-          x != acceptedX, true, 24f, ViewEditCoordinateInputWidth);
-      EditorGUIUtility.labelWidth = EditorStyles.label.CalcSize(new GUIContent("Y")).x;
-      int newY = y;
-      bool yChanged = DrawIntStepperInline("Y", ref newY, snap,
-          y != acceptedY, true, 24f, ViewEditCoordinateInputWidth);
-      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f),
-          GUILayout.ExpandWidth(false));
-      NoteContentRight();
-      EditorGUIUtility.labelWidth = oldWidth;
+      GUILayout.Label("Torch " + GetViewEditFloorItemDistance(placement), EditorStyles.boldLabel);
+      DrawNativeDosFloorCalibration(placement, DroppedTorchPile(item));
       EditorGUILayout.EndHorizontal();
-
-      if (apply)
-      {
-        if (SaveAcceptedOrnamentReference(key, newX, newY, false))
-        {
-          previewFeaturePositionOverrides.Remove(key);
-          RefreshEditModePreview();
-          RepaintGameViews();
-          Repaint();
-        }
-      }
-      else if ((xChanged && newX != x) || (yChanged && newY != y))
-      {
-        if (newX == acceptedX && newY == acceptedY)
-          previewFeaturePositionOverrides.Remove(key);
-        else previewFeaturePositionOverrides[key] = new Vector2Int(newX, newY);
-        RefreshEditModePreview();
-        RepaintGameViews();
-        Repaint();
-      }
     }
   }
 
-  // Use the same map-space floor-corner projection for all movable torches
-  // that apples and bread already use. In particular, changing the player's
-  // facing never changes the stored floor corner or the item's identity.
-  // F2 uses the same source PNG with explicit perspective scaling and
-  // independent X/Y calibration; the F1 floor coordinates remain unchanged.
   private bool TryGetDroppedTorchFloorSlot(DroppedTorch item,
       out FloorItemDepth depth, out bool right)
   {
@@ -33745,51 +31736,14 @@ private static void HandleGameViewPointerDown(
     return TryProjectFloorItem(projection, out depth, out right);
   }
 
-  // F1 means a floor item on the player's own tile (the near-floor band),
-  // not an item one map square ahead. Preserve the user's accepted F1 X/Y.
-  private bool TryGetDroppedTorchProjection(DroppedTorch item,
-      out int x, out int top)
-  {
-    x = 0;
-    top = TorchGroundTop;
-    if (!TryGetDroppedTorchFloorSlot(item,
-            out FloorItemDepth depth, out bool right)
-        || depth != FloorItemDepth.SameTile)
-      return false;
-    GetTorchDownF1Calibration(right, out x, out top);
-    return true;
-  }
-
   private void BlitDroppedTorchesIntoPreview(Color32[] pixels)
   {
-    if (pixels == null || previewDroppedTorches.Count == 0)
-      return;
-    Texture2D sprite = null;
-    foreach (DroppedTorch item in previewDroppedTorches.Values)
-    {
-      if (!TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right))
-        continue;
-      if (sprite == null) sprite = GetTorchGroundTexture();
-      if (sprite == null) return;
-      if (depth == FloorItemDepth.SameTile)
-      {
-        GetTorchDownF1Calibration(right, out int x, out int top);
-        BlitPieceIntoPreview(pixels, sprite, x,
-            PreviewHeight - top - sprite.height, false);
-      }
-      else
-      {
-        // Provisional distance projection uses the actual torch PNG.
-        int width = depth == FloorItemDepth.OneAhead ? 37 : 24;
-        int height = depth == FloorItemDepth.OneAhead ? 5 : 3;
-        int x, top;
-        if (depth == FloorItemDepth.OneAhead)
-          GetTorchDownF2Calibration(right, out x, out top);
-        else
-          GetTorchDownF3Calibration(right, out x, out top);
-        BlitPieceScaledIntoPreview(pixels, sprite, x,
-            PreviewHeight - top - height, width, height);
-      }
+    if(pixels == null) return;
+    foreach(string id in previewDroppedTorchOrder) {
+      if(!previewDroppedTorches.TryGetValue(id, out DroppedTorch item) || !TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right)) continue;
+      var placement = DroppedTorchPlacement(item);
+      var sprite = GetFloorItemTexture(placement);
+      if(sprite != null) BlitNativeDosFloorItem(pixels, placement, sprite, DroppedTorchPile(item));
     }
   }
 
@@ -33806,10 +31760,9 @@ private static void HandleGameViewPointerDown(
         Debug.LogError("TORCH PICKUP: missing ordered floor torch " + torchId);
         return true;
       }
-      if (!TryGetDroppedTorchProjection(item, out int x, out int top)
-          || logicalX < x || logicalX >= x + 61
-          || logicalY < top || logicalY >= top + 7)
-        continue;
+      if (!TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right) || GetViewEditFloorItemDistance(DroppedTorchPlacement(item)) != "F1") continue;
+      var r = ResolveNativeDosFloorItem(DroppedTorchPlacement(item), DroppedTorchPile(item));
+      if (r == null || !r.ClippedX.HasValue || !r.ClippedY.HasValue || !new Rect(r.ClippedX.Value, r.ClippedY.Value+33, r.ClippedWidth, r.ClippedHeight).Contains(new Vector2(logicalX, logicalY))) continue;
       Texture2D cursor = FindExactTorchTexture("Torch_Unlit_16x16.png", 16, 16);
       if (cursor == null || GetTorchGroundTexture() == null)
         return true;
