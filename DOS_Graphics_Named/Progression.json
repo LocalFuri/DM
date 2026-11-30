@@ -9070,5 +9070,29 @@
     "source_code_changes": "None; approved ornament rendering frozen",
     "destination": "C:\\Unity\\DM\\Research_Results\\DOS_Graphics",
     "archive_root_only": true
+  },
+  "dos_graphics_catalogue_name_audit_20261130": {
+    "timestamp": "2026-11-30T12:54:56+01:00",
+    "status": "Catalogue names corrected; no Unity source or PNG pixel data changed",
+    "changed_names": 234,
+    "findings": [
+      "Wall ornaments 259-378: pair 259/260 = wall inscription; ornament n uses 261+2n (side) / 262+2n (front); project registry type = n+1 (consistent with Vi Altar 2, Hook 4, Wood Ring 6, Slime 33, Grate 34, Manacles 36, Torch holders 38/46, Mirror 43). 120 graphics = 60 pairs, all renamed to canonical DM names.",
+      "270 (formerly 'Double Keyhole Plaque') is the Iron Lock front; 312 (formerly 'Gold Eye Plaque') is the Gold Lock front; 308 (formerly 'Gold Lock Plaque') is the Topaz Lock front.",
+      "The lock ornament graphic and the key an actuator accepts are independent in dungeon data (Iron Lock graphic can require a Gold Key).",
+      "378 is Lord Order (outside), not Lord Chaos; 371-376 are the Amalgam states.",
+      "Floor ornaments 379-438: group 0 (379-384) = footprints (cyan), then Square Grate, Square Pressure Pad, Moss, Round Grate, Round Pressure Plate, Black Flame Pit, Crack, Tiny Pressure Pad, Puddle. Old names 'Floor Moss' (379-384) and 'Cracked floor' (397-402) were wrong.",
+      "Monsters 584-670: order and per-creature graphic counts match DM creature types 0-26; renamed to canonical DM names (old names kept as aliases).",
+      "593 is a solid index-11 48x48 block, not a Giggler pose: check the decoder for this record.",
+      "49-75 identified as floor pits, invisible pit outlines, ceiling pits and field masks (exact view per graphic still unverified)."
+    ],
+    "files": {
+      "index.html": "C:\\Unity\\DM\\Research_Results\\DOS_Graphics",
+      "Graphics_Index.json": "C:\\Unity\\DM\\Research_Results\\DOS_Graphics",
+      "Progression.json": "C:\\Unity\\DM\\Assets\\Editor"
+    },
+    "guardrails": [
+      "Approved ornament renderer and registries unchanged",
+      "Browser localStorage renames keyed to the old name hash will not reapply; the saved index.html already contains its names"
+    ]
   }
 }

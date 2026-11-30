@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24I: food native artwork path migration only; D24H renderer unchanged; Unity verification pending.",
+  "checkpoint": "D24N: Hall entrance collision restriction scoped to Level 0 raw maps; Iron Lock F1–F3 approved; Unity validation pending.",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,10 +119,13 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
-    "Install D24I registry and Progression.json; refresh Unity and verify assets resolve.",
-    "Compare Bread F1/F2/F3 against approved DOS graphic 524; F2 zero offsets.",
-    "Retest Apple F1/F2/F3, Gold Key and Waterskin Full under native renderer.",
-    "Await canonical DOS object mapping research; Wand, Drumstick and Waterskin Empty remain blocked. Audit other F1/F2/F3 assets individually."
+    "Install D24M and test IronLock F1 at Level 1 (0,2) South.",
+    "Verify side image and F2/F3 projections against DOS.",
+    "Install D24K registry and Progression.json in Assets/Editor; Refresh and confirm texture imports.",
+    "Regression-test Bread 524 F1/F2/F3, F2 offsets 0/0; then Apple.",
+    "Compare Drumstick 504 and Waterskin 505/535 F1/F2/F3 with DOS using explicit item types.",
+    "Research original DOS Waterskin fill-state selection; no inferred state logic.",
+    "Wand 530 remains blocked; verify native art."
   ],
   "constraints": [
     "No fallback for missing artwork or data; report Unity Console errors",
@@ -10445,5 +10448,149 @@
     "validation": "542 records preserved; pixel payloads, native dimensions, palette and transparency unchanged; all 86 IDs present; 85 dimensions consistent with research ranges, 531 differs. Browser testing pending.",
     "rules": "Aliases searchable and visible; candidate aliases labeled; manual rename and ID-free export retained. No Unity registry, renderer, or artwork changes. Wand, Drumstick, Waterskin Empty remain blocked. Bread 524 permanent F1-F3 regression.",
     "next": "Verify original DOS resource 694 and object tables, investigate 531 and 535; retest Bread and Apple."
+  },
+  "food_artwork_D24K_20261130-120054": {
+    "timestamp": "2026-11-30T12:00:54.597133+01:00",
+    "status": "Owner approved native artwork for Drumstick, Waterskin Full and Waterskin Empty; runtime approval pending.",
+    "entries_added": [
+      {
+        "itemType": "Drumstick",
+        "groundF1Path": "Assets/Art/Food/Drumstick_32x11.png",
+        "width": 32,
+        "height": 11,
+        "dosNativeGraphic": 504,
+        "dosFlipOnRight": false
+      },
+      {
+        "itemType": "Waterskin Empty",
+        "groundF1Path": "Assets/Art/Food/Waterskin_empty_40x14.png",
+        "width": 40,
+        "height": 14,
+        "dosNativeGraphic": 535,
+        "dosFlipOnRight": false
+      },
+      {
+        "itemType": "Waterskin Full",
+        "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
+        "width": 40,
+        "height": 13,
+        "dosNativeGraphic": 505,
+        "dosFlipOnRight": false
+      }
+    ],
+    "existing_entries_preserved": 58,
+    "blocked": [
+      "Wand"
+    ],
+    "limitations": "535 identity owner-approved, but no direct ObjectInfo reference in Claude reconstructed tables. Explicit Waterskin Empty registration is for testing; generic Waterskin still maps to 505. No automatic fill-state selection implemented. Drumstick dimensions verified from prior uploaded PNG; waterskin dimensions from latest PNGs. No independent pixel match or Unity runtime test performed.",
+    "rules": "No C# changes, no fallback, no global suffix removal. Bread 524 permanent F1-F3 regression reference."
+  },
+  "dungeon_features_player_reveal_D24L_20261130-121155": {
+    "timestamp": "2026-11-30T12:11:55.423570+01:00",
+    "status": "Implemented; Unity compile and interactive test pending",
+    "change": "Single left press and hold on current cyan player tile temporarily suppresses complete player overlay; release restores it. Existing map artwork and search highlight remain visible; no map or pose mutation. Focus loss cancels reveal. Existing double-click navigation is not intercepted.",
+    "files": [
+      "DungeonFeatureEditor.cs"
+    ],
+    "test": [
+      "Hold left button on cyan player tile with floor artwork; verify underlying icon appears.",
+      "Release inside or outside map; verify cyan marker restored.",
+      "Switch focus while holding; verify restoration.",
+      "Verify other map clicks, double-click navigation and search."
+    ],
+    "guardrails": "No changes to DOS renderer, registry, calibration or artwork. Bread 524 remains permanent regression reference.",
+    "menu_audit": [
+      [
+        "DungeonFeatureEditor.cs",
+        "Tools/Dungeon Feature Editor &f"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/Check Original Ground Items"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/Restore Original Ground Items"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/Audio Settings"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/ViewEdit &v"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/DOS Ornament Visibility Diagnostic"
+      ]
+    ]
+  },
+  "iron_lock_D24M_20261130-124042": {
+    "timestamp": "2026-11-30T12:40:42.859385+01:00",
+    "status": "Implemented registration; compile and DOS comparison pending",
+    "placement": "Level 1 player (0,2) South; O00059 / P00170 wall (0,3) North, ordinal 12, global type 5 IronLock. Existing placement unchanged.",
+    "artwork": "Front 270 28x27 (owner identified); side 269 14x19 extracted from D24J catalogue, visual comparison pending. Both native indexed payloads exported with palette index 10 transparent.",
+    "paths": [
+      "Assets/Art/Keyholes/Iron_Keyhole_28x27.png",
+      "Assets/Art/Keyholes/Iron_Keyhole_Side_14x19.png"
+    ],
+    "implementation": "Only shared registry entry and map icon path. No new scaling, hardcoded position or fallback. Default calibration zero unless pre-existing calibration entry. No interaction.",
+    "tests": [
+      "F1 at supplied pose, compare X/Y/W/H and pixels",
+      "F2/F3 and sides where reachable",
+      "Bread regression unchanged"
+    ],
+    "menu_audit": "Six existing top-level Tools declarations, unique, across two available Editor scripts."
+  },
+  "iron_lock_D24M_20261130_approval": {
+    "status": "User approved F1/F2/F3 pixel-exact",
+    "side_views": "Pending",
+    "poses": {
+      "F1": [
+        0,
+        2,
+        "South"
+      ],
+      "F2": [
+        0,
+        1,
+        "South"
+      ],
+      "F3": [
+        0,
+        0,
+        "South"
+      ]
+    },
+    "level": 1
+  },
+  "map_collision_D24N": {
+    "timestamp": "2026-11-30T12:56:45.899842+01:00",
+    "status": "Static source and data audit; Unity compilation/runtime pending",
+    "root_cause": "CanEnter unconditionally excluded (1,2) on every map. Scope existing Hall entrance restriction to level 0 raw grids; preserve legacy Hall JSON behavior.",
+    "affected_levels": [
+      1,
+      2,
+      5,
+      7,
+      8,
+      9
+    ],
+    "audit": {
+      "tiles": 12004,
+      "doors": 170,
+      "stairs": 58,
+      "closed_door_floor_adjacencies": 301
+    },
+    "door_record_discrepancies": "[]",
+    "preserved": "All map JSON, door state gating, motion lock, rendering, artwork.",
+    "tests": [
+      "Level 1 (0,2) East forward to (1,2); turn South and confirm closed door (1,3) blocks forward.",
+      "Check affected levels 2,5,7,8,9 at (1,2).",
+      "Level 0 entrance remains blocked; start (1,3) South unchanged.",
+      "Iron Lock side views pending."
+    ],
+    "runtimePath": "C:\\Unity\\DM\\Assets\\Scripts\\Dungeon\\DungeonMap.cs"
   }
 }

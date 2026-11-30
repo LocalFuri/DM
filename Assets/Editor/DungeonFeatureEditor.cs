@@ -1416,8 +1416,33 @@ public class DungeonFeatureEditor : EditorWindow
     return true;
   }
 
+  private bool revealPlayerTileHeld;
+  private int revealPlayerTileControl;
+
+  private void OnLostFocus()
+  {
+    // Do not leave the marker hidden if the mouse is released outside Unity.
+    revealPlayerTileHeld = false;
+    Repaint();
+  }
+
   private void OnGUI()
   {
+    Event revealEvent = Event.current;
+    if (revealPlayerTileControl != 0 &&
+        (!revealPlayerTileHeld || revealEvent.rawType == EventType.MouseUp
+          && revealEvent.button == 0 || GUIUtility.hotControl != revealPlayerTileControl))
+    {
+      bool owned = GUIUtility.hotControl == revealPlayerTileControl;
+      if (owned)
+        GUIUtility.hotControl = 0;
+      revealPlayerTileHeld = false;
+      revealPlayerTileControl = 0;
+      if (owned && revealEvent.type == EventType.MouseUp && revealEvent.button == 0)
+        revealEvent.Use();
+      Repaint();
+    }
+
     if (HandleRightMouseWindowSwitch())
       return;
 
@@ -1909,6 +1934,7 @@ public class DungeonFeatureEditor : EditorWindow
 
     // Resolve tile selection before drawing item-count overlays. A full-tile
     // orange count must never obscure inspection or double-click navigation.
+    HandlePlayerTileReveal(mapRect);
     HandleGridClick(mapRect);
     DrawStairDownIcons(mapRect);
     DrawPressurePadFloorIcons(mapRect);
@@ -1940,8 +1966,7 @@ public class DungeonFeatureEditor : EditorWindow
         DrawSelectedWallOrnamentPreview(mapRect);
     }
 
-    // Always paint the player tile LAST: no floor, ornament, champion or
-    // preview layer may hide the cyan player location.
+    // Paint the player tile above map artwork except during a held reveal.
     DrawCurrentPlayerTileHighlight(mapRect);
     DrawFeatureSearchHighlight(mapRect);
 
@@ -2507,12 +2532,35 @@ public class DungeonFeatureEditor : EditorWindow
     }
   }
 
-  // The current player tile is always solid cyan, regardless of the tile's
-  // ordinary wall/floor color or any ornament, champion or item overlays.
+  // Capture a single left press on the player marker before map hit-testing.
+  // The existing double-click navigation remains available.
+  private void HandlePlayerTileReveal(Rect mapRect)
+  {
+    int control = GUIUtility.GetControlID(FocusType.Passive);
+    Event current = Event.current;
+    if (current.type != EventType.MouseDown || current.button != 0
+        || current.clickCount != 1 || GUIUtility.hotControl != 0
+        || map == null || !map.IsInside(selectedX, selectedY))
+      return;
+
+    Rect cell = new Rect(mapRect.x + selectedX * CellSize,
+        mapRect.y + selectedY * CellSize, CellSize, CellSize);
+    if (!cell.Contains(current.mousePosition))
+      return;
+
+    GUIUtility.hotControl = control;
+    revealPlayerTileControl = control;
+    revealPlayerTileHeld = true;
+    current.Use();
+    Repaint();
+  }
+
+  // Normally the current player tile is solid cyan; a held reveal leaves
+  // the existing item and ornament passes visible without changing map data.
   // ViewEdit's player pose is synchronized in OnInspectorUpdate.
   private void DrawCurrentPlayerTileHighlight(Rect mapRect)
   {
-    if (map == null || !map.IsInside(selectedX, selectedY))
+    if (revealPlayerTileHeld || map == null || !map.IsInside(selectedX, selectedY))
       return;
 
     Rect cell = new Rect(
@@ -3339,6 +3387,10 @@ public class DungeonFeatureEditor : EditorWindow
 
       case "Hook":
         return hookMapIcon;
+
+      case "IronLock":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Keyholes/Iron_Keyhole_28x27.png");
 
       case "WoodRing":
         return woodRingMapIcon;

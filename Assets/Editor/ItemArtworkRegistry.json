@@ -463,6 +463,30 @@
       "height": 5,
       "dosNativeGraphic": 561,
       "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Drumstick",
+      "groundF1Path": "Assets/Art/Food/Drumstick_32x11.png",
+      "width": 32,
+      "height": 11,
+      "dosNativeGraphic": 504,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Waterskin Empty",
+      "groundF1Path": "Assets/Art/Food/Waterskin_empty_40x14.png",
+      "width": 40,
+      "height": 14,
+      "dosNativeGraphic": 535,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Waterskin Full",
+      "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
+      "width": 40,
+      "height": 13,
+      "dosNativeGraphic": 505,
+      "dosFlipOnRight": false
     }
   ]
 }

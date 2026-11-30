@@ -21,6 +21,7 @@ namespace DM.Dungeon
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly DungeonTile[,] _tiles;
+    private readonly bool _restrictHallEntrance;
     private readonly Dictionary<Vector2Int, DoorData> _doors = new Dictionary<Vector2Int, DoorData>();
 
     public sealed class DoorData
@@ -264,9 +265,10 @@ namespace DM.Dungeon
     public int ExitX { get; private set; }
     public int ExitY { get; private set; }
 
-    private DungeonMap(string name, int width, int height)
+    private DungeonMap(string name, int width, int height, bool restrictHallEntrance)
     {
       Name = name;
+      _restrictHallEntrance = restrictHallEntrance;
       Width = width;
       Height = height;
       _tiles = new DungeonTile[width, height];
@@ -319,7 +321,8 @@ namespace DM.Dungeon
       DungeonMap map = new DungeonMap(
           mapName,
           header.width,
-          header.height
+          header.height,
+        true // Legacy Hall JSON format.
       );
 
       map.LoadTiles(json);
@@ -344,7 +347,7 @@ namespace DM.Dungeon
       if (!IsInside(x, y))
         return false;
 
-      if (x == EntranceX && y == EntranceY)
+      if (_restrictHallEntrance && x == EntranceX && y == EntranceY)
         return false;
 
       return _tiles[x, y].Type != DungeonTileType.Wall;
@@ -539,7 +542,7 @@ namespace DM.Dungeon
 
       int level = TryReadTopLevelInt(json, "level");
       string mapName = level > 0 ? "Level " + level : "Dungeon Level";
-      DungeonMap map = new DungeonMap(mapName, width, height);
+      DungeonMap map = new DungeonMap(mapName, width, height, level == 0);
 
       for (int y = 0; y < height; y++)
       {
