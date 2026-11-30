@@ -20366,14 +20366,35 @@ private static void HandleGameViewPointerDown(
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       bool dirty = dosDoorFrameOffsetDrafts.ContainsKey(row.offsetKey) || dosDoorTopMirrorDrafts.ContainsKey(row.offsetKey);
-      Vector2Int current = row.reference + row.offset;
+      Vector2Int currentOffset = dosDoorFrameOffsetDrafts.TryGetValue(row.offsetKey, out Vector2Int pendingOffset)
+          ? pendingOffset : row.offset;
+      Vector2Int current = row.reference + currentOffset;
       int x = current.x, y = current.y;
       DrawIntStepperInline("X", ref x, 1, dirty, true, 19f, 34f);
       DrawIntStepperInline("Y", ref y, 1, dirty, true, 19f, 34f);
-      bool nextMirror = row.inspectionMirror;
+      bool currentMirror = dosDoorTopMirrorDrafts.TryGetValue(row.offsetKey, out bool pendingMirror)
+          ? pendingMirror : row.inspectionMirror;
+      bool nextMirror = currentMirror;
       if (row.allowTopMirror)
-        nextMirror = DrawCompactMouseOnlyToggle("Mirror", row.inspectionMirror, true);
-      bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+        nextMirror = DrawCompactMouseOnlyToggle("Mirror", currentMirror, true);
+      // A top-track Apply commits on mouse-down, just like its Mirror toggle.
+      // It must not depend on retaining an IMGUI hot-control through a preview rebuild.
+      bool apply;
+      if (row.allowTopMirror)
+      {
+        Rect applyRect = GUILayoutUtility.GetRect(new GUIContent("Apply"), GUI.skin.button, GUILayout.Width(58f));
+        Event e = Event.current;
+        apply = e != null && e.type == EventType.MouseDown && e.button == 0
+            && applyRect.Contains(e.mousePosition) && GUI.enabled;
+        if (apply)
+        {
+          GUI.FocusControl(null);
+          GUIUtility.keyboardControl = 0;
+          e.Use();
+        }
+        GUI.Button(applyRect, "Apply");
+      }
+      else apply = GUILayout.Button("Apply", GUILayout.Width(58f));
       NoteContentRight();
       EditorGUILayout.EndHorizontal();
       if (enabled != nextEnabled)
@@ -20384,20 +20405,34 @@ private static void HandleGameViewPointerDown(
       }
       var next = new Vector2Int(Mathf.Clamp(x, -PreviewWidth, PreviewWidth),
           Mathf.Clamp(y, -PreviewHeight, PreviewHeight)) - row.reference;
-      if (next != row.offset)
+      if (next != currentOffset)
       {
         dosDoorFrameOffsetDrafts[row.offsetKey] = next;
         refresh = true;
       }
-      if (row.allowTopMirror && nextMirror != row.inspectionMirror)
+      if (row.allowTopMirror && nextMirror != currentMirror)
       {
         dosDoorTopMirrorDrafts[row.offsetKey] = nextMirror;
         refresh = true;
       }
-      if (apply && SaveStrictDosOffset(row.offsetKey, next, row.allowTopMirror ? (bool?)nextMirror : null))
+      if (apply)
       {
-        dosDoorFrameOffsetDrafts.Remove(row.offsetKey);
-        dosDoorTopMirrorDrafts.Remove(row.offsetKey);
+        // Keep the actual pending values until persistence is confirmed.
+        if (row.allowTopMirror)
+        {
+          dosDoorFrameOffsetDrafts[row.offsetKey] = next;
+          dosDoorTopMirrorDrafts[row.offsetKey] = nextMirror;
+        }
+        bool saved = SaveStrictDosOffset(row.offsetKey, next, row.allowTopMirror ? (bool?)nextMirror : null);
+        if (saved && row.allowTopMirror)
+          saved = VerifySavedDoorTopOffset(row.offsetKey, next, nextMirror);
+        if (saved)
+        {
+          dosDoorFrameOffsetDrafts.Remove(row.offsetKey);
+          dosDoorTopMirrorDrafts.Remove(row.offsetKey);
+        }
+        if (row.allowTopMirror)
+          ShowNotification(new GUIContent(saved ? row.caption + " saved" : row.caption + " NOT saved — check Console"));
         refresh = true;
       }
     }
@@ -20408,6 +20443,22 @@ private static void HandleGameViewPointerDown(
       RepaintGameViews();
       Repaint();
     }
+  }
+
+  private static bool VerifySavedDoorTopOffset(string key, Vector2Int offset, bool mirror)
+  {
+    if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore data)) return false;
+    int matches = 0;
+    bool valuesMatch = false;
+    foreach (var entry in data.offsets)
+    {
+      if (entry == null || !string.Equals(entry.key, key, System.StringComparison.OrdinalIgnoreCase)) continue;
+      matches++;
+      valuesMatch = entry.dx == offset.x && entry.dy == offset.y && entry.doorTopMirror == mirror;
+    }
+    if (matches == 1 && valuesMatch) return true;
+    LogMissingArtworkCyan("ViewEdit: Door Top Frame Apply readback failed for " + key);
+    return false;
   }
 
   // Native DOS floor decorations: separate artwork per perspective, no scaling.
