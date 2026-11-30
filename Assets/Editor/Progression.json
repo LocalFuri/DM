@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z2 – Silent monster occupancy collision in ViewEdit",
+  "checkpoint": "D24Z3 – Verified DOS monster artwork registration",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12767,5 +12767,18 @@
     "change": "Remove the navigation blocked sound call only from the monster occupancy branch. Keep movement blocked for all registered positive-count creatures. Wall and door collision feedback and monster attack audio unchanged.",
     "verification": "Static diff: only monster collision sound call replaced by explanatory comment. Current ViewportLayoutEditor.cs menu declarations checked; Unity compilation and live test pending.",
     "test": "Level 0 (14,5) North: walk into Screamer; no Party_Damaged.wav; position unchanged; attack animation and attack sound continue."
+  },
+  "checkpoint_d24z3_monster_artwork_registry": {
+    "timestamp": "2026-11-30T17:41:44+01:00",
+    "baseline": "D24Z2",
+    "change": "Registered 81 original DOS graphics in DosMonsterPreviewData.json against imported PNGs in Assets/Art/Monster. Pose filenames use side, front, back and attack. Screamer 603 and 604 now point to Screamer_front_64x60.png and Screamer_attack_64x60.png. Two-sprite creatures such as Screamer have a complete front and attack set when their descriptor declares only those poses.",
+    "verification": "Static validation confirmed unique graphic IDs, existing file paths, and matching visible RGBA pixels and transparency against the local DOS catalogue. For duplicate Black Flame imports, selected filenames matching native dimensions. Omitted the Giggler placeholder because its pose is not declared. Unity preview pending.",
+    "pending_artwork": "No matching imported sprites for Mummy graphics 613–616 (front, side, back, attack) and Materializer 647 (front).",
+    "limitations": "Screamer remains the sole registered placement. ViewEdit still lacks native side/back rendering. This change affects artwork registration only.",
+    "next_session": [
+      "Refresh ViewEdit and test Level 0 (14,5) North. Confirm Screamer front and attack sprites display and attack audio continues. Step forward and confirm the Screamer blocks movement silently with no Party_Damaged.wav.",
+      "Resolve the five uncovered graphics. Add verified DOS placements and implement native side/back rendering before testing the broader roster."
+    ],
+    "handoff_rule": "Update Progression.json after each implementation with the checkpoint, verification status, unresolved issues and next task. In every implementation summary, list every changed file with its full Windows path for the owner to review and commit to GitHub manually."
   }
 }

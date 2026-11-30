@@ -1733,16 +1733,490 @@
   ],
   "artwork": [
     {
+      "graphic": 584,
+      "path": "Assets/Art/Monster/Giant_Scorpion_front_112x84.png",
+      "width": 112,
+      "height": 84
+    },
+    {
+      "graphic": 585,
+      "path": "Assets/Art/Monster/Giant_Scorpion_side_112x84.png",
+      "width": 112,
+      "height": 84
+    },
+    {
+      "graphic": 586,
+      "path": "Assets/Art/Monster/Giant_Scorpion_back_112x84.png",
+      "width": 112,
+      "height": 84
+    },
+    {
+      "graphic": 587,
+      "path": "Assets/Art/Monster/Giant_Scorpion_attack_112x84.png",
+      "width": 112,
+      "height": 84
+    },
+    {
+      "graphic": 588,
+      "path": "Assets/Art/Monster/Swamp_Slime_front_64x66.png",
+      "width": 64,
+      "height": 66
+    },
+    {
+      "graphic": 589,
+      "path": "Assets/Art/Monster/Swamp_Slime_attack_64x69.png",
+      "width": 64,
+      "height": 69
+    },
+    {
+      "graphic": 590,
+      "path": "Assets/Art/Monster/Giggler_front_48x48.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "graphic": 591,
+      "path": "Assets/Art/Monster/Giggler_side_48x48.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "graphic": 592,
+      "path": "Assets/Art/Monster/Giggler_back_48x48.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "graphic": 594,
+      "path": "Assets/Art/Monster/Wizard_Eye_front_64x61.png",
+      "width": 64,
+      "height": 61
+    },
+    {
+      "graphic": 595,
+      "path": "Assets/Art/Monster/Wizard_Eye_attack_64x61.png",
+      "width": 64,
+      "height": 61
+    },
+    {
+      "graphic": 596,
+      "path": "Assets/Art/Monster/Pain_Rat_front_64x64.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "graphic": 597,
+      "path": "Assets/Art/Monster/Pain_Rat_side_112x64.png",
+      "width": 112,
+      "height": 64
+    },
+    {
+      "graphic": 598,
+      "path": "Assets/Art/Monster/Pain_Rat_back_64x64.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "graphic": 599,
+      "path": "Assets/Art/Monster/Pain_Rat_attack_64x64 (2).png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "graphic": 600,
+      "path": "Assets/Art/Monster/Ruster_front_48x49.png",
+      "width": 48,
+      "height": 49
+    },
+    {
+      "graphic": 601,
+      "path": "Assets/Art/Monster/Ruster_side_80x49.png",
+      "width": 80,
+      "height": 49
+    },
+    {
+      "graphic": 602,
+      "path": "Assets/Art/Monster/Ruster_back_48x49.png",
+      "width": 48,
+      "height": 49
+    },
+    {
       "graphic": 603,
-      "path": "Assets/Art/Monster/Screamer_F1_64x60.png",
+      "path": "Assets/Art/Monster/Screamer_front_64x60.png",
       "width": 64,
       "height": 60
     },
     {
       "graphic": 604,
-      "path": "Assets/Art/Monster/Screamer_A1_64x60.png",
+      "path": "Assets/Art/Monster/Screamer_attack_64x60.png",
       "width": 64,
       "height": 60
+    },
+    {
+      "graphic": 605,
+      "path": "Assets/Art/Monster/Rockpile_front_64x43.png",
+      "width": 64,
+      "height": 43
+    },
+    {
+      "graphic": 606,
+      "path": "Assets/Art/Monster/Rockpile_attack_64x64.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "graphic": 607,
+      "path": "Assets/Art/Monster/Ghost_front_64x83.png",
+      "width": 64,
+      "height": 83
+    },
+    {
+      "graphic": 608,
+      "path": "Assets/Art/Monster/Ghost_attack_64x93.png",
+      "width": 64,
+      "height": 93
+    },
+    {
+      "graphic": 609,
+      "path": "Assets/Art/Monster/Stone_Golem_front_64x101.png",
+      "width": 64,
+      "height": 101
+    },
+    {
+      "graphic": 610,
+      "path": "Assets/Art/Monster/Stone_Golem_side_64x101.png",
+      "width": 64,
+      "height": 101
+    },
+    {
+      "graphic": 611,
+      "path": "Assets/Art/Monster/Stone_Golem_back_64x101.png",
+      "width": 64,
+      "height": 101
+    },
+    {
+      "graphic": 612,
+      "path": "Assets/Art/Monster/Stone_Golem_attack_64x101.png",
+      "width": 64,
+      "height": 101
+    },
+    {
+      "graphic": 617,
+      "path": "Assets/Art/Monster/Black_Flame_front_64x80.png",
+      "width": 64,
+      "height": 80
+    },
+    {
+      "graphic": 618,
+      "path": "Assets/Art/Monster/Black_Flame_attack_64x99.png",
+      "width": 64,
+      "height": 99
+    },
+    {
+      "graphic": 619,
+      "path": "Assets/Art/Monster/Skeleton_front_64x80.png",
+      "width": 64,
+      "height": 80
+    },
+    {
+      "graphic": 620,
+      "path": "Assets/Art/Monster/Skeleton_side_64x80.png",
+      "width": 64,
+      "height": 80
+    },
+    {
+      "graphic": 621,
+      "path": "Assets/Art/Monster/Skeleton_back_64x80.png",
+      "width": 64,
+      "height": 80
+    },
+    {
+      "graphic": 622,
+      "path": "Assets/Art/Monster/Skeleton_attack_64x76.png",
+      "width": 64,
+      "height": 76
+    },
+    {
+      "graphic": 623,
+      "path": "Assets/Art/Monster/Couatl_front_64x96.png",
+      "width": 64,
+      "height": 96
+    },
+    {
+      "graphic": 624,
+      "path": "Assets/Art/Monster/Couatl_side_112x93.png",
+      "width": 112,
+      "height": 93
+    },
+    {
+      "graphic": 625,
+      "path": "Assets/Art/Monster/Couatl_back_64x96.png",
+      "width": 64,
+      "height": 96
+    },
+    {
+      "graphic": 626,
+      "path": "Assets/Art/Monster/Couatl_attack_64x90.png",
+      "width": 64,
+      "height": 90
+    },
+    {
+      "graphic": 627,
+      "path": "Assets/Art/Monster/Vexirk_front_64x49.png",
+      "width": 64,
+      "height": 49
+    },
+    {
+      "graphic": 628,
+      "path": "Assets/Art/Monster/Vexirk_side_32x49.png",
+      "width": 32,
+      "height": 49
+    },
+    {
+      "graphic": 629,
+      "path": "Assets/Art/Monster/Vexirk_back_64x49.png",
+      "width": 64,
+      "height": 49
+    },
+    {
+      "graphic": 630,
+      "path": "Assets/Art/Monster/Vexirk_attack_64x56.png",
+      "width": 64,
+      "height": 56
+    },
+    {
+      "graphic": 631,
+      "path": "Assets/Art/Monster/Magenta_Worm_front_64x59.png",
+      "width": 64,
+      "height": 59
+    },
+    {
+      "graphic": 632,
+      "path": "Assets/Art/Monster/Magenta_Worm_side_112x43.png",
+      "width": 112,
+      "height": 43
+    },
+    {
+      "graphic": 633,
+      "path": "Assets/Art/Monster/Magenta_Worm_back_64x59.png",
+      "width": 64,
+      "height": 59
+    },
+    {
+      "graphic": 634,
+      "path": "Assets/Art/Monster/Magenta_Worm_attack_64x67.png",
+      "width": 64,
+      "height": 67
+    },
+    {
+      "graphic": 635,
+      "path": "Assets/Art/Monster/Trolin_front_64x83.png",
+      "width": 64,
+      "height": 83
+    },
+    {
+      "graphic": 636,
+      "path": "Assets/Art/Monster/Trolin_side_64x74.png",
+      "width": 64,
+      "height": 74
+    },
+    {
+      "graphic": 637,
+      "path": "Assets/Art/Monster/Trolin_back_64x83.png",
+      "width": 64,
+      "height": 83
+    },
+    {
+      "graphic": 638,
+      "path": "Assets/Art/Monster/Trolin_attack_64x74.png",
+      "width": 64,
+      "height": 74
+    },
+    {
+      "graphic": 639,
+      "path": "Assets/Art/Monster/Giant_Wasp_front_48x49.png",
+      "width": 48,
+      "height": 49
+    },
+    {
+      "graphic": 640,
+      "path": "Assets/Art/Monster/Giant_Wasp_side_48x53.png",
+      "width": 48,
+      "height": 53
+    },
+    {
+      "graphic": 641,
+      "path": "Assets/Art/Monster/Giant_Wasp_back_48x49.png",
+      "width": 48,
+      "height": 49
+    },
+    {
+      "graphic": 642,
+      "path": "Assets/Art/Monster/Giant_Wasp_attack_48x53.png",
+      "width": 48,
+      "height": 53
+    },
+    {
+      "graphic": 643,
+      "path": "Assets/Art/Monster/Animated_Armour_front_64x89.png",
+      "width": 64,
+      "height": 89
+    },
+    {
+      "graphic": 644,
+      "path": "Assets/Art/Monster/Animated_Armour_side_64x89.png",
+      "width": 64,
+      "height": 89
+    },
+    {
+      "graphic": 645,
+      "path": "Assets/Art/Monster/Animated_Armour_back_64x89.png",
+      "width": 64,
+      "height": 89
+    },
+    {
+      "graphic": 646,
+      "path": "Assets/Art/Monster/Animated_Armour_attack_64x89.png",
+      "width": 64,
+      "height": 89
+    },
+    {
+      "graphic": 648,
+      "path": "Assets/Art/Monster/Materializer_side_64x84.png",
+      "width": 64,
+      "height": 84
+    },
+    {
+      "graphic": 649,
+      "path": "Assets/Art/Monster/Materializer_back_64x84.png",
+      "width": 64,
+      "height": 84
+    },
+    {
+      "graphic": 650,
+      "path": "Assets/Art/Monster/Materializer_attack_64x84.png",
+      "width": 64,
+      "height": 84
+    },
+    {
+      "graphic": 651,
+      "path": "Assets/Art/Monster/Water_Elemental_front_112x27.png",
+      "width": 112,
+      "height": 27
+    },
+    {
+      "graphic": 652,
+      "path": "Assets/Art/Monster/Water_Elemental_attack_112x80.png",
+      "width": 112,
+      "height": 80
+    },
+    {
+      "graphic": 653,
+      "path": "Assets/Art/Monster/Oitu_front_112x77.png",
+      "width": 112,
+      "height": 77
+    },
+    {
+      "graphic": 654,
+      "path": "Assets/Art/Monster/Oitu_side_112x81.png",
+      "width": 112,
+      "height": 81
+    },
+    {
+      "graphic": 655,
+      "path": "Assets/Art/Monster/Oitu_back_112x77.png",
+      "width": 112,
+      "height": 77
+    },
+    {
+      "graphic": 656,
+      "path": "Assets/Art/Monster/Oitu_attack_112x77.png",
+      "width": 112,
+      "height": 77
+    },
+    {
+      "graphic": 657,
+      "path": "Assets/Art/Monster/Demon_front_64x87.png",
+      "width": 64,
+      "height": 87
+    },
+    {
+      "graphic": 658,
+      "path": "Assets/Art/Monster/Demon_side_64x89.png",
+      "width": 64,
+      "height": 89
+    },
+    {
+      "graphic": 659,
+      "path": "Assets/Art/Monster/Demon_back_64x87.png",
+      "width": 64,
+      "height": 87
+    },
+    {
+      "graphic": 660,
+      "path": "Assets/Art/Monster/Demon_attack_64x89.png",
+      "width": 64,
+      "height": 89
+    },
+    {
+      "graphic": 661,
+      "path": "Assets/Art/Monster/Lord_Chaos_front_64x96.png",
+      "width": 64,
+      "height": 96
+    },
+    {
+      "graphic": 662,
+      "path": "Assets/Art/Monster/Lord_Chaos_side_64x94.png",
+      "width": 64,
+      "height": 94
+    },
+    {
+      "graphic": 663,
+      "path": "Assets/Art/Monster/Lord_Chaos_back_64x96.png",
+      "width": 64,
+      "height": 96
+    },
+    {
+      "graphic": 664,
+      "path": "Assets/Art/Monster/Lord_Chaos_attack_64x96.png",
+      "width": 64,
+      "height": 96
+    },
+    {
+      "graphic": 665,
+      "path": "Assets/Art/Monster/Red_Dragon_front_128x94.png",
+      "width": 128,
+      "height": 94
+    },
+    {
+      "graphic": 666,
+      "path": "Assets/Art/Monster/Red_Dragon_side_144x94.png",
+      "width": 144,
+      "height": 94
+    },
+    {
+      "graphic": 667,
+      "path": "Assets/Art/Monster/Red_Dragon_back_128x94.png",
+      "width": 128,
+      "height": 94
+    },
+    {
+      "graphic": 668,
+      "path": "Assets/Art/Monster/Red_Dragon_attack_128x94.png",
+      "width": 128,
+      "height": 94
+    },
+    {
+      "graphic": 669,
+      "path": "Assets/Art/Monster/Lord_Order_front_64x93.png",
+      "width": 64,
+      "height": 93
+    },
+    {
+      "graphic": 670,
+      "path": "Assets/Art/Monster/Grey_Lord_front_64x93.png",
+      "width": 64,
+      "height": 93
     }
   ],
   "placements": [
