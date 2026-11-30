@@ -235,6 +235,20 @@
       "moveToAttackDelay": 4,
       "attackToMoveDelay": 4,
       "attackSoundPath": "Assets/Audio/Attack_Pain_Rat_-_Red_Dragon.wav"
+    },
+    {
+      "type": 7,
+      "name": "Rockpile",
+      "moveTicks": 185,
+      "smell": 4,
+      "sightDistance": 3,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 15,
+      "moveToAttackDelay": 15,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Attack_Rockpile.wav"
     }
   ]
 }

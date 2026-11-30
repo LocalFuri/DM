@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z41 - Red Dragon ViewEdit test",
+  "checkpoint": "D24Z42 - Rockpile ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13081,5 +13081,13 @@
     "limitations": "Fire breath is outside the current ViewEdit preview. Attacks require adjacency.",
     "verification": "Validated JSON, all four sprite files and native dimensions, WAV header and shared attack ordinal 1 mapping to sound ID 3. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,6) North in DOS Reference to verify approach and the adjacent attack pose and audio. Compare the wide sprite at F1/F2/F3 and in side views."
+  },
+  "checkpoint_d24z42_rockpile_test": {
+    "approval": "Owner confirmed the Rockpile ViewEdit test is done.",
+    "timestamp": "2026-11-30T22:24:31+01:00",
+    "baseline": "D24Z41",
+    "change": "Switched mobile Level 0 test placement at (14,4) South from Red Dragon to Rockpile type 7. Added report 08 move 185, smell 4, directional sight 3, no dark vision, melee range 1, attack ticks 15 and delays 15/1. Uses existing front and attack sprites and the requested Attack_Rockpile.wav preview cue.",
+    "verification": "Validated JSON, both sprite dimensions and the WAV. The local CSBwin reference attack ordinal is 0. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,5) North in DOS Reference to verify attack pose and audio after about four seconds. At (14,6) North allow about 47 seconds before the first move."
   }
 }
