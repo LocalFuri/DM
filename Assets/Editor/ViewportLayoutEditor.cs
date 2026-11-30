@@ -20917,24 +20917,26 @@ private static void HandleGameViewPointerDown(
       }
       int relative = ((int)previewFacing - (int)facing) & 3;
       int flags = type.graphicFlags;
-      // DOS 0x1E8BD..0x1E947: absent side/back flags select the native
-      // front image, not a fabricated side or rear bitmap. Actual side/back
-      // views, including mirroring, remain outside this M1 test stage.
-      if (((relative & 1) != 0 && (flags & 8) != 0) || (relative == 0 && (flags & 16) != 0))
-      {
-        ReportDosMonsterPreview("side/back native view not yet supported for " + item.name); continue;
-      }
-      bool attacking = item.count == 1 && item.stationary
-          ? DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking)
-          : item.attacking;
+      bool hasSide = (flags & 8) != 0;
+      bool hasBack = (flags & 16) != 0;
+      bool sideView = hasSide && (relative & 1) != 0;
+      bool backView = hasBack && relative == 0;
+      bool mirrorSide = sideView && relative == 1;
+      bool attacking = !sideView && !backView
+          && DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking);
       int graphic = descriptor.frontGraphic;
-      if (attacking)
+      // Native sprites are stored in front, side, back, attack order.
+      if (sideView)
+        graphic++;
+      else if (backView)
+        graphic += hasSide ? 2 : 1;
+      else if (attacking)
       {
         if ((flags & 32) == 0)
         {
           ReportDosMonsterPreview("attack graphic not declared for " + item.name); continue;
         }
-        graphic += 1 + ((flags & 8) != 0 ? 1 : 0) + ((flags & 16) != 0 ? 1 : 0);
+        graphic += 1 + (hasSide ? 1 : 0) + (hasBack ? 1 : 0);
       }
       DosMonsterArtworkRow art = System.Array.Find(data.artwork, row => row != null && row.graphic == graphic);
       if (art == null || string.IsNullOrEmpty(art.path))
@@ -21010,7 +21012,8 @@ private static void HandleGameViewPointerDown(
         {
           int dx = left + sx;
           if (dx < 0 || dx >= DungeonViewportWidth) continue;
-          int sourceX = depth == 1 ? sx : DosSixBitSample(stepX, sx, sprite.width);
+          int sampleX = mirrorSide ? width - 1 - sx : sx;
+          int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
           Color32 pixel = source[sourceRow + sourceX];
           if (pixel.a == 0) continue;
           // Keep the eligible row even when Set hides its pixels.
@@ -21021,7 +21024,7 @@ private static void HandleGameViewPointerDown(
       if (drawn)
       {
         renderedDosMonsterRows.Add(new RenderedDosMonsterRow {
-          caption = item.name + (attacking ? " A" : " F") + depth + " "
+          caption = item.name + (sideView ? " S" : backView ? " B" : attacking ? " A" : " F") + depth + " "
               + item.x + "," + item.y + " " + facing,
           key = offsetKey, visibilityKey = visibilityKey, offset = offset
         });
