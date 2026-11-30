@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z30 - Giant Wasp attack buzz",
+  "checkpoint": "D24Z31 - Giggler ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12993,5 +12993,14 @@
     "change": "Assigned the existing Assets/Audio/Buzz.wav to Giant Wasp strikes as a custom preview sound. The reference attack ordinal is 0. Existing strike playback uses one sound per attack pose.",
     "verification": "Validated the WAV and behaviour JSON. Unity playback pending.",
     "next_session": "Refresh at Level 0 (14,5) North and verify one buzz per Wasp strike. Check sound level and fit."
+  },
+  "checkpoint_d24z31_giggler_test": {
+    "approval": "Owner approved the Giggler ViewEdit test.",
+    "timestamp": "2026-11-30T21:10:38+01:00",
+    "baseline": "D24Z30",
+    "change": "Switched the mobile Level 0 test placement at (14,4) South from Giant Wasp to Giggler type 2. Added report 08 move 3, smell 3, sight 6, melee range 1, attack ticks 5 and delays 2/2. Assigned Attack_Giggler.wav. The renderer keeps the normal view when the descriptor has no attack bitmap, matching the CSBwin graphic selection rule.",
+    "limitations": "Item stealing remains outside this preview. A declared but missing attack asset still uses the existing diagnostic.",
+    "verification": "Validated JSON, registered front/side/back sprites, WAV header and the reference attack-graphic condition. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,6) North. Verify the Giggler advances and remains visible as its strike sound plays."
   }
 }

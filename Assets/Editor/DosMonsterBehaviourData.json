@@ -136,6 +136,20 @@
       "moveToAttackDelay": 1,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Buzz.wav"
+    },
+    {
+      "type": 2,
+      "name": "Giggler",
+      "moveTicks": 3,
+      "smell": 3,
+      "sightDistance": 6,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 5,
+      "moveToAttackDelay": 2,
+      "attackToMoveDelay": 2,
+      "attackSoundPath": "Assets/Audio/Attack_Giggler.wav"
     }
   ]
 }

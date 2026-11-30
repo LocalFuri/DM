@@ -21110,7 +21110,7 @@ private static void HandleGameViewPointerDown(
       bool sideView = hasSide && (relative & 1) != 0;
       bool backView = hasBack && relative == 0;
       bool mirrorSide = sideView && relative == 1;
-      bool attacking = !sideView && !backView
+      bool attacking = !sideView && !backView && (flags & 32) != 0
           && DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking);
       int graphic = descriptor.frontGraphic;
       // Native sprites are stored in front, side, back, attack order.
@@ -21119,13 +21119,7 @@ private static void HandleGameViewPointerDown(
       else if (backView)
         graphic += hasSide ? 2 : 1;
       else if (attacking)
-      {
-        if ((flags & 32) == 0)
-        {
-          ReportDosMonsterPreview("attack graphic not declared for " + item.name); continue;
-        }
         graphic += 1 + (hasSide ? 1 : 0) + (hasBack ? 1 : 0);
-      }
       DosMonsterArtworkRow art = System.Array.Find(data.artwork, row => row != null && row.graphic == graphic);
       if (art == null || string.IsNullOrEmpty(art.path))
       {
