@@ -108,6 +108,20 @@
       "moveToAttackDelay": 1,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Attack_Mummy_-_Ghost.wav"
+    },
+    {
+      "type": 0,
+      "name": "Giant Scorpion",
+      "moveTicks": 8,
+      "smell": 1,
+      "sightDistance": 3,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 20,
+      "moveToAttackDelay": 5,
+      "attackToMoveDelay": 2,
+      "attackSoundPath": "Assets/Audio/Attack_Giant_Scorpion.wav"
     }
   ]
 }

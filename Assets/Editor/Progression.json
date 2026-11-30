@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z27 - Ghost test and all-around monster pursuit",
+  "checkpoint": "D24Z28 - Giant Scorpion ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12967,5 +12967,14 @@
     "limitations": "Ghost levitation and non-material movement are outside this preview. Footprint tracking uses the approved preview trail.",
     "verification": "Validated JSON, registered Ghost sprites, shared sound ordinal, and all pursuit settings call sites. Unity testing pending.",
     "next_session": "Refresh at Level 0 (11,4) East. Ghost should see the party three tiles to its side, beyond direct scent range, advance, and play Attack_Mummy_-_Ghost.wav on melee strikes."
+  },
+  "checkpoint_d24z28_giant_scorpion_test": {
+    "approval": "Owner approved the Giant Scorpion ViewEdit test.",
+    "timestamp": "2026-11-30T20:54:15+01:00",
+    "baseline": "D24Z27",
+    "change": "Switched the mobile Level 0 test placement at (14,4) South from Ghost to Giant Scorpion type 0. Added report 08 stats: move 8 ticks, smell 1, directional sight 3, no dark vision, melee range 1, attack ticks 20, delays 5/2. Assigned Attack_Giant_Scorpion.wav.",
+    "limitations": "ViewEdit uses full brightness for behavior. Damage and poison are outside this preview.",
+    "verification": "Validated JSON, four existing 112x84 sprite registrations, WAV header and local CSBwin attack ordinal 4 resolving to ID 15. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,6) North. Verify the Scorpion advances after roughly two seconds, then uses its attack pose and audio after the first-strike delay."
   }
 }
