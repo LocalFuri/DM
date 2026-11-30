@@ -263,6 +263,20 @@
       "moveToAttackDelay": 6,
       "attackToMoveDelay": 2,
       "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
+    },
+    {
+      "type": 9,
+      "name": "Stone Golem",
+      "moveTicks": 21,
+      "smell": 0,
+      "sightDistance": 3,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 14,
+      "moveToAttackDelay": 15,
+      "attackToMoveDelay": 4,
+      "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
     }
   ]
 }

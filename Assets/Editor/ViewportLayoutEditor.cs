@@ -15340,9 +15340,21 @@ private static void HandleGameViewPointerDown(
 
     // Creature occupancy is independent of the current rendered pose or Set toggle.
     // Use the same placement registry as the native monster renderer.
-    if (IsPreviewMonsterOccupied(nextX, nextY))
+    DosMonsterPlacementRow bumpedMonster = FindPreviewMonsterAt(nextX, nextY);
+    if (bumpedMonster != null)
     {
-      // Creature occupancy blocks movement silently; attack audio is independent.
+      // Reference bump reaction: turn toward the party, while blocking the step silently.
+      if (bumpedMonster.count == 1)
+      {
+        string facing = GetMonsterStepFacing(previewX - nextX, previewY - nextY).ToString();
+        if (bumpedMonster.facing != facing)
+        {
+          bumpedMonster.facing = facing;
+          RefreshEditModePreview();
+          RepaintGameViews();
+          Repaint();
+        }
+      }
       return;
     }
 
@@ -15350,14 +15362,14 @@ private static void HandleGameViewPointerDown(
     NavigatePreviewPoseOnly(nextX, nextY, previewFacing);
   }
 
-  private bool IsPreviewMonsterOccupied(int x, int y)
+  private DosMonsterPlacementRow FindPreviewMonsterAt(int x, int y)
   {
-    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return false;
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return null;
     foreach (DosMonsterPlacementRow item in data.placements)
       if (item != null && item.count > 0 && item.level == previewDungeonLevel
           && item.x == x && item.y == y)
-        return true;
-    return false;
+        return item;
+    return null;
   }
 
   private void TryJumpToPreviewLevelFromField()
@@ -20942,7 +20954,7 @@ private static void HandleGameViewPointerDown(
     if (dx == 0 && dy == 0) return false;
     int x = monster.x + dx, y = monster.y + dy;
     if ((x == previewX && y == previewY) || !IsMonsterSightTileOpen(x, y)
-        || IsPreviewMonsterOccupied(x, y))
+        || FindPreviewMonsterAt(x, y) != null)
       return false;
     DungeonSourceTileType tileType = previewMiniMap.GetTile(x, y).SourceType;
     if (tileType != DungeonSourceTileType.Floor && tileType != DungeonSourceTileType.Door)

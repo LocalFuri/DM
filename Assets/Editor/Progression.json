@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z44 - Ruster preview attack sound",
+  "checkpoint": "D24Z46 - Monster bump turn in ViewEdit",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13104,5 +13104,20 @@
     "change": "Assigned Combat_Attack.wav to Ruster strikes as a custom ViewEdit cue. The local CSBwin reference attack ordinal is 0. Ruster keeps its normal sprite during strikes.",
     "verification": "Checked the WAV and behaviour JSON. Unity playback pending.",
     "next_session": "Refresh at Level 0 (14,5) North and verify one Combat_Attack.wav cue per Ruster strike after the initial delay."
+  },
+  "checkpoint_d24z45_stone_golem_test": {
+    "timestamp": "2026-11-30T22:43:23+01:00",
+    "baseline": "D24Z44",
+    "change": "Switched mobile Level 0 test placement at (14,4) South from Ruster to Stone Golem type 9. Added report 08 move 21, smell 0, directional sight 3, no dark vision, melee range 1, attack ticks 14 and delays 15/4. Assigned the requested Combat_Attack.wav preview cue. Local CSBwin attack ordinal 7 maps to sound ID 4.",
+    "verification": "Validated JSON, native dimensions of all four registered sprites, and the WAV. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,6) North in DOS Reference to verify approach after about 5.4 seconds, then the attack pose and cue after about four seconds adjacent. Confirm a fresh rear approach does not trigger scent or footprint tracking."
+  },
+  "checkpoint_d24z46_monster_bump_turn": {
+    "timestamp": "2026-11-30T22:48:22+01:00",
+    "baseline": "D24Z45",
+    "change": "An attempted normal party step into a single registered creature turns it toward the party. The party stays in place, the bump is silent, and existing attack timing starts when the creature can now face the party. Monster movement still checks occupancy without triggering a bump reaction.",
+    "limitations": "Preview turns immediately. The reference TT_M1 reaction waits one tick and also handles combat and fear state. Idle wandering remains pending.",
+    "verification": "Checked reference report 08 and shared occupancy call sites. Unity testing pending.",
+    "next_session": "Stand at Level 0 (16,6) East with the Stone Golem at (17,6) East. Verify it stays idle until you try to step into it, then turns West, blocks the step silently, and starts its normal attack delay."
   }
 }
