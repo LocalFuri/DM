@@ -3,6 +3,7 @@
   "source": "Research_Results/08_Monster_AI_and_Behavior.md section 3 table (CSBwin decode of graphic 0x22F); NOT verified against the DOS executable",
   "secondsPerTickNote": "CSBwin Normal speed = 15 VBL x 17 ms = 255 ms (report 01). Original DOS tick length unverified.",
   "secondsPerTick": 0.255,
+  "soundNote": "Screamer attack = Attack_Screamer_-_Oitu.wav (project audio naming, ScummVM PC/Amiga 3.x sound set). Movement sound Move_Screamer_-_Rockpile_-_Magenta_Worm_-_Pain_Rat_-_Ruster_-_Giant_Sco.wav belongs to the later walking stage. Original attackSound bytes in graphic 0x22F were not read; assignment not executable-verified.",
   "types": [
     {
       "type": 6,
@@ -13,7 +14,8 @@
       "attackRange": 1,
       "attackTicks": 10,
       "moveToAttackDelay": 15,
-      "attackToMoveDelay": 2
+      "attackToMoveDelay": 2,
+      "attackSoundPath": "Assets/Audio/Attack_Screamer_-_Oitu.wav"
     }
   ]
 }

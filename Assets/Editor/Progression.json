@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Y5 – DOS virtual boundary wall ornament coverage",
+  "checkpoint": "D24Y6 – S2 wall ornament occlusion by door pillars",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12707,5 +12707,14 @@
       "Tools/Dungeon Feature Editor &f"
     ],
     "limitations": "Boundary algorithm validated against reconstructed source and exported maps, not native executable. Existing in-map false-wall ornament handling outside this audit; no boundary pits in supplied maps. Local database changes after supplied ZIP are not visible."
+  },
+  "checkpoint_d24y6_s2_wall_ornament_occlusion": {
+    "timestamp": "2026-11-30T15:52:49.477962+01:00",
+    "baseline": "D24Y5",
+    "approval": "Owner approved Slime S1 Right at Level 1 (1,0) West; preserve boundary correction.",
+    "finding": "S2 wall ornaments were composited in the post-map stage after static door jambs, painting over opaque pillar pixels.",
+    "change": "Use existing shared DOS wall ornament blitter for views 7 and 8 immediately after native D2 walls and before D2 door frames. Exclude these views from post-map pass when already drawn. If native D2 pass was not reached, keep original post-map behavior for editor visibility. Applies to all S2 families, not Slime alone. No geometry, offsets, mirroring, artwork, staircase or floor changes.",
+    "verification": "Static call ordering and filter partition checked; Unity compilation and live DOS comparison pending. Exact affected S2 pose not supplied. Other S2 overlaps with walls and panels may change due to correct earlier composition; regression test approved S2 families. Other projection stages remain unchanged.",
+    "test": "Repeat reported Slime S2 pose with door pillars; check both sides, enabled/disabled walls, open/closed door; regress Slime S1 boundary and approved S2 ornaments."
   }
 }

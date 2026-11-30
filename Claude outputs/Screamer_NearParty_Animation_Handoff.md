@@ -8,8 +8,8 @@ Claude changed no project files. ChatGPT implements; the user installs and tests
 
 When the party stands next to the Level 0 test Screamer, ViewEdit alternates its
 native images `Screamer_F1_64x60` (graphic 603, standing) and
-`Screamer_A1_64x60` (graphic 604, attack). Nothing else changes: no walking, no
-damage, no sound, no new menu entries.
+`Screamer_A1_64x60` (graphic 604, attack), and plays its attack sound once per
+strike. Nothing else changes: no walking, no damage, no new menu entries.
 
 ## Behaviour (source: Research_Results/08_Monster_AI_and_Behavior.md)
 
@@ -71,8 +71,17 @@ Line numbers refer to the current installed file.
         placements.Add((item.level, item.x, item.y, item.type));
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
-    if (DosMonsterBehaviourPreview.Update(EditorApplication.timeSinceStartup,
-        previewDungeonLevel, previewX, previewY, placements, 0))
+    bool changed = DosMonsterBehaviourPreview.Update(EditorApplication.timeSinceStartup,
+        previewDungeonLevel, previewX, previewY, placements, 0);
+    // One attack sound per strike, from the behaviour data. Missing clip:
+    // cyan once, silent, no substitute sound.
+    foreach (string soundPath in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
+    {
+      AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
+      if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + soundPath); continue; }
+      PlayEditorPreviewClip(clip);
+    }
+    if (changed)
     {
       RefreshEditModePreview();
       RepaintGameViews();
@@ -109,6 +118,25 @@ At the start of `TryLoadPreviewLevel(int level)` (line 15825):
     DosMonsterBehaviourPreview.Reset();
 ```
 
+## Sound
+
+| Event | Asset | Status |
+|---|---|---|
+| Attack (each strike, when A1 appears) | `Assets/Audio/Attack_Screamer_-_Oitu.wav` | included |
+| Movement (each step) | `Assets/Audio/Move_Screamer_-_Rockpile_-_Magenta_Worm_-_Pain_Rat_-_Ruster_-_Giant_Sco.wav` | walking stage, not included |
+
+- The asset assignment follows the project's audio naming, which matches the
+  PC/Amiga 3.x sound set (ScummVM sound names). The original per-creature
+  `attackSound` bytes in graphic 0x22F (offset 676, byte 1) and the 8-entry map
+  at offset 668 were never read, so the assignment is not executable-verified.
+- Audibility: Manhattan distance, no wall/door/facing test (Sound research
+  section 4). The full-volume/discard distances (`byte6`/`byte7`) weren't read.
+  An adjacent party is assumed to hear at full volume. No attenuation is modelled.
+- Existing `PlayEditorPreviewClip` is reused, as for the Undo Key sound (D24V1).
+- Research_Results/Sound states that the Atari/CSBwin code has no movement
+  sound. The DOS sample set does contain `Move_*` samples, so DOS behaviour
+  differs and must be traced before the walking stage.
+
 ## Guardrails
 
 - Data-driven: behaviour values only from `DosMonsterBehaviourData.json`.
@@ -125,17 +153,20 @@ At the start of `TryLoadPreviewLevel(int level)` (line 15825):
 
 - Walking (Screamer move delay 120 ticks ≈ 30 s) and the corner step before an
   attack: the position-nibble → screen-corner mapping (graphic 0x22E) is unresolved.
-- Damage, attack sound, light level and the facing test for non-360 creatures.
+- Damage, movement sound (with walking), light level and the facing test for non-360 creatures.
 
 ## Test
 
 1. Level 0, stand at (14,5) facing North (Screamer at (14,4), F1).
    After about 4 s the Screamer switches to A1 for about half a second, then
-   back to F1, repeating about every 3 s.
+   back to F1, repeating about every 3 s. Each switch to A1 plays
+   `Attack_Screamer_-_Oitu.wav` once.
 2. Step back to (14,6): F2 view, standing pose only (not adjacent).
 3. Return to (14,5): the 4 s first-strike delay starts again.
 4. Turn away and back: animation continues (360° vision), visible again when facing.
-5. Rename `DosMonsterBehaviourData.json` temporarily, Refresh: one cyan line,
+5. Rename `Attack_Screamer_-_Oitu.wav` temporarily: one cyan line, animation
+   continues silently. Restore it.
+6. Rename `DosMonsterBehaviourData.json` temporarily, Refresh: one cyan line,
    Screamer stays in the standing pose. Restore the file.
-6. Regression: Screamer F1/F2/F3 geometry, distance palette and Set toggle
+7. Regression: Screamer F1/F2/F3 geometry, distance palette and Set toggle
    unchanged; doors, Bread and Iron Lock unchanged.

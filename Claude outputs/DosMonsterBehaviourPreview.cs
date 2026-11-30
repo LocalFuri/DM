@@ -5,7 +5,7 @@ using UnityEngine;
 
 // ViewEdit-only near-party behaviour for stationary DOS monster test placements.
 // Scope: notice the party, alternate front <-> attack pose. No walking, no
-// corner shifts, no damage, no sound. Behaviour values come from
+// corner shifts, no damage. One attack sound per strike (data-driven). Behaviour values come from
 // DosMonsterBehaviourData.json (CSBwin-derived research report 08); nothing
 // is hard-coded per creature and missing data disables the animation (cyan,
 // no fallback). Pure logic: the caller supplies time and party position.
@@ -31,6 +31,7 @@ public static class DosMonsterBehaviourPreview
     public int attackTicks;        // "Atk ticks"
     public int moveToAttackDelay;  // "Delays" first value
     public int attackToMoveDelay;  // "Delays" second value
+    public string attackSoundPath; // played once per strike; empty = silent type
   }
 
   private enum Phase { Idle, WaitingToAttack, ShowingAttack, Recovering }
@@ -50,6 +51,12 @@ public static class DosMonsterBehaviourPreview
   private static double lastRealTime = -1;
 
   public static string LastDiagnostic { get; private set; }
+
+  // Sound assets for strikes that happened during the last Update call.
+  // The caller plays them (it owns the editor audio helper). The list is
+  // rebuilt on every Update call.
+  private static readonly List<string> pendingStrikeSounds = new List<string>();
+  public static IReadOnlyList<string> StrikeSoundsThisUpdate => pendingStrikeSounds;
 
   public static string Key(int level, int x, int y, int type)
   {
@@ -91,6 +98,7 @@ public static class DosMonsterBehaviourPreview
     tickClock += elapsed / data.secondsPerTick;
 
     bool changed = false;
+    pendingStrikeSounds.Clear();
     foreach (var p in placements)
     {
       if (p.level != partyLevel) continue;
@@ -138,6 +146,7 @@ public static class DosMonsterBehaviourPreview
         }
         s.attacking = true;
         s.phase = Phase.ShowingAttack;
+        if (!string.IsNullOrEmpty(t.attackSoundPath)) pendingStrikeSounds.Add(t.attackSoundPath);
         s.nextTick = tickClock + Math.Max(1, t.attackToMoveDelay + random.Next(2));
         break;
       case Phase.ShowingAttack:

@@ -18742,6 +18742,7 @@ private static void HandleGameViewPointerDown(
       ApplyTemporaryNormalWallPreviewOverrides();
     }
 
+    bool side2OrnamentsDrawn = false;
     if (layout != null && layout.Pieces != null)
     {
       // Draw normal walls by physical depth (far -> near) without changing
@@ -18877,6 +18878,10 @@ private static void HandleGameViewPointerDown(
               suppressCenter: IsStairsDownS1LeftVisible(),
               drawSideStairs: !stairsDepth2Drawn);
           stairsDepth2Drawn = true;
+          // S2 wall faces are behind the same-depth door jambs and nearer geometry.
+          // Use the ordinary DOS ornament renderer, never a family-specific overlay.
+          BlitStrictDosWallOrnaments(pixels, side2Only: true);
+          side2OrnamentsDrawn = true;
           BlitDosDoorFramesAtDepth(pixels, 2);
         }
 
@@ -19375,13 +19380,12 @@ private static void HandleGameViewPointerDown(
     BlitPressurePadF3IntoPreview(pixels);
     DrawStairProjections(pixels, StairProjectionPhase.NearAfterPads);
 
-    // All floor features and wall ornaments are composed only after the full
-    // map/wall/door image pass has finished. This keeps feature artwork out of
-    // the geometry painter order and gives it one explicit post-map layer.
+    // Remaining feature layers retain their established post-map order.
+    // S2 wall ornaments already composed at D2 must not be drawn again.
     floorTrace = floorArtworkInspectionKey == null ? null : "Selected item not reached in floor pass.";
     floorTraceAfter = null;
     floorTraceIndices = null;
-    BlitPostMapFeaturesAndOrnamentsIntoPreview(pixels);
+    BlitPostMapFeaturesAndOrnamentsIntoPreview(pixels, side2OrnamentsDrawn);
     FinishFloorTrace(pixels);
     // Apply the selected original-DM light palette to the completed dungeon
     // scene before any HUD/debug redraws.  This is a pure in-place colour
@@ -19432,9 +19436,9 @@ private static void HandleGameViewPointerDown(
   // Ordinary standard wall slots use the regression-tested DOS resolver.
   // Champion frames and F1 portraits use the same standard slots.
   // Special faces and floor decorations remain unresolved.
-  private void BlitPostMapFeaturesAndOrnamentsIntoPreview(Color32[] pixels)
+  private void BlitPostMapFeaturesAndOrnamentsIntoPreview(Color32[] pixels, bool side2OrnamentsDrawn)
   {
-    BlitStrictDosWallOrnaments(pixels);
+    BlitStrictDosWallOrnaments(pixels, skipSide2: side2OrnamentsDrawn);
     BlitDosNativeFloorOrnaments(pixels);
     BlitDroppedTorchesIntoPreview(pixels);
     if (HasVisibleEnabledWallInscriptionAtPreviewPose())
@@ -21135,7 +21139,7 @@ private static void HandleGameViewPointerDown(
       LogMissingArtworkCyan(failure);
   }
 
-  private void BlitStrictDosWallOrnaments(Color32[] pixels)
+  private void BlitStrictDosWallOrnaments(Color32[] pixels, bool side2Only = false, bool skipSide2 = false)
   {
     if (!IsViewport17WallAuthorityActive()) return;
     // DOS view order is far to near. Standard and outer D3 side faces
@@ -21154,6 +21158,8 @@ private static void HandleGameViewPointerDown(
         ReportStrictOrnamentMissing(ornament.type, "wall face", "verified DOS view mapping", ornament);
         continue;
       }
+      bool isSide2 = view == 7 || view == 8;
+      if ((side2Only && !isSide2) || (skipSide2 && isSide2)) continue;
       pending.Add(new KeyValuePair<int, WallOrnamentPlacement>(view, ornament));
     }
     // Adapt physical champion map faces to the same ordinary wall draw list.
@@ -21172,6 +21178,8 @@ private static void HandleGameViewPointerDown(
         ReportStrictOrnamentMissing(placement.type, "wall face", "verified DOS view mapping", placement);
         continue;
       }
+      bool isSide2 = mirrorView == 7 || mirrorView == 8;
+      if ((side2Only && !isSide2) || (skipSide2 && isSide2)) continue;
       pending.Add(new KeyValuePair<int, WallOrnamentPlacement>(mirrorView, placement));
     }
     if (pending.Count == 0 || !TryGetStrictDosGeometry(out DosOrnamentGeometryResolver resolver)) return;
