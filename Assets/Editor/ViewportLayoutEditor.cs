@@ -14795,6 +14795,22 @@ private static void HandleGameViewPointerDown(
     }
 
     Event current = Event.current;
+    Dictionary<Vector2Int, DungeonFacing> monsterFacings = null;
+    if (current.type == EventType.Repaint && TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot monsterData))
+    {
+      monsterFacings = new Dictionary<Vector2Int, DungeonFacing>();
+      foreach (DosMonsterPlacementRow monster in monsterData.placements)
+      {
+        if (monster == null || monster.level != previewDungeonLevel || monster.count <= 0
+            || !System.Enum.TryParse<DungeonFacing>(monster.facing, true, out DungeonFacing facing)
+            || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
+          continue;
+
+        var position = new Vector2Int(monster.x, monster.y);
+        if (!monsterFacings.ContainsKey(position))
+          monsterFacings.Add(position, facing);
+      }
+    }
 
     for (int y = 0; y < previewMiniMap.Height; y++)
     {
@@ -14844,6 +14860,11 @@ private static void HandleGameViewPointerDown(
         if (drawFacingTriangle)
         {
           DrawPreviewFacingTriangle(fillRect, previewFacing, markerColor);
+        }
+        else if (monsterFacings != null
+            && monsterFacings.TryGetValue(new Vector2Int(x, y), out DungeonFacing monsterFacing))
+        {
+          DrawPreviewFacingTriangle(fillRect, monsterFacing, Color.red);
         }
         else if (!string.IsNullOrEmpty(marker))
         {
