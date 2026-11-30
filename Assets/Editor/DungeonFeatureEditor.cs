@@ -354,6 +354,8 @@ public class DungeonFeatureEditor : EditorWindow
   {
     public int Type;
     public int Next;
+    public int Count;
+    public int[] Health;
   }
 
   [System.Serializable]
@@ -364,6 +366,64 @@ public class DungeonFeatureEditor : EditorWindow
 
   private readonly Dictionary<int, List<FloorItemPlacementRecord>>
       resolvedFloorItems = new Dictionary<int, List<FloorItemPlacementRecord>>();
+  private readonly Dictionary<int, FloorItemPlacementRecord> monsterGroups =
+      new Dictionary<int, FloorItemPlacementRecord>();
+  private readonly Dictionary<int, Texture2D> monsterMapIcons = new Dictionary<int, Texture2D>();
+
+  [System.Serializable]
+  private sealed class MonsterMapArtwork
+  {
+    [System.Serializable] public sealed class TypeRow { public int type, graphicDescriptor; }
+    [System.Serializable] public sealed class DescriptorRow { public int index, frontGraphic; }
+    [System.Serializable] public sealed class ArtworkRow { public int graphic; public string path; }
+    public TypeRow[] types;
+    public DescriptorRow[] descriptors;
+    public ArtworkRow[] artwork;
+  }
+
+  private static readonly string[] MonsterMapNames =
+  {
+    "Giant Scorpion", "Swamp Slime", "Giggler", "Wizard Eye", "Pain Rat", "Ruster",
+    "Screamer", "Rockpile", "Ghost", "Stone Golem", "Mummy", "Black Flame", "Skeleton",
+    "Couatl", "Vexirk", "Magenta Worm", "Trolin", "Giant Wasp", "Animated Armour",
+    "Materializer", "Water Elemental", "Oitu", "Demon", "Lord Chaos", "Red Dragon",
+    "Lord Order", "Grey Lord"
+  };
+
+  private static string GetMonsterMapName(int type)
+  {
+    return type >= 0 && type < MonsterMapNames.Length ? MonsterMapNames[type] : "Monster " + type;
+  }
+
+  private void LoadMonsterMapIcons()
+  {
+    monsterMapIcons.Clear();
+    if (monsterGroups.Count == 0) return;
+    const string path = "Assets/Editor/DosMonsterPreviewData.json";
+    try
+    {
+      var data = JsonUtility.FromJson<MonsterMapArtwork>(File.ReadAllText(path));
+      if (data == null || data.types == null || data.descriptors == null || data.artwork == null)
+        return;
+      foreach (FloorItemPlacementRecord group in monsterGroups.Values)
+      {
+        int type = group.thing.Type;
+        if (monsterMapIcons.ContainsKey(type)) continue;
+        var row = System.Array.Find(data.types, t => t != null && t.type == type);
+        var descriptor = row == null ? null
+            : System.Array.Find(data.descriptors, d => d != null && d.index == row.graphicDescriptor);
+        var art = descriptor == null ? null
+            : System.Array.Find(data.artwork, a => a != null && a.graphic == descriptor.frontGraphic);
+        monsterMapIcons[type] = art == null || string.IsNullOrEmpty(art.path) ? null
+            : AssetDatabase.LoadAssetAtPath<Texture2D>(art.path);
+      }
+    }
+    catch (System.Exception ex)
+    {
+      Debug.LogWarning("Dungeon Features: Could not read monster map artwork: " + ex.Message);
+    }
+  }
+
   private static readonly Color FloorItemMapColor = new Color(0.05f, 0.35f, 0.85f, 1f);
   private const string ShowFloorItemsPreferenceKey = "DungeonFeatureEditor.ShowFloorItems";
   private bool showFloorItems = true;
@@ -393,6 +453,8 @@ public class DungeonFeatureEditor : EditorWindow
   private void LoadFloorItemMapLayer()
   {
     resolvedFloorItems.Clear();
+    monsterGroups.Clear();
+    monsterMapIcons.Clear();
     if (!File.Exists(DungeonFeaturePlacementsPath))
     {
       Debug.LogError("Dungeon Features: Missing floor-item placements: "
@@ -412,8 +474,17 @@ public class DungeonFeatureEditor : EditorWindow
 
       foreach (FloorItemPlacementRecord entry in database.placements)
       {
-        if (entry == null || entry.level != currentDungeonLevel
-            || entry.tileClass != "Floor" || !IsFloorItemRecordType(entry.recordType))
+        if (entry == null || entry.level != currentDungeonLevel)
+          continue;
+        if (entry.recordType == "Creature")
+        {
+          if (entry.level >= 1 && entry.level <= 13 && entry.thing != null
+              && entry.thing.Count >= 0 && entry.thing.Count <= 3
+              && map.IsInside(entry.localX, entry.localY))
+            monsterGroups[PackFloorFeatureTile(entry.localX, entry.localY)] = entry;
+          continue;
+        }
+        if (entry.tileClass != "Floor" || !IsFloorItemRecordType(entry.recordType))
           continue;
         if (!map.IsInside(entry.localX, entry.localY))
         {
@@ -434,7 +505,52 @@ public class DungeonFeatureEditor : EditorWindow
     catch (System.Exception ex)
     {
       resolvedFloorItems.Clear();
+      monsterGroups.Clear();
       Debug.LogError("Dungeon Features: Could not read floor-item database: " + ex);
+    }
+    LoadMonsterMapIcons();
+  }
+
+  private void DrawMonsterMapIcons(Rect mapRect)
+  {
+    if (Event.current.type != EventType.Repaint || monsterGroups.Count == 0) return;
+    var badgeStyle = new GUIStyle(EditorStyles.whiteMiniLabel)
+    {
+      alignment = TextAnchor.MiddleCenter,
+      fontStyle = FontStyle.Bold,
+      fontSize = Mathf.Max(7, Mathf.RoundToInt(10 * mapZoom))
+    };
+    foreach (FloorItemPlacementRecord group in monsterGroups.Values)
+    {
+      int count = group.thing.Count + 1;
+      int type = group.thing.Type;
+      Rect cell = new Rect(mapRect.x + group.localX * CellSize,
+          mapRect.y + group.localY * CellSize, CellSize, CellSize);
+      string details = GetMonsterMapName(type) + " ×" + count;
+      int[] health = group.thing.Health;
+      if (health != null && health.Length >= count)
+      {
+        details += " • HP " + health[0];
+        for (int i = 1; i < count; i++)
+          details += ", " + health[i];
+      }
+
+      monsterMapIcons.TryGetValue(type, out Texture2D icon);
+      if (icon != null)
+      {
+        float margin = 2f * mapZoom;
+        Rect sprite = new Rect(cell.x + margin, cell.y + margin,
+            Mathf.Max(1f, cell.width - 2f * margin), Mathf.Max(1f, cell.height - 2f * margin));
+        GUI.DrawTexture(sprite, icon, ScaleMode.ScaleToFit, true);
+      }
+      if (icon == null || count > 1)
+      {
+        float size = Mathf.Clamp(CellSize * 0.48f, 8f, CellSize);
+        Rect badge = new Rect(cell.xMax - size, cell.y, size, size);
+        EditorGUI.DrawRect(badge, new Color(0.66f, 0.09f, 0.12f));
+        GUI.Label(badge, count > 1 ? count.ToString() : "M", badgeStyle);
+      }
+      GUI.Label(cell, new GUIContent(string.Empty, details));
     }
   }
 
@@ -1361,6 +1477,8 @@ public class DungeonFeatureEditor : EditorWindow
       resolvedPuddleFloors.Clear();
       resolvedMossFloors.Clear();
       resolvedFloorItems.Clear();
+      monsterGroups.Clear();
+      monsterMapIcons.Clear();
       mapLoadError = ex.Message;
       Debug.LogWarning(
           "Dungeon Features: Could not load level " + level
@@ -1642,6 +1760,10 @@ public class DungeonFeatureEditor : EditorWindow
     HashSet<int> matched = new HashSet<int>();
     HashSet<int> matchedFloorTiles = new HashSet<int>();
     HashSet<int> matchedWallTiles = new HashSet<int>();
+    foreach (var pair in monsterGroups)
+      if (FeatureNameMatches(GetMonsterMapName(pair.Value.thing.Type), query)
+          || FeatureNameMatches("Monster", query))
+        matched.Add(pair.Key);
     foreach (var pair in resolvedFloorItems)
     {
       List<FloorItemPlacementRecord> records = pair.Value;
@@ -1946,6 +2068,7 @@ public class DungeonFeatureEditor : EditorWindow
     DrawChampionMirrorMarkers(mapRect);
     DrawInscriptionMarkers(mapRect);
     DrawDoorMapMarkers(mapRect);
+    DrawMonsterMapIcons(mapRect);
     // The click may have selected a new tile during this GUI event.
     // Floor-item panels are rendered AFTER EndScrollView, so they can reach
     // the true top of the window without being clipped by its scroll area.
@@ -4061,6 +4184,8 @@ public class DungeonFeatureEditor : EditorWindow
   private string GetClickedFeatureSearchName(int x, int y)
   {
     if (map.TryGetDoorData(x,y,out var door)) return DoorName(door);
+    if (monsterGroups.TryGetValue(PackFloorFeatureTile(x, y), out FloorItemPlacementRecord group))
+      return GetMonsterMapName(group.thing.Type);
     DungeonTile tile = map.GetTile(x, y);
     bool isWall = tile != null && tile.Type == DungeonTileType.Wall;
     if (isWall && resolvedWallOrnaments != null)
