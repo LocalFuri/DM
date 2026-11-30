@@ -8,12 +8,6 @@ namespace DM.Dungeon
 {
   public class DungeonMap
   {
-    // Fallback start when playerStart is missing or invalid in map JSON.
-    private const int HallOfChampionsStartX = 4;
-    private const int HallOfChampionsStartY = 3;
-    private static readonly DungeonFacing HallOfChampionsStartFacing =
-        DungeonFacing.South;
-
     private static readonly Regex TileRegex = new Regex(
         "\\{\\s*\"x\"\\s*:\\s*(?<x>\\d+)\\s*,\\s*\"y\"\\s*:\\s*(?<y>\\d+)\\s*," +
         "\\s*\"raw\"\\s*:\\s*(?<raw>\\d+)\\s*,\\s*\"hex\"\\s*:\\s*\"[^\"]*\"\\s*," +
@@ -343,10 +337,12 @@ namespace DM.Dungeon
       Width = width;
       Height = height;
       _tiles = new DungeonTile[width, height];
-      EntranceX = 1;
-      EntranceY = 2;
-      ExitX = 1;
-      ExitY = 3;
+      // Only a Hall map has these special markers. Initialize from its data
+      // after tiles and the party start have been loaded.
+      EntranceX = -1;
+      EntranceY = -1;
+      ExitX = -1;
+      ExitY = -1;
       ExitRevealed = false;
     }
 
@@ -421,7 +417,11 @@ namespace DM.Dungeon
       if (_restrictHallEntrance && x == EntranceX && y == EntranceY)
         return false;
 
-      return _tiles[x, y].Type != DungeonTileType.Wall;
+      DungeonTile tile = _tiles[x, y];
+      // A closed imaginary wall looks solid but accepts party movement.
+      return tile.Type != DungeonTileType.Wall
+          || (tile.SourceType == DungeonSourceTileType.FalseWall
+              && (tile.Raw & 0x01) != 0);
     }
 
     // D21: the party cannot navigate while any door on this map is animating.
@@ -624,7 +624,7 @@ namespace DM.Dungeon
           string typeName = RawTileTypeName(raw);
           map._tiles[x, y] = new DungeonTile
           {
-            Type = ConvertTileType(typeName),
+            Type = ResolveTileGeometry(typeName, raw),
             SourceType = ParseSourceType(typeName),
             Raw = raw
           };
@@ -633,76 +633,89 @@ namespace DM.Dungeon
 
       map.LoadOriginalDoorData(json);
 
-      // Level 0 retains the verified Hall of Champions party entry point.
-      // The original DUNGEON.DAT tile grid has no playerStart object.
+      // InitialPartyLocation belongs to the dungeon header, not each map.
+      // The export repeats that header on all levels; only Level 0 uses it.
       if (level == 0)
       {
-        const int hallStartX = 1;
-        const int hallStartY = 3;
-        if (!map.CanEnter(hallStartX, hallStartY))
-          throw new InvalidOperationException(
-              "DungeonMap: original Level 0 start (1,3) is not enterable.");
-        map.SetPlayerStart(hallStartX, hallStartY, DungeonFacing.South);
-        map.StartX = hallStartX;
-        map.StartY = hallStartY;
-        map.StartFacing = DungeonFacing.South;
+        Match location = Regex.Match(json, @"""InitialPartyLocation""\s*:\s*(\d+)");
+        if (!location.Success || !ushort.TryParse(location.Groups[1].Value,
+                NumberStyles.None, CultureInfo.InvariantCulture, out ushort packed))
+          throw new InvalidOperationException("DungeonMap: missing or invalid InitialPartyLocation.");
+        int x = packed & 0x1F;
+        int y = (packed >> 5) & 0x1F;
+        DungeonFacing facing;
+        switch ((packed >> 10) & 3)
+        {
+          case 0: facing = DungeonFacing.North; break;
+          case 1: facing = DungeonFacing.East; break;
+          case 2: facing = DungeonFacing.South; break;
+          default: facing = DungeonFacing.West; break;
+        }
+        map.ApplyInitialPose(x, y, facing);
         return map;
       }
 
-      // Preserve the existing start selection for Levels 1-13 for now.
-      // Stair transitions set their own validated destination pose.
-      if (!TryFindEnterableStart(map, out int startX, out int startY))
-      {
-        throw new InvalidOperationException(
-            "DungeonMap: raw tile grid has no enterable tile.");
-      }
-
-      map.SetPlayerStart(startX, startY, DungeonFacing.North);
-      map.StartX = startX;
-      map.StartY = startY;
-      map.StartFacing = DungeonFacing.North;
-      return map;
+      // Direct level selection is an editor convenience, not a DOS game
+      // start. Use the first usable stair in row-major order, facing out.
+      // A real transition always overrides this with its exact linked stair.
+      for (int y = 0; y < map.Height; y++)
+        for (int x = 0; x < map.Width; x++)
+          if (map.CanEnter(x, y) && map.TryResolveStairExitFacing(x, y, out DungeonFacing editorStartFacing))
+          {
+            map.ApplyInitialPose(x, y, editorStartFacing);
+            return map;
+          }
+      throw new InvalidOperationException("DungeonMap: no usable staircase for direct level selection.");
     }
 
-    private static bool TryFindEnterableStart(
-        DungeonMap map,
-        out int startX,
-        out int startY)
+    private void ApplyInitialPose(int x, int y, DungeonFacing facing)
     {
-      startX = 0;
-      startY = 0;
-      int fallbackX = -1;
-      int fallbackY = -1;
+      SetPlayerStart(x, y, facing);
+      StartX = x;
+      StartY = y;
+      StartFacing = facing;
+      if (!_restrictHallEntrance) return;
 
-      for (int y = 0; y < map.Height; y++)
+      // Preserve the Hall's entrance restriction without a global coordinate.
+      // Its entrance door is immediately behind the authored starting pose.
+      ExitX = x;
+      ExitY = y;
+      GetForwardOffset(facing, out int dx, out int dy);
+      int entranceX = x - dx;
+      int entranceY = y - dy;
+      if (IsInside(entranceX, entranceY)
+          && GetTile(entranceX, entranceY).SourceType == DungeonSourceTileType.Door)
       {
-        for (int x = 0; x < map.Width; x++)
-        {
-          if (!map.CanEnter(x, y))
-            continue;
-
-          if (fallbackX < 0)
-          {
-            fallbackX = x;
-            fallbackY = y;
-          }
-
-          DungeonTile tile = map._tiles[x, y];
-          if (tile != null && tile.TryGetStairsDirection(out _))
-          {
-            startX = x;
-            startY = y;
-            return true;
-          }
-        }
+        EntranceX = entranceX;
+        EntranceY = entranceY;
       }
+    }
 
-      if (fallbackX < 0)
+    // Stair axis comes from bit 3. The reconstructed DM routine tests the
+    // north or east neighbour first, reversing for a wall or another stair.
+    // Reject invalid/outside exits; do not guess a nearest stair or direction.
+    public bool TryResolveStairExitFacing(int x, int y, out DungeonFacing facing)
+    {
+      facing = DungeonFacing.North;
+      if (!IsInside(x, y) || !GetTile(x, y).TryGetStairsDirection(out _))
         return false;
+      bool northSouth = (GetTile(x, y).Raw & 0x08) != 0;
+      facing = northSouth ? DungeonFacing.North : DungeonFacing.East;
+      GetForwardOffset(facing, out int dx, out int dy);
+      if (IsStairExitWallOrStair(x + dx, y + dy))
+      {
+        facing = northSouth ? DungeonFacing.South : DungeonFacing.West;
+        dx = -dx;
+        dy = -dy;
+      }
+      return !IsStairExitWallOrStair(x + dx, y + dy);
+    }
 
-      startX = fallbackX;
-      startY = fallbackY;
-      return true;
+    private bool IsStairExitWallOrStair(int x, int y)
+    {
+      if (!IsInside(x, y)) return true;
+      DungeonSourceTileType type = GetTile(x, y).SourceType;
+      return type == DungeonSourceTileType.Wall || type == DungeonSourceTileType.Stairs;
     }
 
     private static string RawTileTypeName(int raw)
@@ -850,7 +863,7 @@ namespace DM.Dungeon
 
         _tiles[x, y] = new DungeonTile
         {
-          Type = ConvertTileType(typeName),
+          Type = ResolveTileGeometry(typeName, raw),
           SourceType = ParseSourceType(typeName),
           Raw = raw
         };
@@ -859,35 +872,11 @@ namespace DM.Dungeon
 
     private void ApplyPlayerStartFromHeader(MapHeader header)
     {
-      if (TryParsePlayerStart(
-              header,
-              out int startX,
-              out int startY,
-              out DungeonFacing startFacing))
-      {
-        SetPlayerStart(startX, startY, startFacing);
-        StartX = startX;
-        StartY = startY;
-        StartFacing = startFacing;
-        return;
-      }
-
-      Debug.LogWarning(
-          "DungeonMap: playerStart missing or invalid in map JSON; " +
-          $"falling back to ({HallOfChampionsStartX}," +
-          $"{HallOfChampionsStartY}) facing " +
-          $"{HallOfChampionsStartFacing}."
-      );
-
-      SetPlayerStart(
-          HallOfChampionsStartX,
-          HallOfChampionsStartY,
-          HallOfChampionsStartFacing
-      );
-
-      StartX = HallOfChampionsStartX;
-      StartY = HallOfChampionsStartY;
-      StartFacing = HallOfChampionsStartFacing;
+      // Explicit authored-map support remains; the old Hall fallback pose
+      // is removed. Missing or invalid start data must fail visibly.
+      if (!TryParsePlayerStart(header, out int x, out int y, out DungeonFacing facing))
+        throw new InvalidOperationException("DungeonMap: missing or invalid authored playerStart.");
+      ApplyInitialPose(x, y, facing);
     }
 
     private bool TryParsePlayerStart(
@@ -898,7 +887,7 @@ namespace DM.Dungeon
     {
       startX = 0;
       startY = 0;
-      startFacing = HallOfChampionsStartFacing;
+      startFacing = DungeonFacing.North;
 
       if (header == null || header.playerStart == null)
         return false;
@@ -920,7 +909,7 @@ namespace DM.Dungeon
         string facingName,
         out DungeonFacing facing)
     {
-      facing = HallOfChampionsStartFacing;
+      facing = DungeonFacing.North;
 
       if (string.IsNullOrEmpty(facingName))
         return false;
@@ -972,6 +961,15 @@ namespace DM.Dungeon
     public void SetExitRevealed(bool revealed)
     {
       ExitRevealed = revealed;
+    }
+
+    private static DungeonTileType ResolveTileGeometry(string typeName, int raw)
+    {
+      // Original false-wall open bit (0x04) exposes corridor geometry.
+      // Preserve the original SourceType and raw flags for future sensors.
+      if (typeName == "FalseWall" && (raw & 0x04) != 0)
+        return DungeonTileType.Floor;
+      return ConvertTileType(typeName);
     }
 
     private static DungeonTileType ConvertTileType(string typeName)

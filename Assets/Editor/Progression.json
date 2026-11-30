@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24S – shared native staircase projection renderer",
+  "checkpoint": "D24T – map-driven staircase transitions and original party start",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,6 +119,9 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
+    "D24T: compile and test map-driven stairs transitions and Level 12 open false wall.",
+    "D24S: complete staircase visual regression comparisons; exact near-wall composition and projection coverage remain unverified.",
+    "D24U: remove random ornament fallback only after D24T regression tests.",
     "Test D24O held-item pointer visibility and restore paths.",
     "Confirm D24N Level 1 (1,2) floor traversal; closed door (1,3) remains blocked.",
     "Verify Iron Lock S1/S2/S3; F1–F3 already user-approved.",
@@ -10813,5 +10816,1227 @@
       "Bread F1–F3, Iron Lock F1–F3, correct key insertion and Undo Key."
     ],
     "next": "Compare all staircase projections against DOS; research exact depth/lane compositing and missing artwork before completing D24S; then D24T transitions."
+  },
+  "checkpoint_d24t_stair_transitions": {
+    "timestamp": "2026-11-30T14:01:05.617142+01:00",
+    "status": "Implemented; static map audit passed; Unity compilation and live DOS comparison pending",
+    "baseline": "D24S ViewportLayoutEditor.cs; D24Q DungeonMap.cs; all 14 original map JSON exports; latest available DungeonFeatureEditor.cs D24M for menu audit only",
+    "changes": [
+      "Remove fixed Level 0 (3,15) East turn/back exception and duplicate up-only input routine. Turning or moving backward on any stairs tile uses same exact linked staircase transition. Forward and strafe remain normal. Existing entry-to-stairs logic preserved.",
+      "Use original map offsets and up/down tile flag for exact linked destinations; retain validation before level change. Shared DungeonMap.TryResolveStairExitFacing uses stair axis bit 0x08, tests North or East first and reverses for wall/stairs. Reject invalid exits.",
+      "Decode dungeon-global InitialPartyLocation only for Level 0: 2145 => (1,3) South. Derive Hall entrance from door immediately behind initial pose, preserving (1,2) restriction. Non-Hall maps have no fake entrance/exit marker.",
+      "Remove fixed missing playerStart fallback (4,3) South. Explicit authored JSON format remains supported if valid playerStart exists; no fallback pose.",
+      "Direct level selection on Levels 1–13 remains an editor-only policy: first usable staircase in row-major order, now oriented using shared exit rule rather than fixed North. No arbitrary first-floor fallback.",
+      "Original false-wall bits: 0x04 open => floor geometry with FalseWall source identity retained; closed imaginary 0x01 => still wall geometry but movement permitted. Closed solid false walls remain blocked. Fixes shared Level 12 (3,9) open false wall, not a coordinate exception."
+    ],
+    "source_research": {
+      "confidence": "CORROBORATED reconstructed engine, not independent DOS executable verification",
+      "references": [
+        "https://sources.debian.org/src/scummvm/2.9.0%2Bdfsg-1/engines/dm/eventman.cpp — commandTurnParty, commandMoveParty, commandTakeStairs",
+        "https://raw.githubusercontent.com/scummvm/scummvm/master/engines/dm/dungeonman.cpp — dungeon header party start decode, getStairsExitDirection, square aspects",
+        "https://sources.debian.org/src/scummvm/2.9.0%2Bdfsg-1/engines/dm/dungeonman.h — SquareMask flags"
+      ]
+    },
+    "static_map_audit": {
+      "levels": 14,
+      "stairEndpoints": 58,
+      "reciprocalPairs": 29,
+      "allLinksMatched": true,
+      "allExitGeometryEnterable": true,
+      "falseWallCounts": {
+        "closed_solid": 72,
+        "imaginary_closed": 12,
+        "open": 3
+      },
+      "correctedExitRoutes": [
+        [
+          11,
+          8,
+          18,
+          12,
+          3,
+          8,
+          "South",
+          3,
+          9,
+          196
+        ],
+        [
+          13,
+          3,
+          8,
+          12,
+          3,
+          10,
+          "North",
+          3,
+          9,
+          196
+        ]
+      ],
+      "editorStartPoses": [
+        [
+          0,
+          1,
+          3,
+          "South"
+        ],
+        [
+          1,
+          3,
+          1,
+          "North"
+        ],
+        [
+          2,
+          25,
+          21,
+          "South"
+        ],
+        [
+          3,
+          6,
+          8,
+          "North"
+        ],
+        [
+          4,
+          8,
+          6,
+          "North"
+        ],
+        [
+          5,
+          8,
+          1,
+          "South"
+        ],
+        [
+          6,
+          25,
+          25,
+          "North"
+        ],
+        [
+          7,
+          3,
+          5,
+          "North"
+        ],
+        [
+          8,
+          10,
+          5,
+          "North"
+        ],
+        [
+          9,
+          4,
+          0,
+          "East"
+        ],
+        [
+          10,
+          4,
+          0,
+          "West"
+        ],
+        [
+          11,
+          10,
+          12,
+          "North"
+        ],
+        [
+          12,
+          5,
+          2,
+          "South"
+        ],
+        [
+          13,
+          3,
+          8,
+          "South"
+        ]
+      ],
+      "links": [
+        {
+          "source": [
+            0,
+            3,
+            15
+          ],
+          "destination": [
+            1,
+            3,
+            1,
+            "North"
+          ],
+          "exit": [
+            3,
+            0,
+            40
+          ]
+        },
+        {
+          "source": [
+            1,
+            3,
+            1
+          ],
+          "destination": [
+            0,
+            3,
+            15,
+            "East"
+          ],
+          "exit": [
+            4,
+            15,
+            56
+          ]
+        },
+        {
+          "source": [
+            1,
+            6,
+            26
+          ],
+          "destination": [
+            2,
+            1,
+            30,
+            "East"
+          ],
+          "exit": [
+            2,
+            30,
+            32
+          ]
+        },
+        {
+          "source": [
+            2,
+            25,
+            21
+          ],
+          "destination": [
+            3,
+            30,
+            31,
+            "North"
+          ],
+          "exit": [
+            30,
+            30,
+            32
+          ]
+        },
+        {
+          "source": [
+            2,
+            1,
+            30
+          ],
+          "destination": [
+            1,
+            6,
+            26,
+            "South"
+          ],
+          "exit": [
+            6,
+            27,
+            32
+          ]
+        },
+        {
+          "source": [
+            3,
+            6,
+            8
+          ],
+          "destination": [
+            4,
+            1,
+            8,
+            "West"
+          ],
+          "exit": [
+            0,
+            8,
+            32
+          ]
+        },
+        {
+          "source": [
+            3,
+            7,
+            12
+          ],
+          "destination": [
+            4,
+            2,
+            12,
+            "South"
+          ],
+          "exit": [
+            2,
+            13,
+            40
+          ]
+        },
+        {
+          "source": [
+            3,
+            30,
+            31
+          ],
+          "destination": [
+            2,
+            25,
+            21,
+            "South"
+          ],
+          "exit": [
+            25,
+            22,
+            32
+          ]
+        },
+        {
+          "source": [
+            4,
+            8,
+            6
+          ],
+          "destination": [
+            5,
+            8,
+            1,
+            "South"
+          ],
+          "exit": [
+            8,
+            2,
+            56
+          ]
+        },
+        {
+          "source": [
+            4,
+            1,
+            8
+          ],
+          "destination": [
+            3,
+            6,
+            8,
+            "North"
+          ],
+          "exit": [
+            6,
+            7,
+            156
+          ]
+        },
+        {
+          "source": [
+            4,
+            2,
+            12
+          ],
+          "destination": [
+            3,
+            7,
+            12,
+            "West"
+          ],
+          "exit": [
+            6,
+            12,
+            40
+          ]
+        },
+        {
+          "source": [
+            4,
+            6,
+            25
+          ],
+          "destination": [
+            5,
+            6,
+            20,
+            "East"
+          ],
+          "exit": [
+            7,
+            20,
+            32
+          ]
+        },
+        {
+          "source": [
+            5,
+            8,
+            1
+          ],
+          "destination": [
+            4,
+            8,
+            6,
+            "North"
+          ],
+          "exit": [
+            8,
+            5,
+            32
+          ]
+        },
+        {
+          "source": [
+            5,
+            6,
+            20
+          ],
+          "destination": [
+            4,
+            6,
+            25,
+            "West"
+          ],
+          "exit": [
+            5,
+            25,
+            32
+          ]
+        },
+        {
+          "source": [
+            5,
+            25,
+            25
+          ],
+          "destination": [
+            6,
+            25,
+            25,
+            "North"
+          ],
+          "exit": [
+            25,
+            24,
+            32
+          ]
+        },
+        {
+          "source": [
+            6,
+            25,
+            25
+          ],
+          "destination": [
+            5,
+            25,
+            25,
+            "South"
+          ],
+          "exit": [
+            25,
+            26,
+            32
+          ]
+        },
+        {
+          "source": [
+            6,
+            27,
+            26
+          ],
+          "destination": [
+            7,
+            12,
+            20,
+            "East"
+          ],
+          "exit": [
+            13,
+            20,
+            80
+          ]
+        },
+        {
+          "source": [
+            6,
+            22,
+            29
+          ],
+          "destination": [
+            7,
+            7,
+            23,
+            "East"
+          ],
+          "exit": [
+            8,
+            23,
+            32
+          ]
+        },
+        {
+          "source": [
+            7,
+            3,
+            5
+          ],
+          "destination": [
+            8,
+            11,
+            11,
+            "South"
+          ],
+          "exit": [
+            11,
+            12,
+            40
+          ]
+        },
+        {
+          "source": [
+            7,
+            8,
+            19
+          ],
+          "destination": [
+            8,
+            16,
+            25,
+            "South"
+          ],
+          "exit": [
+            16,
+            26,
+            32
+          ]
+        },
+        {
+          "source": [
+            7,
+            4,
+            20
+          ],
+          "destination": [
+            8,
+            12,
+            26,
+            "South"
+          ],
+          "exit": [
+            12,
+            27,
+            40
+          ]
+        },
+        {
+          "source": [
+            7,
+            12,
+            20
+          ],
+          "destination": [
+            6,
+            27,
+            26,
+            "East"
+          ],
+          "exit": [
+            28,
+            26,
+            32
+          ]
+        },
+        {
+          "source": [
+            7,
+            7,
+            23
+          ],
+          "destination": [
+            6,
+            22,
+            29,
+            "West"
+          ],
+          "exit": [
+            21,
+            29,
+            32
+          ]
+        },
+        {
+          "source": [
+            7,
+            9,
+            23
+          ],
+          "destination": [
+            8,
+            17,
+            29,
+            "East"
+          ],
+          "exit": [
+            18,
+            29,
+            40
+          ]
+        },
+        {
+          "source": [
+            8,
+            10,
+            5
+          ],
+          "destination": [
+            9,
+            12,
+            0,
+            "South"
+          ],
+          "exit": [
+            12,
+            1,
+            40
+          ]
+        },
+        {
+          "source": [
+            8,
+            11,
+            11
+          ],
+          "destination": [
+            7,
+            3,
+            5,
+            "North"
+          ],
+          "exit": [
+            3,
+            4,
+            40
+          ]
+        },
+        {
+          "source": [
+            8,
+            14,
+            17
+          ],
+          "destination": [
+            9,
+            16,
+            12,
+            "West"
+          ],
+          "exit": [
+            15,
+            12,
+            32
+          ]
+        },
+        {
+          "source": [
+            8,
+            16,
+            25
+          ],
+          "destination": [
+            7,
+            8,
+            19,
+            "South"
+          ],
+          "exit": [
+            8,
+            20,
+            32
+          ]
+        },
+        {
+          "source": [
+            8,
+            12,
+            26
+          ],
+          "destination": [
+            7,
+            4,
+            20,
+            "East"
+          ],
+          "exit": [
+            5,
+            20,
+            32
+          ]
+        },
+        {
+          "source": [
+            8,
+            16,
+            27
+          ],
+          "destination": [
+            9,
+            18,
+            22,
+            "South"
+          ],
+          "exit": [
+            18,
+            23,
+            32
+          ]
+        },
+        {
+          "source": [
+            8,
+            17,
+            29
+          ],
+          "destination": [
+            7,
+            9,
+            23,
+            "West"
+          ],
+          "exit": [
+            8,
+            23,
+            32
+          ]
+        },
+        {
+          "source": [
+            8,
+            19,
+            29
+          ],
+          "destination": [
+            9,
+            21,
+            24,
+            "East"
+          ],
+          "exit": [
+            22,
+            24,
+            32
+          ]
+        },
+        {
+          "source": [
+            9,
+            4,
+            0
+          ],
+          "destination": [
+            10,
+            4,
+            0,
+            "West"
+          ],
+          "exit": [
+            3,
+            0,
+            32
+          ]
+        },
+        {
+          "source": [
+            9,
+            12,
+            0
+          ],
+          "destination": [
+            8,
+            10,
+            5,
+            "North"
+          ],
+          "exit": [
+            10,
+            4,
+            40
+          ]
+        },
+        {
+          "source": [
+            9,
+            16,
+            12
+          ],
+          "destination": [
+            8,
+            14,
+            17,
+            "East"
+          ],
+          "exit": [
+            15,
+            17,
+            32
+          ]
+        },
+        {
+          "source": [
+            9,
+            18,
+            22
+          ],
+          "destination": [
+            8,
+            16,
+            27,
+            "North"
+          ],
+          "exit": [
+            16,
+            26,
+            32
+          ]
+        },
+        {
+          "source": [
+            9,
+            18,
+            24
+          ],
+          "destination": [
+            10,
+            18,
+            24,
+            "South"
+          ],
+          "exit": [
+            18,
+            25,
+            32
+          ]
+        },
+        {
+          "source": [
+            9,
+            21,
+            24
+          ],
+          "destination": [
+            8,
+            19,
+            29,
+            "West"
+          ],
+          "exit": [
+            18,
+            29,
+            40
+          ]
+        },
+        {
+          "source": [
+            9,
+            23,
+            24
+          ],
+          "destination": [
+            10,
+            23,
+            24,
+            "East"
+          ],
+          "exit": [
+            24,
+            24,
+            32
+          ]
+        },
+        {
+          "source": [
+            10,
+            4,
+            0
+          ],
+          "destination": [
+            9,
+            4,
+            0,
+            "East"
+          ],
+          "exit": [
+            5,
+            0,
+            32
+          ]
+        },
+        {
+          "source": [
+            10,
+            18,
+            24
+          ],
+          "destination": [
+            9,
+            18,
+            24,
+            "North"
+          ],
+          "exit": [
+            18,
+            23,
+            32
+          ]
+        },
+        {
+          "source": [
+            10,
+            23,
+            24
+          ],
+          "destination": [
+            9,
+            23,
+            24,
+            "West"
+          ],
+          "exit": [
+            22,
+            24,
+            32
+          ]
+        },
+        {
+          "source": [
+            10,
+            25,
+            24
+          ],
+          "destination": [
+            11,
+            15,
+            14,
+            "East"
+          ],
+          "exit": [
+            16,
+            14,
+            32
+          ]
+        },
+        {
+          "source": [
+            10,
+            18,
+            26
+          ],
+          "destination": [
+            11,
+            8,
+            16,
+            "South"
+          ],
+          "exit": [
+            8,
+            17,
+            32
+          ]
+        },
+        {
+          "source": [
+            10,
+            24,
+            28
+          ],
+          "destination": [
+            11,
+            14,
+            18,
+            "North"
+          ],
+          "exit": [
+            14,
+            17,
+            32
+          ]
+        },
+        {
+          "source": [
+            11,
+            10,
+            12
+          ],
+          "destination": [
+            12,
+            5,
+            2,
+            "South"
+          ],
+          "exit": [
+            5,
+            3,
+            40
+          ]
+        },
+        {
+          "source": [
+            11,
+            15,
+            14
+          ],
+          "destination": [
+            10,
+            25,
+            24,
+            "West"
+          ],
+          "exit": [
+            24,
+            24,
+            32
+          ]
+        },
+        {
+          "source": [
+            11,
+            8,
+            16
+          ],
+          "destination": [
+            10,
+            18,
+            26,
+            "North"
+          ],
+          "exit": [
+            18,
+            25,
+            32
+          ]
+        },
+        {
+          "source": [
+            11,
+            15,
+            16
+          ],
+          "destination": [
+            12,
+            10,
+            6,
+            "West"
+          ],
+          "exit": [
+            9,
+            6,
+            32
+          ]
+        },
+        {
+          "source": [
+            11,
+            8,
+            18
+          ],
+          "destination": [
+            12,
+            3,
+            8,
+            "South"
+          ],
+          "exit": [
+            3,
+            9,
+            196
+          ]
+        },
+        {
+          "source": [
+            11,
+            14,
+            18
+          ],
+          "destination": [
+            10,
+            24,
+            28,
+            "South"
+          ],
+          "exit": [
+            24,
+            29,
+            32
+          ]
+        },
+        {
+          "source": [
+            12,
+            5,
+            2
+          ],
+          "destination": [
+            11,
+            10,
+            12,
+            "North"
+          ],
+          "exit": [
+            10,
+            11,
+            32
+          ]
+        },
+        {
+          "source": [
+            12,
+            10,
+            6
+          ],
+          "destination": [
+            11,
+            15,
+            16,
+            "East"
+          ],
+          "exit": [
+            16,
+            16,
+            32
+          ]
+        },
+        {
+          "source": [
+            12,
+            3,
+            8
+          ],
+          "destination": [
+            11,
+            8,
+            18,
+            "North"
+          ],
+          "exit": [
+            8,
+            17,
+            32
+          ]
+        },
+        {
+          "source": [
+            12,
+            3,
+            10
+          ],
+          "destination": [
+            13,
+            3,
+            8,
+            "South"
+          ],
+          "exit": [
+            3,
+            9,
+            32
+          ]
+        },
+        {
+          "source": [
+            12,
+            6,
+            11
+          ],
+          "destination": [
+            13,
+            6,
+            9,
+            "East"
+          ],
+          "exit": [
+            7,
+            9,
+            32
+          ]
+        },
+        {
+          "source": [
+            13,
+            3,
+            8
+          ],
+          "destination": [
+            12,
+            3,
+            10,
+            "North"
+          ],
+          "exit": [
+            3,
+            9,
+            196
+          ]
+        },
+        {
+          "source": [
+            13,
+            6,
+            9
+          ],
+          "destination": [
+            12,
+            6,
+            11,
+            "West"
+          ],
+          "exit": [
+            5,
+            11,
+            40
+          ]
+        }
+      ],
+      "limitations": "Python model of C# predicates over original raw map data. Does not execute Unity or test live door state, rendering, or sensors."
+    },
+    "tests": [
+      "Level 0 start (1,3) South; entrance (1,2) remains blocked. Level 1 (1,2) remains accessible; closed door (1,3) blocks movement.",
+      "Enter Level 0 stairs (3,15) -> Level 1 (3,1) North. Back or turn returns to Level 0 (3,15) East. Test forward exit normally.",
+      "Level 1 (6,26) down stairs -> Level 2 (1,30) East; return -> Level 1 (6,26) South; test both back and turns.",
+      "Level 11 (8,18) down -> Level 12 (3,8) South; Level 13 (3,8) up -> Level 12 (3,10) North. Forward into open false wall at (3,9) should work from either direction. Verify closed solid vs imaginary walls in DOS and Unity.",
+      "Run all D24S visual regression poses; verify key and Undo Key, held item cursor, Bread and Iron Lock approvals unchanged."
+    ],
+    "guardrails": "No changes to rendering routines, staircase projection artwork, map JSON, door/key routines, palettes, calibrations or Tools commands. Open false walls now correctly affect geometry selection by existing renderer; visual comparisons needed.",
+    "limitations": [
+      "Live Unity compilation and movement testing not available.",
+      "Global staircase transition implemented in ViewEdit input paths; other gameplay controllers not supplied or audited. Existing map reload still recreates door/sensor state and invalidates Undo Key; persistence not implemented.",
+      "No dynamic false-wall state or broader sensor changes; original flags are interpreted at load.",
+      "Remaining D24S near-wall composition and full staircase projection coverage unverified. D24U random-ornament fallback remains unchanged."
+    ],
+    "menuAudit": {
+      "scope": "Latest available ViewportLayoutEditor.cs and DungeonFeatureEditor.cs; runtime DungeonMap.cs has no menu declarations",
+      "commands": [
+        "Tools/Check Original Ground Items",
+        "Tools/Restore Original Ground Items",
+        "Tools/Audio Settings",
+        "Tools/ViewEdit &v",
+        "Tools/DOS Ornament Visibility Diagnostic",
+        "Tools/Dungeon Feature Editor &f"
+      ]
+    },
+    "destinations": {
+      "DungeonMap.cs": "C:\\Unity\\DM\\Assets\\Scripts\\Dungeon\\DungeonMap.cs",
+      "ViewportLayoutEditor.cs": "C:\\Unity\\DM\\Assets\\Editor\\ViewportLayoutEditor.cs",
+      "Progression.json": "C:\\Unity\\DM\\Assets\\Editor\\Progression.json"
+    }
   }
 }

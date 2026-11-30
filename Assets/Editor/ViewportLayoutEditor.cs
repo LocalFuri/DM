@@ -15318,20 +15318,10 @@ private static void HandleGameViewPointerDown(
   private void TryPreviewNavigateRelative(int localX, int localY)
   {
     if (!CanExecuteNavigation(false)) return;
-    // On the upper end of a staircase, backing away triggers the stairs
-    // instead of taking an ordinary step off the staircase tile.
-    if (localX == 0 && localY == -1)
-    {
-      if (TryTransitionFromUpStairsInput())
-        return;
-      // At the Level 0 down-stair landing, backing away activates the same
-      // map-based link as the two turn keys. Ordinary backward movement
-      // remains unchanged at every other position.
-      if (previewDungeonLevel == 0 && previewX == 3 && previewY == 15
-          && previewFacing == DungeonFacing.East
-          && TryTransitionFromStairsTurnInput())
-        return;
-    }
+    // Backward input on any staircase takes the linked stairs, just like
+    // turning. Forward/strafe retain normal movement semantics.
+    if (localX == 0 && localY == -1 && TryTransitionFromStairsTurnInput())
+      return;
 
     EnsurePreviewMiniMapLoaded();
     if (previewMiniMap == null)
@@ -15592,29 +15582,16 @@ private static void HandleGameViewPointerDown(
     TryLoadPreviewLevel(previewDungeonLevel);
   }
 
-  /// <summary>
-  /// Resolve stair links using the original maps' global coordinates.
-  /// Never select a nearest staircase or fall back to playerStart.
-  /// </summary>
-  // A staircase is an active transition tile. At its upper endpoint the
-  // back/turn commands activate the staircase even without entering a new
-  // tile. The destination is still resolved by the standard generic link.
-  // Turning at the Level 0 downward stair landing also enters the staircase.
-  // Keep this separate from ordinary turning and preserve the existing up-stair
-  // behavior. The destination comes from TryPreviewStairsTransition, not a
-  // hardcoded arrival position or facing.
+  // Turning or backing up on a staircase activates its link, independent
+  // of compass direction or dungeon level. Failed links consume the input
+  // rather than hiding a connection error by turning or stepping instead.
   private bool TryTransitionFromStairsTurnInput()
   {
     EnsurePreviewMiniMapLoaded();
     if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY))
       return false;
     DungeonTile tile = previewMiniMap.GetTile(previewX, previewY);
-    if (tile == null || !tile.TryGetStairsDirection(out bool stairsUp))
-      return false;
-    if (stairsUp)
-      return TryTransitionFromUpStairsInput();
-    if (previewDungeonLevel != 0 || previewX != 3 || previewY != 15
-        || previewFacing != DungeonFacing.East)
+    if (tile == null || !tile.TryGetStairsDirection(out _))
       return false;
 
     if (TryPreviewStairsTransition())
@@ -15625,32 +15602,6 @@ private static void HandleGameViewPointerDown(
       GUI.changed = true;
       Repaint();
     }
-    // A failed link is reported by TryPreviewStairsTransition. Do not turn
-    // instead, because that could conceal a staircase connection error.
-    return true;
-  }
-
-  private bool TryTransitionFromUpStairsInput()
-  {
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY))
-      return false;
-    DungeonTile tile = previewMiniMap.GetTile(previewX, previewY);
-    if (tile == null || !tile.TryGetStairsDirection(out bool stairsUp)
-        || !stairsUp)
-      return false;
-
-    bool transitioned = TryPreviewStairsTransition();
-    if (transitioned)
-    {
-      ApplyCurrentPoseVisibilityToLayout();
-      ResetEditModeViewportLogCache();
-      RefreshEditModePreview();
-      GUI.changed = true;
-      Repaint();
-    }
-    // An invalid stair link already produced a Console error. Do not
-    // silently perform a different action instead.
     return true;
   }
 
@@ -15705,7 +15656,7 @@ private static void HandleGameViewPointerDown(
         || !destinationMap.GetTile(targetX, targetY).TryGetStairsDirection(out bool destinationUp)
         || destinationUp == stairsUp
         || !destinationMap.CanEnter(targetX, targetY)
-        || !TryResolveStairExitFacing(destinationMap, targetX, targetY, out DungeonFacing targetFacing))
+        || !destinationMap.TryResolveStairExitFacing(targetX, targetY, out DungeonFacing targetFacing))
     {
       Debug.LogError("ViewEdit: Invalid staircase connection from level " + sourceLevel
           + " (" + previewX + "," + previewY + ") to level " + targetLevel
@@ -15739,23 +15690,6 @@ private static void HandleGameViewPointerDown(
     return mx.Success && my.Success
         && int.TryParse(mx.Groups[1].Value, out offsetX)
         && int.TryParse(my.Groups[1].Value, out offsetY);
-  }
-
-  private static bool TryResolveStairExitFacing(
-      DungeonMap map, int x, int y, out DungeonFacing facing)
-  {
-    facing = DungeonFacing.North;
-    bool northSouth = (map.GetTile(x, y).Raw & 8) != 0;
-    DungeonFacing a = northSouth ? DungeonFacing.North : DungeonFacing.West;
-    DungeonFacing b = northSouth ? DungeonFacing.South : DungeonFacing.East;
-    DungeonMap.GetForwardOffset(a, out int ax, out int ay);
-    DungeonMap.GetForwardOffset(b, out int bx, out int by);
-    bool aOpen = map.CanEnter(x + ax, y + ay);
-    bool bOpen = map.CanEnter(x + bx, y + by);
-    if (aOpen == bOpen)
-      return false;
-    facing = aOpen ? a : b;
-    return true;
   }
 
   private void LoadPreviewDoorTilesFromMap(DungeonMap map)
