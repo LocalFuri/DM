@@ -50,6 +50,11 @@
             "key": "DoorPanelProjection:Set0:F2:Right",
             "dx": -28,
             "dy": -1
+        },
+        {
+            "key": "DoorTopFrameProjection:F1:Left",
+            "dx": -2,
+            "dy": 0
         }
     ]
 }

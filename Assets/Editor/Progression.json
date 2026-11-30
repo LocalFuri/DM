@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Y – F1 lateral door panel",
+  "checkpoint": "D24Y1 – F1 lateral door top track",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12617,5 +12617,23 @@
     "change": "Extend shared door panel pass and animation signature to F1 lateral lanes; pitch 128, Y+2 relative to existing F1 registry; draw before D0 walls. No new artwork or fallback.",
     "limitations": "Exact right-side symmetry, other types, frame/top fragment and eight mismatching pixels unverified; installed panel registry not supplied; assumes F1 origin 64,16 recorded in progression. Unity compilation and live testing pending.",
     "preserved": "All stairs, F2 lateral and center panel code behavior, animation timing, lock/undo logic."
+  },
+  "checkpoint_d24y1_lateral_top_track": {
+    "timestamp": "2026-11-30T14:57:46.335246+01:00",
+    "baseline": "D24Y",
+    "approval": "Owner confirmed Level 1 (0,2) South F1 Left portcullis panel pixel-exact; preserve panel placement and all previous approvals.",
+    "change": "Reuse native F1 top frame graphic 91 (102x4); shared clipped blitter with lane-specific feature and calibration keys. Apply existing F1 lateral panel displacement +/-128 X, +2 Y. Draw before panel state check, including open state. Center F1/F2 unchanged; no F2 lateral or F3 track changes.",
+    "candidate_geometry": {
+      "left": [
+        -67,
+        14
+      ],
+      "right": [
+        189,
+        14
+      ]
+    },
+    "limitations": "Track positioning inferred from approved central registry and lateral panel displacement; partial DOS screenshot match 99/134 opaque visible pixels at left candidate, before considering overlap. Exact top-track composition, right side and other door types require Unity/DOS comparisons. Unity compilation pending.",
+    "stairs": "Owner freeze remains in force. Claude later identified existing stairs assets as native DOS, including graphic 119; no stairs changes."
   }
 }

@@ -19938,6 +19938,9 @@ private static void HandleGameViewPointerDown(
       if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door))
       { ReportDoorArtworkProblem("missing original door metadata at " + cell.MapX + "," + cell.MapY); continue; }
+      // D24Y1: the stationary F1 lateral track remains visible even when the panel is open.
+      if (depth == 1 && lane != 0)
+        BlitDosDoorTopFrameAtDepth(pixels, depth, cell, lane);
       int presentationState = GetDoorPresentationState(door);
       if (presentationState == 0) continue;
       if (presentationState < 1 || presentationState > 4
@@ -20282,7 +20285,7 @@ private static void HandleGameViewPointerDown(
   [System.Serializable] private sealed class DosDoorTopFrameView
   { public int depth, x, y, width, height; public string path; }
 
-  private void BlitDosDoorTopFrameAtDepth(Color32[] pixels, int depth, Viewport17Cell cell)
+  private void BlitDosDoorTopFrameAtDepth(Color32[] pixels, int depth, Viewport17Cell cell, int lane = 0)
   {
     // F3 has no separate top frame in the approved DOS projection.
     if (depth == 3) return;
@@ -20309,12 +20312,14 @@ private static void HandleGameViewPointerDown(
     { ReportDoorArtworkProblem(DosDoorTopFramePreviewDataPath + ": " + ex.Message); return; }
     Texture2D source = LoadDoorFrameTexture(view.path, view.width, view.height);
     if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
-    string key = "DoorTopFrameProjection:F" + depth;
-    string feature = MakePreviewFeatureKey("DoorTopFrame:" + previewDungeonLevel + ":F" + depth, cell.MapX, cell.MapY, null);
+    string laneSuffix = lane == 0 ? "" : (lane < 0 ? ":Left" : ":Right");
+    string key = "DoorTopFrameProjection:F" + depth + laneSuffix;
+    string feature = MakePreviewFeatureKey("DoorTopFrame:" + previewDungeonLevel + ":F" + depth + laneSuffix, cell.MapX, cell.MapY, null);
     if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
-    var reference = new Vector2Int(view.x, view.y);
+    // Same F1 lateral displacement as the approved door panel; clip at viewport edges.
+    var reference = new Vector2Int(view.x + lane * 128, view.y + (lane == 0 ? 0 : 2));
     renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
-    { caption = "Door Top Frame F" + depth, featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source });
+    { caption = "Door Top Frame F" + depth + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source });
     if (!IsPreviewFeatureEnabled(feature)) return;
     Vector2Int dest = reference + offset;
     Color32[] art = source.GetPixels32();
