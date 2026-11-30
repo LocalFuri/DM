@@ -19089,6 +19089,7 @@ private static void HandleGameViewPointerDown(
       // Draw the S1 floor plate once, immediately before the first near wall.
       // This is not conditional on any wall's Enabled setting.
       bool pressurePadS1Drawn = false;
+      bool stairsDepth2Drawn = false;
       for (int i = 0; i < layout.Pieces.Count; i++)
       {
         ViewportPiece piece = layout.Pieces[i];
@@ -19111,6 +19112,17 @@ private static void HandleGameViewPointerDown(
         {
           BlitDosDoorPanels(pixels, lateralF2Only: true);
           f2LateralDoorPanelsDrawn = true;
+        }
+
+        // D24R: D2 stair fragments belong behind the D1 and D0 wall layers.
+        if (!stairsDepth2Drawn && IsNormalWallPiece(piece)
+            && GetNormalWallRenderDepth(piece) < 2)
+        {
+          stairsDepth2Drawn = true;
+          BlitStairsUpFrontS3IntoPreview(pixels);
+          BlitStairsUpFrontS3RightIntoPreview(pixels);
+          BlitStairsS0D2NorthIntoPreview(pixels);
+          BlitStairsS3RightSouthIntoPreview(pixels);
         }
 
         // The plate belongs behind the F1/F0 wall bands. Draw it before
@@ -19173,7 +19185,7 @@ private static void HandleGameViewPointerDown(
           viewport17NativeD2Drawn = true;
           BlitViewport17NativeD2Walls(
               pixels, viewport17Inspection, viewport17FinalWallCommands,
-              suppressCenter: IsStairsDownS1LeftReferencePose());
+              suppressCenter: IsStairsDownS1LeftVisible());
           BlitDosDoorFramesAtDepth(pixels, 2);
         }
 
@@ -19249,7 +19261,7 @@ private static void HandleGameViewPointerDown(
         if ((IsWallF0LeftPiece(piece) || IsWallF2LeftPiece(piece)
                 || IsFrontWallF2Card(piece)
                 || FrontWallF2Logic.IsFrontWallF2Graphic(piece.Graphic))
-            && IsStairsDownS1LeftReferencePose())
+            && IsStairsDownS1LeftVisible())
           continue;
         if (IsWallF2RightPiece(piece)
             && IsStairsDownRightD1ForCurrentPose())
@@ -19675,12 +19687,8 @@ private static void HandleGameViewPointerDown(
     BlitStairsUpFrontS1LeftIntoPreview(pixels);
     BlitStairsUpFrontS2IntoPreview(pixels);
     BlitStairsUpFrontS2RightIntoPreview(pixels);
-    BlitStairsUpFrontS3IntoPreview(pixels);
-    BlitStairsUpFrontS3RightIntoPreview(pixels);
     BlitStairsUpS2IntoPreview(pixels);
     BlitStairsLevel0S0IntoPreview(pixels);
-    BlitStairsS0D2NorthIntoPreview(pixels);
-    BlitStairsS3RightSouthIntoPreview(pixels);
 
     // Calibrated 20x39 down-stairs image at 4,16 North (independent S2 F2 case).
     BlitStairsdownS2F2NorthIntoPreview(pixels);
@@ -22689,7 +22697,7 @@ private static void HandleGameViewPointerDown(
 
     // The left stair projection occupies the left edge and takes priority
     // over native D2's LeftF2 contribution.
-    if (IsStairsDownS1LeftReferencePose())
+    if (IsStairsDownS1LeftVisible())
     {
       leftEnabled = false;
       centerEnabled = false;
@@ -23852,6 +23860,7 @@ private static void HandleGameViewPointerDown(
         && previewMiniMap.GetTile(stairsX, stairsY)
             .TryGetStairsDirection(out bool stairsUp)
         && !stairsUp
+        && HasVisibleStairs(0, 1, false, true)
         && IsPreviewFeatureEnabled(
             MakePreviewFeatureKey("StairsDown", stairsX, stairsY, null));
   }
@@ -23876,7 +23885,7 @@ private static void HandleGameViewPointerDown(
     Viewport17Cell cell = SampleViewport17Cell(1, 1);
     // An immediately adjacent solid wall occludes the diagonal stairs.
     // This applies to every map position and facing, not only the test pose.
-    if (!cell.IsInside || !cell.IsStairsDown
+    if (!HasVisibleStairs(1, 1, false, true)
         || IsViewport17Solid(SampleViewport17Cell(1, 0)))
       return false;
 
@@ -23966,7 +23975,7 @@ private static void HandleGameViewPointerDown(
   // Generic S1-left projection: one cell forward and one cell left.
   // Use the same map-cell sampler as the established S1-right projection.
   // No player-position or facing exceptions.
-  private bool IsStairsDownS1LeftReferencePose()
+  private bool IsStairsDownS1LeftVisible()
   {
     if (!stairsS1LeftPreviewEnabled
         || !TryGetStairsDownS1LeftCell(out int mapX, out int mapY))
@@ -23990,7 +23999,7 @@ private static void HandleGameViewPointerDown(
     Viewport17Cell diagonal = SampleViewport17Cell(-1, 1);
     Viewport17Cell nearLeft = SampleViewport17Cell(-1, 0);
     bool adjacentSolid = IsViewport17Solid(nearLeft);
-    bool hasDownStairs = diagonal.IsInside && diagonal.IsStairsDown;
+    bool hasDownStairs = HasVisibleStairs(-1, 1, false, true);
     bool passes = hasDownStairs && !adjacentSolid;
     if (!passes)
       return false;
@@ -24004,7 +24013,7 @@ private static void HandleGameViewPointerDown(
     if (pixels == null)
       return;
     // Render only when the sampled D1-left map cell contains enabled down stairs.
-    if (!IsStairsDownS1LeftReferencePose())
+    if (!IsStairsDownS1LeftVisible())
       return;
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
         StairsDownRightD1AssetPath);
@@ -25288,21 +25297,21 @@ private static void HandleGameViewPointerDown(
 
     // Stairsdown S2 calibration for the verified (4,14) South view.
     // The D0L controls for (4,15) South are preserved unchanged.
-    if (IsStairsdownS2CalibrationPose())
+    if (IsStairsDownD1RightSideVisible())
       DrawStairsdownS2CalibrationRow();
     // F2 North reference (4,16): independent S2 20x39 calibration.
-    if (previewX == 4 && previewY == 16 && previewFacing == DungeonFacing.North)
+    if (HasVisibleStairs(-1, 1, false, false))
       DrawStairsdownS2F2NorthCalibrationRow();
     // North S0 reference: independent calibration; does not modify South S2 or South S0.
-    if (previewX == 4 && previewY == 15 && previewFacing == DungeonFacing.North)
+    if (HasVisibleStairs(-1, 0, false, false))
       DrawStairsdownS2LeftCalibrationRow();
 
     // Always expose the calibration control at the reference pose, even if
     // stair-map detection is not yet correct. The draw path remains gated
     // independently; ViewEdit must make missing elements inspectable.
-    if (previewX == 4 && previewY == 17 && previewFacing == DungeonFacing.North)
+    if (IsStairsDownD2LeftVisible())
       DrawStairsS0D2NorthCalibrationRow();
-    if (previewX == 4 && previewY == 13 && previewFacing == DungeonFacing.South)
+    if (IsStairsDownD2RightVisible())
       DrawStairsS3RightSouthCalibrationRow();
 
     if (IsPressurePadF1ReferencePose())
@@ -25318,26 +25327,26 @@ private static void HandleGameViewPointerDown(
             && previewFacing == DungeonFacing.East)
         || IsPressurePadS1ReferencePose())
       DrawPressurePadS1CalibrationRow();
-    if (IsStairsUpF1ReferencePose())
+    if (IsStairsUpF1Visible())
       DrawStairsUpF1CalibrationRow();
-    if (IsStairsUpFrontS1ReferencePose())
+    if (IsStairsUpFrontS1Visible())
       DrawStairsUpFrontS1CalibrationRow();
-    if (IsStairsUpFrontS1LeftReferencePose())
+    if (IsStairsUpFrontS1LeftVisible())
       DrawStairsUpFrontS1LeftCalibrationRow();
-    if (IsStairsUpFrontS2ReferencePose())
+    if (IsStairsUpFrontS2Visible())
       DrawStairsUpFrontS2CalibrationRow();
-    if (IsStairsUpFrontS2RightReferencePose())
+    if (IsStairsUpFrontS2RightVisible())
       DrawStairsUpFrontS2RightCalibrationRow();
-    if (IsStairsUpFrontS3ReferencePose())
+    if (IsStairsUpFrontS3Visible())
       DrawStairsUpFrontS3CalibrationRow();
-    if (IsStairsUpFrontS3RightReferencePose())
+    if (IsStairsUpFrontS3RightVisible())
       DrawStairsUpFrontS3RightCalibrationRow();
-    if (IsStairsUpS2ReferencePose())
+    if (IsStairsUpStandingVisible())
     {
       DrawStairsUpS2CalibrationRow(false);
       DrawStairsUpS2CalibrationRow(true);
     }
-    if (IsStairsLevel0S0ReferencePose())
+    if (IsStairsDownStandingVisible())
     {
       DrawStairsLevel0S0CalibrationRow(false);
       DrawStairsLevel0S0CalibrationRow(true);
@@ -25350,8 +25359,7 @@ private static void HandleGameViewPointerDown(
     EnsurePreviewMiniMapLoaded();
     if (previewMiniMap != null)
     {
-      Viewport17Cell stairsD0LCell = SampleViewport17Cell(1, 0);
-      if (stairsD0LCell.IsInside && stairsD0LCell.IsStairsDown)
+      if (HasVisibleStairs(1, 0, false, false))
         DrawStairsDownD0LCalibrationRow();
     }
 
@@ -25379,8 +25387,7 @@ private static void HandleGameViewPointerDown(
     if (previewMiniMap == null)
       return;
 
-    Viewport17Cell stairCell = SampleViewport17Cell(1, 0);
-    if (!stairCell.IsInside || !stairCell.IsStairsDown)
+    if (!HasVisibleStairs(1, 0, false, false))
       return;
 
     const string assetPath = "Assets/Art/Walls/Stairs/Stairs_Side_D0L_16x13.png";
@@ -25411,8 +25418,7 @@ private static void HandleGameViewPointerDown(
   private void BlitStairsS0NorthIntoPreview(Color32[] pixels)
   {
     if (pixels == null || !stairsdownS2LeftEnabled
-        || previewX != 4 || previewY != 15
-        || previewFacing != DungeonFacing.North)
+        || !HasVisibleStairs(-1, 0, false, false))
       return;
 
     const string assetPath = "Assets/Art/Walls/Stairs/Stairs_Side_D0L_16x13.png";
@@ -25441,15 +25447,14 @@ private static void HandleGameViewPointerDown(
   // reference view is active and Enabled is checked. Do not gate the preview on
   // map stair detection: this is the calibration used to diagnose that mapping.
   // A fully generic map-relative rule can be added after visual verification.
-  private bool IsStairsS0D2NorthReferencePose()
+  private bool IsStairsDownD2LeftVisible()
   {
-    return previewX == 4 && previewY == 17
-        && previewFacing == DungeonFacing.North;
+    return HasVisibleStairs(-1, 2, false, false);
   }
 
   private void BlitStairsS0D2NorthIntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !stairsS0D2NorthEnabled || !IsStairsS0D2NorthReferencePose())
+    if (pixels == null || !stairsS0D2NorthEnabled || !IsStairsDownD2LeftVisible())
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -26243,15 +26248,34 @@ private static void HandleGameViewPointerDown(
       SavePressurePadS1Calibration();
   }
 
-  private bool IsStairsUpF1ReferencePose()
+  // D24R: stairs are selected by relative map geometry, never a test pose.
+  // Bit 0x08 is the N/S staircase axis (ReDMCSB/ScummVM square mask).
+  private bool HasVisibleStairs(int lane, int depth, bool up, bool front)
   {
-    return previewDungeonLevel == 1 && previewX == 3 && previewY == 0
-        && previewFacing == DungeonFacing.South;
+    if (previewMiniMap == null) return false;
+    Viewport17Cell cell = SampleViewport17Cell(lane, depth);
+    if (!cell.IsInside || !cell.HasStairs || cell.StairsUp != up) return false;
+    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+    bool northSouth = (tile.Raw & 8) != 0;
+    bool facingNorthSouth = previewFacing == DungeonFacing.North
+        || previewFacing == DungeonFacing.South;
+    if ((northSouth == facingNorthSouth) != front) return false;
+    // Reject deeper geometry behind the center wall; the wall pass handles
+    // partial side occlusion. Do not reject an entire side lane merely
+    // because a nearer lateral wall exists: it can be partially visible.
+    for (int d = 1; d < depth; d++)
+      if (IsViewport17Solid(SampleViewport17Cell(0, d))) return false;
+    return true;
+  }
+
+  private bool IsStairsUpF1Visible()
+  {
+    return HasVisibleStairs(0, 1, true, true);
   }
 
   private void BlitStairsUpF1IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpF1ReferencePose() || !stairsUpF1Enabled)
+    if (pixels == null || !IsStairsUpF1Visible() || !stairsUpF1Enabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_F1_160x100.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -26390,30 +26414,17 @@ private static void HandleGameViewPointerDown(
   // type; absolute player coordinates and dungeon level do not.
   private bool HasStairsUpFrontS1AtSide(bool rightSide)
   {
-    // This front-facing S1 artwork is calibrated for looking south toward
-    // the up-stair entrance. A diagonal stair in a perpendicular view is
-    // an S2 side projection, not an S1 front projection.
-    if (previewFacing != DungeonFacing.South || previewMiniMap == null)
-      return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
-    DungeonMap.GetRightOffset(previewFacing, out int sideX, out int sideY);
-    int side = rightSide ? 1 : -1;
-    int stairsX = previewX + forwardX + sideX * side;
-    int stairsY = previewY + forwardY + sideY * side;
-    if (!previewMiniMap.IsInside(stairsX, stairsY))
-      return false;
-    DungeonTile tile = previewMiniMap.GetTile(stairsX, stairsY);
-    return tile != null && tile.TryGetStairsDirection(out bool up) && up;
+    return HasVisibleStairs(rightSide ? 1 : -1, 1, true, true);
   }
 
-  private bool IsStairsUpFrontS1ReferencePose()
+  private bool IsStairsUpFrontS1Visible()
   {
     return HasStairsUpFrontS1AtSide(true);
   }
 
   private void BlitStairsUpFrontS1IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpFrontS1ReferencePose() || !stairsUpFrontS1Enabled)
+    if (pixels == null || !IsStairsUpFrontS1Visible() || !stairsUpFrontS1Enabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_Front_S1_32x100.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -26537,14 +26548,14 @@ private static void HandleGameViewPointerDown(
       SaveStairsUpFrontS1Calibration();
   }
 
-  private bool IsStairsUpFrontS1LeftReferencePose()
+  private bool IsStairsUpFrontS1LeftVisible()
   {
     return HasStairsUpFrontS1AtSide(false);
   }
 
   private void BlitStairsUpFrontS1LeftIntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpFrontS1LeftReferencePose() || !stairsUpFrontS1LeftEnabled)
+    if (pixels == null || !IsStairsUpFrontS1LeftVisible() || !stairsUpFrontS1LeftEnabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_Front_S1_32x100.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -26674,28 +26685,17 @@ private static void HandleGameViewPointerDown(
   // Both GameView and ViewEdit call this same geometry predicate.
   private bool HasStairsUpS2AtSide(bool rightSide)
   {
-    if (previewMiniMap == null || (previewFacing != DungeonFacing.East
-        && previewFacing != DungeonFacing.West))
-      return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
-    DungeonMap.GetRightOffset(previewFacing, out int sideX, out int sideY);
-    int side = rightSide ? 1 : -1;
-    int stairsX = previewX + forwardX + sideX * side;
-    int stairsY = previewY + forwardY + sideY * side;
-    if (!previewMiniMap.IsInside(stairsX, stairsY))
-      return false;
-    DungeonTile tile = previewMiniMap.GetTile(stairsX, stairsY);
-    return tile != null && tile.TryGetStairsDirection(out bool up) && up;
+    return HasVisibleStairs(rightSide ? 1 : -1, 1, true, false);
   }
 
-  private bool IsStairsUpFrontS2ReferencePose()
+  private bool IsStairsUpFrontS2Visible()
   {
     return HasStairsUpS2AtSide(false);
   }
 
   private void BlitStairsUpFrontS2IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpFrontS2ReferencePose() || !stairsUpFrontS2Enabled)
+    if (pixels == null || !IsStairsUpFrontS2Visible() || !stairsUpFrontS2Enabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_S2_20x43.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -26824,14 +26824,14 @@ private static void HandleGameViewPointerDown(
       SaveStairsUpFrontS2Calibration();
   }
 
-  private bool IsStairsUpFrontS2RightReferencePose()
+  private bool IsStairsUpFrontS2RightVisible()
   {
     return HasStairsUpS2AtSide(true);
   }
 
   private void BlitStairsUpFrontS2RightIntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpFrontS2RightReferencePose() || !stairsUpFrontS2RightEnabled)
+    if (pixels == null || !IsStairsUpFrontS2RightVisible() || !stairsUpFrontS2RightEnabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_S2_20x43.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -26965,28 +26965,17 @@ private static void HandleGameViewPointerDown(
   // those verified facing axes until the North/South projections are calibrated.
   private bool HasStairsUpS3AtSide(bool rightSide)
   {
-    if (previewMiniMap == null || (previewFacing != DungeonFacing.East
-        && previewFacing != DungeonFacing.West))
-      return false;
-    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
-    DungeonMap.GetRightOffset(previewFacing, out int sideX, out int sideY);
-    int side = rightSide ? 1 : -1;
-    int stairsX = previewX + 2 * forwardX + side * sideX;
-    int stairsY = previewY + 2 * forwardY + side * sideY;
-    if (!previewMiniMap.IsInside(stairsX, stairsY))
-      return false;
-    DungeonTile tile = previewMiniMap.GetTile(stairsX, stairsY);
-    return tile != null && tile.TryGetStairsDirection(out bool up) && up;
+    return HasVisibleStairs(rightSide ? 1 : -1, 2, true, false);
   }
 
-  private bool IsStairsUpFrontS3ReferencePose()
+  private bool IsStairsUpFrontS3Visible()
   {
     return HasStairsUpS3AtSide(false);
   }
 
   private void BlitStairsUpFrontS3IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpFrontS3ReferencePose() || !stairsUpFrontS3Enabled)
+    if (pixels == null || !IsStairsUpFrontS3Visible() || !stairsUpFrontS3Enabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -27115,14 +27104,14 @@ private static void HandleGameViewPointerDown(
       SaveStairsUpFrontS3Calibration();
   }
 
-  private bool IsStairsUpFrontS3RightReferencePose()
+  private bool IsStairsUpFrontS3RightVisible()
   {
     return HasStairsUpS3AtSide(true);
   }
 
   private void BlitStairsUpFrontS3RightIntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpFrontS3RightReferencePose() || !stairsUpFrontS3RightEnabled)
+    if (pixels == null || !IsStairsUpFrontS3RightVisible() || !stairsUpFrontS3RightEnabled)
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -27251,15 +27240,14 @@ private static void HandleGameViewPointerDown(
       SaveStairsUpFrontS3RightCalibration();
   }
 
-  private bool IsStairsUpS2ReferencePose()
+  private bool IsStairsUpStandingVisible()
   {
-    return previewDungeonLevel == 1 && previewX == 3 && previewY == 1
-        && previewFacing == DungeonFacing.North;
+    return HasVisibleStairs(0, 0, true, true);
   }
 
   private void BlitStairsUpS2IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsUpS2ReferencePose()
+    if (pixels == null || !IsStairsUpStandingVisible()
         || (!stairsUpS2LeftEnabled && !stairsUpS2RightEnabled))
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/Stairs_S0_30x44.png";
@@ -27465,15 +27453,14 @@ private static void HandleGameViewPointerDown(
       SaveStairsUpS2Calibration(right);
   }
 
-  private bool IsStairsLevel0S0ReferencePose()
+  private bool IsStairsDownStandingVisible()
   {
-    return previewDungeonLevel == 0 && previewX == 3 && previewY == 15
-        && previewFacing == DungeonFacing.East;
+    return HasVisibleStairs(0, 0, false, true);
   }
 
   private void BlitStairsLevel0S0IntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !IsStairsLevel0S0ReferencePose()
+    if (pixels == null || !IsStairsDownStandingVisible()
         || (!stairsLevel0S0LeftEnabled && !stairsLevel0S0RightEnabled))
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/Stairs_Down_S0_30x60.png";
@@ -27637,15 +27624,14 @@ private static void HandleGameViewPointerDown(
       SaveStairsLevel0S0Calibration(right);
   }
 
-  private bool IsStairsS3RightSouthReferencePose()
+  private bool IsStairsDownD2RightVisible()
   {
-    return previewX == 4 && previewY == 13
-        && previewFacing == DungeonFacing.South;
+    return HasVisibleStairs(1, 2, false, false);
   }
 
   private void BlitStairsS3RightSouthIntoPreview(Color32[] pixels)
   {
-    if (pixels == null || !stairsS3RightSouthEnabled || !IsStairsS3RightSouthReferencePose())
+    if (pixels == null || !stairsS3RightSouthEnabled || !IsStairsDownD2RightVisible())
       return;
     const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
@@ -27672,8 +27658,7 @@ private static void HandleGameViewPointerDown(
   private void BlitStairsdownS2F2NorthIntoPreview(Color32[] pixels)
   {
     if (pixels == null || !stairsdownS2F2NorthEnabled
-        || previewX != 4 || previewY != 16
-        || previewFacing != DungeonFacing.North)
+        || !HasVisibleStairs(-1, 1, false, false))
       return;
 
     const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S2_20x39.png";
@@ -27701,17 +27686,15 @@ private static void HandleGameViewPointerDown(
 
   // Temporary calibration only. Do not generalize this S2 side view
   // until the original and Unity images agree at the reference position.
-  private bool IsStairsdownS2CalibrationPose()
+  private bool IsStairsDownD1RightSideVisible()
   {
-    // Temporary reference pose until the map-based S2 rule is calibrated.
-    return previewX == 4 && previewY == 14
-        && previewFacing == DungeonFacing.South;
+    return HasVisibleStairs(1, 1, false, false);
   }
 
   private void BlitStairsdownS2IntoPreview(Color32[] pixels)
   {
     if (pixels == null || !stairsdownS2Enabled
-        || !IsStairsdownS2CalibrationPose())
+        || !IsStairsDownD1RightSideVisible())
       return;
 
     const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S2_20x39.png";

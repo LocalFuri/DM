@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24O: Windows pointer suppression during held-item Edit Mode GameView cursor; D24N collision correction and Iron Lock front approvals preserved; runtime tests pending.",
+  "checkpoint": "D24R – staircase relative selection and D2 occlusion correction",
   "verified_today": [
     {
       "champion": "ZED",
@@ -10672,5 +10672,122 @@
     ],
     "limitations": "Same loaded map only; no cross-level persistence; key placed at wall-facing left or right corner according to click, not a new center slot.",
     "menuAudit": "No new menu declarations; existing ViewEdit and available DungeonFeatureEditor declarations checked."
+  },
+  "checkpoint_d24r_stairs": {
+    "timestamp": "2026-11-30T13:45:27.114864+01:00",
+    "status": "Stage 1 implemented; static map predicates passed; Unity compilation and DOS comparison pending",
+    "changes": [
+      "Replace staircase fixed map/facing predicates with relative cell, direction and raw axis bit 0x08 selection.",
+      "D2 S3 fragments emitted once before D1/D0 walls, no post-wall redraw.",
+      "No artwork, map, key interaction or other rendering changes."
+    ],
+    "limitations": [
+      "Existing calibrated near/standing stair blitters and projection-specific artwork retained; full per-square renderer, complete projection coverage and exact partial occlusion not yet verified.",
+      "Center-wall visibility gate is conservative; verify against DOS before expanding."
+    ],
+    "tests": [
+      {
+        "level": 1,
+        "x": 1,
+        "y": 2,
+        "facing": "E",
+        "lane": -1,
+        "depth": 2,
+        "expectedVisible": false,
+        "staticPass": true
+      },
+      {
+        "level": 1,
+        "x": 1,
+        "y": 0,
+        "facing": "E",
+        "lane": 1,
+        "depth": 2,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 1,
+        "x": 5,
+        "y": 0,
+        "facing": "W",
+        "lane": -1,
+        "depth": 2,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 1,
+        "x": 3,
+        "y": 0,
+        "facing": "S",
+        "lane": 0,
+        "depth": 1,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 1,
+        "x": 3,
+        "y": 1,
+        "facing": "N",
+        "lane": 0,
+        "depth": 0,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 1,
+        "x": 4,
+        "y": 13,
+        "facing": "S",
+        "lane": 1,
+        "depth": 2,
+        "expectedVisible": false,
+        "staticPass": true
+      },
+      {
+        "level": 0,
+        "x": 3,
+        "y": 15,
+        "facing": "E",
+        "lane": 0,
+        "depth": 0,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 0,
+        "x": 4,
+        "y": 13,
+        "facing": "S",
+        "lane": 1,
+        "depth": 2,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 0,
+        "x": 4,
+        "y": 14,
+        "facing": "S",
+        "lane": 1,
+        "depth": 1,
+        "expectedVisible": true,
+        "staticPass": true
+      },
+      {
+        "level": 0,
+        "x": 4,
+        "y": 17,
+        "facing": "N",
+        "lane": -1,
+        "depth": 2,
+        "expectedVisible": true,
+        "staticPass": true
+      }
+    ],
+    "source": "ScummVM dungeonman.h kDMSquareMaskStairsNorthSouth=0x08; map raw grid; Claude report",
+    "next": "Compile and compare Level 1 (1,2) East first, then visible/approved poses; audit remaining near-layer composition."
   }
 }
