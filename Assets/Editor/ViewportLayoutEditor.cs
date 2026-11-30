@@ -15302,7 +15302,25 @@ private static void HandleGameViewPointerDown(
       return;
     }
 
+    // Creature occupancy is independent of the current rendered pose or Set toggle.
+    // Use the same placement registry as the native monster renderer.
+    if (IsPreviewMonsterOccupied(nextX, nextY))
+    {
+      // Creature occupancy blocks movement silently; attack audio is independent.
+      return;
+    }
+
     NavigatePreviewPoseOnly(nextX, nextY, previewFacing);
+  }
+
+  private bool IsPreviewMonsterOccupied(int x, int y)
+  {
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return false;
+    foreach (DosMonsterPlacementRow item in data.placements)
+      if (item != null && item.count > 0 && item.level == previewDungeonLevel
+          && item.x == x && item.y == y)
+        return true;
+    return false;
   }
 
   private void TryJumpToPreviewLevelFromField()
