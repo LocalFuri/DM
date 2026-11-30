@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z17 - Moving Couatl ViewEdit test",
+  "checkpoint": "D24Z18 - Monster pursuit through open doors",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12885,5 +12885,12 @@
     "limitations": "The local CSBwin descriptor has attack sound ordinal 0, so the requested clip assignment is a preview choice. Levitation is not modelled by ViewEdit movement.",
     "verification": "Validated JSON, all four registered Couatl sprite paths and the WAV header. Unity testing pending.",
     "next_session": "Refresh ViewEdit at Level 0 (14,6) North. Verify the Couatl advances to (14,5) after about 1.3 seconds and then plays the attack pose and sound."
+  },
+  "checkpoint_d24z18_monster_open_doors": {
+    "timestamp": "2026-11-30T19:22:08+01:00",
+    "baseline": "D24Z17",
+    "change": "ViewEdit monster sight, movement and centered rendering rays use live door state. Fully open or bashed doors permit passage; closed, moving or missing-data doors block. Monster movement accepts eligible door tiles alongside ordinary floor.",
+    "verification": "Static diff checks. Unity verification pending.",
+    "next_session": "Repeat the reported Level 0 (4,9) East open-door case. With an eligible monster in range and facing the party, confirm the red map arrow enters and crosses the doorway. Close the door and confirm pursuit stops at it. Couatl distance rendering still requires its special palette."
   }
 }

@@ -20857,7 +20857,10 @@ private static void HandleGameViewPointerDown(
 
   private bool IsMonsterSightTileOpen(int x, int y)
   {
-    return PreviewTileIsOpen(x, y) && !previewDoorTiles.Contains(new Vector2Int(x, y));
+    if (!PreviewTileIsOpen(x, y)) return false;
+    if (previewMiniMap.GetTile(x, y).SourceType != DungeonSourceTileType.Door) return true;
+    return previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door)
+        && !door.IsMoving && (door.CurrentState == 0 || door.CurrentState == 5);
   }
 
   private bool HasMonsterLineOfSight(int x, int y, int dx, int dy)
@@ -20884,8 +20887,10 @@ private static void HandleGameViewPointerDown(
     if (dx == 0 && dy == 0) return false;
     int x = monster.x + dx, y = monster.y + dy;
     if ((x == previewX && y == previewY) || !IsMonsterSightTileOpen(x, y)
-        || previewMiniMap.GetTile(x, y).SourceType != DungeonSourceTileType.Floor
         || IsPreviewMonsterOccupied(x, y))
+      return false;
+    DungeonSourceTileType tileType = previewMiniMap.GetTile(x, y).SourceType;
+    if (tileType != DungeonSourceTileType.Floor && tileType != DungeonSourceTileType.Door)
       return false;
 
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
@@ -21000,7 +21005,7 @@ private static void HandleGameViewPointerDown(
       for (int nearer = 1; nearer <= depth; nearer++)
       {
         int rayX = previewX + fx * nearer, rayY = previewY + fy * nearer;
-        if (!PreviewTileIsOpen(rayX, rayY) || previewDoorTiles.Contains(new Vector2Int(rayX, rayY)))
+        if (!IsMonsterSightTileOpen(rayX, rayY))
         { visible = false; break; }
       }
       if (!visible) continue;
