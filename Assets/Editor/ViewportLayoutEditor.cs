@@ -15154,7 +15154,7 @@ private static void HandleGameViewPointerDown(
     if (previewMiniMap != null && !previewMiniMap.CanEnter(newX, newY))
       return;
 
-
+    if (positionChanged) previewPartyFootsteps.Clear();
     ResetTemporaryViewEditPoseOverrides();
 
     previewX = newX;
@@ -15332,6 +15332,7 @@ private static void HandleGameViewPointerDown(
       return;
     }
 
+    RecordPreviewPartyFootstep(nextX, nextY);
     NavigatePreviewPoseOnly(nextX, nextY, previewFacing);
   }
 
@@ -20701,6 +20702,7 @@ private static void HandleGameViewPointerDown(
     public bool attacking, stationary;
     [System.NonSerialized] public Vector2Int? lastDetectedParty;
     [System.NonSerialized] public double nextMoveTime;
+    [System.NonSerialized] public long lastFollowedFootstep;
   }
   [System.Serializable]
   private sealed class DosMonsterDistancePaletteRow
@@ -20853,8 +20855,40 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  private const int MaxPreviewPartyFootsteps = 32;
+  private const double PreviewPartyFootstepLifetime = 12.0;
+  private readonly List<(Vector2Int from, Vector2Int to, double time, long sequence)> previewPartyFootsteps =
+      new List<(Vector2Int from, Vector2Int to, double time, long sequence)>(MaxPreviewPartyFootsteps);
+  private long previewPartyFootstepSequence;
+
+  private void RecordPreviewPartyFootstep(int nextX, int nextY)
+  {
+    if (previewPartyFootsteps.Count == MaxPreviewPartyFootsteps)
+      previewPartyFootsteps.RemoveAt(0);
+    previewPartyFootsteps.Add((new Vector2Int(previewX, previewY), new Vector2Int(nextX, nextY),
+        EditorApplication.timeSinceStartup, ++previewPartyFootstepSequence));
+  }
+
+  private bool TryFollowPreviewPartyFootstep(DosMonsterPlacementRow monster, double now)
+  {
+    var position = new Vector2Int(monster.x, monster.y);
+    for (int i = previewPartyFootsteps.Count - 1; i >= 0; i--)
+    {
+      var step = previewPartyFootsteps[i];
+      if (step.sequence <= monster.lastFollowedFootstep || now - step.time > PreviewPartyFootstepLifetime)
+        break;
+      if (step.from != position) continue;
+      if (!TryStepPreviewMonster(monster, step.to.x - monster.x, step.to.y - monster.y))
+        return false;
+      monster.lastFollowedFootstep = step.sequence;
+      return true;
+    }
+    return false;
+  }
+
   private void ResetDosMonsterPreview()
   {
+    previewPartyFootsteps.Clear();
     dosMonsterPreviewData = null;
     DosMonsterBehaviourPreview.Reset();
   }
@@ -20923,8 +20957,7 @@ private static void HandleGameViewPointerDown(
     int lateral = facing == DungeonFacing.North || facing == DungeonFacing.South ? dx : dy;
     // CSBwin IsItInThisDirection includes the immediately adjacent side tiles.
     bool inSightCone = distance <= sight && forward >= 0 && Mathf.Abs(lateral) <= forward + 1;
-    // Direct scent ignores facing. This preview uses the same clear-path
-    // check as sight; footprint tracking is a separate behavior.
+    // Direct scent ignores facing and shares the clear-path check with sight.
     bool detectsParty = distance > 0 && (inSightCone || distance <= scentRange)
         && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
 
@@ -20942,7 +20975,14 @@ private static void HandleGameViewPointerDown(
       }
     }
 
-    if (!monster.lastDetectedParty.HasValue || now < monster.nextMoveTime) return false;
+    if (now < monster.nextMoveTime) return false;
+    if (!monster.lastDetectedParty.HasValue)
+    {
+      if (scentRange <= 0 || !TryFollowPreviewPartyFootstep(monster, now)) return false;
+      monster.nextMoveTime = now + delay;
+      return true;
+    }
+
     Vector2Int target = monster.lastDetectedParty.Value;
     int targetX = target.x - monster.x, targetY = target.y - monster.y;
     int stepX = System.Math.Sign(targetX), stepY = System.Math.Sign(targetY);
