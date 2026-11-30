@@ -4,57 +4,68 @@
         {
             "key": "OrnamentProjection:Grate:S2",
             "dx": -2,
-            "dy": 0
+            "dy": 0,
+            "doorTopMirror": false
         },
         {
             "key": "OrnamentProjection:Grate:S3",
             "dx": 0,
-            "dy": 2
+            "dy": 2,
+            "doorTopMirror": false
         },
         {
             "key": "OrnamentProjection:Manacles:S3:Left",
             "dx": 0,
-            "dy": 1
+            "dy": 1,
+            "doorTopMirror": false
         },
         {
             "key": "OrnamentProjection:Grate:F3",
             "dx": 0,
-            "dy": -1
+            "dy": -1,
+            "doorTopMirror": false
         },
         {
             "key": "OrnamentProjection:WoodRing:F1",
             "dx": 0,
-            "dy": 0
+            "dy": 0,
+            "doorTopMirror": false
         },
         {
             "key": "DoorPanelProjection:Set0:L0:O1:F1",
             "dx": 0,
-            "dy": -2
+            "dy": -2,
+            "doorTopMirror": false
         },
         {
             "key": "DoorFrameProjection:S3:Left",
             "dx": -1,
-            "dy": 0
+            "dy": 0,
+            "doorTopMirror": false
         },
         {
             "key": "DoorLateralFrameProjection:D3:Lane1:Right",
             "dx": -1,
-            "dy": 0
+            "dy": 0,
+            "doorTopMirror": false
         },
         {
             "key": "DoorLateralFrameProjection:D3:Lane1:Left",
             "dx": 1,
-            "dy": 0
+            "dy": 0,
+            "doorTopMirror": false
         },
         {
             "key": "DoorPanelProjection:Set0:F2:Right",
             "dx": -28,
-            "dy": -1
+            "dy": -1,
+            "doorTopMirror": false
         },
         {
             "key": "DoorTopFrameProjection:F1:Left",
-            "dx": -2,
-            "dy": 0
+            "dx": -1,
+            "dy": 0,
+            "doorTopMirror": true
         }
     ]
 }

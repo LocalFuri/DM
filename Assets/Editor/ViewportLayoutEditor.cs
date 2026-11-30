@@ -18680,7 +18680,10 @@ private static void HandleGameViewPointerDown(
     // Saved calibration is read again by the shared door renderer.
     if (renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
         || renderedDosY != previewY || renderedDosFacing != previewFacing)
+    {
       dosDoorFrameOffsetDrafts.Clear();
+      dosDoorTopMirrorDrafts.Clear();
+    }
     dosCurrentOrnamentFailures.Clear();
     dosCurrentOrnamentGeometry = "";
     renderedDosWallOrnaments.Clear();
@@ -20048,13 +20051,16 @@ private static void HandleGameViewPointerDown(
     public string caption, featureKey, offsetKey;
     public Vector2Int reference, offset;
     public Texture2D inspectionSource;
-    public bool inspectionMirror;
+    public bool inspectionMirror, allowTopMirror;
     public int inspectionTopClip, inspectionBottomClip;
   }
   private readonly List<DosDoorFramePreviewRow> renderedDosDoorFrameRows =
       new List<DosDoorFramePreviewRow>();
   private readonly Dictionary<string, Vector2Int> dosDoorFrameOffsetDrafts =
       new Dictionary<string, Vector2Int>(System.StringComparer.Ordinal);
+
+  private readonly Dictionary<string, bool> dosDoorTopMirrorDrafts =
+      new Dictionary<string, bool>(System.StringComparer.Ordinal);
 
   // Adjacent F1/F2 panels share the front artwork, state, lift and clipped blit.
   // Side-lane sight check is a candidate pending DOS occlusion regression.
@@ -20316,10 +20322,15 @@ private static void HandleGameViewPointerDown(
     string key = "DoorTopFrameProjection:F" + depth + laneSuffix;
     string feature = MakePreviewFeatureKey("DoorTopFrame:" + previewDungeonLevel + ":F" + depth + laneSuffix, cell.MapX, cell.MapY, null);
     if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+    bool mirror = false;
+    foreach (var entry in calibration.offsets)
+      if (entry != null && string.Equals(entry.key, key, System.StringComparison.OrdinalIgnoreCase))
+        mirror = entry.doorTopMirror;
+    if (dosDoorTopMirrorDrafts.TryGetValue(key, out bool mirrorDraft)) mirror = mirrorDraft;
     // Same F1 lateral displacement as the approved door panel; clip at viewport edges.
     var reference = new Vector2Int(view.x + lane * 128, view.y + (lane == 0 ? 0 : 2));
     renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
-    { caption = "Door Top Frame F" + depth + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source });
+    { caption = "Door Top Frame F" + depth + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionMirror = mirror, allowTopMirror = true });
     if (!IsPreviewFeatureEnabled(feature)) return;
     Vector2Int dest = reference + offset;
     Color32[] art = source.GetPixels32();
@@ -20331,7 +20342,7 @@ private static void HandleGameViewPointerDown(
       {
         int dx = dest.x + x;
         if (dx < 0 || dx >= DungeonViewportWidth) continue;
-        Color32 pixel = art[(source.height - 1 - y) * source.width + x];
+        Color32 pixel = art[(source.height - 1 - y) * source.width + (mirror ? source.width - 1 - x : x)];
         if (pixel.a == 0) continue;
         pixel.a = 255;
         pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = pixel;
@@ -20354,11 +20365,14 @@ private static void HandleGameViewPointerDown(
           row.inspectionTopClip, row.inspectionBottomClip);
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
-      bool dirty = dosDoorFrameOffsetDrafts.ContainsKey(row.offsetKey);
+      bool dirty = dosDoorFrameOffsetDrafts.ContainsKey(row.offsetKey) || dosDoorTopMirrorDrafts.ContainsKey(row.offsetKey);
       Vector2Int current = row.reference + row.offset;
       int x = current.x, y = current.y;
       DrawIntStepperInline("X", ref x, 1, dirty, true, 19f, 34f);
       DrawIntStepperInline("Y", ref y, 1, dirty, true, 19f, 34f);
+      bool nextMirror = row.inspectionMirror;
+      if (row.allowTopMirror)
+        nextMirror = DrawCompactMouseOnlyToggle("Mirror", row.inspectionMirror, true);
       bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
       NoteContentRight();
       EditorGUILayout.EndHorizontal();
@@ -20375,9 +20389,15 @@ private static void HandleGameViewPointerDown(
         dosDoorFrameOffsetDrafts[row.offsetKey] = next;
         refresh = true;
       }
-      if (apply && SaveStrictDosOffset(row.offsetKey, next))
+      if (row.allowTopMirror && nextMirror != row.inspectionMirror)
+      {
+        dosDoorTopMirrorDrafts[row.offsetKey] = nextMirror;
+        refresh = true;
+      }
+      if (apply && SaveStrictDosOffset(row.offsetKey, next, row.allowTopMirror ? (bool?)nextMirror : null))
       {
         dosDoorFrameOffsetDrafts.Remove(row.offsetKey);
+        dosDoorTopMirrorDrafts.Remove(row.offsetKey);
         refresh = true;
       }
     }
@@ -23105,6 +23125,7 @@ private static void HandleGameViewPointerDown(
     public string key;
     public int dx;
     public int dy;
+    public bool doorTopMirror;
   }
 
   [System.Serializable]
@@ -24622,7 +24643,7 @@ private static void HandleGameViewPointerDown(
   }
 
   // Save relative offsets only. Never replace a failed read with an empty store.
-  private static bool SaveStrictDosOffset(string key, Vector2Int value)
+  private static bool SaveStrictDosOffset(string key, Vector2Int value, bool? doorTopMirror = null)
   {
     if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore data)) return false;
     string temporary = OrnamentOffsetsJsonPath + "." + System.Guid.NewGuid().ToString("N") + ".tmp";
@@ -24642,6 +24663,7 @@ private static void HandleGameViewPointerDown(
       }
       existing.dx = value.x;
       existing.dy = value.y;
+      if (doorTopMirror.HasValue) existing.doorTopMirror = doorTopMirror.Value;
       File.WriteAllText(temporary, JsonUtility.ToJson(data, true) + "\n");
       File.Replace(temporary, OrnamentOffsetsJsonPath, null);
       return true;
