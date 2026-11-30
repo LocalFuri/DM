@@ -164,7 +164,7 @@
       "attackTicks": 22,
       "moveToAttackDelay": 6,
       "attackToMoveDelay": 5,
-      "attackSoundPath": ""
+      "attackSoundPath": "Assets/Audio/Spell.wav"
     }
   ]
 }

@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z33 - Lord Chaos ViewEdit test",
+  "checkpoint": "D24Z34 - Lord Chaos preview attack sound",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13018,5 +13018,12 @@
     "limitations": "Preview supports adjacent strikes only. Spells, teleports, damage and the original movement gating at distance are outside this test.",
     "verification": "Validated JSON, four existing sprite paths, and attack sound ordinal. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,6) North in DOS Reference. Verify Lord Chaos advances after about 3.1 seconds and shows his attack pose on a successful adjacent strike."
+  },
+  "checkpoint_d24z34_lord_chaos_spell_sound": {
+    "timestamp": "2026-11-30T21:39:03+01:00",
+    "baseline": "D24Z33",
+    "change": "Assigned the existing Assets/Audio/Spell.wav to Lord Chaos as a custom ViewEdit attack cue. Local CSBwin attack ordinal is 0. Existing playback queues one clip per successful attack pose.",
+    "verification": "Validated the WAV and behaviour JSON. Unity playback pending.",
+    "next_session": "Refresh at Level 0 (14,5) North and verify one Spell.wav cue per successful Lord Chaos attack pose. Projectile spellcasting and impact audio remain pending."
   }
 }
