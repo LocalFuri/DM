@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "source": "Research_Results/08_Monster_AI_and_Behavior.md section 3 table (CSBwin decode of graphic 0x22F); NOT verified against the DOS executable",
+  "secondsPerTickNote": "CSBwin Normal speed = 15 VBL x 17 ms = 255 ms (report 01). Original DOS tick length unverified.",
+  "secondsPerTick": 0.255,
+  "types": [
+    {
+      "type": 6,
+      "name": "Screamer",
+      "sightDistance": 1,
+      "see360": true,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 10,
+      "moveToAttackDelay": 15,
+      "attackToMoveDelay": 2
+    }
+  ]
+}

@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Y3 – Door top frame Apply correction",
+  "checkpoint": "D24Y5 – DOS virtual boundary wall ornament coverage",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,6 +119,7 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
+    "D24Y5: test Slime at Level 1 (1,0) West, and Level 1 (0,0) North. Moss F1–F3 approved; sides pending.",
     "Compare Level 1 (0,2) South F1 Left portcullis; test opening and Undo Key; verify opposite side and other door types.",
     "D24X: compile and compare same-depth D2 side-stairs at Level 1 (8,25) W, Level 3 (4,9) E, Level 3 (8,14) N, Level 8 (9,10) E; preserve visible stairs when D2 center is open.",
     "Compile D24W and verify inscription, wall, Undo Key audio and staircase regressions; await Claude DOS wall geometry research.",
@@ -12672,5 +12673,39 @@
       "Tools/Dungeon Feature Editor &f"
     ],
     "protected": "D24Y3 door calibration, approved Puddle/Bread, stairs freeze, existing renderer geometry and floor item logic unchanged."
+  },
+  "checkpoint_d24y5_boundary_wall_ornaments": {
+    "timestamp": "2026-11-30T15:46:57.164405+01:00",
+    "baseline": "D24Y4",
+    "finding": "All 463 existing in-bounds raw-wall random records exactly match reconstructed DOS hash across 14 maps. Database omitted virtual boundary walls. 57 boundary candidates, 4 alcoves excluded, 53 new resolved entries. Level 1 (0,-1) South face = ordinal 1 / source 33 Slime; player (1,0) West sees right S1. Reconstructed engine corroboration, original executable not independently traced.",
+    "sources": [
+      "ScummVM engines/dm/dungeonman.cpp getSquare, setSquareAspectOrnOrdinals, getRandomOrnOrdinal, getRandomOrnamentIndex",
+      "DungeonFeaturePlacements(6).zip",
+      "AllLevels(1).zip"
+    ],
+    "countsByLevel": {
+      "1": 9,
+      "3": 5,
+      "4": 8,
+      "5": 8,
+      "6": 4,
+      "8": 9,
+      "9": 4,
+      "10": 2,
+      "11": 3,
+      "12": 1
+    },
+    "changes": "Preserve original 1110 records unchanged. Add database entries; shared wall-ornament visibility recognizes adjacent virtual walls without changing artwork, wall compositor or movement. Dungeon Features skips off-grid marker drawing; dedicated boundary marker/search UI not implemented.",
+    "approved": "User approved Moss F1, F2, F3 pixel-exact after D24Y4. Preserve Puddle and Bread references.",
+    "test": "Level 1 (1,0) West S1 Right Slime; Level 1 (0,0) North F1 Slime; verify ordinary ornaments and Moss F1–F3 unchanged. Unity compile and DOS visual comparisons pending.",
+    "menuAudit": [
+      "Tools/Check Original Ground Items",
+      "Tools/Restore Original Ground Items",
+      "Tools/Audio Settings",
+      "Tools/ViewEdit &v",
+      "Tools/DOS Ornament Visibility Diagnostic",
+      "Tools/Dungeon Feature Editor &f"
+    ],
+    "limitations": "Boundary algorithm validated against reconstructed source and exported maps, not native executable. Existing in-map false-wall ornament handling outside this audit; no boundary pits in supplied maps. Local database changes after supplied ZIP are not visible."
   }
 }

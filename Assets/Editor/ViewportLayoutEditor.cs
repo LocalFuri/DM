@@ -23009,6 +23009,24 @@ private static void HandleGameViewPointerDown(
         && previewMiniMap.GetTile(x, y).Type == DungeonTileType.Wall;
   }
 
+  // D24Y5: DOS synthesizes ornament-bearing walls one square beyond a
+  // corridor/pit map edge. The placement database owns the selected ornament;
+  // this helper only recognizes its wall surface for visibility checks.
+  private bool PreviewTileIsOrnamentWall(int x, int y)
+  {
+    if (previewMiniMap == null) return false;
+    if (previewMiniMap.IsInside(x, y)) return PreviewTileIsWall(x, y);
+    int edgeX = x, edgeY = y;
+    if (x == -1) edgeX = 0;
+    else if (x == previewMiniMap.Width) edgeX = x - 1;
+    else if (y == -1) edgeY = 0;
+    else if (y == previewMiniMap.Height) edgeY = y - 1;
+    else return false;
+    if (!previewMiniMap.IsInside(edgeX, edgeY)) return false;
+    int tileType = (previewMiniMap.GetTile(edgeX, edgeY).Raw >> 5) & 7;
+    return tileType == 1 || tileType == 2;
+  }
+
   // A corner wall can expose its forward-facing end as well as its side.
   // Resolve the visible physical face from wall geometry, for both champion
   // mirrors and ordinary wall ornaments. Never replace the stored wall face.
@@ -23100,7 +23118,7 @@ private static void HandleGameViewPointerDown(
         return false;
     }
 
-    if (!PreviewTileIsWall(wallX, wallY))
+    if (!PreviewTileIsOrnamentWall(wallX, wallY))
       return false;
 
     int dx = wallX - previewX;
@@ -24104,7 +24122,7 @@ private static void HandleGameViewPointerDown(
     {
       int cornerX = previewX + rightX * side;
       int cornerY = previewY + rightY * side;
-      if (maxSideDepth < 1 || !PreviewTileIsWall(cornerX, cornerY)
+      if (maxSideDepth < 1 || !PreviewTileIsOrnamentWall(cornerX, cornerY)
           || !PreviewTileIsOpen(cornerX + forwardX, cornerY + forwardY))
         continue;
       if (ornament.wallTilePlacement
@@ -24140,12 +24158,13 @@ private static void HandleGameViewPointerDown(
 
       int wallX = previewX + forwardX * depth;
       int wallY = previewY + forwardY * depth;
-      if (!previewMiniMap.IsInside(wallX, wallY))
+      if (!previewMiniMap.IsInside(wallX, wallY)
+          && !PreviewTileIsOrnamentWall(wallX, wallY))
         continue;
 
       // F1 renderers require an actual wall directly ahead. F2/F3 use the
       // authoritative ornament placement after the nearer sight line is open.
-      if (depth == 1 && !PreviewTileIsWall(wallX, wallY))
+      if (depth == 1 && !PreviewTileIsOrnamentWall(wallX, wallY))
         continue;
 
       if (ornament.wallTilePlacement)
@@ -24204,7 +24223,7 @@ private static void HandleGameViewPointerDown(
       int outerY = previewY + 3 * forwardY + 2 * side * rightY;
       int innerX = outerX - side * rightX;
       int innerY = outerY - side * rightY;
-      if (PreviewTileIsWall(outerX, outerY) && PreviewTileIsOpen(innerX, innerY))
+      if (PreviewTileIsOrnamentWall(outerX, outerY) && PreviewTileIsOpen(innerX, innerY))
       {
         dungeonFeatureX = innerX;
         dungeonFeatureY = innerY;
@@ -24239,8 +24258,8 @@ private static void HandleGameViewPointerDown(
       int rightWallX = centerX + rightX;
       int rightWallY = centerY + rightY;
 
-      bool leftWallExists = PreviewTileIsWall(leftWallX, leftWallY);
-      bool rightWallExists = PreviewTileIsWall(rightWallX, rightWallY);
+      bool leftWallExists = PreviewTileIsOrnamentWall(leftWallX, leftWallY);
+      bool rightWallExists = PreviewTileIsOrnamentWall(rightWallX, rightWallY);
 
       if (ornament.wallTilePlacement)
       {

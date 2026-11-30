@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+// ViewEdit-only near-party behaviour for stationary DOS monster test placements.
+// Scope: notice the party, alternate front <-> attack pose. No walking, no
+// corner shifts, no damage, no sound. Behaviour values come from
+// DosMonsterBehaviourData.json (CSBwin-derived research report 08); nothing
+// is hard-coded per creature and missing data disables the animation (cyan,
+// no fallback). Pure logic: the caller supplies time and party position.
+public static class DosMonsterBehaviourPreview
+{
+  public const string DataPath = "Assets/Editor/DosMonsterBehaviourData.json";
+
+  [Serializable] private sealed class Root
+  {
+    public int schemaVersion;
+    public float secondsPerTick;
+    public TypeRow[] types;
+  }
+
+  [Serializable] private sealed class TypeRow
+  {
+    public int type;
+    public string name;
+    public int sightDistance;      // MONSTERDESC "see"
+    public bool see360;            // flag "360"
+    public bool canSeeInDark;
+    public int attackRange;        // word14 bits 12-15 ("Shoot if >1" column)
+    public int attackTicks;        // "Atk ticks"
+    public int moveToAttackDelay;  // "Delays" first value
+    public int attackToMoveDelay;  // "Delays" second value
+  }
+
+  private enum Phase { Idle, WaitingToAttack, ShowingAttack, Recovering }
+
+  private sealed class State
+  {
+    public Phase phase = Phase.Idle;
+    public double nextTick;
+    public bool attacking;
+  }
+
+  private static Root data;
+  private static string dataError;
+  private static readonly Dictionary<string, State> states = new Dictionary<string, State>();
+  private static readonly System.Random random = new System.Random();
+  private static double tickClock;      // fractional DM ticks since first update
+  private static double lastRealTime = -1;
+
+  public static string LastDiagnostic { get; private set; }
+
+  public static string Key(int level, int x, int y, int type)
+  {
+    return level + ":" + x + ":" + y + ":" + type;
+  }
+
+  // Forget all poses (level change, map reload, window disable).
+  public static void Reset()
+  {
+    states.Clear();
+    lastRealTime = -1;
+    tickClock = 0;
+  }
+
+  public static void ReloadData()
+  {
+    data = null;
+    dataError = null;
+    Reset();
+  }
+
+  // Pose to draw. Placements without behaviour data keep their authored flag.
+  public static bool IsAttacking(int level, int x, int y, int type, bool authoredAttacking)
+  {
+    return states.TryGetValue(Key(level, x, y, type), out State s) ? s.attacking : authoredAttacking;
+  }
+
+  // Advance all placements on the party's level. Returns true when any drawn
+  // pose changed, so the caller recomposes the viewport only then.
+  // placements: (level, x, y, type) of stationary single-creature placements.
+  // lightPaletteIndex: DM CurrentPalette (0 = brightest); pass 0 when unknown.
+  public static bool Update(double realTimeSeconds, int partyLevel, int partyX, int partyY,
+      IEnumerable<(int level, int x, int y, int type)> placements, int lightPaletteIndex)
+  {
+    if (!TryLoad()) return false;
+    if (lastRealTime < 0) lastRealTime = realTimeSeconds;
+    double elapsed = Math.Max(0, realTimeSeconds - lastRealTime);
+    lastRealTime = realTimeSeconds;
+    tickClock += elapsed / data.secondsPerTick;
+
+    bool changed = false;
+    foreach (var p in placements)
+    {
+      if (p.level != partyLevel) continue;
+      TypeRow t = Array.Find(data.types, r => r != null && r.type == p.type);
+      if (t == null) continue; // no behaviour data: authored pose stays, no fallback
+      string key = Key(p.level, p.x, p.y, p.type);
+      if (!states.TryGetValue(key, out State s)) states[key] = s = new State();
+      bool was = s.attacking;
+      Step(s, t, p.x, p.y, partyX, partyY, lightPaletteIndex);
+      changed |= was != s.attacking;
+    }
+    return changed;
+  }
+
+  private static void Step(State s, TypeRow t, int mx, int my, int px, int py, int light)
+  {
+    bool inReach = CanAttackParty(t, mx, my, px, py, light);
+    if (!inReach)
+    {
+      // Party left: drop back to the standing pose immediately.
+      s.phase = Phase.Idle;
+      s.attacking = false;
+      return;
+    }
+    if (s.phase == Phase.Idle)
+    {
+      // First contact: move-to-attack delay before the first strike.
+      s.phase = Phase.WaitingToAttack;
+      s.nextTick = tickClock + Math.Max(1, t.moveToAttackDelay + random.Next(2));
+      return;
+    }
+    // At most one transition per editor frame keeps poses visible.
+    if (tickClock < s.nextTick) return;
+    switch (s.phase)
+    {
+      case Phase.WaitingToAttack:
+      case Phase.Recovering:
+        // B-phase: attackRange <= random(16)+1 decides the strike, evaluated
+        // only at the B moment (never per editor frame).
+        if (t.attackRange > random.Next(16) + 1)
+        {
+          s.phase = Phase.Recovering;
+          s.nextTick = tickClock + AttackPeriod(t);
+          break;
+        }
+        s.attacking = true;
+        s.phase = Phase.ShowingAttack;
+        s.nextTick = tickClock + Math.Max(1, t.attackToMoveDelay + random.Next(2));
+        break;
+      case Phase.ShowingAttack:
+        // A-phase: pose update clears the attack bit.
+        s.attacking = false;
+        s.phase = Phase.Recovering;
+        s.nextTick = tickClock + AttackPeriod(t);
+        break;
+    }
+  }
+
+  // Report 08 sections 5 and 7 (CSBwin Blocked + B-timer attack test).
+  private static bool CanAttackParty(TypeRow t, int mx, int my, int px, int py, int light)
+  {
+    int dx = px - mx, dy = py - my;
+    if (dx != 0 && dy != 0) return false;                 // same row or column only
+    int distance = Math.Abs(dx) + Math.Abs(dy);
+    if (distance == 0) return false;
+    int sight = t.canSeeInDark ? t.sightDistance : t.sightDistance - light / 2;
+    sight = Math.Max(1, sight);
+    if (distance > sight) return false;
+    if (distance > t.attackRange) return false;
+    // Facing test skipped only for see360 types; others need placement facing,
+    // which this preview helper does not receive.
+    // Distance <= 1 is always an open path; longer ranges would need the
+    // TestDirectPathOpen walk, which this helper does not implement.
+    if (distance > 1) return false;
+    return t.see360;
+  }
+
+  // attackTicks + random(0..3) - 1, plus (random&7)-2 when attackTicks > 15.
+  private static int AttackPeriod(TypeRow t)
+  {
+    int delay = t.attackTicks + random.Next(4) - 1;
+    if (t.attackTicks > 15) delay += random.Next(8) - 2;
+    return Math.Max(1, delay);
+  }
+
+  private static bool TryLoad()
+  {
+    if (data != null) return true;
+    if (dataError != null) return false;
+    try
+    {
+      if (!File.Exists(DataPath)) throw new FileNotFoundException("missing", DataPath);
+      Root loaded = JsonUtility.FromJson<Root>(File.ReadAllText(DataPath));
+      if (loaded == null || loaded.schemaVersion != 1 || loaded.types == null
+          || loaded.secondsPerTick <= 0f)
+        throw new InvalidDataException("invalid schema");
+      foreach (TypeRow r in loaded.types)
+        if (r == null || r.sightDistance < 0 || r.attackRange < 1 || r.attackTicks < 1
+            || r.moveToAttackDelay < 0 || r.attackToMoveDelay < 0)
+          throw new InvalidDataException("invalid type row " + (r == null ? "null" : r.name));
+      data = loaded;
+      return true;
+    }
+    catch (Exception e)
+    {
+      dataError = e.Message;
+      LastDiagnostic = "MONSTER BEHAVIOUR: " + DataPath + " — " + e.Message + " (animation disabled, no fallback)";
+      Debug.Log("<color=cyan>" + LastDiagnostic + "</color>");
+      return false;
+    }
+  }
+}

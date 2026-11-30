@@ -3197,6 +3197,8 @@ public class DungeonFeatureEditor : EditorWindow
     for (int i = 0; i < markers.Length; i++)
     {
       OriginalWallOrnamentMarker marker = markers[i];
+      // Virtual DOS wall records have no physical minimap cell.
+      if (marker == null || map == null || !map.IsInside(marker.X, marker.Y)) continue;
 
       Rect cellRect = new Rect(
           mapRect.x + marker.X * CellSize,
