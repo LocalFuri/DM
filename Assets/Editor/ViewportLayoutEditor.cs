@@ -19090,6 +19090,7 @@ private static void HandleGameViewPointerDown(
       // This is not conditional on any wall's Enabled setting.
       bool pressurePadS1Drawn = false;
       bool stairsDepth2Drawn = false;
+      bool stairsRightSideDrawn = false;
       for (int i = 0; i < layout.Pieces.Count; i++)
       {
         ViewportPiece piece = layout.Pieces[i];
@@ -19119,10 +19120,10 @@ private static void HandleGameViewPointerDown(
             && GetNormalWallRenderDepth(piece) < 2)
         {
           stairsDepth2Drawn = true;
-          BlitStairsUpFrontS3IntoPreview(pixels);
-          BlitStairsUpFrontS3RightIntoPreview(pixels);
-          BlitStairsS0D2NorthIntoPreview(pixels);
-          BlitStairsS3RightSouthIntoPreview(pixels);
+          DrawStairProjections(pixels, StairProjectionPhase.Far);
+          
+          
+          
         }
 
         // The plate belongs behind the F1/F0 wall bands. Draw it before
@@ -19616,8 +19617,11 @@ private static void HandleGameViewPointerDown(
         // S2 stairs sit behind the near right wall at the calibration pose.
         // Draw once immediately before RightF0, so RightF0 masks the stair
         // artwork naturally. Never redraw S2 in the post-wall feature pass.
-        if (IsWallF0RightPiece(piece))
-          BlitStairsdownS2IntoPreview(pixels);
+        if (!stairsRightSideDrawn && IsWallF0RightPiece(piece))
+        {
+          stairsRightSideDrawn = true;
+          DrawStairProjections(pixels, StairProjectionPhase.BeforeRightWall);
+        }
 
         BlitPieceIntoPreview(
             pixels,
@@ -19638,6 +19642,11 @@ private static void HandleGameViewPointerDown(
       }
 
 
+      // If there were no nearer wall cards, the D2 projection still needs
+      // its single draw. This is the same renderer, not fallback artwork.
+      if (!stairsDepth2Drawn)
+        DrawStairProjections(pixels, StairProjectionPhase.Far);
+
       // Complete the D3 layer even if no nearer wall cards exist.
       if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn)
         BlitDosDoorLateralFramesAtDepth(pixels, 3);
@@ -19653,45 +19662,25 @@ private static void HandleGameViewPointerDown(
         BlitPressurePadF1LateralIntoPreview(pixels);
       }
 
+      if (!stairsRightSideDrawn)
+        DrawStairProjections(pixels, StairProjectionPhase.BeforeRightWall);
+
       // The right S1 slot is resolved with the wall geometry above, and its
       // exact 32x91 source is emitted here as the last right-wall contribution.
       // This is inside the normal wall pass, not a post-wall feature overlay.
-      BlitStairsDownRightD1IntoPreview(pixels);
+      DrawStairProjections(pixels, StairProjectionPhase.RightWallReplacement);
     }
 
     // Native D3 L/C/R is drawn in the normal far-to-near wall pass.
 
 
-    // Stairs are map geometry, not wall ornaments. If the cell directly
-    // ahead is a Stairs tile, draw the original F1 stairs front over the
-    // completed corridor geometry. No Hall coordinate is hardcoded here.
-    BlitStairsDownF1IntoPreview(pixels);
-
-    // Replace the left D2 wall slot before feature and lighting passes.
-    // Do not redraw the sprite after HUD/debug rendering.
-    BlitStairsDownLeftD1IntoPreview(pixels);
-
-    // Near-side D0L stair detail, drawn above dungeon geometry but below ornaments.
-    BlitStairsDownD0LIntoPreview(pixels);
-
-    // Independent North-facing S0 side detail.
-    BlitStairsS0NorthIntoPreview(pixels);
-
-    // Reference D2 side fragment, before ornaments (not a final HUD overlay).
-    // Two independent native-size stair-up side sprites at the Level 1 landing.
+    // Near stair artwork includes calibrated wall replacement crops. Keep
+    // their established composition order until DOS layer comparisons pass.
+    DrawStairProjections(pixels, StairProjectionPhase.Near);
     BlitPressurePadF1IntoPreview(pixels);
     BlitPressurePadF2IntoPreview(pixels);
     BlitPressurePadF3IntoPreview(pixels);
-    BlitStairsUpF1IntoPreview(pixels);
-    BlitStairsUpFrontS1IntoPreview(pixels);
-    BlitStairsUpFrontS1LeftIntoPreview(pixels);
-    BlitStairsUpFrontS2IntoPreview(pixels);
-    BlitStairsUpFrontS2RightIntoPreview(pixels);
-    BlitStairsUpS2IntoPreview(pixels);
-    BlitStairsLevel0S0IntoPreview(pixels);
-
-    // Calibrated 20x39 down-stairs image at 4,16 North (independent S2 F2 case).
-    BlitStairsdownS2F2NorthIntoPreview(pixels);
+    DrawStairProjections(pixels, StairProjectionPhase.NearAfterPads);
 
     // All floor features and wall ornaments are composed only after the full
     // map/wall/door image pass has finished. This keeps feature artwork out of
@@ -23909,68 +23898,6 @@ private static void HandleGameViewPointerDown(
   /// depth/palette pixels and is therefore blitted 1:1 with no scaling or
   /// colour conversion.
   /// </summary>
-  private void BlitStairsDownRightD1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null)
-      return;
-
-    if (!IsStairsDownRightD1ForCurrentPose())
-      return;
-
-    // Exact project asset path. Do not use a filename search here; this
-    // reference crop is intentionally tied to the Stairs folder.
-    Texture2D stairsWall = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        "Assets/Art/Walls/Stairs/Stairs_Down_Front_D1_32x91.png");
-
-    if (stairsWall == null)
-    {
-      LogMissingArtworkCyan(
-          "STAIRS RIGHT D1: Stairs_Down_Front_D1_32x91.png was not found.");
-      return;
-    }
-
-    if (stairsWall.width != 32 || stairsWall.height != 91)
-    {
-      LogMissingArtworkCyan(
-          "STAIRS RIGHT D1: asset loaded but imported size is "
-          + stairsWall.width + "x" + stairsWall.height
-          + " (expected 32x91).");
-      return;
-    }
-
-    if (!stairsWall.isReadable)
-    {
-      string stairsPath = AssetDatabase.GetAssetPath(stairsWall);
-      TextureImporter importer = AssetImporter.GetAtPath(stairsPath) as TextureImporter;
-      if (importer != null)
-      {
-        importer.isReadable = true;
-        importer.mipmapEnabled = false;
-        importer.filterMode = FilterMode.Point;
-        importer.SaveAndReimport();
-        stairsWall = AssetDatabase.LoadAssetAtPath<Texture2D>(stairsPath);
-      }
-    }
-
-    if (stairsWall == null || !stairsWall.isReadable)
-    {
-      LogMissingArtworkCyan(
-          "STAIRS RIGHT D1: asset is still not readable after importer refresh.");
-      return;
-    }
-
-    // IMPORTANT: this exact reference crop is positioned in the native
-    // 224x136 dungeon viewport. Do not convert its Y against the 320x200
-    // output buffer; that places it 64 pixels too high.
-    int destinationY = DungeonViewportHeight - stairsS1TopY - stairsWall.height;
-
-    BlitPieceIntoPreview(
-        pixels,
-        stairsWall,
-        stairsS1X,
-        destinationY,
-        stairsS1Mirror);
-  }
 
   // Generic S1-left projection: one cell forward and one cell left.
   // Use the same map-cell sampler as the established S1-right projection.
@@ -24008,31 +23935,6 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private void BlitStairsDownLeftD1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null)
-      return;
-    // Render only when the sampled D1-left map cell contains enabled down stairs.
-    if (!IsStairsDownS1LeftVisible())
-      return;
-    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        StairsDownRightD1AssetPath);
-    if (texture == null || texture.width != 32 || texture.height != 91)
-    {
-      LogMissingArtworkCyan("STAIRS S1 LEFT: missing or invalid 32x91 PNG at "
-          + StairsDownRightD1AssetPath);
-      return;
-    }
-    if (!texture.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS S1 LEFT: PNG texture must be Read/Write enabled: "
-          + StairsDownRightD1AssetPath);
-      return;
-    }
-    int destinationY = DungeonViewportHeight - stairsS1LeftTopY - texture.height;
-    BlitPieceIntoPreview(pixels, texture, stairsS1LeftX,
-        destinationY, stairsS1LeftMirror);
-  }
 
   private static string MakePreviewFeatureKey(
       string family,
@@ -25378,105 +25280,16 @@ private static void HandleGameViewPointerDown(
   }
 
   // Same-tile right-side down-stairs detail. Detection matches its ViewEdit row.
-  private void BlitStairsDownD0LIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !stairsD0LEnabled)
-      return;
-
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null)
-      return;
-
-    if (!HasVisibleStairs(1, 0, false, false))
-      return;
-
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairs_Side_D0L_16x13.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS D0L: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 16 || sprite.height != 13)
-    {
-      LogMissingArtworkCyan("STAIRS D0L: expected 16x13, got "
-          + sprite.width + "x" + sprite.height + " at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS D0L: enable Read/Write on " + assetPath);
-      return;
-    }
-
-    BlitPieceIntoPreview(pixels, sprite, stairsD0LX,
-        DisplayYToUnityY(stairsD0LTopY, sprite.height), stairsD0LMirror);
-  }
 
   // S0 left-side calibration at (4,15) North. Uses the same 16x13 artwork
   // as the working South S0, but has independent placement/Enabled/Mirror.
-  private void BlitStairsS0NorthIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !stairsdownS2LeftEnabled
-        || !HasVisibleStairs(-1, 0, false, false))
-      return;
 
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairs_Side_D0L_16x13.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS S0 NORTH: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 16 || sprite.height != 13)
-    {
-      LogMissingArtworkCyan("STAIRS S0 NORTH: expected 16x13, got "
-          + sprite.width + "x" + sprite.height + " at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS S0 NORTH: enable Read/Write on " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsdownS2LeftX,
-        DisplayYToUnityY(stairsdownS2LeftTopY, sprite.height), stairsdownS2LeftMirror);
-  }
-
-  // Calibration preview: this row must draw the supplied sprite whenever the
-  // reference view is active and Enabled is checked. Do not gate the preview on
-  // map stair detection: this is the calibration used to diagnose that mapping.
-  // A fully generic map-relative rule can be added after visual verification.
+  // D2 left-side down-stairs projection, selected by relative map geometry.
   private bool IsStairsDownD2LeftVisible()
   {
     return HasVisibleStairs(-1, 2, false, false);
   }
 
-  private void BlitStairsS0D2NorthIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !stairsS0D2NorthEnabled || !IsStairsDownD2LeftVisible())
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS S0 D2 NORTH: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 16 || sprite.height != 5)
-    {
-      LogMissingArtworkCyan("STAIRS S0 D2 NORTH: expected 16x5 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS S0 D2 NORTH: enable Read/Write on " + assetPath);
-      return;
-    }
-    // S3 artwork is already 16x5. Render native pixels without downscaling.
-    BlitPieceIntoPreview(pixels, sprite, stairsS0D2NorthX,
-        DisplayYToUnityY(stairsS0D2NorthTopY, sprite.height), stairsS0D2NorthMirror);
-  }
 
   // Calibration preview: this row must draw the supplied sprite whenever the
   // right-side reference view is active and Enabled is checked. Do not gate the preview on
@@ -26250,6 +26063,106 @@ private static void HandleGameViewPointerDown(
 
   // D24R: stairs are selected by relative map geometry, never a test pose.
   // Bit 0x08 is the N/S staircase axis (ReDMCSB/ScummVM square mask).
+  private enum StairProjectionPhase { Far, BeforeRightWall, RightWallReplacement, Near, NearAfterPads }
+
+  // D24S: one native stair artwork loader/blitter for all calibrated projections.
+  // Phase controls composition; geometry predicates are shared with ViewEdit.
+  // Native stair crops already contain their depth colours; do not rescale.
+  private void DrawNativeStairProjection(Color32[] pixels, string path,
+      int width, int height, int x, int topY, bool mirror, bool viewportY)
+  {
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (texture == null || texture.width != width || texture.height != height || !texture.isReadable)
+    {
+      LogMissingArtworkCyan("STAIRS: expected readable " + width + "x" + height + " at " + path);
+      return;
+    }
+    int y = viewportY ? DungeonViewportHeight - topY - height
+        : DisplayYToUnityY(topY, height);
+    BlitPieceIntoPreview(pixels, texture, x, y, mirror);
+  }
+
+  private void DrawStairProjections(Color32[] pixels, StairProjectionPhase phase)
+  {
+    if (pixels == null) return;
+    EnsurePreviewMiniMapLoaded();
+    if (previewMiniMap == null) return;
+    const string root = "Assets/Art/Walls/Stairs/";
+    switch (phase)
+    {
+      case StairProjectionPhase.Far:
+        if (IsStairsUpFrontS3Visible() && stairsUpFrontS3Enabled)
+          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
+              stairsUpFrontS3X, stairsUpFrontS3Y, stairsUpFrontS3Mirror, false);
+        if (IsStairsUpFrontS3RightVisible() && stairsUpFrontS3RightEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
+              stairsUpFrontS3RightX, stairsUpFrontS3RightY, stairsUpFrontS3RightMirror, false);
+        if (IsStairsDownD2LeftVisible() && stairsS0D2NorthEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
+              stairsS0D2NorthX, stairsS0D2NorthTopY, stairsS0D2NorthMirror, false);
+        if (IsStairsDownD2RightVisible() && stairsS3RightSouthEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
+              stairsS3RightSouthX, stairsS3RightSouthTopY, stairsS3RightSouthMirror, false);
+        break;
+      case StairProjectionPhase.BeforeRightWall:
+        if (IsStairsDownD1RightSideVisible() && stairsdownS2Enabled)
+          DrawNativeStairProjection(pixels, root + "Stairsdown_S2_20x39.png", 20, 39,
+              stairsdownS2X, stairsdownS2TopY, stairsdownS2Mirror, false);
+        break;
+      case StairProjectionPhase.RightWallReplacement:
+        if (IsStairsDownRightD1ForCurrentPose())
+          DrawNativeStairProjection(pixels, root + "Stairs_Down_Front_D1_32x91.png", 32, 91,
+              stairsS1X, stairsS1TopY, stairsS1Mirror, true);
+        break;
+      case StairProjectionPhase.Near:
+        if (IsStairsDownF1NeededForCurrentPose() && stairsDownF1PreviewEnabled)
+          DrawNativeStairProjection(pixels, StairsDownF1AssetPath, 152, 92,
+              stairsDownF1PreviewX, stairsDownF1PreviewDisplayY, false, false);
+        if (IsStairsDownS1LeftVisible())
+          DrawNativeStairProjection(pixels, root + "Stairs_Down_Front_D1_32x91.png", 32, 91,
+              stairsS1LeftX, stairsS1LeftTopY, stairsS1LeftMirror, true);
+        if (HasVisibleStairs(1, 0, false, false) && stairsD0LEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairs_Side_D0L_16x13.png", 16, 13,
+              stairsD0LX, stairsD0LTopY, stairsD0LMirror, false);
+        if (HasVisibleStairs(-1, 0, false, false) && stairsdownS2LeftEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairs_Side_D0L_16x13.png", 16, 13,
+              stairsdownS2LeftX, stairsdownS2LeftTopY, stairsdownS2LeftMirror, false);
+        break;
+      case StairProjectionPhase.NearAfterPads:
+        if (IsStairsUpF1Visible() && stairsUpF1Enabled)
+          DrawNativeStairProjection(pixels, root + "StairsUp_F1_160x100.png", 160, 100,
+              stairsUpF1X, stairsUpF1Y, stairsUpF1Mirror, false);
+        if (IsStairsUpFrontS1Visible() && stairsUpFrontS1Enabled)
+          DrawNativeStairProjection(pixels, root + "StairsUp_Front_S1_32x100.png", 32, 100,
+              stairsUpFrontS1X, stairsUpFrontS1Y, stairsUpFrontS1Mirror, false);
+        if (IsStairsUpFrontS1LeftVisible() && stairsUpFrontS1LeftEnabled)
+          DrawNativeStairProjection(pixels, root + "StairsUp_Front_S1_32x100.png", 32, 100,
+              stairsUpFrontS1LeftX, stairsUpFrontS1LeftY, stairsUpFrontS1LeftMirror, false);
+        if (IsStairsUpFrontS2Visible() && stairsUpFrontS2Enabled)
+          DrawNativeStairProjection(pixels, root + "StairsUp_S2_20x43.png", 20, 43,
+              stairsUpFrontS2X, stairsUpFrontS2Y, stairsUpFrontS2Mirror, false);
+        if (IsStairsUpFrontS2RightVisible() && stairsUpFrontS2RightEnabled)
+          DrawNativeStairProjection(pixels, root + "StairsUp_S2_20x43.png", 20, 43,
+              stairsUpFrontS2RightX, stairsUpFrontS2RightY, stairsUpFrontS2RightMirror, false);
+        if (IsStairsUpStandingVisible() && stairsUpS2LeftEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairs_S0_30x44.png", 30, 44,
+              stairsUpS2LeftX, stairsUpS2LeftY, stairsUpS2LeftMirror, false);
+        if (IsStairsUpStandingVisible() && stairsUpS2RightEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairs_S0_30x44.png", 30, 44,
+              stairsUpS2RightX, stairsUpS2RightY, stairsUpS2RightMirror, false);
+        if (IsStairsDownStandingVisible() && stairsLevel0S0LeftEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairs_Down_S0_30x60.png", 30, 60,
+              stairsLevel0S0LeftX, stairsLevel0S0LeftY, stairsLevel0S0LeftMirror, false);
+        if (IsStairsDownStandingVisible() && stairsLevel0S0RightEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairs_Down_S0_30x60.png", 30, 60,
+              stairsLevel0S0RightX, stairsLevel0S0RightY, stairsLevel0S0RightMirror, false);
+        if (HasVisibleStairs(-1, 1, false, false) && stairsdownS2F2NorthEnabled)
+          DrawNativeStairProjection(pixels, root + "Stairsdown_S2_20x39.png", 20, 39,
+              stairsdownS2F2NorthX, stairsdownS2F2NorthTopY, stairsdownS2F2NorthMirror, false);
+        break;
+    }
+  }
+
   private bool HasVisibleStairs(int lane, int depth, bool up, bool front)
   {
     if (previewMiniMap == null) return false;
@@ -26273,25 +26186,6 @@ private static void HandleGameViewPointerDown(
     return HasVisibleStairs(0, 1, true, true);
   }
 
-  private void BlitStairsUpF1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpF1Visible() || !stairsUpF1Enabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_F1_160x100.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP F1: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 160 || sprite.height != 100 || !sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP F1: expected readable 160x100 image: " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpF1X,
-        DisplayYToUnityY(stairsUpF1Y, sprite.height), stairsUpF1Mirror);
-  }
 
   private bool SaveStairsUpF1Calibration()
   {
@@ -26414,7 +26308,9 @@ private static void HandleGameViewPointerDown(
   // type; absolute player coordinates and dungeon level do not.
   private bool HasStairsUpFrontS1AtSide(bool rightSide)
   {
-    return HasVisibleStairs(rightSide ? 1 : -1, 1, true, true);
+    int lane = rightSide ? 1 : -1;
+    return HasVisibleStairs(lane, 1, true, true)
+        && !IsViewport17Solid(SampleViewport17Cell(lane, 0));
   }
 
   private bool IsStairsUpFrontS1Visible()
@@ -26422,25 +26318,6 @@ private static void HandleGameViewPointerDown(
     return HasStairsUpFrontS1AtSide(true);
   }
 
-  private void BlitStairsUpFrontS1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpFrontS1Visible() || !stairsUpFrontS1Enabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_Front_S1_32x100.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S1: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 32 || sprite.height != 100 || !sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S1: expected readable 32x100 image: " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS1X,
-        DisplayYToUnityY(stairsUpFrontS1Y, sprite.height), stairsUpFrontS1Mirror);
-  }
 
   private bool SaveStairsUpFrontS1Calibration()
   {
@@ -26553,25 +26430,6 @@ private static void HandleGameViewPointerDown(
     return HasStairsUpFrontS1AtSide(false);
   }
 
-  private void BlitStairsUpFrontS1LeftIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpFrontS1LeftVisible() || !stairsUpFrontS1LeftEnabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_Front_S1_32x100.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S1: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 32 || sprite.height != 100 || !sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S1: expected readable 32x100 image: " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS1LeftX,
-        DisplayYToUnityY(stairsUpFrontS1LeftY, sprite.height), stairsUpFrontS1LeftMirror);
-  }
 
   private bool SaveStairsUpFrontS1LeftCalibration()
   {
@@ -26693,30 +26551,6 @@ private static void HandleGameViewPointerDown(
     return HasStairsUpS2AtSide(false);
   }
 
-  private void BlitStairsUpFrontS2IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpFrontS2Visible() || !stairsUpFrontS2Enabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_S2_20x43.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S2: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 20 || sprite.height != 43)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S2: expected 20x43 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S2: enable Read/Write on " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS2X,
-        DisplayYToUnityY(stairsUpFrontS2Y, sprite.height), stairsUpFrontS2Mirror);
-  }
 
   private bool SaveStairsUpFrontS2Calibration()
   {
@@ -26829,30 +26663,6 @@ private static void HandleGameViewPointerDown(
     return HasStairsUpS2AtSide(true);
   }
 
-  private void BlitStairsUpFrontS2RightIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpFrontS2RightVisible() || !stairsUpFrontS2RightEnabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/StairsUp_S2_20x43.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S2 RIGHT: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 20 || sprite.height != 43)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S2 RIGHT: expected 20x43 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S2 RIGHT: enable Read/Write on " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS2RightX,
-        DisplayYToUnityY(stairsUpFrontS2RightY, sprite.height), stairsUpFrontS2RightMirror);
-  }
 
   private bool SaveStairsUpFrontS2RightCalibration()
   {
@@ -26973,30 +26783,6 @@ private static void HandleGameViewPointerDown(
     return HasStairsUpS3AtSide(false);
   }
 
-  private void BlitStairsUpFrontS3IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpFrontS3Visible() || !stairsUpFrontS3Enabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S3: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 16 || sprite.height != 5)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S3: expected 16x5 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S3: enable Read/Write on " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS3X,
-        DisplayYToUnityY(stairsUpFrontS3Y, sprite.height), stairsUpFrontS3Mirror);
-  }
 
   private bool SaveStairsUpFrontS3Calibration()
   {
@@ -27109,30 +26895,6 @@ private static void HandleGameViewPointerDown(
     return HasStairsUpS3AtSide(true);
   }
 
-  private void BlitStairsUpFrontS3RightIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpFrontS3RightVisible() || !stairsUpFrontS3RightEnabled)
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S3 RIGHT: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 16 || sprite.height != 5)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S3 RIGHT: expected 16x5 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP FRONT S3 RIGHT: enable Read/Write on " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsUpFrontS3RightX,
-        DisplayYToUnityY(stairsUpFrontS3RightY, sprite.height), stairsUpFrontS3RightMirror);
-  }
 
   private bool SaveStairsUpFrontS3RightCalibration()
   {
@@ -27245,35 +27007,6 @@ private static void HandleGameViewPointerDown(
     return HasVisibleStairs(0, 0, true, true);
   }
 
-  private void BlitStairsUpS2IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsUpStandingVisible()
-        || (!stairsUpS2LeftEnabled && !stairsUpS2RightEnabled))
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairs_S0_30x44.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS UP S2: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 30 || sprite.height != 44)
-    {
-      LogMissingArtworkCyan("STAIRS UP S2: expected 30x44 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS UP S2: enable Read/Write on " + assetPath);
-      return;
-    }
-    if (stairsUpS2LeftEnabled)
-      BlitPieceIntoPreview(pixels, sprite, stairsUpS2LeftX,
-          DisplayYToUnityY(stairsUpS2LeftY, sprite.height), stairsUpS2LeftMirror);
-    if (stairsUpS2RightEnabled)
-      BlitPieceIntoPreview(pixels, sprite, stairsUpS2RightX,
-          DisplayYToUnityY(stairsUpS2RightY, sprite.height), stairsUpS2RightMirror);
-  }
 
   private bool SaveStairsUpS2Calibration(bool right)
   {
@@ -27458,35 +27191,6 @@ private static void HandleGameViewPointerDown(
     return HasVisibleStairs(0, 0, false, true);
   }
 
-  private void BlitStairsLevel0S0IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !IsStairsDownStandingVisible()
-        || (!stairsLevel0S0LeftEnabled && !stairsLevel0S0RightEnabled))
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairs_Down_S0_30x60.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS DOWN LEVEL0 S0: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 30 || sprite.height != 60)
-    {
-      LogMissingArtworkCyan("STAIRS DOWN LEVEL0 S0: expected 30x60 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS DOWN LEVEL0 S0: enable Read/Write on " + assetPath);
-      return;
-    }
-    if (stairsLevel0S0LeftEnabled)
-      BlitPieceIntoPreview(pixels, sprite, stairsLevel0S0LeftX,
-          DisplayYToUnityY(stairsLevel0S0LeftY, sprite.height), stairsLevel0S0LeftMirror);
-    if (stairsLevel0S0RightEnabled)
-      BlitPieceIntoPreview(pixels, sprite, stairsLevel0S0RightX,
-          DisplayYToUnityY(stairsLevel0S0RightY, sprite.height), stairsLevel0S0RightMirror);
-  }
 
   private bool SaveStairsLevel0S0Calibration(bool right)
   {
@@ -27629,60 +27333,7 @@ private static void HandleGameViewPointerDown(
     return HasVisibleStairs(1, 2, false, false);
   }
 
-  private void BlitStairsS3RightSouthIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !stairsS3RightSouthEnabled || !IsStairsDownD2RightVisible())
-      return;
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S3_16x5.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRS S3 RIGHT SOUTH: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 16 || sprite.height != 5)
-    {
-      LogMissingArtworkCyan("STAIRS S3 RIGHT SOUTH: expected 16x5 at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRS S3 RIGHT SOUTH: enable Read/Write on " + assetPath);
-      return;
-    }
-    // S3 artwork is already 16x5. Render native pixels without downscaling.
-    BlitPieceIntoPreview(pixels, sprite, stairsS3RightSouthX,
-        DisplayYToUnityY(stairsS3RightSouthTopY, sprite.height), stairsS3RightSouthMirror);
-  }
 
-  private void BlitStairsdownS2F2NorthIntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !stairsdownS2F2NorthEnabled
-        || !HasVisibleStairs(-1, 1, false, false))
-      return;
-
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S2_20x39.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRSDOWN S2 F2 NORTH: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 20 || sprite.height != 39)
-    {
-      LogMissingArtworkCyan("STAIRSDOWN S2 F2 NORTH: expected 20x39, got "
-          + sprite.width + "x" + sprite.height + " at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRSDOWN S2 F2 NORTH: enable Read/Write on " + assetPath);
-      return;
-    }
-    BlitPieceIntoPreview(pixels, sprite, stairsdownS2F2NorthX,
-        DisplayYToUnityY(stairsdownS2F2NorthTopY, sprite.height),
-        stairsdownS2F2NorthMirror);
-  }
 
   // Temporary calibration only. Do not generalize this S2 side view
   // until the original and Unity images agree at the reference position.
@@ -27691,34 +27342,6 @@ private static void HandleGameViewPointerDown(
     return HasVisibleStairs(1, 1, false, false);
   }
 
-  private void BlitStairsdownS2IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null || !stairsdownS2Enabled
-        || !IsStairsDownD1RightSideVisible())
-      return;
-
-    const string assetPath = "Assets/Art/Walls/Stairs/Stairsdown_S2_20x39.png";
-    Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (sprite == null)
-    {
-      LogMissingArtworkCyan("STAIRSDOWN S2: missing asset: " + assetPath);
-      return;
-    }
-    if (sprite.width != 20 || sprite.height != 39)
-    {
-      LogMissingArtworkCyan("STAIRSDOWN S2: expected 20x39, got "
-          + sprite.width + "x" + sprite.height + " at " + assetPath);
-      return;
-    }
-    if (!sprite.isReadable)
-    {
-      LogMissingArtworkCyan("STAIRSDOWN S2: enable Read/Write on " + assetPath);
-      return;
-    }
-
-    BlitPieceIntoPreview(pixels, sprite, stairsdownS2X,
-        DisplayYToUnityY(stairsdownS2TopY, sprite.height), stairsdownS2Mirror);
-  }
 
   private bool SaveStairsdownS2AcceptedToSource()
   {
@@ -28551,35 +28174,6 @@ private static void HandleGameViewPointerDown(
   /// Down-stairs front when the cell one step ahead is a stairs tile
   /// whose raw direction bit is down.
   /// </summary>
-  private void BlitStairsDownF1IntoPreview(Color32[] pixels)
-  {
-    if (pixels == null
-        || !stairsDownF1PreviewEnabled
-        || !IsStairsDownF1NeededForCurrentPose())
-    {
-      return;
-    }
-
-    Texture2D stairs = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        StairsDownF1AssetPath);
-    if (stairs == null
-        || stairs.width != 152
-        || stairs.height != 92
-        || !stairs.isReadable)
-    {
-      return;
-    }
-
-    int destinationY =
-        DisplayYToUnityY(stairsDownF1PreviewDisplayY, stairs.height);
-
-    BlitPieceIntoPreview(
-        pixels,
-        stairs,
-        stairsDownF1PreviewX,
-        destinationY,
-        false);
-  }
 
   private enum FloorItemDepth
   {
