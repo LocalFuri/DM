@@ -2263,6 +2263,7 @@
   "distancePalettes": [
     {
       "level": 0,
+      "usesDefaultSpecialColors": true,
       "medium": [
         0,
         1,

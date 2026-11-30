@@ -20706,6 +20706,7 @@ private static void HandleGameViewPointerDown(
   {
     public int level;
     public int[] medium, far;
+    public bool usesDefaultSpecialColors;
   }
 
   // Exact two export quantizations of the same original 3-bit RGB palette.
@@ -20743,9 +20744,10 @@ private static void HandleGameViewPointerDown(
       ReportDosMonsterPreview("missing verified distance palette for level " + previewDungeonLevel);
       return false;
     }
-    // This stage has no verified per-level special RGB palette initialization.
-    // Entries 9/10 are dynamic in DOS. Do not invent their visible colours.
-    if (descriptor.specialColors != 0)
+    // Levels without creature palette overrides use schemes 8 and 12, which
+    // match slots 9 and 10 of the project's six lighting palettes.
+    bool supportsSpecialColors = row.usesDefaultSpecialColors;
+    if (!supportsSpecialColors && descriptor.specialColors != 0)
     {
       ReportDosMonsterPreview("unverified special monster palette for " + path);
       return false;
@@ -20756,7 +20758,8 @@ private static void HandleGameViewPointerDown(
     {
       Color32 pixel = source[i];
       if (pixel.a == 0) continue;
-      if (!TryGetMonsterSourcePaletteIndex(pixel, out int index) || index == 9 || index == 10
+      if (!TryGetMonsterSourcePaletteIndex(pixel, out int index)
+          || (!supportsSpecialColors && (index == 9 || index == 10))
           || index == descriptor.transparencyIndex)
       {
         ReportDosMonsterPreview("unverified native monster palette index: " + path);
@@ -20764,7 +20767,7 @@ private static void HandleGameViewPointerDown(
       }
       int mapped = map[index];
       if (mapped == transparent) { source[i] = new Color32(0, 0, 0, 0); continue; }
-      if (mapped == 9 || mapped == 10)
+      if (!supportsSpecialColors && (mapped == 9 || mapped == 10))
       {
         ReportDosMonsterPreview("unverified dynamic monster palette colour: " + path);
         return false;

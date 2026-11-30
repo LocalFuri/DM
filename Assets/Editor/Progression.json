@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z18 - Monster pursuit through open doors",
+  "checkpoint": "D24Z19 - Level 0 monster special distance colours",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12892,5 +12892,12 @@
     "change": "ViewEdit monster sight, movement and centered rendering rays use live door state. Fully open or bashed doors permit passage; closed, moving or missing-data doors block. Monster movement accepts eligible door tiles alongside ordinary floor.",
     "verification": "Static diff checks. Unity verification pending.",
     "next_session": "Repeat the reported Level 0 (4,9) East open-door case. With an eligible monster in range and facing the party, confirm the red map arrow enters and crosses the doorway. Close the door and confirm pursuit stops at it. Couatl distance rendering still requires its special palette."
+  },
+  "checkpoint_d24z19_couatl_distance_palette": {
+    "timestamp": "2026-11-30T19:26:32+01:00",
+    "baseline": "D24Z18",
+    "change": "Enabled default monster palette slots 9 and 10 for Level 0, whose original creature type list is empty. Couatl can now use the existing F2/F3 distance remap. Levels without supported special-colour data retain diagnostics.",
+    "verification": "Compared all six project lighting palettes against local reference schemes 8 and 12. Verified all four Couatl PNGs map exactly to palette entries and do not collide with the remapped transparency index at either distance. Unity and DOS visual comparisons pending.",
+    "next_session": "Refresh Level 0 on the default Couatl placement. Check (14,6) North for F2 and (14,7) North for F3 before pursuit closes the distance. Recheck F1 and the open-door pursuit case."
   }
 }
