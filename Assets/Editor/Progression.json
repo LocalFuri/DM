@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z14 - Skeleton melee attack audio",
+  "checkpoint": "D24Z15 - Animated Armour ViewEdit test placement",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12861,5 +12861,14 @@
     "change": "Assigned the existing Combat_Attack.wav to the Skeleton attack pose. Decoded the local CSBwin graphic 0x22f: Skeleton type 12 stores attack sound ordinal 8, which resolves to shared physical attack sound ID 16. Existing one-shot strike playback is reused.",
     "verification": "Checked the binary sound lookup, WAV header, and behaviour JSON. Unity playback and a DOS audio comparison are pending.",
     "next_session": "Refresh ViewEdit at Level 0 (14,5) facing North and verify one Combat_Attack.wav per Skeleton strike. Walking into the Skeleton remains silent."
+  },
+  "checkpoint_d24z15_animated_armour_test": {
+    "approval": "Owner approved the Animated Armour ViewEdit test.",
+    "timestamp": "2026-11-30T19:10:34+01:00",
+    "baseline": "D24Z14",
+    "change": "Swapped the mobile Level 0 test placement at (14,4) South to Animated Armour type 18 (Deth Knight in report 08). Added directional sight 5, no dark vision, movement 14 ticks, melee range 1, attack period base 6 ticks and delays 4/1. The CSBwin attack sound ordinal 8 maps to ID 16, so the preview uses the existing shared Combat_Attack.wav.",
+    "limitations": "ViewEdit passes full brightness, so dark sight reduction is not exercised. Movement audio and exact DOS timing remain unverified.",
+    "verification": "Validated both registries, the four existing Animated Armour sprite paths and the shared melee sound lookup. Unity testing pending.",
+    "next_session": "Refresh Level 0 at (14,6) North. Verify the armour advances to (14,5) after about 3.6 seconds, shows the attack pose, and plays one Combat_Attack.wav per strike."
   }
 }

@@ -39,6 +39,19 @@
       "moveToAttackDelay": 3,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
+    },
+    {
+      "type": 18,
+      "name": "Animated Armour",
+      "moveTicks": 14,
+      "sightDistance": 5,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 6,
+      "moveToAttackDelay": 4,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
     }
   ]
 }
