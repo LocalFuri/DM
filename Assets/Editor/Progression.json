@@ -12920,6 +12920,7 @@
     "next_session": "At (17,9) North with Couatl (16,6), verify the wall at (16,7) hides it. At (17,7) West with the same Couatl position, verify its right-edge projection remains visible."
   },
   "checkpoint_d24z22_lateral_monster_wall_clipping": {
+    "approval": "Owner confirmed in Unity that the Couatl tail is visible through the opening while the front wall hides the rest of the sprite.",
     "timestamp": "2026-11-30T19:57:54+01:00",
     "baseline": "D24Z21",
     "change": "Track the actual bounds of opaque native center walls drawn at F1/F2/F3 and mask lateral monster pixels behind walls at the same or nearer depth. Open portions at viewport edges can still show the creature.",
