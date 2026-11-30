@@ -151,6 +151,20 @@
       "moveToAttackDelay": 2,
       "attackToMoveDelay": 2,
       "attackSoundPath": "Assets/Audio/Attack_Giggler.wav"
+    },
+    {
+      "type": 23,
+      "name": "Lord Chaos",
+      "moveTicks": 12,
+      "smell": 3,
+      "sightDistance": 9,
+      "see360": false,
+      "canSeeInDark": true,
+      "attackRange": 6,
+      "attackTicks": 22,
+      "moveToAttackDelay": 6,
+      "attackToMoveDelay": 5,
+      "attackSoundPath": ""
     }
   ]
 }

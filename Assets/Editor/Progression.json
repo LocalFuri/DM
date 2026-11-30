@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z32 - ViewEdit monster AI modes",
+  "checkpoint": "D24Z33 - Lord Chaos ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13010,5 +13010,13 @@
     "limitations": "ViewEdit-only comparison. Aggressive affects eligible mobile creatures; stationary monsters and strike timing continue to use reference behavior. The reference mode retains existing preview approximations.",
     "verification": "Validated JSON and pursuit call sites. Unity GUI and behavior comparison pending.",
     "next_session": "Refresh at Level 0 (11,4) East with the Giggler at (14,4) South. DOS Reference should leave it idle at this angle; Aggressive should detect the party by scent and advance. Toggle back to verify the encounter resets."
+  },
+  "checkpoint_d24z33_lord_chaos_test": {
+    "timestamp": "2026-11-30T21:33:03+01:00",
+    "baseline": "D24Z32",
+    "change": "Switched the mobile Level 0 test placement at (14,4) South from Giggler to Lord Chaos type 23. Added report 08 move 12, smell 3, directional sight 9, dark vision, attack range 6, attack ticks 22 and delays 6/5. Local CSBwin attack ordinal 0 leaves the preview strike silent.",
+    "limitations": "Preview supports adjacent strikes only. Spells, teleports, damage and the original movement gating at distance are outside this test.",
+    "verification": "Validated JSON, four existing sprite paths, and attack sound ordinal. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,6) North in DOS Reference. Verify Lord Chaos advances after about 3.1 seconds and shows his attack pose on a successful adjacent strike."
   }
 }
