@@ -2245,15 +2245,15 @@
   ],
   "placements": [
     {
-      "name": "Black Flame",
-      "type": 11,
+      "name": "Couatl",
+      "type": 13,
       "level": 0,
       "x": 14,
       "y": 4,
       "facing": "South",
       "attacking": false,
       "count": 1,
-      "stationary": true
+      "stationary": false
     }
   ],
   "centerF2View": 5,

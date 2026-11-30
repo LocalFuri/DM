@@ -65,6 +65,19 @@
       "moveToAttackDelay": 1,
       "attackToMoveDelay": 1,
       "attackSoundPath": ""
+    },
+    {
+      "type": 13,
+      "name": "Couatl",
+      "moveTicks": 5,
+      "sightDistance": 3,
+      "see360": false,
+      "canSeeInDark": true,
+      "attackRange": 1,
+      "attackTicks": 10,
+      "moveToAttackDelay": 1,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Attack_Couatl.wav"
     }
   ]
 }

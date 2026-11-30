@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z16 - Stationary Black Flame ViewEdit test",
+  "checkpoint": "D24Z17 - Moving Couatl ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12877,5 +12877,13 @@
     "change": "Replaced the mobile test monster with stationary Black Flame type 11 at Level 0 (14,4) South. Added report 08 values: 360-degree sight 4, dark vision, melee range 1, 8 attack ticks and delays 1/1. Original move value 255 is represented by stationary placement and zero preview movement ticks. Attack sound ordinal 0 in the local CSBwin descriptor leaves the strike silent.",
     "verification": "Validated JSON, registered native front and attack artwork paths, and the zero attack sound ordinal. Unity testing pending.",
     "next_session": "Refresh Level 0 at (14,5) North and verify the Black Flame animates a silent attack. Step away and approach from another adjacent side to verify 360-degree melee and stationary placement."
+  },
+  "checkpoint_d24z17_couatl_test": {
+    "timestamp": "2026-11-30T19:17:52+01:00",
+    "baseline": "D24Z16",
+    "change": "Replaced Black Flame at Level 0 (14,4) South with mobile Couatl type 13. Added report 08 values: 5 move ticks, 3 directional sight, dark vision, melee range 1, 10 attack ticks, delays 1/1. Assigned the requested local Attack_Couatl.wav for the preview.",
+    "limitations": "The local CSBwin descriptor has attack sound ordinal 0, so the requested clip assignment is a preview choice. Levitation is not modelled by ViewEdit movement.",
+    "verification": "Validated JSON, all four registered Couatl sprite paths and the WAV header. Unity testing pending.",
+    "next_session": "Refresh ViewEdit at Level 0 (14,6) North. Verify the Couatl advances to (14,5) after about 1.3 seconds and then plays the attack pose and sound."
   }
 }
