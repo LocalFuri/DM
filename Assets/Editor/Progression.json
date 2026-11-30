@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Y6 – S2 wall ornament occlusion by door pillars",
+  "checkpoint": "D24Z – Screamer near-party animation and attack sound",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12716,5 +12716,40 @@
     "change": "Use existing shared DOS wall ornament blitter for views 7 and 8 immediately after native D2 walls and before D2 door frames. Exclude these views from post-map pass when already drawn. If native D2 pass was not reached, keep original post-map behavior for editor visibility. Applies to all S2 families, not Slime alone. No geometry, offsets, mirroring, artwork, staircase or floor changes.",
     "verification": "Static call ordering and filter partition checked; Unity compilation and live DOS comparison pending. Exact affected S2 pose not supplied. Other S2 overlaps with walls and panels may change due to correct earlier composition; regression test approved S2 families. Other projection stages remain unchanged.",
     "test": "Repeat reported Slime S2 pose with door pillars; check both sides, enabled/disabled walls, open/closed door; regress Slime S1 boundary and approved S2 ornaments."
+  },
+  "checkpoint_d24z_screamer_behaviour": {
+    "timestamp": "2026-11-30T16:05:28.738865+01:00",
+    "baseline": "D24Y6",
+    "approval": "User approved D24Y6 Slime S2 occlusion; preserve correction.",
+    "implementation": "Integrate Claude read-only handoff into current ViewEdit editor update, live pose selection and existing audio helper. Refresh reloads behaviour data; reset on map load, disable and play mode transition. No changes to native rendering geometry/palettes, artwork, stairs, doors or existing calibration.",
+    "data": "Reconstructed missing behaviour JSON from supplied handoff and recorded type 6; 0.255 s tick, 15–16 first strike ticks, 2–3 attack hold ticks, 9–12 recovery ticks. canSeeInDark false is unverified and immaterial for sight 1 (clamped). Timing and attack sound assignment are provisional CSBwin-derived / filename-derived, not original DOS executable verified.",
+    "limitations": "Editor-only stationary single creature preview, no movement, corner step, damage, movement sound or runtime AI. Actual WAV and PNG files not verified in local project; missing sound cyan once and no substitute. Unity compilation and live testing pending.",
+    "test": "Level 0 (14,5) N; wait first strike, listen once per A1; step back (14,6) N; return; turn away and back; missing JSON/WAV test, explicit Refresh; regress approved geometry and Slime S2.",
+    "menuAudit": [
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/Check Original Ground Items"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/Restore Original Ground Items"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/Audio Settings"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/ViewEdit &v"
+      ],
+      [
+        "ViewportLayoutEditor.cs",
+        "Tools/DOS Ornament Visibility Diagnostic"
+      ],
+      [
+        "DungeonFeatureEditor.cs",
+        "Tools/Dungeon Feature Editor &f"
+      ]
+    ]
   }
 }

@@ -2215,6 +2215,8 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.update += UpdateChampionEatAnimation;
     EditorApplication.update -= UpdateDoorOpeningPreview;
     EditorApplication.update += UpdateDoorOpeningPreview;
+    EditorApplication.update -= UpdateDosMonsterBehaviourPreview;
+    EditorApplication.update += UpdateDosMonsterBehaviourPreview;
     lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     EditorApplication.update -= UpdateSuspendedThrowLandings;
     EditorApplication.update += UpdateSuspendedThrowLandings;
@@ -2264,6 +2266,8 @@ public class ViewportLayoutEditor : EditorWindow
 
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
+    EditorApplication.update -= UpdateDosMonsterBehaviourPreview;
+    DosMonsterBehaviourPreview.Reset();
     EditorApplication.update -= UpdateDoorOpeningPreview;
     ClearGeneratedDoorPanels();
     EditorApplication.update -= UpdateSuspendedThrowLandings;
@@ -2298,6 +2302,7 @@ public class ViewportLayoutEditor : EditorWindow
     if (state == PlayModeStateChange.ExitingEditMode
         || state == PlayModeStateChange.EnteredPlayMode)
     {
+      DosMonsterBehaviourPreview.Reset();
       // Hand the RawImage back to the scene RenderTexture before Play runs.
       HideHeldItemPointerOverlay();
       RestoreViewportTextureAndDestroyPreview();
@@ -12355,6 +12360,7 @@ private static void HandleGameViewPointerDown(
       }
       else
       {
+        DosMonsterBehaviourPreview.ReloadData();
         ReloadViewEditArtworkForExplicitRefresh();
         ReloadWallInscriptionsFromLevelJson();
         RefreshEditModePreview();
@@ -15845,6 +15851,7 @@ private static void HandleGameViewPointerDown(
       previewMiniMap = DungeonMap.LoadFromJsonText(json);
       LoadPreviewDoorTilesFromMap(previewMiniMap);
       previewDungeonLevel = level;
+      DosMonsterBehaviourPreview.Reset();
 
       ReloadWallInscriptionsFromLevelJson();
 
@@ -20800,6 +20807,34 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  private void UpdateDosMonsterBehaviourPreview()
+  {
+    if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
+    if (dosMonsterPreviewData == null || dosMonsterPreviewData.placements == null) return;
+    var placements = new List<(int level, int x, int y, int type)>();
+    foreach (DosMonsterPlacementRow item in dosMonsterPreviewData.placements)
+      if (item != null && item.count == 1 && item.stationary)
+        placements.Add((item.level, item.x, item.y, item.type));
+    // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
+    // Screamer the result is identical, since sight is clamped to at least 1.
+    bool changed = DosMonsterBehaviourPreview.Update(EditorApplication.timeSinceStartup,
+        previewDungeonLevel, previewX, previewY, placements, 0);
+    // One attack sound per strike, from the behaviour data. Missing clip:
+    // cyan once, silent, no substitute sound.
+    foreach (string soundPath in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
+    {
+      AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
+      if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + soundPath); continue; }
+      PlayEditorPreviewClip(clip);
+    }
+    if (changed)
+    {
+      RefreshEditModePreview();
+      RepaintGameViews();
+      Repaint();
+    }
+  }
+
   private void BlitDosNativeMonstersIntoPreview(Color32[] pixels)
   {
     if (pixels == null || previewMiniMap == null)
@@ -20848,8 +20883,11 @@ private static void HandleGameViewPointerDown(
       {
         ReportDosMonsterPreview("side/back native view not yet supported for " + item.name); continue;
       }
+      bool attacking = item.count == 1 && item.stationary
+          ? DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking)
+          : item.attacking;
       int graphic = descriptor.frontGraphic;
-      if (item.attacking)
+      if (attacking)
       {
         if ((flags & 32) == 0)
         {
@@ -20942,7 +20980,7 @@ private static void HandleGameViewPointerDown(
       if (drawn)
       {
         renderedDosMonsterRows.Add(new RenderedDosMonsterRow {
-          caption = item.name + (item.attacking ? " A" : " F") + depth + " "
+          caption = item.name + (attacking ? " A" : " F") + depth + " "
               + item.x + "," + item.y + " " + facing,
           key = offsetKey, visibilityKey = visibilityKey, offset = offset
         });

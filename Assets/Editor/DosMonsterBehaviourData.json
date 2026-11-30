@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "secondsPerTick": 0.255,
+  "types": [
+    {
+      "type": 6,
+      "name": "Screamer",
+      "sightDistance": 1,
+      "see360": true,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 10,
+      "moveToAttackDelay": 15,
+      "attackToMoveDelay": 2,
+      "attackSoundPath": "Assets/Audio/Attack_Screamer_-_Oitu.wav"
+    }
+  ]
+}
