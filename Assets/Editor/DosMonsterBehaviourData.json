@@ -38,7 +38,7 @@
       "attackTicks": 7,
       "moveToAttackDelay": 3,
       "attackToMoveDelay": 1,
-      "attackSoundPath": ""
+      "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
     }
   ]
 }
