@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z3 – Verified DOS monster artwork registration",
+  "checkpoint": "D24Z4 - Stationary Mummy ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12780,5 +12780,13 @@
       "Resolve the five uncovered graphics. Add verified DOS placements and implement native side/back rendering before testing the broader roster."
     ],
     "handoff_rule": "Update Progression.json after each implementation with the checkpoint, verification status, unresolved issues and next task. In every implementation summary, list every changed file with its full Windows path for the owner to review and commit to GitHub manually."
+  },
+  "checkpoint_d24z4_mummy_viewedit_test": {
+    "timestamp": "2026-11-30T17:52:45+01:00",
+    "baseline": "D24Z3",
+    "change": "Replaced the stationary Screamer test placement with Mummy type 10 at Level 0 (14,4), facing South so its front is visible from (14,5) North. Registered the four existing Mummy PNGs against DOS catalogue graphics 613 through 616. Screamer artwork and behaviour data remain available.",
+    "verification": "Matched native dimensions, visible RGBA and transparency against the local DOS catalogue. Checked existing readable, point-filtered, native-size import settings. Unity verification pending.",
+    "limitations": "Idle centered F1 test. Mummy attack behaviour is not configured. Native side/back rendering and Mummy distance palette support are pending. Materializer front 647 remains uncovered.",
+    "next_session": "Refresh ViewEdit at Level 0 (14,5) facing North. Verify the Mummy front sprite displays and stepping forward is blocked silently. Restore the Screamer placement to verify its attack animation and audio."
   }
 }

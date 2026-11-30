@@ -1901,6 +1901,30 @@
       "height": 101
     },
     {
+      "graphic": 613,
+      "path": "Assets/Art/Monster/Mummy_front_64x82.png",
+      "width": 64,
+      "height": 82
+    },
+    {
+      "graphic": 614,
+      "path": "Assets/Art/Monster/Mummy_side_64x82.png",
+      "width": 64,
+      "height": 82
+    },
+    {
+      "graphic": 615,
+      "path": "Assets/Art/Monster/Mummy_back_64x82.png",
+      "width": 64,
+      "height": 82
+    },
+    {
+      "graphic": 616,
+      "path": "Assets/Art/Monster/Mummy_attack_64x83.png",
+      "width": 64,
+      "height": 83
+    },
+    {
       "graphic": 617,
       "path": "Assets/Art/Monster/Black_Flame_front_64x80.png",
       "width": 64,
@@ -2221,12 +2245,12 @@
   ],
   "placements": [
     {
-      "name": "Screamer",
-      "type": 6,
+      "name": "Mummy",
+      "type": 10,
       "level": 0,
       "x": 14,
       "y": 4,
-      "facing": "East",
+      "facing": "South",
       "attacking": false,
       "count": 1,
       "stationary": true
