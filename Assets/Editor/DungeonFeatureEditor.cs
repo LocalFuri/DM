@@ -1762,7 +1762,7 @@ public class DungeonFeatureEditor : EditorWindow
     HashSet<int> matchedWallTiles = new HashSet<int>();
     foreach (var pair in monsterGroups)
       if (FeatureNameMatches(GetMonsterMapName(pair.Value.thing.Type), query)
-          || FeatureNameMatches("Monster", query))
+          || string.Equals("Monster", query, System.StringComparison.OrdinalIgnoreCase))
         matched.Add(pair.Key);
     foreach (var pair in resolvedFloorItems)
     {

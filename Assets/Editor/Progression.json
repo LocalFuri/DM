@@ -12823,6 +12823,6 @@
     "baseline": "D24Z8",
     "change": "Dungeon Features shows the 182 original creature groups from Levels 1 through 13, including eight on teleporter tiles. Uses registered front artwork, Count + 1 badges, hover details with active member HP, and feature search by monster name. Missing front artwork uses a text badge. Level 0 ViewEdit test placement is separate.",
     "verification": "Placement census and static diff checks. Unity compilation and GUI verification pending.",
-    "next_session": "Open Dungeon Features on Level 1, search Mummy, and verify the four-member group at (3,18) and the two-member group at (1,19). Verify a teleporter creature marker on Level 2 or another applicable level and confirm no original creature markers at Level 0."
+    "next_session": "Open Dungeon Features on Level 1, search Mummy, and verify the four-member group at (3,18) and the two-member group at (1,19). Verify a teleporter creature marker at Level 3 (2,1) and confirm no original creature markers at Level 0."
   }
 }
