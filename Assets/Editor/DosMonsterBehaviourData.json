@@ -26,6 +26,19 @@
       "moveToAttackDelay": 8,
       "attackToMoveDelay": 4,
       "attackSoundPath": "Assets/Audio/Attack_Mummy_-_Ghost.wav"
+    },
+    {
+      "type": 12,
+      "name": "Skeleton",
+      "moveTicks": 7,
+      "sightDistance": 3,
+      "see360": false,
+      "canSeeInDark": true,
+      "attackRange": 1,
+      "attackTicks": 7,
+      "moveToAttackDelay": 3,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": ""
     }
   ]
 }

@@ -2245,8 +2245,8 @@
   ],
   "placements": [
     {
-      "name": "Mummy",
-      "type": 10,
+      "name": "Skeleton",
+      "type": 12,
       "level": 0,
       "x": 14,
       "y": 4,

@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z12 - Shared monster and floor-item tiles",
+  "checkpoint": "D24Z13 - Skeleton ViewEdit test placement",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12845,5 +12845,13 @@
     "change": "Dungeon Features splits a shared tile between its floor-item and monster markers. Selecting it shows one sprite per monster and the existing floor-item contents panel below, with width reserved for both sections. Applies to every level and all loaded shared tiles.",
     "verification": "Static diff checks. Unity visual verification pending.",
     "next_session": "Click Level 2 (27,11) and verify four Mummies and one Cheese are visible in the inspection area and their map markers do not cover each other."
+  },
+  "checkpoint_d24z13_skeleton_test": {
+    "timestamp": "2026-11-30T19:01:26+01:00",
+    "baseline": "D24Z12",
+    "change": "Swapped the mobile Level 0 test placement at (14,4) South to Skeleton type 12. Added report 08 behaviour values: 7 move ticks, 3 sight, dark vision, directional sight, melee range 1, 7 attack ticks, delays 3/1. Preserved existing Screamer and Mummy behaviour rows.",
+    "limitations": "Melee animation is silent because no verified Skeleton attack clip is assigned. The existing Move_Skeleton.wav is a movement clip and the preview has no movement audio. DOS timing and live Unity behaviour are unverified.",
+    "verification": "Validated JSON, preserved other records, checked the four registered Skeleton sprites exist, and ran git diff --check.",
+    "next_session": "Refresh ViewEdit at Level 0 (14,6) North. The Skeleton should move from (14,4) to (14,5) after about 1.8 seconds, then use the melee pose. Check its minimap arrow, silent collision and reset."
   }
 }
