@@ -2326,6 +2326,7 @@ public class ViewportLayoutEditor : EditorWindow
         || state == PlayModeStateChange.EnteredPlayMode)
     {
       // Hand the RawImage back to the scene RenderTexture before Play runs.
+      HideHeldItemPointerOverlay();
       RestoreViewportTextureAndDestroyPreview();
     }
 
@@ -5068,6 +5069,8 @@ public class ViewportLayoutEditor : EditorWindow
 
     AddViewEditGlobalEventHandler(ViewEditGlobalNavHandler);
     AddViewEditBeforeEventProcessedHandler();
+    AssemblyReloadEvents.beforeAssemblyReload += HideHeldItemPointerOverlay;
+    EditorApplication.quitting += HideHeldItemPointerOverlay;
     if (!s_gameViewPointerUpdateAdded)
     {
       EditorApplication.update += EnsureGameViewPointerHook;
@@ -5090,6 +5093,8 @@ public class ViewportLayoutEditor : EditorWindow
 
     RemoveViewEditGlobalEventHandler(ViewEditGlobalNavHandler);
     RemoveViewEditBeforeEventProcessedHandler();
+    AssemblyReloadEvents.beforeAssemblyReload -= HideHeldItemPointerOverlay;
+    EditorApplication.quitting -= HideHeldItemPointerOverlay;
     if (s_gameViewPointerUpdateAdded)
     {
       EditorApplication.update -= EnsureGameViewPointerHook;
@@ -31380,9 +31385,15 @@ private static void HandleGameViewPointerDown(
       owner.SetChampionHeldItemOverEye(false);
     // The cursor must disappear only for the duration of the pressed Eye
     // inspection, and reappear as soon as the button is released.
-    s_heldItemPointerOverlay.style.display = owner.championHeldItemOverEye
+    bool overGameplay = mouseOverWindow == gameView
+        && owner.TryGetLogical320x200FromGameView(gameView, pointerPosition, out Vector2 cursorLogical)
+        && cursorLogical.x >= 0f && cursorLogical.x < PreviewWidth
+        && cursorLogical.y >= 0f && cursorLogical.y < PreviewHeight;
+    overGameplay = overGameplay && IsHeldItemCursorApplicationActive();
+    s_heldItemPointerOverlay.style.display = !overGameplay || owner.championHeldItemOverEye
         ? UnityEngine.UIElements.DisplayStyle.None
         : UnityEngine.UIElements.DisplayStyle.Flex;
+    SetHeldItemNativeCursorHidden(overGameplay);
     s_heldItemPointerOverlay.BringToFront();
   }
 
@@ -31415,6 +31426,7 @@ private static void HandleGameViewPointerDown(
 
   private static void HideHeldItemPointerOverlay()
   {
+    SetHeldItemNativeCursorHidden(false);
     if (s_heldItemPointerOverlay != null)
       s_heldItemPointerOverlay.RemoveFromHierarchy();
     s_heldItemPointerOverlay = null;
@@ -31432,12 +31444,65 @@ private static void HandleGameViewPointerDown(
   [System.Runtime.InteropServices.DllImport("user32.dll")]
   [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
   private static extern bool GetCursorPos(out NativeCursorPoint point);
+
+  [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ShowCursor")]
+  private static extern int ShowNativeHeldItemCursor(
+      [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] bool show);
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  private static extern System.IntPtr GetForegroundWindow();
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  private static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint processId);
+  [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+  private static extern uint GetCurrentProcessId();
+  private static int s_heldItemNativeHideCalls;
 #endif
+
+  private static bool IsHeldItemCursorApplicationActive()
+  {
+#if UNITY_EDITOR_WIN
+    System.IntPtr foreground = GetForegroundWindow();
+    if (foreground == System.IntPtr.Zero) return false;
+    return GetWindowThreadProcessId(foreground, out uint processId) != 0
+        && processId == GetCurrentProcessId();
+#else
+    return true;
+#endif
+  }
+
+  // Edit-mode overlay is the visible cursor. Balance every Win32 visibility
+  // decrement exactly once; never decrement on each pointer event/editor tick.
+  // No global cursor replacement, cursor confinement or input interception.
+  private static void SetHeldItemNativeCursorHidden(bool hidden)
+  {
+#if UNITY_EDITOR_WIN
+    if (hidden)
+    {
+      if (s_heldItemNativeHideCalls != 0) return;
+      // Normally the first decrement hides the pointer. Account for an
+      // existing positive display count without an unbounded loop.
+      while (s_heldItemNativeHideCalls < 32)
+      {
+        int count = ShowNativeHeldItemCursor(false);
+        ++s_heldItemNativeHideCalls;
+        if (count < 0) return;
+      }
+      // Unexpected count: restore our changes rather than leaving a leak.
+    }
+    while (s_heldItemNativeHideCalls > 0)
+    {
+      ShowNativeHeldItemCursor(true);
+      --s_heldItemNativeHideCalls;
+    }
+#endif
+  }
 
   private static void PollHeldItemPointerPosition()
   {
     if (s_hookedGameView == null || Application.isPlaying)
+    {
+      HideHeldItemPointerOverlay();
       return;
+    }
     ViewportLayoutEditor owner = FindOpenViewEditWindow();
     if (owner != null)
       owner.ClearStaleHeldTorchState();
@@ -31449,8 +31514,15 @@ private static void HandleGameViewPointerDown(
     }
 #if UNITY_EDITOR_WIN
     NativeCursorPoint screen;
-    if (!GetCursorPos(out screen))
+    if (!GetCursorPos(out screen) || !IsHeldItemCursorApplicationActive()
+        || mouseOverWindow != s_hookedGameView)
+    {
+      SetHeldItemNativeCursorHidden(false);
+      owner.SetChampionHeldItemOverEye(false);
+      if (s_heldItemPointerOverlay != null)
+        s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
       return;
+    }
     // EditorWindow.position and UITK pointer coordinates are measured in
     // points. Win32 GetCursorPos returns physical screen pixels.
     float ppp = EditorGUIUtility.pixelsPerPoint;
@@ -31462,6 +31534,7 @@ private static void HandleGameViewPointerDown(
     if (local.x < 0f || local.y < 0f
         || local.x > panelSize.x || local.y > panelSize.y)
     {
+      SetHeldItemNativeCursorHidden(false);
       if (s_heldItemPointerOverlay != null)
         s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
       owner.SetChampionHeldItemOverEye(false);
@@ -31496,6 +31569,7 @@ private static void HandleGameViewPointerDown(
   private static void GameViewHeldItemPointerLeave(
       UnityEngine.UIElements.PointerLeaveEvent evt)
   {
+    SetHeldItemNativeCursorHidden(false);
     ViewportLayoutEditor owner = FindOpenViewEditWindow();
     if (owner != null)
     {

@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24N: Hall entrance collision restriction scoped to Level 0 raw maps; Iron Lock F1–F3 approved; Unity validation pending.",
+  "checkpoint": "D24O: Windows pointer suppression during held-item Edit Mode GameView cursor; D24N collision correction and Iron Lock front approvals preserved; runtime tests pending.",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,6 +119,9 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
+    "Test D24O held-item pointer visibility and restore paths.",
+    "Confirm D24N Level 1 (1,2) floor traversal; closed door (1,3) remains blocked.",
+    "Verify Iron Lock S1/S2/S3; F1–F3 already user-approved.",
     "Install D24M and test IronLock F1 at Level 1 (0,2) South.",
     "Verify side image and F2/F3 projections against DOS.",
     "Install D24K registry and Progression.json in Assets/Editor; Refresh and confirm texture imports.",
@@ -10592,5 +10595,30 @@
       "Iron Lock side views pending."
     ],
     "runtimePath": "C:\\Unity\\DM\\Assets\\Scripts\\Dungeon\\DungeonMap.cs"
+  },
+  "held_item_cursor_D24O": {
+    "timestamp": "2026-11-30T13:13:46.948822+01:00",
+    "status": "Implemented; compile and Windows interactive testing pending",
+    "previous_checkpoint": "D24N: Hall entrance collision restriction scoped to Level 0 raw maps; Iron Lock F1–F3 approved; Unity validation pending.",
+    "source": "D24M ViewportLayoutEditor.cs + D24N Progression.json",
+    "root_cause": "Held item UI Toolkit overlay did not suppress native Windows cursor. Existing Cursor.SetCursor(null...) resets cursor texture; it does not hide the Windows pointer.",
+    "change": "Balanced Win32 ShowCursor visibility counts only within active GameView 320x200 area while an existing held-item overlay is valid. Restore on drop/clear, pointer exit, foreground loss, invalid artwork/transform, hook removal, play mode, reload and quit. Preserve eye inspection and hotspot.",
+    "tests": [
+      "Pick up floor item, move mouse, confirm only item sprite visible.",
+      "Place/drop/throw item and verify pointer returns.",
+      "Carry inventory item or torch; check sprite/hotspot unchanged.",
+      "Move to other editor panels, Alt-Tab, re-enter GameView, check pointer restoration.",
+      "Test champion Eye inspection, zoom and script reload, close ViewEdit, enter Play Mode.",
+      "Verify D24N movement and Iron Lock side projections separately."
+    ],
+    "menu_audit": [
+      "Tools/Check Original Ground Items",
+      "Tools/Restore Original Ground Items",
+      "Tools/Audio Settings",
+      "Tools/ViewEdit &v",
+      "Tools/DOS Ornament Visibility Diagnostic",
+      "Tools/Dungeon Feature Editor &f"
+    ],
+    "guardrails": "No changes to rendering, map data, calibration, artwork registry or inventory interaction; no new Tools menu entries."
   }
 }
