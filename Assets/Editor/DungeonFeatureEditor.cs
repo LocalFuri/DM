@@ -511,6 +511,28 @@ public class DungeonFeatureEditor : EditorWindow
     LoadMonsterMapIcons();
   }
 
+  private FloorItemPlacementRecord GetInspectedMonsterGroup()
+  {
+    if (inspectedDoorX < 0 || inspectedDoorY < 0) return null;
+    monsterGroups.TryGetValue(PackFloorFeatureTile(inspectedDoorX, inspectedDoorY),
+        out FloorItemPlacementRecord group);
+    return group;
+  }
+
+  private static string GetMonsterGroupDetails(FloorItemPlacementRecord group)
+  {
+    int count = group.thing.Count + 1;
+    string details = GetMonsterMapName(group.thing.Type) + " ×" + count;
+    int[] health = group.thing.Health;
+    if (health != null && health.Length >= count)
+    {
+      details += " • HP " + health[0];
+      for (int i = 1; i < count; i++)
+        details += ", " + health[i];
+    }
+    return details;
+  }
+
   private void DrawMonsterMapIcons(Rect mapRect)
   {
     if (Event.current.type != EventType.Repaint || monsterGroups.Count == 0) return;
@@ -526,14 +548,7 @@ public class DungeonFeatureEditor : EditorWindow
       int type = group.thing.Type;
       Rect cell = new Rect(mapRect.x + group.localX * CellSize,
           mapRect.y + group.localY * CellSize, CellSize, CellSize);
-      string details = GetMonsterMapName(type) + " ×" + count;
-      int[] health = group.thing.Health;
-      if (health != null && health.Length >= count)
-      {
-        details += " • HP " + health[0];
-        for (int i = 1; i < count; i++)
-          details += ", " + health[i];
-      }
+      string details = GetMonsterGroupDetails(group);
 
       monsterMapIcons.TryGetValue(type, out Texture2D icon);
       if (icon != null)
@@ -1267,7 +1282,7 @@ public class DungeonFeatureEditor : EditorWindow
     return TryGetInspectedFloorOrnament(out _, out _);
   }
   private void DrawSelectedFeaturePopup(Rect popup, Vector3 tileCenter,
-      string kind, string name, string details, Texture2D texture, string fallback)
+      string kind, string name, string details, Texture2D texture, string fallback, int count = 1)
   {
     Handles.BeginGUI();
     Color previous = Handles.color;
@@ -1282,7 +1297,7 @@ public class DungeonFeatureEditor : EditorWindow
     EditorGUI.DrawRect(new Rect(popup.x,popup.y,1f,popup.height),border);
     EditorGUI.DrawRect(new Rect(popup.xMax-1f,popup.y,1f,popup.height),border);
     GUI.Label(new Rect(popup.x+8f,popup.y+8f,popup.width-16f,18f),
-        "("+inspectedDoorX+","+inspectedDoorY+")  1 " + kind, EditorStyles.miniBoldLabel);
+        "(" + inspectedDoorX + "," + inspectedDoorY + ")  " + count + " " + kind, EditorStyles.miniBoldLabel);
     var style = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter,
         fontStyle = FontStyle.Bold, normal = { textColor = Color.green } };
     GUI.Label(new Rect(popup.x+8f,popup.y+26f,popup.width-16f,26f),
@@ -1625,7 +1640,11 @@ public class DungeonFeatureEditor : EditorWindow
         poseStyle,
         GUILayout.ExpandWidth(false),
         GUILayout.Height(20f));
-    GUIContent floorSummary = GetSelectedFloorItemsSummary();
+    FloorItemPlacementRecord inspectedMonster = GetInspectedMonsterGroup();
+    GUIContent floorSummary = inspectedMonster == null ? GetSelectedFloorItemsSummary()
+        : new GUIContent(" | <color=#00FF00>(" + inspectedMonster.localX + ","
+            + inspectedMonster.localY + "): " + GetMonsterMapName(inspectedMonster.thing.Type)
+            + " ×" + (inspectedMonster.thing.Count + 1) + "</color>", GetMonsterGroupDetails(inspectedMonster));
     if (!string.IsNullOrEmpty(floorSummary.text))
     {
       GUIStyle coloredItemSummaryStyle = new GUIStyle(EditorStyles.label)
@@ -1965,6 +1984,9 @@ public class DungeonFeatureEditor : EditorWindow
       popupReserve = Mathf.Max(popupReserve, GetDoorPopupWidth(reserveDoor) + 16f);
     if (!searchOverviewActive && HasInspectedFloorOrnament())
       popupReserve = Mathf.Max(popupReserve, 156f);
+    const float MonsterPopupWidth = 156f;
+    if (!searchOverviewActive && GetInspectedMonsterGroup() != null)
+      popupReserve = Mathf.Max(popupReserve, MonsterPopupWidth + 16f);
     if (searchOverviewActive)
       popupReserve = Mathf.Max(popupReserve, 170f);
     List<DungeonInscriptionRecord> selectedInscriptions =
@@ -2076,12 +2098,14 @@ public class DungeonFeatureEditor : EditorWindow
     bool hasPopupDoor = TryGetInspectedDoor(out popupDoor);
     bool showDoorPopup = !searchOverviewActive && hasPopupDoor;
     bool showOrnamentPopup = !showDoorPopup && !searchOverviewActive && HasInspectedFloorOrnament();
-    bool showFloorPopup = !showDoorPopup && !showOrnamentPopup && !searchOverviewActive
+    FloorItemPlacementRecord inspectedMonster = GetInspectedMonsterGroup();
+    bool showMonsterPopup = !searchOverviewActive && inspectedMonster != null;
+    bool showFloorPopup = !showDoorPopup && !showOrnamentPopup && !showMonsterPopup && !searchOverviewActive
         && GetInscriptionRecordsAt(
         inspectedInscriptionX, inspectedInscriptionY).Count == 0
         && GetInspectedFloorItems() != null
         && GetInspectedFloorItems().Count > 0;
-    if (!showDoorPopup && !showOrnamentPopup && !showFloorPopup && !searchOverviewActive)
+    if (!showDoorPopup && !showOrnamentPopup && !showMonsterPopup && !showFloorPopup && !searchOverviewActive)
     {
       if (GetInscriptionRecordsAt(inspectedInscriptionX, inspectedInscriptionY).Count > 0)
         DrawSelectedInscriptionPreview(mapRect);
@@ -2102,6 +2126,20 @@ public class DungeonFeatureEditor : EditorWindow
         DrawFloorSearchOverview(mapRect, scrollViewport);
       else if (wallSearchOverviewMarker != null && wallSearchOverviewTiles.Count > 0)
         DrawWallSearchOverview(mapRect, scrollViewport);
+    }
+    else if (showMonsterPopup)
+    {
+      Rect scrollViewport = GUILayoutUtility.GetLastRect();
+      Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x,
+          29f, MonsterPopupWidth, 110f);
+      Vector3 center = new Vector3(
+          mapRect.x + (inspectedMonster.localX + .5f) * CellSize - mapScroll.x + scrollViewport.x,
+          mapRect.y + (inspectedMonster.localY + .5f) * CellSize - mapScroll.y + scrollViewport.y, 0f);
+      int count = inspectedMonster.thing.Count + 1;
+      int type = inspectedMonster.thing.Type;
+      monsterMapIcons.TryGetValue(type, out Texture2D icon);
+      DrawSelectedFeaturePopup(popup, center, count == 1 ? "monster" : "monsters",
+          GetMonsterMapName(type), GetMonsterGroupDetails(inspectedMonster), icon, "M", count);
     }
     else if (showDoorPopup)
     {
@@ -4305,6 +4343,16 @@ public class DungeonFeatureEditor : EditorWindow
     bool doubleClick = current.clickCount == 2;
     inspectedDoorX = x;
     inspectedDoorY = y;
+    if (!doubleClick && GetInspectedMonsterGroup() != null)
+    {
+      inspectedFloorItemX = inspectedFloorItemY = -1;
+      inspectedOrnamentX = inspectedOrnamentY = -1;
+      inspectedInscriptionX = inspectedInscriptionY = -1;
+      current.Use();
+      GUI.changed = true;
+      Repaint();
+      return;
+    }
     if (!doubleClick && map.TryGetDoorData(x,y,out _))
     {
       inspectedFloorItemX = inspectedFloorItemY = -1;
