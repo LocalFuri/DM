@@ -207,6 +207,20 @@
       "moveToAttackDelay": 2,
       "attackToMoveDelay": 2,
       "attackSoundPath": "Assets/Audio/Attack_Screamer_-_Oitu.wav"
+    },
+    {
+      "type": 4,
+      "name": "Pain Rat",
+      "moveTicks": 9,
+      "smell": 5,
+      "sightDistance": 4,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 8,
+      "moveToAttackDelay": 4,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Attack_Pain_Rat_-_Red_Dragon.wav"
     }
   ]
 }
