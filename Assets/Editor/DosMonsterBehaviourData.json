@@ -135,7 +135,7 @@
       "attackTicks": 16,
       "moveToAttackDelay": 1,
       "attackToMoveDelay": 1,
-      "attackSoundPath": ""
+      "attackSoundPath": "Assets/Audio/Buzz.wav"
     }
   ]
 }

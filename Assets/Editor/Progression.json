@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z29 - Giant Wasp ViewEdit test",
+  "checkpoint": "D24Z30 - Giant Wasp attack buzz",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12985,5 +12985,13 @@
     "limitations": "Preview uses a fixed 0.255-second movement interval; the reference varies from 1 to 3 ticks. Levitation and dark sight reduction are outside the current preview test.",
     "verification": "Validated JSON, four existing Giant Wasp sprite paths, and the zero sound ordinal. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,6) North. Verify the Wasp rapidly advances to (14,5), then shows its silent attack pose."
+  },
+  "checkpoint_d24z30_wasp_attack_buzz": {
+    "approval": "Owner approved Buzz.wav as the Giant Wasp attack sound in ViewEdit.",
+    "timestamp": "2026-11-30T21:03:13+01:00",
+    "baseline": "D24Z29",
+    "change": "Assigned the existing Assets/Audio/Buzz.wav to Giant Wasp strikes as a custom preview sound. The reference attack ordinal is 0. Existing strike playback uses one sound per attack pose.",
+    "verification": "Validated the WAV and behaviour JSON. Unity playback pending.",
+    "next_session": "Refresh at Level 0 (14,5) North and verify one buzz per Wasp strike. Check sound level and fit."
   }
 }
