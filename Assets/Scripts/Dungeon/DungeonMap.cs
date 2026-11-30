@@ -129,7 +129,7 @@ namespace DM.Dungeon
     [Serializable] private sealed class DoorExportMapInfo { public int DoorSet0, DoorSet1; }
     [Serializable] private sealed class DoorExportLocation
     {
-      public int x, y;
+      public int x, y, cell;
       public string type;
       public DoorExportThing thing;
     }
@@ -143,6 +143,61 @@ namespace DM.Dungeon
     // Other sensor modes, release effects and delayed events are not implemented.
     private readonly Dictionary<Vector2Int, List<DoorExportThing>> _partyEntrySensors =
         new Dictionary<Vector2Int, List<DoorExportThing>>();
+
+    // D24P: consuming wall-object sensors (type 4), limited to keys and
+    // immediate non-reverting door-open effects. Match the exact wall face,
+    // level-local ornament ordinal and DOS inventory object icon, not floor art.
+    private readonly Dictionary<Vector2Int, List<DoorExportLocation>> _keyDoorSensors =
+        new Dictionary<Vector2Int, List<DoorExportLocation>>();
+    private readonly HashSet<DoorExportLocation> _usedKeyDoorSensors =
+        new HashSet<DoorExportLocation>();
+
+    public bool TryActivateKeyDoorSensor(int x, int y, int face, int ornamentOrdinal,
+        int keyIconIndex, out bool audible, out Func<bool, bool> undo)
+    {
+      audible = false;
+      undo = null;
+      if (keyIconIndex < 176 || keyIconIndex > 191 || face < 0 || face > 3
+          || !_keyDoorSensors.TryGetValue(new Vector2Int(x, y), out var sensors)) return false;
+      DoorExportLocation match = null;
+      foreach (var record in sensors)
+      {
+        var sensor = record.thing;
+        if (record.cell != face || sensor.OrnamentOrdinal != ornamentOrdinal
+            || (sensor.Type_Data >> 7) != keyIconIndex || _usedKeyDoorSensors.Contains(record)) continue;
+        if (match != null) return false; // ambiguous target: do not consume the key
+        match = record;
+      }
+      if (match == null) return false;
+      var action = match.thing;
+      if (!TryGetDoorData(action.TargetMapX, action.TargetMapY, out DoorData door)
+          || !door.OpensVertically || door.IsMoving
+          || door.CurrentState < 1 || door.CurrentState > 4) return false;
+      // Same scheduler and sound steps as a door button; no button required.
+      door.Opening = true;
+      door.OpeningElapsedSeconds = 0;
+      if (action.OnceOnly != 0) _usedKeyDoorSensors.Add(match);
+      audible = action.Audible != 0;
+      // D24Q: capture the exact sensor and door, not a second lookup by key type.
+      // false = eligibility check; true = commit once.
+      bool undone = false;
+      undo = commit =>
+      {
+        if (undone || HasMovingDoors || door.CurrentState < 0 || door.CurrentState > 4
+            || (PlayerX == action.TargetMapX && PlayerY == action.TargetMapY)) return false;
+        if (!commit) return true;
+        _usedKeyDoorSensors.Remove(match);
+        if (door.CurrentState < 4)
+        {
+          door.Opening = false;
+          door.Closing = true;
+          door.OpeningElapsedSeconds = 0;
+        }
+        undone = true;
+        return true;
+      };
+      return true;
+    }
 
     public bool ActivatePartyEntrySensors(int x, int y)
     {
@@ -233,6 +288,22 @@ namespace DM.Dungeon
       {
         if (record == null || record.type != "Sensor" || record.thing == null || !IsInside(record.x, record.y)) continue;
         var sensor = record.thing;
+        // A key sensor is not a pressure plate. Retain the original packed
+        // type/data and target only for the supported consuming open effect.
+        int requiredIcon = sensor.Type_Data >> 7;
+        if (GetTile(record.x, record.y).SourceType == DungeonSourceTileType.Wall
+            && (sensor.Type_Data & 127) == 4 && requiredIcon >= 176 && requiredIcon <= 191
+            && record.cell >= 0 && record.cell <= 3 && sensor.OrnamentOrdinal > 0
+            && sensor.Value == 1 && sensor.LocalEffect == 0
+            && sensor.RevertEffect == 0 && sensor.Effect == 0
+            && TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out DoorData target)
+            && target.OpensVertically)
+        {
+          var wallKey = new Vector2Int(record.x, record.y);
+          if (!_keyDoorSensors.TryGetValue(wallKey, out var keySensors))
+            _keyDoorSensors.Add(wallKey, keySensors = new List<DoorExportLocation>());
+          keySensors.Add(record);
+        }
         // Only the verified non-reverting party-entry open effect is supported here.
         if (GetTile(record.x, record.y).SourceType != DungeonSourceTileType.Floor
             || sensor.Type_Data != 3 || sensor.Value != 1 || sensor.LocalEffect != 0

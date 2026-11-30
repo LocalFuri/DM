@@ -10598,7 +10598,7 @@
   },
   "held_item_cursor_D24O": {
     "timestamp": "2026-11-30T13:13:46.948822+01:00",
-    "status": "Implemented; compile and Windows interactive testing pending",
+    "status": "Approved by user: works perfectly (2026-11-30).",
     "previous_checkpoint": "D24N: Hall entrance collision restriction scoped to Level 0 raw maps; Iron Lock F1–F3 approved; Unity validation pending.",
     "source": "D24M ViewportLayoutEditor.cs + D24N Progression.json",
     "root_cause": "Held item UI Toolkit overlay did not suppress native Windows cursor. Existing Cursor.SetCursor(null...) resets cursor texture; it does not hide the Windows pointer.",
@@ -10620,5 +10620,57 @@
       "Tools/Dungeon Feature Editor &f"
     ],
     "guardrails": "No changes to rendering, map data, calibration, artwork registry or inventory interaction; no new Tools menu entries."
+  },
+  "key_lock_D24P": {
+    "timestamp": "2026-11-30T13:26:31.114300+01:00",
+    "status": "Correct key consumption and door opening approved by user (2026-11-30); wrong-key rejection remains separately untested.",
+    "previous": "D24O cursor fix delivered; user clarified cursor issue solved, original DOS cursor research not needed. D24N collision correction retained.",
+    "test": {
+      "level": 1,
+      "pose": [
+        0,
+        2,
+        "South"
+      ],
+      "wall": [
+        0,
+        3,
+        "North"
+      ],
+      "localOrdinal": 12,
+      "packedTypeData": 23556,
+      "requiredIcon": 184,
+      "key": "Gold Key",
+      "door": [
+        1,
+        3
+      ],
+      "audible": 1,
+      "onceOnly": 1
+    },
+    "implementation": "Map-driven type 4 key sensor, exact face and local ordinal, icon identity from corroborated ObjectInfo names, successful F1 hit only; consume physical item and restore cursor only after door scheduler starts. Wrong key/non-key or invalid/moving/open target leaves item unchanged; consumes click to prevent throw. Reuse switch audio if Audible and existing Door_Rattle scheduler. No artwork/renderer changes.",
+    "scope": "Immediate non-local non-reverting consuming set/open effect with Value=1 and vertical door only. Other sensor modes, delayed events, horizontal animation and cross-level persistent sensor state not implemented; existing map reload behavior unchanged. DOS sensor bit interpretation corroborated, not original executable verified.",
+    "tests": [
+      "Use wrong key on F1 IronLock: remains held, door closed.",
+      "Use Gold Key: consumed; switch sound, door rattle, existing animation, normal cursor.",
+      "Repeat click and try adjacent/remote ornaments; no incorrect activation.",
+      "Check movement blocked during opening and permitted when open.",
+      "Verify prior F1–F3 Iron Lock render and Bread regression unchanged."
+    ],
+    "menuAudit": "No menu declarations changed; available ViewportLayoutEditor and DungeonFeatureEditor audited."
+  },
+  "key_undo_D24Q": {
+    "timestamp": "2026-11-30T13:37:32.124437+01:00",
+    "status": "Implemented; Unity compilation and live testing pending",
+    "implementation": "ViewEdit Undo Key beside Refresh and Toggle Doors. Records exact physical key, original F1 floor square and wall-facing corner, champion identity if applicable, and exact map sensor/door undo callback. Restores same key to floor, clears OnceOnly on exact sensor, closes target using existing scheduler; disabled while doors move or party occupies target door. One last successful insertion only; invalidated on map reload and original item reset. No renderer changes.",
+    "tests": [
+      "Use Gold Key at Level 1 (0,2) South; wait for door opening.",
+      "Walk away or turn on same map; Undo Key restores Gold Key at (0,2), closes (1,3), rearms lock.",
+      "Pick key up and repeat; ensure no duplicates.",
+      "Check disabled while animation runs, party occupies door, after undo, and after map reload.",
+      "Test champion-held key identity and wrong key rejection."
+    ],
+    "limitations": "Same loaded map only; no cross-level persistence; key placed at wall-facing left or right corner according to click, not a new center slot.",
+    "menuAudit": "No new menu declarations; existing ViewEdit and available DungeonFeatureEditor declarations checked."
   }
 }

@@ -1562,6 +1562,7 @@ public class ViewportLayoutEditor : EditorWindow
 
   private void RestoreOriginalFloorTestItemsAfterReload()
   {
+    lastKeyUndo = null;
     previewPickedFloorItemIds.Clear();
     previewMovedFloorItems.Clear();
     previewMovedFloorItemOrder.Clear();
@@ -5747,6 +5748,17 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
+
+    // D24P: lock clicks must precede ordinary held-item throw/drop dispatch.
+    if (hasLogical && window.TryUseHeldKeyOnFrontLock(logical.x, logical.y))
+    {
+      s_lastGameViewClickTime = now;
+      if (imguiEvent != null) imguiEvent.Use();
+      if (pointerEvent != null) pointerEvent.StopPropagation();
+      UpdateHeldItemPointerOverlay(gameView, windowMouse);
+      gameView.Repaint(); window.Repaint(); RepaintGameViews();
+      return true;
+    }
 
     if (hasLogical && window.TryBeginDosDoorButtonPress(gameView, logical.x, logical.y))
     {
@@ -12391,6 +12403,10 @@ private static void HandleGameViewPointerDown(
         Repaint();
       }
     }
+    using (new EditorGUI.DisabledScope(!CanUndoLastKey()))
+    {
+      if (GUILayout.Button("Undo Key", GUILayout.Width(75f))) UndoLastKey();
+    }
     DrawDoorFrameSelector();
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
@@ -16161,6 +16177,7 @@ private static void HandleGameViewPointerDown(
       }
 
 
+      lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;
       return true;
     }
@@ -31859,6 +31876,164 @@ private static void HandleGameViewPointerDown(
       return true;
     }
     return false;
+  }
+
+  // D24P: key identity is independent of shared floor graphic 517/561.
+  // DOS inventory icon indices from the corroborated ObjectInfo table.
+  private static int GetDosKeyIconIndex(string name)
+  {
+    switch (NormalizeChampionAssetKey(name))
+    {
+      case "IRONKEY": return 176;
+      case "KEYOFB": return 177;
+      case "SOLIDKEY": return 178;
+      case "SQUAREKEY": return 179;
+      case "TOURQUOISEKEY": return 180;
+      case "CROSSKEY": return 181;
+      case "ONYXKEY": return 182;
+      case "SKELETONKEY": return 183;
+      case "GOLDKEY": return 184;
+      case "WINGEDKEY": return 185;
+      case "TOPAZKEY": return 186;
+      case "SAPPHIREKEY": return 187;
+      case "EMERALDKEY": return 188;
+      case "RUBYKEY": return 189;
+      case "RAKEY": return 190;
+      case "MASTERKEY": return 191;
+      case "TURQUOISEKEY": return 180;
+      default: return -1;
+    }
+  }
+
+  // D24Q: a single editor-only undo, retaining the actual physical item.
+  private sealed class LastKeyUndo
+  {
+    public DungeonMap map;
+    public ItemInstance item;
+    public FloorItemPlacement placement;
+    public ChampionFloorIdentity championIdentity;
+    public System.Func<bool, bool> undoSensor;
+  }
+  private LastKeyUndo lastKeyUndo;
+
+  private bool CanUndoLastKey()
+  {
+    var record = lastKeyUndo;
+    return !Application.isPlaying && record != null && record.map == previewMiniMap
+        && record.placement.level == previewDungeonLevel
+        && record.item.Location == "Consumed"
+        && previewItemInstances.TryGetValue(record.item.InstanceId, out ItemInstance current)
+        && ReferenceEquals(current, record.item)
+        && !previewMovedFloorItems.ContainsKey(record.item.InstanceId)
+        && !previewChampionFloorIds.ContainsKey(record.item.InstanceId)
+        && record.undoSensor(false);
+  }
+
+  private void UndoLastKey()
+  {
+    if (!CanUndoLastKey()) return;
+    var record = lastKeyUndo;
+    if (GetFloorItemTexture(record.placement) == null)
+    {
+      LogMissingArtworkCyan("UNDO KEY: missing native floor artwork for '" + record.item.ItemType + "'.");
+      return;
+    }
+    if (!record.undoSensor(true)) return;
+    string id = record.item.InstanceId;
+    previewPickedFloorItemIds.Add(id);
+    previewMovedFloorItems.Add(id, record.placement);
+    previewMovedFloorItemOrder.Add(id);
+    if (record.championIdentity != null)
+      previewChampionFloorIds.Add(id, record.championIdentity);
+    MoveItemInstance(record.item, "Floor", level: record.placement.level,
+        tileX: record.placement.x, tileY: record.placement.y, corner: record.placement.cell);
+    lastKeyUndo = null;
+    lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+  }
+
+  private bool TryUseHeldKeyOnFrontLock(float x, float y)
+  {
+    if (championSheetVisible || previewMiniMap == null || !HasAnyItemOnCursor()) return false;
+    WallOrnamentPlacement ornament = null;
+    // Use the existing composed-frame F1 hit test; never invent a click rectangle.
+    foreach (string family in DosWallOrnamentRegistry.Keys)
+    {
+      if (!family.EndsWith("Lock", System.StringComparison.OrdinalIgnoreCase)
+          && !family.EndsWith("Keyhole", System.StringComparison.OrdinalIgnoreCase)) continue;
+      if (TryGetRenderedDosFrontOrnamentHit(family, x, y, out ornament)) break;
+    }
+    if (ornament == null) return false;
+    // All clicks on a reachable lock while carrying an item are handled here,
+    // including wrong keys. Never fall through to throw/drop.
+    ItemInstance physical = null;
+    bool fromChampion = previewHeldChampionCursor != null;
+    if (fromChampion)
+    {
+      if (string.IsNullOrEmpty(previewHeldChampionName) || previewHeldChampionItemIndex < 0
+          || !previewChampionItemInstanceIds.TryGetValue(ChampionItemSourceKey(
+              previewHeldChampionName, previewHeldChampionItemIndex), out string instanceId)
+          || !previewItemInstances.TryGetValue(instanceId, out physical)) return true;
+    }
+    else if (previewFloorPickupCompleted && previewHeldFloorItem != null
+        && !string.IsNullOrEmpty(previewHeldFloorItemId))
+    {
+      if (!previewItemInstances.TryGetValue(previewHeldFloorItemId, out physical)) return true;
+    }
+    if (physical == null || physical.Location != "Cursor") return true;
+    int keyIcon = GetDosKeyIconIndex(physical.ItemType);
+    if (keyIcon < 0 || !ornament.wallTilePlacement) return true;
+    int face;
+    switch (ornament.wall)
+    {
+      case "North": face = 0; break;
+      case "East": face = 1; break;
+      case "South": face = 2; break;
+      case "West": face = 3; break;
+      default: return true;
+    }
+    if (!previewMiniMap.TryActivateKeyDoorSensor(ornament.x, ornament.y, face,
+        ornament.ornamentOrdinal, keyIcon, out bool audible,
+        out System.Func<bool, bool> undoSensor)) return true;
+    // The F1 hit establishes the adjacent floor square. The existing wall-drop
+    // corner helper places the key on the edge nearest the lock.
+    lastKeyUndo = new LastKeyUndo {
+      map = previewMiniMap, item = physical, undoSensor = undoSensor,
+      placement = new FloorItemPlacement {
+        instanceId = physical.InstanceId, type = physical.ItemType,
+        level = previewDungeonLevel, x = previewX, y = previewY,
+        cell = FloorCornerForFacing(previewFacing, x >= 112f)
+      },
+      championIdentity = fromChampion ? new ChampionFloorIdentity {
+        heroName = previewHeldChampionName, itemIndex = previewHeldChampionItemIndex,
+        previousSlot = previewHeldChampionSourceSlot
+      } : null
+    };
+    MoveItemInstance(physical, "Consumed");
+    if (fromChampion)
+    {
+      previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+          previewHeldChampionName, previewHeldChampionItemIndex));
+      previewHeldChampionName = null;
+      previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+    else
+    {
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+    }
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+    if (audible) PlayPressureSwitchSound();
+    RefreshEditModePreview();
+    return true;
   }
 
   private bool TryReturnHeldTorchToVisibleHolder(float logicalX, float logicalY)
