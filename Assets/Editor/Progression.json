@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z19 - Level 0 monster special distance colours",
+  "checkpoint": "D24Z22 - Clip lateral monsters behind front walls",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12902,5 +12902,28 @@
     "change": "Enabled default monster palette slots 9 and 10 for Level 0, whose original creature type list is empty. Couatl can now use the existing F2/F3 distance remap. Levels without supported special-colour data retain diagnostics.",
     "verification": "Compared all six project lighting palettes against local reference schemes 8 and 12. Verified all four Couatl PNGs map exactly to palette entries and do not collide with the remapped transparency index at either distance. Unity and DOS visual comparisons pending.",
     "next_session": "Refresh Level 0 on the default Couatl placement. Check (14,6) North for F2 and (14,7) North for F3 before pursuit closes the distance. Recheck F1 and the open-door pursuit case."
+  },
+  "checkpoint_d24z20_monster_lateral_lanes": {
+    "compile_fix": "Fixed Unity CS0136 by renaming the tile deltas to avoid shadowing the pixel loop coordinates. Unity recompile pending.",
+    "timestamp": "2026-11-30T19:50:55+01:00",
+    "baseline": "D24Z19",
+    "change": "ViewEdit renders single monsters from the adjacent left and right lanes at F1, F2 and F3 using existing geometry, palette, artwork, and viewport clipping. Added lane-aware visibility checks and separate lateral calibration keys.",
+    "limitations": "Lane visibility is a preview approximation. Exact DOS per-pixel wall occlusion and painter order for corners remain pending.",
+    "verification": "Static checks against all three geometry groups and the captured Level 0 Couatl corner. Unity visual comparison pending.",
+    "next_session": "At Level 0 (17,7) West with the Couatl at (16,6), check for the sprite at the right edge. Check the mirrored lane and blocked approaches, and regress approved centered F2/F3."
+  },
+  "checkpoint_d24z21_monster_lateral_wall_occlusion": {
+    "timestamp": "2026-11-30T19:55:42+01:00",
+    "baseline": "D24Z20",
+    "change": "An open center lane no longer reopens a lateral monster lane behind an intervening wall or closed door. The near side opening still permits F1 corner visibility next to a front wall.",
+    "verification": "Checked the Level 0 map for the reported blocked view and the earlier open F1 corner. Unity visual verification pending.",
+    "next_session": "At (17,9) North with Couatl (16,6), verify the wall at (16,7) hides it. At (17,7) West with the same Couatl position, verify its right-edge projection remains visible."
+  },
+  "checkpoint_d24z22_lateral_monster_wall_clipping": {
+    "timestamp": "2026-11-30T19:57:54+01:00",
+    "baseline": "D24Z21",
+    "change": "Track the actual bounds of opaque native center walls drawn at F1/F2/F3 and mask lateral monster pixels behind walls at the same or nearer depth. Open portions at viewport edges can still show the creature.",
+    "verification": "Verified native center wall textures are fully opaque. Static checks only; Unity testing pending.",
+    "next_session": "At (11,5) East with Couatl (14,4), check that no Couatl pixels overlap the adjacent front wall. Check the right-edge opening from (17,7) West and the blocked lane from (17,9) North."
   }
 }

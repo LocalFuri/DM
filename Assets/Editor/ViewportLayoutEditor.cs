@@ -18747,6 +18747,7 @@ private static void HandleGameViewPointerDown(
     renderedDosY = previewY;
     renderedDosFacing = previewFacing;
     v17DrawnWalls.Clear();
+    System.Array.Clear(monsterFrontWallBounds, 0, monsterFrontWallBounds.Length);
     EnsureEditModePreviewTexture();
     if (editModePreviewTexture == null)
       return;
@@ -20991,6 +20992,39 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  // The native center wall bitmaps are opaque. Keep their actual painted
+  // bounds in buffer coordinates so lateral sprites can be clipped by depth.
+  private readonly RectInt[] monsterFrontWallBounds = new RectInt[4];
+
+  private bool IsLateralMonsterPixelOccluded(int x, int bufferY, int monsterDepth)
+  {
+    var pixel = new Vector2Int(x, bufferY);
+    for (int wallDepth = 1; wallDepth <= monsterDepth; wallDepth++)
+      if (monsterFrontWallBounds[wallDepth].Contains(pixel)) return true;
+    return false;
+  }
+
+  private bool IsMonsterPreviewLaneOpen(int depth, int lane, int fx, int fy)
+  {
+    if (lane == 0)
+    {
+      for (int step = 1; step <= depth; step++)
+        if (!IsMonsterSightTileOpen(previewX + fx * step, previewY + fy * step)) return false;
+      return true;
+    }
+
+    // Either near opening can expose F1. Farther lateral cells must stay
+    // visible along that lane; an open center cannot reopen it behind a wall.
+    int sideX = -fy * lane, sideY = fx * lane;
+    if (!IsMonsterSightTileOpen(previewX + sideX, previewY + sideY)
+        && !IsMonsterSightTileOpen(previewX + fx, previewY + fy))
+      return false;
+    for (int step = 1; step <= depth; step++)
+      if (!IsMonsterSightTileOpen(previewX + fx * step + sideX, previewY + fy * step + sideY))
+        return false;
+    return true;
+  }
+
   private void BlitDosNativeMonstersIntoPreview(Color32[] pixels)
   {
     if (pixels == null || previewMiniMap == null)
@@ -20999,22 +21033,18 @@ private static void HandleGameViewPointerDown(
     }
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
     DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    dosMonsterPreviewStatus = "M4: no centered F1/F2/F3 monster visible";
-    // Farther creatures first. Reject walls and doors on the complete center ray.
+    dosMonsterPreviewStatus = "M4: no F1/F2/F3 monster visible";
+    // Farther creatures first, including the two adjacent viewport lanes.
     for (int depth = 3; depth >= 1; depth--)
     {
-      int tileX = previewX + fx * depth, tileY = previewY + fy * depth;
-      bool visible = true;
-      for (int nearer = 1; nearer <= depth; nearer++)
-      {
-        int rayX = previewX + fx * nearer, rayY = previewY + fy * nearer;
-        if (!IsMonsterSightTileOpen(rayX, rayY))
-        { visible = false; break; }
-      }
-      if (!visible) continue;
       foreach (DosMonsterPlacementRow item in data.placements)
       {
-      if (item == null || item.level != previewDungeonLevel || item.x != tileX || item.y != tileY) continue;
+      if (item == null || item.level != previewDungeonLevel) continue;
+      int tileDeltaX = item.x - previewX;
+      int tileDeltaY = item.y - previewY;
+      if (tileDeltaX * fx + tileDeltaY * fy != depth) continue;
+      int lane = tileDeltaY * fx - tileDeltaX * fy;
+      if (lane < -1 || lane > 1 || !IsMonsterPreviewLaneOpen(depth, lane, fx, fy)) continue;
       if (item.count != 1)
       {
         ReportDosMonsterPreview("unsupported group test placement " + item.name); continue;
@@ -21064,8 +21094,14 @@ private static void HandleGameViewPointerDown(
         ReportDosMonsterPreview("missing or invalid F3 geometry data; F3 not drawn (no fallback)"); continue;
       }
       int centerView = depth == 1 ? data.centerF1View : (depth == 2 ? data.centerF2View : data.centerF3View);
+      // Each depth stores its center, left and right views in that order.
+      int view = centerView + (lane < 0 ? 1 : lane > 0 ? 2 : 0);
+      if (view < 0 || view >= data.groupStride / data.viewStride)
+      {
+        ReportDosMonsterPreview("invalid original geometry view " + view); continue;
+      }
       int zone = data.zoneBase + descriptor.geometryGroup * data.groupStride
-          + centerView * data.viewStride + data.centerPosition;
+          + view * data.viewStride + data.centerPosition;
       DosMonsterGeometryRow anchor = System.Array.Find(data.geometry, row => row != null && row.zone == zone);
       if (anchor == null || anchor.mode != 7 || anchor.clip != 4)
       {
@@ -21106,7 +21142,8 @@ private static void HandleGameViewPointerDown(
       if (width <= 0 || height <= 0) { ReportDosMonsterPreview("invalid scaled dimensions"); continue; }
       string visibilityKey = "MonsterVisibility:" + item.level + ":" + item.x + ":" + item.y + ":" + item.type;
       bool monsterEnabled = IsPreviewFeatureEnabled(visibilityKey);
-      string offsetKey = "MonsterProjection:" + item.type + ":F" + depth;
+      string laneSuffix = lane < 0 ? "L" : lane > 0 ? "R" : string.Empty;
+      string offsetKey = "MonsterProjection:" + item.type + ":F" + depth + laneSuffix;
       if (!TryGetDosMonsterOffset(offsetKey, out Vector2Int offset)) continue;
       int left = anchor.x - ((width + 1) >> 1) + offset.x;
       int top = anchor.y - height + 1 + offset.y;
@@ -21131,6 +21168,8 @@ private static void HandleGameViewPointerDown(
           int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
           Color32 pixel = source[sourceRow + sourceX];
           if (pixel.a == 0) continue;
+          if (lane != 0 && IsLateralMonsterPixelOccluded(dx, destinationRow / PreviewWidth, depth))
+            continue;
           // Keep the eligible row even when Set hides its pixels.
           if (monsterEnabled) pixels[destinationRow + dx] = pixel;
           drawn = true;
@@ -21139,12 +21178,12 @@ private static void HandleGameViewPointerDown(
       if (drawn)
       {
         renderedDosMonsterRows.Add(new RenderedDosMonsterRow {
-          caption = item.name + (sideView ? " S" : backView ? " B" : attacking ? " A" : " F") + depth + " "
+          caption = item.name + (sideView ? " S" : backView ? " B" : attacking ? " A" : " F") + depth + laneSuffix + " "
               + item.x + "," + item.y + " " + facing,
           key = offsetKey, visibilityKey = visibilityKey, offset = offset
         });
       }
-      else ReportDosMonsterPreview("no opaque monster pixels reached viewport");
+      else if (lane == 0) ReportDosMonsterPreview("no opaque monster pixels reached viewport");
       }
     }
   }
@@ -21158,7 +21197,7 @@ private static void HandleGameViewPointerDown(
     {
       // Keep failure diagnostics, not ordinary empty-view status.
       if (!string.IsNullOrEmpty(dosMonsterPreviewStatus)
-          && dosMonsterPreviewStatus != "M4: no centered F1/F2/F3 monster visible")
+          && dosMonsterPreviewStatus != "M4: no F1/F2/F3 monster visible")
         EditorGUILayout.LabelField(dosMonsterPreviewStatus, EditorStyles.wordWrappedMiniLabel);
       return;
     }
@@ -22616,6 +22655,8 @@ private static void HandleGameViewPointerDown(
         BlitPieceIntoPreview(
             pixels, centerSource, centerX, centerY, centerMirror);
         RecordV17DrawnWall("FrontF1", centerX, centerY, centerSource.width);
+        if (centerSource.isReadable)
+          monsterFrontWallBounds[1] = new RectInt(centerX, centerY, centerSource.width, centerSource.height);
       }
       else
       {
@@ -22748,6 +22789,8 @@ private static void HandleGameViewPointerDown(
         BlitPieceIntoPreview(
             pixels, centerSource, centerX, centerY, centerMirror);
         RecordV17DrawnWall("FrontF2", centerX, centerY, centerSource.width);
+        if (centerSource.isReadable)
+          monsterFrontWallBounds[2] = new RectInt(centerX, centerY, centerSource.width, centerSource.height);
       }
       else
       {
@@ -23094,6 +23137,8 @@ private static void HandleGameViewPointerDown(
         BlitPieceIntoPreview(
             pixels, centerSource, frontCenterX, frontY, centerMirror);
         RecordV17DrawnWall("FrontF3 center", frontCenterX, frontY, centerSource.width);
+        if (centerSource.isReadable)
+          monsterFrontWallBounds[3] = new RectInt(frontCenterX, frontY, centerSource.width, centerSource.height);
       }
       else
       {
