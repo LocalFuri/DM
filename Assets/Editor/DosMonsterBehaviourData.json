@@ -79,6 +79,20 @@
       "moveToAttackDelay": 1,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Attack_Couatl.wav"
+    },
+    {
+      "type": 22,
+      "name": "Demon",
+      "moveTicks": 10,
+      "smell": 3,
+      "sightDistance": 4,
+      "see360": false,
+      "canSeeInDark": true,
+      "attackRange": 4,
+      "attackTicks": 14,
+      "moveToAttackDelay": 2,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": ""
     }
   ]
 }
