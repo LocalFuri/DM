@@ -49,6 +49,7 @@ public static class DosMonsterBehaviourPreview
   }
 
   private static Root data;
+  private static DateTime? dataWriteTime;
   private static string dataError;
   private static readonly HashSet<string> reportedDiagnostics = new HashSet<string>();
   private static readonly Dictionary<string, State> states = new Dictionary<string, State>();
@@ -80,6 +81,7 @@ public static class DosMonsterBehaviourPreview
 
   public static void ReloadData()
   {
+    dataWriteTime = null;
     data = null;
     dataError = null;
     LastDiagnostic = null;
@@ -231,10 +233,16 @@ public static class DosMonsterBehaviourPreview
 
   private static bool TryLoad()
   {
-    if (data != null) return true;
-    if (dataError != null) return false;
     try
     {
+      DateTime stamp = File.GetLastWriteTimeUtc(DataPath);
+      if (dataWriteTime != stamp)
+      {
+        ReloadData();
+        dataWriteTime = stamp;
+      }
+      if (data != null) return true;
+      if (dataError != null) return false;
       if (!File.Exists(DataPath)) throw new FileNotFoundException("missing", DataPath);
       Root loaded = JsonUtility.FromJson<Root>(File.ReadAllText(DataPath));
       if (loaded == null || loaded.schemaVersion != 1 || loaded.types == null

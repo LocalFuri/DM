@@ -2251,8 +2251,8 @@
   ],
   "placements": [
     {
-      "name": "Stone Golem",
-      "type": 9,
+      "name": "Trolin",
+      "type": 16,
       "level": 0,
       "x": 14,
       "y": 4,
