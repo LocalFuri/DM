@@ -165,6 +165,20 @@
       "moveToAttackDelay": 6,
       "attackToMoveDelay": 5,
       "attackSoundPath": "Assets/Audio/Spell.wav"
+    },
+    {
+      "type": 15,
+      "name": "Magenta Worm",
+      "moveTicks": 18,
+      "smell": 10,
+      "sightDistance": 1,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 19,
+      "moveToAttackDelay": 5,
+      "attackToMoveDelay": 2,
+      "attackSoundPath": "Assets/Audio/Attack_Magenta_Worm.wav"
     }
   ]
 }
