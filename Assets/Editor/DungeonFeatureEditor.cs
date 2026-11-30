@@ -548,6 +548,8 @@ public class DungeonFeatureEditor : EditorWindow
       int type = group.thing.Type;
       Rect cell = new Rect(mapRect.x + group.localX * CellSize,
           mapRect.y + group.localY * CellSize, CellSize, CellSize);
+      if (showFloorItems && resolvedFloorItems.ContainsKey(PackFloorFeatureTile(group.localX, group.localY)))
+        cell.xMin = cell.center.x;
       string details = GetMonsterGroupDetails(group);
 
       monsterMapIcons.TryGetValue(type, out Texture2D icon);
@@ -560,7 +562,7 @@ public class DungeonFeatureEditor : EditorWindow
       }
       if (icon == null || count > 1)
       {
-        float size = Mathf.Clamp(CellSize * 0.48f, 8f, CellSize);
+        float size = Mathf.Min(cell.width, Mathf.Max(8f, CellSize * 0.48f));
         Rect badge = new Rect(cell.xMax - size, cell.y, size, size);
         EditorGUI.DrawRect(badge, new Color(0.66f, 0.09f, 0.12f));
         GUI.Label(badge, count > 1 ? count.ToString() : "M", badgeStyle);
@@ -580,6 +582,9 @@ public class DungeonFeatureEditor : EditorWindow
         continue;
       int x = list[0].localX;
       int y = list[0].localY;
+      Rect cell = new Rect(mapRect.x + x * CellSize, mapRect.y + y * CellSize, CellSize, CellSize);
+      if (monsterGroups.ContainsKey(pair.Key))
+        cell.width *= .5f;
 
       if (list.Count == 1)
       {
@@ -590,12 +595,9 @@ public class DungeonFeatureEditor : EditorWindow
           // clear gap inside it, even for artwork that fills its source image.
           // Inset only the single-item sprite; do not change map tile size.
           float iconMargin = 2f * mapZoom;
-          float iconSize = Mathf.Max(1f, CellSize - iconMargin * 2f);
-          Rect iconRect = new Rect(
-              mapRect.x + x * CellSize + iconMargin,
-              mapRect.y + y * CellSize + iconMargin,
-              iconSize,
-              iconSize);
+          float iconSize = Mathf.Max(1f, cell.width - iconMargin * 2f);
+          Rect iconRect = new Rect(cell.center.x - iconSize * .5f,
+              cell.center.y - iconSize * .5f, iconSize, iconSize);
           GUI.DrawTexture(iconRect, itemIcon, ScaleMode.StretchToFill, true);
           continue;
         }
@@ -604,11 +606,9 @@ public class DungeonFeatureEditor : EditorWindow
       // Multiple floor items fill the tile in orange with a centered white count.
       // A single item with missing artwork retains the existing small count marker.
       bool multipleItems = list.Count > 1;
-      float markerSize = multipleItems ? CellSize : CellSize * 0.42f;
-      Rect marker = new Rect(
-          mapRect.x + x * CellSize + (CellSize - markerSize) * 0.5f,
-          mapRect.y + y * CellSize + (CellSize - markerSize) * 0.5f,
-          markerSize, markerSize);
+      float markerSize = multipleItems ? cell.width : Mathf.Min(cell.width, CellSize * 0.42f);
+      Rect marker = new Rect(cell.center.x - markerSize * .5f,
+          cell.center.y - markerSize * .5f, markerSize, markerSize);
       EditorGUI.DrawRect(marker, multipleItems
           ? new Color(1f, 0.55f, 0f, 1f) : FloorItemMapColor);
       GUIStyle style = new GUIStyle(EditorStyles.whiteMiniLabel)
@@ -1316,9 +1316,20 @@ public class DungeonFeatureEditor : EditorWindow
   private const float FeaturePopupIconSize = 48f;
   private const float FeaturePopupIconGap = 6f;
 
-  private static float GetMonsterPopupWidth(int count)
+  private float GetMonsterPopupWidth(FloorItemPlacementRecord group,
+      out List<FloorItemPlacementRecord> floorItems, out string floorHeader)
   {
-    return Mathf.Max(156f, 16f + count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap);
+    int count = group.thing.Count + 1;
+    float width = Mathf.Max(156f, 16f + count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap);
+    floorItems = null;
+    floorHeader = string.Empty;
+    if (showFloorItems && resolvedFloorItems.TryGetValue(
+        PackFloorFeatureTile(group.localX, group.localY), out floorItems) && floorItems.Count > 0)
+    {
+      floorHeader = floorItems.Count + (floorItems.Count == 1 ? " floor item" : " floor items");
+      width = Mathf.Max(width, GetFloorItemPopupWidthForRecords(floorItems, floorHeader));
+    }
+    return width;
   }
   private string mapLoadError;
   private Vector2 mapScroll;
@@ -2000,7 +2011,7 @@ public class DungeonFeatureEditor : EditorWindow
       popupReserve = Mathf.Max(popupReserve, 156f);
     FloorItemPlacementRecord reservedMonster = GetInspectedMonsterGroup();
     if (!searchOverviewActive && reservedMonster != null)
-      popupReserve = Mathf.Max(popupReserve, GetMonsterPopupWidth(reservedMonster.thing.Count + 1) + 16f);
+      popupReserve = Mathf.Max(popupReserve, GetMonsterPopupWidth(reservedMonster, out _, out _) + 16f);
     if (searchOverviewActive)
       popupReserve = Mathf.Max(popupReserve, 170f);
     List<DungeonInscriptionRecord> selectedInscriptions =
@@ -2145,8 +2156,10 @@ public class DungeonFeatureEditor : EditorWindow
     {
       int count = inspectedMonster.thing.Count + 1;
       Rect scrollViewport = GUILayoutUtility.GetLastRect();
+      float width = GetMonsterPopupWidth(inspectedMonster,
+          out List<FloorItemPlacementRecord> floorItems, out string floorHeader);
       Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x,
-          29f, GetMonsterPopupWidth(count), 110f);
+          29f, width, 110f);
       Vector3 center = new Vector3(
           mapRect.x + (inspectedMonster.localX + .5f) * CellSize - mapScroll.x + scrollViewport.x,
           mapRect.y + (inspectedMonster.localY + .5f) * CellSize - mapScroll.y + scrollViewport.y, 0f);
@@ -2154,6 +2167,9 @@ public class DungeonFeatureEditor : EditorWindow
       monsterMapIcons.TryGetValue(type, out Texture2D icon);
       DrawSelectedFeaturePopup(popup, center, count == 1 ? "monster" : "monsters",
           GetMonsterMapName(type), GetMonsterGroupDetails(inspectedMonster), icon, "M", count);
+      if (floorItems != null && floorItems.Count > 0)
+        DrawFloorItemPopupContents(new Rect(popup.x, popup.yMax - 1f, popup.width, 98f),
+            floorItems, floorHeader);
     }
     else if (showDoorPopup)
     {
