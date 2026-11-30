@@ -18763,6 +18763,7 @@ private static void HandleGameViewPointerDown(
       bool viewport17D3LateralFramesDrawn = false;
       bool viewport17NativeD2Drawn = false;
       bool f2LateralDoorPanelsDrawn = false;
+      bool f1LateralDoorPanelsDrawn = false;
       bool viewport17NativeD1Drawn = false;
       // Draw the S1 floor plate once, immediately before the first near wall.
       // This is not conditional on any wall's Enabled setting.
@@ -18789,19 +18790,25 @@ private static void HandleGameViewPointerDown(
         if (!f2LateralDoorPanelsDrawn && IsNormalWallPiece(piece)
             && GetNormalWallRenderDepth(piece) < 2)
         {
-          BlitDosDoorPanels(pixels, lateralF2Only: true);
+          BlitDosDoorPanels(pixels, lateralDepth: 2);
           f2LateralDoorPanelsDrawn = true;
         }
 
-        // D24R: D2 stair fragments belong behind the D1 and D0 wall layers.
+        // F1 side panels belong behind the D0 wall bands.
+        if (!f1LateralDoorPanelsDrawn && IsNormalWallPiece(piece)
+            && GetNormalWallRenderDepth(piece) < 1)
+        {
+          BlitDosDoorPanels(pixels, lateralDepth: 1);
+          f1LateralDoorPanelsDrawn = true;
+        }
+
+        // D24X: complete the D2 stair layer here only if the native D2 pass
+        // has not already drawn it before its center wall.
         if (!stairsDepth2Drawn && IsNormalWallPiece(piece)
             && GetNormalWallRenderDepth(piece) < 2)
         {
           stairsDepth2Drawn = true;
           DrawStairProjections(pixels, StairProjectionPhase.Far);
-          
-          
-          
         }
 
         // The plate belongs behind the F1/F0 wall bands. Draw it before
@@ -18864,7 +18871,9 @@ private static void HandleGameViewPointerDown(
           viewport17NativeD2Drawn = true;
           BlitViewport17NativeD2Walls(
               pixels, viewport17Inspection, viewport17FinalWallCommands,
-              suppressCenter: IsStairsDownS1LeftVisible());
+              suppressCenter: IsStairsDownS1LeftVisible(),
+              drawSideStairs: !stairsDepth2Drawn);
+          stairsDepth2Drawn = true;
           BlitDosDoorFramesAtDepth(pixels, 2);
         }
 
@@ -19331,7 +19340,10 @@ private static void HandleGameViewPointerDown(
 
       // If the layout has no nearer wall cards, complete the F2 layer here.
       if (!f2LateralDoorPanelsDrawn)
-        BlitDosDoorPanels(pixels, lateralF2Only: true);
+        BlitDosDoorPanels(pixels, lateralDepth: 2);
+
+      if (!f1LateralDoorPanelsDrawn)
+        BlitDosDoorPanels(pixels, lateralDepth: 1);
 
       // Maps without near wall cards still draw the independently detected S1.
       if (!pressurePadS1Drawn)
@@ -19433,7 +19445,7 @@ private static void HandleGameViewPointerDown(
     BlitDosDoorButtonF3(pixels);
     BlitDosDoorButtonF2(pixels);
     BlitDosDoorButtonF1(pixels);
-    BlitDosDoorPanels(pixels, lateralF2Only: false);
+    BlitDosDoorPanels(pixels, lateralDepth: 0);
   }
 
 
@@ -19502,7 +19514,7 @@ private static void HandleGameViewPointerDown(
   {
     var signature = new System.Text.StringBuilder();
     for (int depth = 1; depth <= 3; depth++)
-    for (int lane = (depth == 2 ? -1 : 0); lane <= (depth == 2 ? 1 : 0); lane++)
+    for (int lane = (depth <= 2 ? -1 : 0); lane <= (depth <= 2 ? 1 : 0); lane++)
     {
       if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)) continue;
@@ -19916,13 +19928,13 @@ private static void HandleGameViewPointerDown(
     return generated;
   }
 
-  private void BlitDosDoorPanels(Color32[] pixels, bool lateralF2Only)
+  private void BlitDosDoorPanels(Color32[] pixels, int lateralDepth)
   {
     if (pixels == null || previewMiniMap == null) return;
-    for (int depth = (lateralF2Only ? 2 : 3); depth >= (lateralF2Only ? 2 : 1); depth--)
-    for (int lane = (lateralF2Only ? -1 : 0); lane <= (lateralF2Only ? 1 : 0); lane++)
+    for (int depth = (lateralDepth != 0 ? lateralDepth : 3); depth >= (lateralDepth != 0 ? lateralDepth : 1); depth--)
+    for (int lane = (lateralDepth != 0 ? -1 : 0); lane <= (lateralDepth != 0 ? 1 : 0); lane++)
     {
-      if (lateralF2Only && lane == 0) continue;
+      if (lateralDepth != 0 && lane == 0) continue;
       if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door))
       { ReportDoorArtworkProblem("missing original door metadata at " + cell.MapX + "," + cell.MapY); continue; }
@@ -19966,7 +19978,11 @@ private static void HandleGameViewPointerDown(
       string feature = MakePreviewFeatureKey("DoorPanel:" + previewDungeonLevel + ":F" + depth + laneSuffix, cell.MapX, cell.MapY, null);
       if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) continue;
       // F2 adjacent lane pitch: 112 px, from the DOS 32-pixel edge crop.
-      var reference = new Vector2Int(view.x + lane * (DungeonViewportWidth / 2), view.y);
+      // F1 lateral pitch 128 and Y+2 measured from the DOS edge projection.
+      // Center and previously calibrated F2 lanes remain unchanged.
+      int lanePitch = depth == 1 ? 128 : DungeonViewportWidth / 2;
+      int lateralY = depth == 1 && lane != 0 ? 2 : 0;
+      var reference = new Vector2Int(view.x + lane * lanePitch, view.y + lateralY);
       var inspectionRow = new DosDoorFramePreviewRow
       { caption = (view.caption.StartsWith("Door ", System.StringComparison.Ordinal) ? view.caption.Substring(5) : view.caption) + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionBottomClip = view.sourceBottomClipRows };
       renderedDosDoorFrameRows.Add(inspectionRow);
@@ -20037,14 +20053,14 @@ private static void HandleGameViewPointerDown(
   private readonly Dictionary<string, Vector2Int> dosDoorFrameOffsetDrafts =
       new Dictionary<string, Vector2Int>(System.StringComparer.Ordinal);
 
-  // D23: F2 adjacent panels share the front artwork, state, lift and clipped blit.
+  // Adjacent F1/F2 panels share the front artwork, state, lift and clipped blit.
   // Side-lane sight check is a candidate pending DOS occlusion regression.
   private bool TryGetDoorPanelCell(int depth, int lane, out Viewport17Cell cell)
   {
     if (lane == 0) return TryGetFrontDoorCell(depth, out cell);
     cell = default;
-    if (previewMiniMap == null || depth != 2 || (lane != -1 && lane != 1)) return false;
-    if (IsViewport17Solid(SampleViewport17Cell(lane, 1))) return false;
+    if (previewMiniMap == null || (depth != 1 && depth != 2) || (lane != -1 && lane != 1)) return false;
+    if (IsViewport17Solid(SampleViewport17Cell(lane, depth - 1))) return false;
     cell = SampleViewport17Cell(lane, depth);
     if (!cell.IsInside) return false;
     DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
@@ -22331,10 +22347,15 @@ private static void HandleGameViewPointerDown(
       Color32[] pixels,
       Viewport17Inspection inspection,
       List<Viewport17RenderCommand> finalCommands,
-      bool suppressCenter = false)
+      bool suppressCenter = false,
+      bool drawSideStairs = true)
   {
     if (pixels == null || graphics == null || inspection.Cells == null)
+    {
+      if (drawSideStairs)
+        DrawStairProjections(pixels, StairProjectionPhase.Far);
       return;
+    }
 
     Viewport17Cell leftCell =
         FindViewport17Cell(inspection.Cells, -1, 2);
@@ -22413,6 +22434,12 @@ private static void HandleGameViewPointerDown(
           pixels, rightSource, rightX, rightY, rightMirror);
       RecordV17DrawnWall("RightF2", rightX, rightY, rightSource.width);
     }
+
+    // D24X: side stairs are D2 geometry, not an overlay on D2C.
+    // Draw after lateral faces and before the center wall so its actual
+    // opaque pixels mask both stair lanes, including manual X/Y adjustments.
+    if (drawSideStairs)
+      DrawStairProjections(pixels, StairProjectionPhase.Far);
 
     // DOS layout 696 zone 709: D2C is centered at X=59. Draw it last so
     // the native center artwork owns the overlap with the side graphics.

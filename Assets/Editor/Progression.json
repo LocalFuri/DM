@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24W – verified unused code and diagnostic cleanup",
+  "checkpoint": "D24Y – F1 lateral door panel",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,6 +119,8 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
+    "Compare Level 1 (0,2) South F1 Left portcullis; test opening and Undo Key; verify opposite side and other door types.",
+    "D24X: compile and compare same-depth D2 side-stairs at Level 1 (8,25) W, Level 3 (4,9) E, Level 3 (8,14) N, Level 8 (9,10) E; preserve visible stairs when D2 center is open.",
     "Compile D24W and verify inscription, wall, Undo Key audio and staircase regressions; await Claude DOS wall geometry research.",
     "D24V: obtain original DOS wall composition trace and destination/source rectangles; do not delete approved relative geometry rules until equivalent native replacement is verified.",
     "Compile and regression-test D24T movement and D24S staircase visuals (not yet user-approved).",
@@ -12535,5 +12537,85 @@
       "D24V wall geometry rules pending verified DOS replacement"
     ],
     "verification": "Static diff, identifier search, menu declaration comparison and ZIP integrity; Unity compilation and live regression pending."
+  },
+  "checkpoint_d24x_stair_d2_occlusion": {
+    "timestamp": "2026-11-30T14:37:28.646344+01:00",
+    "baseline": "D24W",
+    "research": "Claude read-only audit of installed D24W; 16 affected poses reported, not independently enumerated or runtime-confirmed.",
+    "change": "Draw existing D2 side stairs once in BlitViewport17NativeD2Walls after lateral walls and before center wall. Existing no-native-pass completion retained; no new artwork or visibility heuristics.",
+    "static_map_samples": [
+      {
+        "level": 1,
+        "x": 8,
+        "y": 25,
+        "facing": "W",
+        "D2_raw_left_center_right": [
+          104,
+          12,
+          40
+        ]
+      },
+      {
+        "level": 3,
+        "x": 4,
+        "y": 9,
+        "facing": "E",
+        "D2_raw_left_center_right": [
+          104,
+          3,
+          32
+        ]
+      },
+      {
+        "level": 3,
+        "x": 8,
+        "y": 14,
+        "facing": "N",
+        "D2_raw_left_center_right": [
+          96,
+          0,
+          32
+        ]
+      },
+      {
+        "level": 8,
+        "x": 9,
+        "y": 10,
+        "facing": "E",
+        "D2_raw_left_center_right": [
+          40,
+          9,
+          108
+        ]
+      }
+    ],
+    "preserved": [
+      "Stair projection predicates, coordinates, textures, palettes, existing nearer wall order and manual controls",
+      "D24W code cleanup, D24V1 Undo Key sound, approved key interaction, DOS floor and ornament renderers"
+    ],
+    "remaining": [
+      "B–D screenshot crops and wall suppressions, Y convention, duplicated calibrations and missing D0/F2/F3 projections remain unchanged pending DOS research.",
+      "Unity compile and pixel tests pending; partial overlap at side edges may remain, compare DOS before declaring fixed."
+    ],
+    "menuAudit": {
+      "scope": "D24W ViewportLayoutEditor.cs and available D24M DungeonFeatureEditor.cs",
+      "commands": [
+        "Tools/Check Original Ground Items",
+        "Tools/Restore Original Ground Items",
+        "Tools/Audio Settings",
+        "Tools/ViewEdit &v",
+        "Tools/DOS Ornament Visibility Diagnostic",
+        "Tools/Dungeon Feature Editor &f"
+      ]
+    }
+  },
+  "checkpoint_d24y_f1_lateral_door": {
+    "timestamp": "2026-11-30T14:47:08.339500+01:00",
+    "baseline": "D24X",
+    "owner_decision": "Freeze stairs as currently implemented; cancel planned staircase redevelopment D24Y–D25C, revisit only actual visual issues.",
+    "evidence": "Level 1 (0,2) South, door (1,3) raw 156, type 0, vertical, closed; prior panel enumeration allowed lateral F2 only. DOS capture match F1 native 96x88 at viewport (-64,18), 1599/1607 opaque pixels within left 32px.",
+    "change": "Extend shared door panel pass and animation signature to F1 lateral lanes; pitch 128, Y+2 relative to existing F1 registry; draw before D0 walls. No new artwork or fallback.",
+    "limitations": "Exact right-side symmetry, other types, frame/top fragment and eight mismatching pixels unverified; installed panel registry not supplied; assumes F1 origin 64,16 recorded in progression. Unity compilation and live testing pending.",
+    "preserved": "All stairs, F2 lateral and center panel code behavior, animation timing, lock/undo logic."
   }
 }
