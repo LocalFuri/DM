@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using DM.Dungeon;
 
 // ViewEdit-only near-party behaviour for stationary DOS monster test placements.
 // Scope: notice the party, alternate front <-> attack pose. No walking, no
@@ -89,10 +90,10 @@ public static class DosMonsterBehaviourPreview
 
   // Advance all placements on the party's level. Returns true when any drawn
   // pose changed, so the caller recomposes the viewport only then.
-  // placements: (level, x, y, type) of stationary single-creature placements.
+  // placements: (level, x, y, type, facing) of stationary single-creature placements.
   // lightPaletteIndex: DM CurrentPalette (0 = brightest); pass 0 when unknown.
   public static bool Update(double realTimeSeconds, int partyLevel, int partyX, int partyY,
-      IEnumerable<(int level, int x, int y, int type)> placements, int lightPaletteIndex)
+      IEnumerable<(int level, int x, int y, int type, DungeonFacing facing)> placements, int lightPaletteIndex)
   {
     pendingStrikeSounds.Clear();
     if (!TryLoad()) return false;
@@ -110,15 +111,15 @@ public static class DosMonsterBehaviourPreview
       string key = Key(p.level, p.x, p.y, p.type);
       if (!states.TryGetValue(key, out State s)) states[key] = s = new State();
       bool was = s.attacking;
-      Step(s, t, p.x, p.y, partyX, partyY, lightPaletteIndex);
+      Step(s, t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
       changed |= was != s.attacking;
     }
     return changed;
   }
 
-  private static void Step(State s, TypeRow t, int mx, int my, int px, int py, int light)
+  private static void Step(State s, TypeRow t, int mx, int my, DungeonFacing facing, int px, int py, int light)
   {
-    bool inReach = CanAttackParty(t, mx, my, px, py, light);
+    bool inReach = CanAttackParty(t, mx, my, facing, px, py, light);
     if (!inReach)
     {
       // Party left: drop back to the standing pose immediately.
@@ -162,7 +163,7 @@ public static class DosMonsterBehaviourPreview
   }
 
   // Report 08 sections 5 and 7 (CSBwin Blocked + B-timer attack test).
-  private static bool CanAttackParty(TypeRow t, int mx, int my, int px, int py, int light)
+  private static bool CanAttackParty(TypeRow t, int mx, int my, DungeonFacing facing, int px, int py, int light)
   {
     int dx = px - mx, dy = py - my;
     if (dx != 0 && dy != 0) return false;                 // same row or column only
@@ -172,12 +173,18 @@ public static class DosMonsterBehaviourPreview
     sight = Math.Max(1, sight);
     if (distance > sight) return false;
     if (distance > t.attackRange) return false;
-    // Facing test skipped only for see360 types; others need placement facing,
-    // which this preview helper does not receive.
     // Distance <= 1 is always an open path; longer ranges would need the
     // TestDirectPathOpen walk, which this helper does not implement.
     if (distance > 1) return false;
-    return t.see360;
+    if (t.see360) return true;
+    switch (facing)
+    {
+      case DungeonFacing.North: return dy < 0;
+      case DungeonFacing.East: return dx > 0;
+      case DungeonFacing.South: return dy > 0;
+      case DungeonFacing.West: return dx < 0;
+      default: return false;
+    }
   }
 
   // attackTicks + random(0..3) - 1, plus (random&7)-2 when attackTicks > 15.

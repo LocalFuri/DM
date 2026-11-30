@@ -13,6 +13,18 @@
       "moveToAttackDelay": 15,
       "attackToMoveDelay": 2,
       "attackSoundPath": "Assets/Audio/Attack_Screamer_-_Oitu.wav"
+    },
+    {
+      "type": 10,
+      "name": "Mummy",
+      "sightDistance": 4,
+      "see360": false,
+      "canSeeInDark": true,
+      "attackRange": 1,
+      "attackTicks": 12,
+      "moveToAttackDelay": 8,
+      "attackToMoveDelay": 4,
+      "attackSoundPath": "Assets/Audio/Attack_Mummy_-_Ghost.wav"
     }
   ]
 }

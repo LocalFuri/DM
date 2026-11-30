@@ -20829,10 +20829,12 @@ private static void HandleGameViewPointerDown(
   {
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
     if (dosMonsterPreviewData == null || dosMonsterPreviewData.placements == null) return;
-    var placements = new List<(int level, int x, int y, int type)>();
+    var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
     foreach (DosMonsterPlacementRow item in dosMonsterPreviewData.placements)
-      if (item != null && item.count == 1 && item.stationary)
-        placements.Add((item.level, item.x, item.y, item.type));
+      if (item != null && item.count == 1 && item.stationary
+          && System.Enum.TryParse<DungeonFacing>(item.facing, true, out DungeonFacing facing)
+          && System.Enum.IsDefined(typeof(DungeonFacing), facing))
+        placements.Add((item.level, item.x, item.y, item.type, facing));
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
     bool changed = DosMonsterBehaviourPreview.Update(EditorApplication.timeSinceStartup,
