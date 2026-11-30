@@ -20495,7 +20495,8 @@ private static void HandleGameViewPointerDown(
   }
   private void BlitDosNativeFloorOrnaments(Color32[] pixels)
   {
-    if (pixels == null || previewMiniMap == null || previewPuddleFloors.Count == 0) return;
+    if (pixels == null || previewMiniMap == null
+        || (previewPuddleFloors.Count == 0 && previewMossFloors.Count == 0)) return;
     DosFloorPreviewRoot data;
     try
     {
@@ -20514,8 +20515,17 @@ private static void HandleGameViewPointerDown(
       int x = previewX + fx * depth + rx * lane, y = previewY + fy * depth + ry * lane;
       foreach (var family in data.families)
       {
-        if (family == null || family.name != "Puddle" || family.views == null) continue;
-        if (!IsFloorOrnamentProjectionVisibleInCurrentPose(previewPuddleFloors, x, y, depth, lane, true)) continue;
+        if (family == null) continue;
+        HashSet<int> tiles;
+        switch (family.name)
+        {
+          case "Puddle": tiles = previewPuddleFloors; break;
+          case "Moss": tiles = previewMossFloors; break;
+          default: ReportDosFloorPreview("unknown native floor ornament family " + family.name); continue;
+        }
+        if (!IsFloorOrnamentProjectionVisibleInCurrentPose(tiles, x, y, depth, lane, true)) continue;
+        if (family.views == null)
+        { ReportDosFloorPreview("missing native floor ornament views " + family.name); continue; }
         var view = System.Array.Find(family.views, v => v != null && v.depth == depth && v.lane == lane);
         string projection = lane == 0 ? "F" + depth : "S" + depth + (lane < 0 ? ":Left" : ":Right");
         if (view == null || (view.mode != 0 && view.mode != 6 && view.mode != 8) || view.clip != 4 || view.width <= 0 || view.height <= 0)
@@ -23468,11 +23478,6 @@ private static void HandleGameViewPointerDown(
   }
 
 
-  private bool IsPreviewMossFloor(int x, int y)
-  {
-    return previewMossFloors.Contains(PackPreviewTile(x, y))
-        && IsPreviewFeatureEnabled(MakePreviewFeatureKey("Moss", x, y, null));
-  }
 
 
   private void ResetStairsDownF1PreviewControls()
@@ -24837,31 +24842,6 @@ private static void HandleGameViewPointerDown(
 
     DrawDosNativeFloorOrnamentRows();
     DrawDosDoorFrameRows();
-
-    // Moss is a resolved floor ornament from the same database as puddles.
-    // The current first implementation exposes the front F1/F2/F3 projections;
-    // side projections can be added/calibrated separately if the original
-    // reference requires them.
-    DungeonMap.GetForwardOffset(
-        previewFacing,
-        out int mossForwardX,
-        out int mossForwardY);
-
-    for (int depth = 1; depth <= 3; depth++)
-    {
-      int x = previewX + mossForwardX * depth;
-      int y = previewY + mossForwardY * depth;
-      if (!previewMiniMap.IsInside(x, y)
-          || !IsPreviewMossFloor(x, y)
-          || !IsMossProjectionVisibleInCurrentPose(x, y, depth, 0))
-      {
-        continue;
-      }
-
-      if (IsPreviewFeatureEnabled(MakePreviewFeatureKey("Moss", x, y, null)))
-        ReportStrictOrnamentMissing("Moss", "F" + depth,
-            "verified native DOS floor ornament projection", x, y);
-    }
 
     // Stairs use the renderer's exact projection geometry. The current
     // stairs renderer has an F1 front projection only: the stairs tile must
@@ -29292,19 +29272,6 @@ private static void HandleGameViewPointerDown(
         lane);
   }
 
-  private bool IsMossProjectionVisibleInCurrentPose(
-      int mapX,
-      int mapY,
-      int depth,
-      int lane)
-  {
-    return IsFloorOrnamentProjectionVisibleInCurrentPose(
-        previewMossFloors,
-        mapX,
-        mapY,
-        depth,
-        lane);
-  }
 
 
 

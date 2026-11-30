@@ -12649,5 +12649,28 @@
     "reported_issue": "Door Top Apply does not work (owner report; precise runtime cause not reproduced).",
     "change": "Top-track Apply commits on left mouse-down independently of IMGUI hot-control across preview refresh. Read current X/Y and Mirror drafts explicitly, save via existing strict calibration routine, read back exact key and values before clearing drafts. Display successful or failed save notification; failure retains drafts and cyan diagnostics. Other door Apply buttons retain original button behavior. No renderer, geometry, staircase or artwork changes.",
     "verification": "Static diff, menu and flat ZIP validation. Unity compile and interactive persistence testing pending. Existing local OrnamentCalibration.json is not included or overwritten by installation."
+  },
+  "checkpoint_d24y4_moss_native_floor_ornament": {
+    "timestamp": "2026-11-30T15:18:29.746066+01:00",
+    "baseline": "D24Y3",
+    "change": "Generalize existing DOS native floor ornament compositor to Moss and Puddle placement sets, remove obsolete Moss-only missing diagnostic and unused helpers. Nine Moss entries using resource 696 anchors from Claude research; original native projection bitmaps 397–402, no scaling or palette remapping. Existing Set/X/Y/Apply and inspection rows, zero default offsets and automatic right mirroring.",
+    "artwork": "Front PNGs in supplied Art.zip match catalogue RGBA for all visible pixels and transparency; side PNGs exported from D24J indexed data using palette index 10 transparency. Original front assets unchanged.",
+    "registry": "Live DosFloorOrnamentPreviewData.json not supplied; reconstructed approved nine Puddle entries verbatim from puddle_native_side_20261125-220551, restored and approved in later 20261126 checkpoints; appended nine Moss entries. No local calibration file overwritten.",
+    "test": [
+      "Level 0 (4,3) N F1, (4,4) N F2, (4,5) N F3",
+      "Level 1 (0,8) E S1L, (0,6) E S1R, (27,20) E S2L, (24,20) E S2R",
+      "S3 tests pending",
+      "Puddle all nine and Bread F1–F3 regression"
+    ],
+    "limitations": "Unity compile and visual comparisons pending. Shared existing wall occlusion limitation unchanged. Existing front artwork must be present in local Art/Ornaments; side PNGs need readable Point no compression no NPOT scaling. Claude pose and graphic mapping not independently verified against original executable.",
+    "menuAudit": [
+      "Tools/Check Original Ground Items",
+      "Tools/Restore Original Ground Items",
+      "Tools/Audio Settings",
+      "Tools/ViewEdit &v",
+      "Tools/DOS Ornament Visibility Diagnostic",
+      "Tools/Dungeon Feature Editor &f"
+    ],
+    "protected": "D24Y3 door calibration, approved Puddle/Bread, stairs freeze, existing renderer geometry and floor item logic unchanged."
   }
 }
