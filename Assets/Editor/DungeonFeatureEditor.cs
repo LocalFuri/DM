@@ -1302,9 +1302,23 @@ public class DungeonFeatureEditor : EditorWindow
         fontStyle = FontStyle.Bold, normal = { textColor = Color.green } };
     GUI.Label(new Rect(popup.x+8f,popup.y+26f,popup.width-16f,26f),
         new GUIContent(name, details),style);
-    Rect icon = new Rect(popup.center.x-24f,popup.y+54f,48f,48f);
-    if (texture != null) GUI.DrawTexture(icon,texture,ScaleMode.ScaleToFit,true);
-    else GUI.Label(icon, new GUIContent(fallback,details),EditorStyles.centeredGreyMiniLabel);
+    float rowWidth = count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap;
+    float firstIconX = popup.center.x - rowWidth * .5f;
+    for (int i = 0; i < count; i++)
+    {
+      Rect icon = new Rect(firstIconX + i * (FeaturePopupIconSize + FeaturePopupIconGap),
+          popup.y + 54f, FeaturePopupIconSize, FeaturePopupIconSize);
+      if (texture != null) GUI.DrawTexture(icon, texture, ScaleMode.ScaleToFit, true);
+      else GUI.Label(icon, new GUIContent(fallback, details), EditorStyles.centeredGreyMiniLabel);
+    }
+  }
+
+  private const float FeaturePopupIconSize = 48f;
+  private const float FeaturePopupIconGap = 6f;
+
+  private static float GetMonsterPopupWidth(int count)
+  {
+    return Mathf.Max(156f, 16f + count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap);
   }
   private string mapLoadError;
   private Vector2 mapScroll;
@@ -1984,9 +1998,9 @@ public class DungeonFeatureEditor : EditorWindow
       popupReserve = Mathf.Max(popupReserve, GetDoorPopupWidth(reserveDoor) + 16f);
     if (!searchOverviewActive && HasInspectedFloorOrnament())
       popupReserve = Mathf.Max(popupReserve, 156f);
-    const float MonsterPopupWidth = 156f;
-    if (!searchOverviewActive && GetInspectedMonsterGroup() != null)
-      popupReserve = Mathf.Max(popupReserve, MonsterPopupWidth + 16f);
+    FloorItemPlacementRecord reservedMonster = GetInspectedMonsterGroup();
+    if (!searchOverviewActive && reservedMonster != null)
+      popupReserve = Mathf.Max(popupReserve, GetMonsterPopupWidth(reservedMonster.thing.Count + 1) + 16f);
     if (searchOverviewActive)
       popupReserve = Mathf.Max(popupReserve, 170f);
     List<DungeonInscriptionRecord> selectedInscriptions =
@@ -2129,13 +2143,13 @@ public class DungeonFeatureEditor : EditorWindow
     }
     else if (showMonsterPopup)
     {
+      int count = inspectedMonster.thing.Count + 1;
       Rect scrollViewport = GUILayoutUtility.GetLastRect();
       Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x,
-          29f, MonsterPopupWidth, 110f);
+          29f, GetMonsterPopupWidth(count), 110f);
       Vector3 center = new Vector3(
           mapRect.x + (inspectedMonster.localX + .5f) * CellSize - mapScroll.x + scrollViewport.x,
           mapRect.y + (inspectedMonster.localY + .5f) * CellSize - mapScroll.y + scrollViewport.y, 0f);
-      int count = inspectedMonster.thing.Count + 1;
       int type = inspectedMonster.thing.Type;
       monsterMapIcons.TryGetValue(type, out Texture2D icon);
       DrawSelectedFeaturePopup(popup, center, count == 1 ? "monster" : "monsters",
