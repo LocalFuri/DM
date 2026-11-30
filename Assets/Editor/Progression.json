@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z42 - Rockpile ViewEdit test",
+  "checkpoint": "D24Z43 - Ruster ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13089,5 +13089,13 @@
     "change": "Switched mobile Level 0 test placement at (14,4) South from Red Dragon to Rockpile type 7. Added report 08 move 185, smell 4, directional sight 3, no dark vision, melee range 1, attack ticks 15 and delays 15/1. Uses existing front and attack sprites and the requested Attack_Rockpile.wav preview cue.",
     "verification": "Validated JSON, both sprite dimensions and the WAV. The local CSBwin reference attack ordinal is 0. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,5) North in DOS Reference to verify attack pose and audio after about four seconds. At (14,6) North allow about 47 seconds before the first move."
+  },
+  "checkpoint_d24z43_ruster_test": {
+    "timestamp": "2026-11-30T22:28:08+01:00",
+    "baseline": "D24Z42",
+    "change": "Switched mobile Level 0 test placement at (14,4) South from Rockpile to Ruster type 5. Added report 08 move 20, smell 2, directional sight 2, no dark vision, melee range 1, attack ticks 18 and delays 6/2. Kept strikes silent per local CSBwin attack ordinal 0.",
+    "limitations": "Ruster has no attack sprite and retains its normal view during strikes. Equipment rust and damage are outside this preview.",
+    "verification": "Validated JSON, native dimensions of all three registered sprites, the attack view flag and zero sound ordinal. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,6) North in DOS Reference to verify approach after about 5.1 seconds and continued visibility when adjacent."
   }
 }

@@ -249,6 +249,20 @@
       "moveToAttackDelay": 15,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Attack_Rockpile.wav"
+    },
+    {
+      "type": 5,
+      "name": "Ruster",
+      "moveTicks": 20,
+      "smell": 2,
+      "sightDistance": 2,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 18,
+      "moveToAttackDelay": 6,
+      "attackToMoveDelay": 2,
+      "attackSoundPath": ""
     }
   ]
 }
