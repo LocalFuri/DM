@@ -26,6 +26,7 @@ public static class DosMonsterBehaviourPreview
     public int type;
     public string name;
     public int sightDistance;      // MONSTERDESC "see"
+    public int smell;              // MONSTERDESC scent strength
     public bool see360;            // flag "360"
     public bool canSeeInDark;
     public int attackRange;        // word14 bits 12-15 ("Shoot if >1" column)
@@ -83,14 +84,16 @@ public static class DosMonsterBehaviourPreview
     Reset();
   }
 
-  public static bool TryGetPursuitSettings(int type, out int sightDistance, out double moveDelay)
+  public static bool TryGetPursuitSettings(int type, out int sightDistance, out int scentRange, out double moveDelay)
   {
     sightDistance = 0;
+    scentRange = 0;
     moveDelay = 0;
     if (!TryLoad()) return false;
     TypeRow row = Array.Find(data.types, r => r != null && r.type == type);
     if (row == null || row.moveTicks <= 0) return false;
     sightDistance = row.sightDistance;
+    scentRange = (Mathf.Clamp(row.smell, 0, 15) + 1) / 2;
     moveDelay = row.moveTicks * (double)data.secondsPerTick;
     return true;
   }

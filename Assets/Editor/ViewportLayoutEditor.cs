@@ -20699,7 +20699,7 @@ private static void HandleGameViewPointerDown(
     public string name, facing;
     public int type, level, x, y, count;
     public bool attacking, stationary;
-    [System.NonSerialized] public Vector2Int? lastSeenParty;
+    [System.NonSerialized] public Vector2Int? lastDetectedParty;
     [System.NonSerialized] public double nextMoveTime;
   }
   [System.Serializable]
@@ -20913,7 +20913,7 @@ private static void HandleGameViewPointerDown(
   private bool UpdatePreviewMonsterPursuit(DosMonsterPlacementRow monster, DungeonFacing facing, double now)
   {
     if (monster.stationary
-        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, out int sight, out double delay))
+        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, out int sight, out int scentRange, out double delay))
       return false;
 
     int dx = previewX - monster.x, dy = previewY - monster.y;
@@ -20922,13 +20922,16 @@ private static void HandleGameViewPointerDown(
         : facing == DungeonFacing.East ? dx : -dx;
     int lateral = facing == DungeonFacing.North || facing == DungeonFacing.South ? dx : dy;
     // CSBwin IsItInThisDirection includes the immediately adjacent side tiles.
-    bool seesParty = distance > 0 && distance <= sight && forward >= 0
-        && Mathf.Abs(lateral) <= forward + 1 && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
+    bool inSightCone = distance <= sight && forward >= 0 && Mathf.Abs(lateral) <= forward + 1;
+    // Direct scent ignores facing. This preview uses the same clear-path
+    // check as sight; footprint tracking is a separate behavior.
+    bool detectsParty = distance > 0 && (inSightCone || distance <= scentRange)
+        && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
 
-    if (seesParty)
+    if (detectsParty)
     {
-      if (!monster.lastSeenParty.HasValue) monster.nextMoveTime = now + delay;
-      monster.lastSeenParty = new Vector2Int(previewX, previewY);
+      if (!monster.lastDetectedParty.HasValue) monster.nextMoveTime = now + delay;
+      monster.lastDetectedParty = new Vector2Int(previewX, previewY);
       if (distance == 1)
       {
         monster.nextMoveTime = now + delay;
@@ -20939,15 +20942,15 @@ private static void HandleGameViewPointerDown(
       }
     }
 
-    if (!monster.lastSeenParty.HasValue || now < monster.nextMoveTime) return false;
-    Vector2Int target = monster.lastSeenParty.Value;
+    if (!monster.lastDetectedParty.HasValue || now < monster.nextMoveTime) return false;
+    Vector2Int target = monster.lastDetectedParty.Value;
     int targetX = target.x - monster.x, targetY = target.y - monster.y;
     int stepX = System.Math.Sign(targetX), stepY = System.Math.Sign(targetY);
     monster.nextMoveTime = now + delay;
     bool moved = Mathf.Abs(targetX) >= Mathf.Abs(targetY)
         ? TryStepPreviewMonster(monster, stepX, 0) || TryStepPreviewMonster(monster, 0, stepY)
         : TryStepPreviewMonster(monster, 0, stepY) || TryStepPreviewMonster(monster, stepX, 0);
-    if (!moved || (monster.x == target.x && monster.y == target.y)) monster.lastSeenParty = null;
+    if (!moved || (monster.x == target.x && monster.y == target.y)) monster.lastDetectedParty = null;
     return moved;
   }
 

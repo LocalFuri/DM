@@ -70,6 +70,7 @@
       "type": 13,
       "name": "Couatl",
       "moveTicks": 5,
+      "smell": 3,
       "sightDistance": 3,
       "see360": false,
       "canSeeInDark": true,

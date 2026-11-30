@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z22 - Clip lateral monsters behind front walls",
+  "checkpoint": "D24Z23 - Couatl direct scent detection",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12926,5 +12926,13 @@
     "change": "Track the actual bounds of opaque native center walls drawn at F1/F2/F3 and mask lateral monster pixels behind walls at the same or nearer depth. Open portions at viewport edges can still show the creature.",
     "verification": "Verified native center wall textures are fully opaque. Static checks only; Unity testing pending.",
     "next_session": "At (11,5) East with Couatl (14,4), check that no Couatl pixels overlap the adjacent front wall. Check the right-edge opening from (17,7) West and the blocked lane from (17,9) North."
+  },
+  "checkpoint_d24z23_couatl_direct_scent": {
+    "timestamp": "2026-11-30T20:05:53+01:00",
+    "baseline": "D24Z22",
+    "change": "Enabled facing-independent direct scent for Couatl using report 08 smell strength 3 and range (smell + 1) / 2. Sight and scent share the preview clear-path check. Other configured monsters retain their existing detection. Refresh resets transient pose, detection target and timers and reloads the authored placement and behaviour data.",
+    "limitations": "No footprint tracking. Preview scent uses the existing sight blocker rules.",
+    "verification": "Static checks cover the reported side approach and the two-tile range. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (12,4) East. Couatl starts (14,4) South, detects the party by scent, moves to (13,4), and attacks when adjacent. At (11,4) East after Refresh it stays outside scent range."
   }
 }
