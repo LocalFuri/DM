@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z40 - Restore Pain Rat attack sprite path",
+  "checkpoint": "D24Z41 - Red Dragon ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13072,5 +13072,14 @@
     "change": "Updated graphic 599 to the current Pain_Rat_attack_64x64.png path. Unity logged asset not found for the old filename with (2), causing the monster to disappear during attack poses.",
     "verification": "Compared the registered replacement with DOS graphic 599: native dimensions, visible RGBA pixels and transparency match. Existing texture is readable. Unity retest pending.",
     "next_session": "Refresh at Level 0 (14,5) North and verify the Pain Rat remains visible during its attack poses and still plays the shared strike audio."
+  },
+  "checkpoint_d24z41_red_dragon_test": {
+    "approval": "Owner approved the Red Dragon ViewEdit test.",
+    "timestamp": "2026-11-30T22:20:41+01:00",
+    "baseline": "D24Z40",
+    "change": "Switched mobile Level 0 test placement at (14,4) South from Pain Rat to Red Dragon type 24. Added report 08 move 13, smell 6, directional sight 5, no dark vision, attack range 2, attack ticks 28 and delays 4/4. Assigned the existing shared Pain Rat/Red Dragon attack clip.",
+    "limitations": "Fire breath is outside the current ViewEdit preview. Attacks require adjacency.",
+    "verification": "Validated JSON, all four sprite files and native dimensions, WAV header and shared attack ordinal 1 mapping to sound ID 3. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,6) North in DOS Reference to verify approach and the adjacent attack pose and audio. Compare the wide sprite at F1/F2/F3 and in side views."
   }
 }

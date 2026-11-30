@@ -221,6 +221,20 @@
       "moveToAttackDelay": 4,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Attack_Pain_Rat_-_Red_Dragon.wav"
+    },
+    {
+      "type": 24,
+      "name": "Red Dragon",
+      "moveTicks": 13,
+      "smell": 6,
+      "sightDistance": 5,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 2,
+      "attackTicks": 28,
+      "moveToAttackDelay": 4,
+      "attackToMoveDelay": 4,
+      "attackSoundPath": "Assets/Audio/Attack_Pain_Rat_-_Red_Dragon.wav"
     }
   ]
 }
