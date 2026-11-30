@@ -84,16 +84,19 @@ public static class DosMonsterBehaviourPreview
     Reset();
   }
 
-  public static bool TryGetPursuitSettings(int type, out int sightDistance, out int scentRange, out double moveDelay)
+  public static bool TryGetPursuitSettings(int type, out int sightDistance, out int scentRange,
+      out bool see360, out double moveDelay)
   {
     sightDistance = 0;
     scentRange = 0;
+    see360 = false;
     moveDelay = 0;
     if (!TryLoad()) return false;
     TypeRow row = Array.Find(data.types, r => r != null && r.type == type);
     if (row == null || row.moveTicks <= 0) return false;
     sightDistance = row.sightDistance;
     scentRange = (Mathf.Clamp(row.smell, 0, 15) + 1) / 2;
+    see360 = row.see360;
     moveDelay = row.moveTicks * (double)data.secondsPerTick;
     return true;
   }

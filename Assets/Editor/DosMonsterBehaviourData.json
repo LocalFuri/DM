@@ -18,6 +18,7 @@
       "type": 10,
       "name": "Mummy",
       "moveTicks": 17,
+      "smell": 2,
       "sightDistance": 4,
       "see360": false,
       "canSeeInDark": true,
@@ -93,6 +94,20 @@
       "moveToAttackDelay": 2,
       "attackToMoveDelay": 1,
       "attackSoundPath": ""
+    },
+    {
+      "type": 8,
+      "name": "Ghost",
+      "moveTicks": 11,
+      "smell": 4,
+      "sightDistance": 3,
+      "see360": true,
+      "canSeeInDark": true,
+      "attackRange": 1,
+      "attackTicks": 16,
+      "moveToAttackDelay": 1,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Attack_Mummy_-_Ghost.wav"
     }
   ]
 }

@@ -2245,8 +2245,8 @@
   ],
   "placements": [
     {
-      "name": "Demon",
-      "type": 22,
+      "name": "Ghost",
+      "type": 8,
       "level": 0,
       "x": 14,
       "y": 4,

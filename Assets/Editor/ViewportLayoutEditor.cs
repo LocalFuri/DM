@@ -20947,7 +20947,8 @@ private static void HandleGameViewPointerDown(
   private bool UpdatePreviewMonsterPursuit(DosMonsterPlacementRow monster, DungeonFacing facing, double now)
   {
     if (monster.stationary
-        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, out int sight, out int scentRange, out double delay))
+        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, out int sight, out int scentRange,
+            out bool see360, out double delay))
       return false;
 
     int dx = previewX - monster.x, dy = previewY - monster.y;
@@ -20956,7 +20957,8 @@ private static void HandleGameViewPointerDown(
         : facing == DungeonFacing.East ? dx : -dx;
     int lateral = facing == DungeonFacing.North || facing == DungeonFacing.South ? dx : dy;
     // CSBwin IsItInThisDirection includes the immediately adjacent side tiles.
-    bool inSightCone = distance <= sight && forward >= 0 && Mathf.Abs(lateral) <= forward + 1;
+    bool inSightCone = distance <= sight
+        && (see360 || (forward >= 0 && Mathf.Abs(lateral) <= forward + 1));
     // Direct scent ignores facing and shares the clear-path check with sight.
     bool detectsParty = distance > 0 && (inSightCone || distance <= scentRange)
         && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);

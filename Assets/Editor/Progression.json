@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z26 - Demon ViewEdit test placement",
+  "checkpoint": "D24Z27 - Ghost test and all-around monster pursuit",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12958,5 +12958,14 @@
     "limitations": "Attack range 4 is stored, but the preview still attacks at one tile. Its existing attack roll can skip a melee strike. Ranged attacks are pending.",
     "verification": "Validated JSON and all four registered Demon sprite paths and checked the sound ordinal. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,6) North. Verify the Demon advances to (14,5) after about 2.55 seconds, animates silent melee strikes, and follows a recent footprint trail when direct contact is lost."
+  },
+  "checkpoint_d24z27_ghost_test": {
+    "approval": "Owner approved the Ghost ViewEdit test.",
+    "timestamp": "2026-11-30T20:51:06+01:00",
+    "baseline": "D24Z26",
+    "change": "Switched the mobile level 0 test monster at (14,4) South from Demon to Ghost type 8 (Rive in report 08). Added native stats and shared Mummy/Ghost strike sound; added Mummy smell strength 2. Pursuit now honors see360 while still requiring range and a clear path.",
+    "limitations": "Ghost levitation and non-material movement are outside this preview. Footprint tracking uses the approved preview trail.",
+    "verification": "Validated JSON, registered Ghost sprites, shared sound ordinal, and all pursuit settings call sites. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (11,4) East. Ghost should see the party three tiles to its side, beyond direct scent range, advance, and play Attack_Mummy_-_Ghost.wav on melee strikes."
   }
 }
