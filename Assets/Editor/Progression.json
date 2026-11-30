@@ -24,7 +24,7 @@
     "limitation": "This protocol applies once Progression.json is supplied/read; a rule inside the file alone cannot trigger loading an absent file.",
     "recommended_new_session_message": "Dungeon Master — read the complete Progression.json, apply all permanent rules, and continue from the latest checkpoint."
   },
-  "date": "2026-11-29",
+  "date": "2026-11-30",
   "todo_manacles_dos_f1_s2_20261109": {
     "category": "To do List",
     "priority": 0,
@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24G: mandatory DOS-only collectible floor-item migration and legacy removal pending. Bread F1/F2/F3 approved; Apple F1 provisional legacy calibration (-2,0), reverify after native migration.",
+  "checkpoint": "D24I: food native artwork path migration only; D24H renderer unchanged; Unity verification pending.",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,9 +119,10 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
-    "Install D24H code and native artwork ZIP; remove listed obsolete local assets/tables after checking other project scripts do not reference them.",
-    "Compile Unity, verify Bread F1/F2/F3, then Apple F1/F2/F3 and Gold Key under native renderer.",
-    "Resolve unverified item-to-graphic mappings; never fall back. Audit remaining project scripts and unregistered art."
+    "Install D24I registry and Progression.json; refresh Unity and verify assets resolve.",
+    "Compare Bread F1/F2/F3 against approved DOS graphic 524; F2 zero offsets.",
+    "Retest Apple F1/F2/F3, Gold Key and Waterskin Full under native renderer.",
+    "Await canonical DOS object mapping research; Wand, Drumstick and Waterskin Empty remain blocked. Audit other F1/F2/F3 assets individually."
   ],
   "constraints": [
     "No fallback for missing artwork or data; report Unity Console errors",
@@ -10371,5 +10372,78 @@
     "mapping_evidence": "Audit exact/transparent-border matches, existing approved native registrations, catalogue Sword identification; pixel matches are not independent proof of item identity for every alias.",
     "tests": "C# lexical delimiters and targeted source-reference checks; JSON validation; no Unity compile available.",
     "regression": "Bread F1/F2/F3 owner approved, F2 zero offsets. Apple F1 legacy -2 must not carry over. Gold Key requires native retest."
+  },
+  "food_native_path_migration_D24I_20261130-114405": {
+    "timestamp": "2026-11-30T11:44:05.213738+01:00",
+    "status": "Registry paths updated only; local installation and Unity comparison pending.",
+    "changes": [
+      {
+        "item": "Apple",
+        "old": "Assets/Art/DOSFloor/Apple_F1_19x13.png",
+        "new": "Assets/Art/Food/Apple_19x13.png",
+        "dos_id": 526
+      },
+      {
+        "item": "Corn",
+        "old": "Assets/Art/DOSFloor/Graphic_0527_27x10.png",
+        "new": "Assets/Art/Food/Corn_27x10.png",
+        "dos_id": 527
+      },
+      {
+        "item": "Bread",
+        "old": "Assets/Art/Food/Bread_F1_27x16.png",
+        "new": "Assets/Art/Food/Bread_27x16.png",
+        "dos_id": 524
+      },
+      {
+        "item": "Cheese",
+        "old": "Assets/Art/DOSFloor/Graphic_0525_29x15.png",
+        "new": "Assets/Art/Food/Cheese_29x15.png",
+        "dos_id": 525
+      },
+      {
+        "item": "Dragon Steak",
+        "old": "Assets/Art/DOSFloor/Graphic_0565_25x10.png",
+        "new": "Assets/Art/Food/Dragon_Steak_25x10.png",
+        "dos_id": 565
+      },
+      {
+        "item": "Screamer Slice",
+        "old": "Assets/Art/DOSFloor/Graphic_0570_21x24.png",
+        "new": "Assets/Art/Food/Screamer_Slice_21x24.png",
+        "dos_id": 570
+      },
+      {
+        "item": "Worm Round",
+        "old": "Assets/Art/DOSFloor/Graphic_0569_30x23.png",
+        "new": "Assets/Art/Food/Worm_Round_30x23.png",
+        "dos_id": 569
+      },
+      {
+        "item": "Waterskin",
+        "old": "Assets/Art/Food/Waterskin_Full_F1_40x13.png",
+        "new": "Assets/Art/Food/Waterskin_full_40x13.png",
+        "dos_id": 505
+      }
+    ],
+    "rule": "For newly imported food floor graphics use Name_WidthxHeight.png. Do not globally remove F1/F2/F3 suffixes or rename/delete unrelated artwork. Preserve groundF1Path schema, DOS IDs, dimensions, flips, generic renderer and depth palettes.",
+    "blocked": [
+      "Wand",
+      "Drumstick",
+      "Waterskin Empty"
+    ],
+    "validation": "Eight supplied PNG dimensions inspected; six registered replacement images present in supplied ZIP; Bread and Waterskin Full filenames from owner screenshot only. Pixel authenticity and canonical identity not independently reverified. C# has no old migrated literal paths and uses registry path; five top-level Tools menu declarations, unique. C# unchanged. No Unity compile or local deletion.",
+    "regression": "Bread 524 27x16 F1-F3 approved historically; F2 offsets 0/0. Retest after path migration."
+  },
+  "dos_catalogue_names_D24J_20261130-114856": {
+    "timestamp": "2026-11-30T11:48:56.067420+01:00",
+    "status": "Catalogue metadata update only; 85 corroborated IDs, 535 unknown; 531 dimension conflict (49x4 embedded vs height 5 research).",
+    "sources": [
+      "DM_DOS_floor_graphics_498-583_verification.md",
+      "dos_floor_object_graphics_498_583.json"
+    ],
+    "validation": "542 records preserved; pixel payloads, native dimensions, palette and transparency unchanged; all 86 IDs present; 85 dimensions consistent with research ranges, 531 differs. Browser testing pending.",
+    "rules": "Aliases searchable and visible; candidate aliases labeled; manual rename and ID-free export retained. No Unity registry, renderer, or artwork changes. Wand, Drumstick, Waterskin Empty remain blocked. Bread 524 permanent F1-F3 regression.",
+    "next": "Verify original DOS resource 694 and object tables, investigate 531 and 535; retest Bread and Apple."
   }
 }

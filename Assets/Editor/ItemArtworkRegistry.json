@@ -266,7 +266,7 @@
     },
     {
       "itemType": "Apple",
-      "groundF1Path": "Assets/Art/DOSFloor/Apple_F1_19x13.png",
+      "groundF1Path": "Assets/Art/Food/Apple_19x13.png",
       "width": 19,
       "height": 13,
       "dosNativeGraphic": 526,
@@ -386,7 +386,7 @@
     },
     {
       "itemType": "Corn",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0527_27x10.png",
+      "groundF1Path": "Assets/Art/Food/Corn_27x10.png",
       "width": 27,
       "height": 10,
       "dosNativeGraphic": 527,
@@ -394,7 +394,7 @@
     },
     {
       "itemType": "Bread",
-      "groundF1Path": "Assets/Art/Food/Bread_F1_27x16.png",
+      "groundF1Path": "Assets/Art/Food/Bread_27x16.png",
       "width": 27,
       "height": 16,
       "dosNativeGraphic": 524,
@@ -402,7 +402,7 @@
     },
     {
       "itemType": "Cheese",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0525_29x15.png",
+      "groundF1Path": "Assets/Art/Food/Cheese_29x15.png",
       "width": 29,
       "height": 15,
       "dosNativeGraphic": 525,
@@ -410,7 +410,7 @@
     },
     {
       "itemType": "Dragon Steak",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0565_25x10.png",
+      "groundF1Path": "Assets/Art/Food/Dragon_Steak_25x10.png",
       "width": 25,
       "height": 10,
       "dosNativeGraphic": 565,
@@ -418,7 +418,7 @@
     },
     {
       "itemType": "Screamer Slice",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0570_21x24.png",
+      "groundF1Path": "Assets/Art/Food/Screamer_Slice_21x24.png",
       "width": 21,
       "height": 24,
       "dosNativeGraphic": 570,
@@ -426,7 +426,7 @@
     },
     {
       "itemType": "Worm Round",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0569_30x23.png",
+      "groundF1Path": "Assets/Art/Food/Worm_Round_30x23.png",
       "width": 30,
       "height": 23,
       "dosNativeGraphic": 569,
@@ -442,7 +442,7 @@
     },
     {
       "itemType": "Waterskin",
-      "groundF1Path": "Assets/Art/Food/Waterskin_Full_F1_40x13.png",
+      "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
       "width": 40,
       "height": 13,
       "dosNativeGraphic": 505,
