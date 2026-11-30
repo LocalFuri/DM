@@ -122,6 +122,20 @@
       "moveToAttackDelay": 5,
       "attackToMoveDelay": 2,
       "attackSoundPath": "Assets/Audio/Attack_Giant_Scorpion.wav"
+    },
+    {
+      "type": 17,
+      "name": "Giant Wasp",
+      "moveTicks": 1,
+      "smell": 4,
+      "sightDistance": 2,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 16,
+      "moveToAttackDelay": 1,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": ""
     }
   ]
 }
