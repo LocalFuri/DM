@@ -894,7 +894,6 @@ public class ViewportLayoutEditor : EditorWindow
   private sealed class ChampionMirrorMapRoot
   {
     public ChampionMirrorPlacement[] championMirrors;
-    public WallOrnamentPlacement[] wallOrnaments;
   }
 
   [System.Serializable]
@@ -1014,37 +1013,10 @@ public class ViewportLayoutEditor : EditorWindow
     }
   }
 
-  // Hall of Champions level-local wall ornament table extracted from
-  // DUNGEON.DAT. OrnamentOrdinal is 1-based, so index = ordinal - 1.
-  // WallOrnate: 4, 33, 34, 6, 2, 59, 38, 46, 36, 43
-  // Relevant entries here:
-  //   local 1  -> global 4  = Hook
-  //   local 4  -> global 6  = Wood Ring
-  //   local 10 -> global 43 = Champion Mirror
-  private static readonly int[] HallOfChampionsWallOrnamentSourceIds =
-      { 4, 33, 34, 6, 2, 59, 38, 46, 36, 43 };
-
-  // Original Hall of Champions random wall-ornament rules. The low four bits
-  // of a wall tile allow a random ornament independently on its physical
-  // West/South/East/North faces. Only the first four level-local WallOrnate
-  // entries participate in the random selection. The original engine uses a
-  // deterministic 16-bit hash with dungeon seed/sentinel 99 and modulo 30.
-  private const int HallOfChampionsRandomWallOrnamentCount = 4;
-  private const int HallOfChampionsRandomFloorOrnamentCount = 3;
-  private const int HallOfChampionsPuddleFloorOrnamentOrdinal = 2;
-  private const int HallOfChampionsRandomOrnamentModulo = 30;
-  private const int HallOfChampionsDungeonSeed = 99;
-
   private static readonly Regex DoorTileRegex =
       new Regex(
           @"\{\s*""x""\s*:\s*(?<x>-?\d+)\s*,\s*""y""\s*:\s*(?<y>-?\d+)\s*,[^{}]*?""type""\s*:\s*""Door""",
           RegexOptions.Compiled);
-
-  private static readonly Regex HallOfChampionsRawWallTileRegex =
-      new Regex(
-          @"\{\s*""x""\s*:\s*(?<x>-?\d+)\s*,\s*""y""\s*:\s*(?<y>-?\d+)\s*,\s*""raw""\s*:\s*(?<raw>\d+)\s*,[^{}]*?""type""\s*:\s*""Wall""",
-          RegexOptions.CultureInvariant);
-
 
   private ChampionMirrorPlacement[] previewChampionMirrors =
       new ChampionMirrorPlacement[0];
@@ -12487,48 +12459,6 @@ private static void HandleGameViewPointerDown(
 
   }
 
-  // Supplemental geometry fingerprints are internal V17 recognition rules.
-  // They do not add UI and never replace map-derived visibility/occlusion.
-  // An entry may specify Wall, Open, or Any for each relevant sampled tile.
-  private enum V17FingerprintTile { Any, Open, Wall }
-
-  private struct V17FingerprintRequirement
-  {
-    public int LocalX;
-    public int Depth;
-    public V17FingerprintTile Required;
-
-    public V17FingerprintRequirement(int x, int depth, V17FingerprintTile required)
-    {
-      LocalX = x;
-      Depth = depth;
-      Required = required;
-    }
-  }
-
-  private static bool MatchesV17Fingerprint(
-      Viewport17Inspection inspection,
-      V17FingerprintRequirement[] requirements)
-  {
-    if (inspection.Cells == null || requirements == null)
-      return false;
-
-    for (int i = 0; i < requirements.Length; i++)
-    {
-      V17FingerprintRequirement requirement = requirements[i];
-      if (requirement.Required == V17FingerprintTile.Any)
-        continue;
-      // Missing map samples must NOT silently count as open.
-      if (!TryFindViewport17Cell(inspection.Cells,
-          requirement.LocalX, requirement.Depth, out Viewport17Cell cell))
-        return false;
-      bool solid = IsViewport17Solid(cell);
-      if ((requirement.Required == V17FingerprintTile.Wall) != solid)
-        return false;
-    }
-    return true;
-  }
-
   private enum Viewport17CellState
   {
     Open,
@@ -15369,171 +15299,6 @@ private static void HandleGameViewPointerDown(
     NavigatePreviewPoseOnly(nextX, nextY, previewFacing);
   }
 
-  private static WallOrnamentPlacement[] BuildHallOfChampionsWallOrnaments(
-      string json,
-      WallOrnamentPlacement[] explicitOrnaments)
-  {
-    List<WallOrnamentPlacement> resolved =
-        new List<WallOrnamentPlacement>();
-
-    // Use actual map records only; do not inject substitute ornaments.
-    if (explicitOrnaments == null)
-      LogMissingArtworkCyan("Wall ornaments: missing explicit map placement data.");
-    WallOrnamentPlacement[] baseOrnaments = explicitOrnaments ?? new WallOrnamentPlacement[0];
-    for (int i = 0; i < baseOrnaments.Length; i++)
-    {
-      WallOrnamentPlacement ornament = baseOrnaments[i];
-      if (ornament != null)
-        resolved.Add(ornament);
-    }
-
-    if (string.IsNullOrEmpty(json))
-      return resolved.ToArray();
-
-    MatchCollection matches = HallOfChampionsRawWallTileRegex.Matches(json);
-    for (int i = 0; i < matches.Count; i++)
-    {
-      Match match = matches[i];
-      if (!int.TryParse(match.Groups["x"].Value, out int x)
-          || !int.TryParse(match.Groups["y"].Value, out int y)
-          || !int.TryParse(match.Groups["raw"].Value, out int raw))
-      {
-        continue;
-      }
-
-      // DUNGEON.DAT wall flag order:
-      // bit 0 = West, bit 1 = South, bit 2 = East, bit 3 = North.
-      TryAddHallOfChampionsRandomWallOrnament(
-          resolved, x, y, raw, 0x01, "West", 4);
-      TryAddHallOfChampionsRandomWallOrnament(
-          resolved, x, y, raw, 0x02, "South", 3);
-      TryAddHallOfChampionsRandomWallOrnament(
-          resolved, x, y, raw, 0x04, "East", 2);
-      TryAddHallOfChampionsRandomWallOrnament(
-          resolved, x, y, raw, 0x08, "North", 1);
-    }
-
-    return resolved.ToArray();
-  }
-
-  private static void TryAddHallOfChampionsRandomWallOrnament(
-      List<WallOrnamentPlacement> resolved,
-      int x,
-      int y,
-      int raw,
-      int faceMask,
-      string physicalWallFace,
-      int faceFactor)
-  {
-    if ((raw & faceMask) == 0)
-      return;
-
-    int ordinal = ResolveHallOfChampionsRandomWallOrnamentOrdinal(
-        x,
-        y,
-        faceFactor);
-    if (ordinal <= 0)
-      return;
-
-    string type = HallOfChampionsRandomWallOrnamentType(ordinal);
-    if (string.IsNullOrEmpty(type))
-      return;
-
-    for (int i = 0; i < resolved.Count; i++)
-    {
-      WallOrnamentPlacement existing = resolved[i];
-      if (existing == null || !existing.wallTilePlacement)
-        continue;
-
-      if (existing.x == x
-          && existing.y == y
-          && string.Equals(
-              existing.wall,
-              physicalWallFace,
-              System.StringComparison.OrdinalIgnoreCase)
-          && string.Equals(
-              existing.type,
-              type,
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        return;
-      }
-    }
-
-    resolved.Add(
-        new WallOrnamentPlacement
-        {
-          type = type,
-          ornamentOrdinal = ordinal,
-          x = x,
-          y = y,
-          wall = physicalWallFace,
-          wallTilePlacement = true
-        });
-  }
-
-  private static int ResolveHallOfChampionsRandomWallOrnamentOrdinal(
-      int mapX,
-      int mapY,
-      int physicalFaceFactor)
-  {
-    // ReDMCSB/CSBwin random wall-decoration input for one physical wall face:
-    // P1 = 2000 + (x << 5) + ((y + 1) * faceFactor)
-    // P2 = 3000 + (level << 6) + width + height
-    // Hall of Champions: level=0, width=18, height=19.
-    int value1 = 2000 + (mapX << 5) + ((mapY + 1) * physicalFaceFactor);
-    int value2 = 3000 + 18 + 19;
-    int index = HallOfChampionsRandomOrnamentHash(
-        value1,
-        value2,
-        HallOfChampionsRandomOrnamentModulo);
-
-    return index < HallOfChampionsRandomWallOrnamentCount
-        ? index + 1
-        : 0;
-  }
-
-  private static int HallOfChampionsRandomOrnamentHash(
-      int value1,
-      int value2,
-      int modulo)
-  {
-    if (modulo <= 0)
-      return 0;
-
-    unchecked
-    {
-      // Preserve the original 68000-era 16-bit truncation at every word step.
-      uint d0Long = (uint)(ushort)value1 * 31417u;
-      ushort d0Word = (ushort)d0Long;
-      d0Word = (ushort)((d0Word >> 1) & 0x7FFF);
-
-      uint d1Long = (uint)(ushort)value2 * 11u;
-      d0Word = (ushort)(d0Word + (ushort)d1Long);
-      d0Word = (ushort)(d0Word + HallOfChampionsDungeonSeed);
-      d0Word = (ushort)((d0Word >> 2) & 0x3FFF);
-
-      return d0Word % modulo;
-    }
-  }
-
-  private static string HallOfChampionsRandomWallOrnamentType(int ordinal)
-  {
-    switch (ordinal)
-    {
-      case 1:
-        return "Hook";
-      case 2:
-        return "Slime";
-      case 3:
-        return "Grate";
-      case 4:
-        return "WoodRing";
-      default:
-        return null;
-    }
-  }
-
   private void TryJumpToPreviewLevelFromField()
   {
     if (!int.TryParse(previewLevelJumpText, out int requestedLevel))
@@ -16089,27 +15854,9 @@ private static void HandleGameViewPointerDown(
           level,
           json,
           mirrorRoot);
-      // Prefer the all-level feature database for the loaded level.
-      // Hall-of-Champions builders remain the Level 0 fallback.
-      bool loadedFeatureDatabase = LoadPreviewFeaturesFromDatabase();
-      if (!loadedFeatureDatabase)
-      {
-        if (level == PreviewDungeonLevel)
-        {
-          previewWallOrnaments = BuildHallOfChampionsWallOrnaments(
-              json,
-              mirrorRoot != null ? mirrorRoot.wallOrnaments : null);
-          LoadPreviewPuddleFloors();
-        }
-        else
-        {
-          previewWallOrnaments = new WallOrnamentPlacement[0];
-          previewPuddleFloors.Clear();
-          previewMossFloors.Clear();
-          previewPressurePadFloors.Clear();
-        }
-      }
-
+      // The resolved all-level placement database is authoritative. Missing
+      // data must never trigger synthetic Hall ornament generation.
+      LoadPreviewFeaturesFromDatabase();
 
       lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;
@@ -16126,10 +15873,8 @@ private static void HandleGameViewPointerDown(
       if (previewMiniMap == null)
       {
         previewChampionMirrors = new ChampionMirrorPlacement[0];
-        previewWallOrnaments = new WallOrnamentPlacement[0];
+        ClearPreviewOrnamentPlacements();
         LogMissingArtworkCyan("Wall ornaments: preview map unavailable; no substitute placements.");
-        previewPuddleFloors.Clear();
-        previewMossFloors.Clear();
       }
 
       previewMiniMapLoadError = ex.Message;
@@ -17266,7 +17011,6 @@ private static void HandleGameViewPointerDown(
   /// </summary>
   private static string s_v17ActualLeftS3PaintLog;
   private static string s_v17LeftEdgeSelectionLog;
-  private static string s_v17LeftEdgeBlitLog;
   private static string s_v17S3ShortConsoleKey;
 
   private void ApplyViewport17LiveDrawToResolvedWalls()
@@ -22893,23 +22637,6 @@ private static void HandleGameViewPointerDown(
 
     // The far-left edge of this D3 front configuration is a FrontF3 crop,
     // not the LeftS3 side-wall sprite. Draw it in the native 49px D3 band.
-    // Diagnostic only. Confirms whether the native FrontF3 blitter runs.
-    if (previewDungeonLevel == 0 && previewX == 11 && previewY == 4
-        && previewFacing == DungeonFacing.West)
-    {
-      string diagnostic = "V17 LEFT EDGE BLIT (11,4 W): leftD3FrontExtension="
-          + IsViewport17LeftD3FrontF3Extension(inspection) + " front L/C/R=" + frontLeft + "/"
-          + frontCenter + "/" + frontRight
-          + " LeftF3=" + leftEnabled + " RightF3=" + rightEnabled
-          + " FrontF3Source=" + (graphics.GetTexture(
-              DungeonGraphicType.FrontWallF3) != null);
-      if (diagnostic != s_v17LeftEdgeBlitLog)
-      {
-        s_v17LeftEdgeBlitLog = diagnostic;
-        Debug.LogWarning(diagnostic);
-      }
-    }
-
     if (leftFrontGutter)
     {
       // Use the same source fallback as the live ViewEdit Width path.
@@ -23467,29 +23194,46 @@ private static void HandleGameViewPointerDown(
   /// <summary>
   /// Loads resolved wall and floor ornaments from the all-level placement database.
   /// </summary>
+  private void ClearPreviewOrnamentPlacements()
+  {
+    previewWallOrnaments = new WallOrnamentPlacement[0];
+    previewPuddleFloors.Clear();
+    previewMossFloors.Clear();
+    previewPressurePadFloors.Clear();
+  }
+
   private bool LoadPreviewFeaturesFromDatabase()
   {
+    ClearPreviewOrnamentPlacements();
     if (!File.Exists(DungeonFeaturePlacementsPath))
+    {
+      LogMissingArtworkCyan("ViewEdit: required ornament placement database missing: "
+          + DungeonFeaturePlacementsPath + " (no fallback).");
       return false;
+    }
 
     try
     {
       DungeonFeaturePlacementDatabase database =
           DungeonFeaturePlacementDatabase.LoadFromFile(
               DungeonFeaturePlacementsPath);
-      if (database == null || database.ornamentPlacements == null)
+      if (database == null || database.ornamentPlacements == null
+          || database.ornamentPlacements.Length == 0)
+      {
+        LogMissingArtworkCyan("ViewEdit: missing or empty ornament placements in "
+            + DungeonFeaturePlacementsPath + " (no fallback).");
         return false;
+      }
 
       List<WallOrnamentPlacement> wallOrnaments =
           new List<WallOrnamentPlacement>();
-      previewPuddleFloors.Clear();
-      previewMossFloors.Clear();
-      previewPressurePadFloors.Clear();
-
+      bool hasLevelRecords = false;
       for (int i = 0; i < database.ornamentPlacements.Length; i++)
       {
         DungeonOrnamentPlacement placement =
             database.ornamentPlacements[i];
+        if (placement != null && placement.level == previewDungeonLevel)
+          hasLevelRecords = true;
         if (placement == null
             || placement.level != previewDungeonLevel
             || placement.resolved == null
@@ -23559,15 +23303,21 @@ private static void HandleGameViewPointerDown(
             });
       }
 
+      if (!hasLevelRecords)
+      {
+        LogMissingArtworkCyan("ViewEdit: no ornament placement records for level "
+            + previewDungeonLevel + " (no fallback).");
+        return false;
+      }
       previewWallOrnaments = wallOrnaments.ToArray();
       if (previewDungeonLevel == 0 && previewPressurePadFloors.Count == 0)
-        Debug.LogError("PRESSURE PAD F1: no SquarePressurePad floor ornament in Level 0 feature database");
+        LogMissingArtworkCyan("PRESSURE PAD F1: no SquarePressurePad floor ornament in Level 0 feature database");
       return true;
     }
     catch (System.Exception ex)
     {
-      Debug.LogWarning(
-          "ViewEdit feature database load failed; using Hall fallback: "
+      ClearPreviewOrnamentPlacements();
+      LogMissingArtworkCyan("ViewEdit: ornament placement database load failed (no fallback): "
           + ex.Message);
       return false;
     }
@@ -23605,45 +23355,6 @@ private static void HandleGameViewPointerDown(
       case 'S': return "South";
       case 'W': return "West";
       default: return null;
-    }
-  }
-
-  private void LoadPreviewPuddleFloors()
-  {
-    previewPuddleFloors.Clear();
-    if (previewMiniMap == null)
-      return;
-
-    // Original engine corridor rule:
-    // randomIndex = Hash(2000 + x*32 + y,
-    //                    3000 + level*64 + width + height, 30).
-    // If randomIndex < RandomFloorOrnamentCount, ordinal = index + 1.
-    // Hall of Champions local floor-ornament ordinal 2 is Puddle.
-    int value2 = 3000 + previewMiniMap.Width + previewMiniMap.Height;
-
-    for (int y = 0; y < previewMiniMap.Height; y++)
-    {
-      for (int x = 0; x < previewMiniMap.Width; x++)
-      {
-        DungeonTile tile = previewMiniMap.GetTile(x, y);
-        if (tile == null
-            || tile.SourceType != DungeonSourceTileType.Floor
-            || (tile.Raw & 0x08) == 0)
-        {
-          continue;
-        }
-
-        int randomIndex = HallOfChampionsRandomOrnamentHash(
-            2000 + (x << 5) + y,
-            value2,
-            HallOfChampionsRandomOrnamentModulo);
-        if (randomIndex >= HallOfChampionsRandomFloorOrnamentCount)
-          continue;
-
-        int ordinal = randomIndex + 1;
-        if (ordinal == HallOfChampionsPuddleFloorOrnamentOrdinal)
-          previewPuddleFloors.Add(PackPreviewTile(x, y));
-      }
     }
   }
 
@@ -24605,19 +24316,6 @@ private static void HandleGameViewPointerDown(
             System.StringComparison.OrdinalIgnoreCase))
       return false;
     bool visible = IsSharedWallFeatureVisible(wallX, wallY, physicalFace, true);
-    if (inscription.TextDataWordOffset == 85 && previewDungeonLevel == 0
-        && previewX == 8 && previewY == 4
-        && string.Equals(FacingName(previewFacing), "South",
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      Debug.Log("INSCRIPTION CHECK HALL OF CHAMPIONS: source wall=("
-          + wallX + "," + wallY + ") face=" + physicalFace
-          + " depth=" + depth
-          + " wallTile=" + PreviewTileIsWall(wallX, wallY)
-          + " V17active=" + IsViewport17WallAuthorityActive()
-          + " visible=" + visible
-          + " drawnWalls=" + string.Join(" | ", v17DrawnWalls.ToArray()));
-    }
     return visible;
   }
 
@@ -24712,7 +24410,6 @@ private static void HandleGameViewPointerDown(
     const int height = 26;
     // The 224x136 dungeon viewport begins at screen Y=33.
     const int viewportScreenTop = 33;
-    int changed = 0;
     Color32 stone = new Color32(182, 182, 182, 255);
     for (int dy = 0; dy < height; dy++)
     {
@@ -24729,22 +24426,12 @@ private static void HandleGameViewPointerDown(
         bool dark = color.r == 109 && color.g == 109 && color.b == 109;
         if (!white && !dark) continue;
         pixels[pixelIndex] = stone;
-        changed++;
       }
     }
-    Debug.Log("ALTAR MORTAR DIAGNOSTIC: F1 inscription visible, "
-        + "Set=" + altarInscriptionSet + " local X=111..113 Y=65..90 "
-        + "(screen Y=98..123), pixels replaced=" + changed);
   }
 
   private void BlitWallInscriptionsIntoPreview(Color32[] pixels)
   {
-    if (previewDungeonLevel == 0 && previewX == 8 && previewY == 4
-        && string.Equals(FacingName(previewFacing), "South",
-            System.StringComparison.OrdinalIgnoreCase))
-      Debug.Log("INSCRIPTION DATA: count="
-          + (previewWallInscriptions == null ? -1 : previewWallInscriptions.Length)
-          + " font asset=" + InscriptionFontPath);
     // A ViewEdit window may be restored without calling TryLoadPreviewLevel.
     // In that case resolve the authoritative file before rendering, rather
     // than silently leaving the inscription list empty.
@@ -24771,8 +24458,6 @@ private static void HandleGameViewPointerDown(
           return;
         }
         glyphs = alphabet.GetPixels32();
-        if (previewDungeonLevel == 0 && previewX == 8 && previewY == 4)
-          Debug.Log("INSCRIPTION FONT READY: 288x8, readable; drawing text");
       }
       GetInscriptionDefaultPosition(entry, depth,
           out int x, out int y, out int scale);
@@ -24784,26 +24469,6 @@ private static void HandleGameViewPointerDown(
       int longestLine = 0;
       foreach (string inscriptionLine in lines)
         longestLine = System.Math.Max(longestLine, inscriptionLine.Length);
-      // Diagnostic only: report the exact screen rectangle of the third line.
-      // Do not modify wall pixels; keep the original masonry fully intact.
-      if (depth == 1 && lines.Length == 3 &&
-          previewDungeonLevel == 0 && previewX == 4 && previewY == 17 &&
-          string.Equals(FacingName(previewFacing), "East",
-              System.StringComparison.OrdinalIgnoreCase))
-      {
-        const int lineGap = 3;
-        int thirdLineBottomY = y - 2 * (glyphWidth + lineGap) - 3;
-        string thirdLine = lines[2];
-        int thirdLineX = x + ((longestLine - thirdLine.Length) * glyphWidth) / 2;
-        Debug.Log("INSCRIPTION MORTAR DIAGNOSTIC: F1 third line '"
-            + thirdLine + "' screen X=" + thirdLineX + ".."
-            + (thirdLineX + thirdLine.Length * glyphWidth - 1)
-            + " bottom-origin Y=" + thirdLineBottomY + ".."
-            + (thirdLineBottomY + glyphWidth - 1)
-            + " screen top-origin Y=" + (PreviewHeight - thirdLineBottomY - glyphWidth)
-            + ".." + (PreviewHeight - 1 - thirdLineBottomY)
-            + "; masonry unchanged.");
-      }
       for (int row = 0; row < lines.Length; row++)
       {
         string line = lines[row];
@@ -31459,6 +31124,11 @@ private static void HandleGameViewPointerDown(
     MoveItemInstance(record.item, "Floor", level: record.placement.level,
         tileX: record.placement.x, tileY: record.placement.y, corner: record.placement.cell);
     lastKeyUndo = null;
+    AudioClip undoKeySound = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Metallic_Thud.wav");
+    if (undoKeySound != null)
+      PlayEditorPreviewClip(undoKeySound);
+    else
+      LogMissingArtworkCyan("UNDO KEY: missing audio Assets/Audio/Metallic_Thud.wav.");
     lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     RefreshEditModePreview();
     RepaintGameViews();

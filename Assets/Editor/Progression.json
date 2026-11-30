@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24T – map-driven staircase transitions and original party start",
+  "checkpoint": "D24W – verified unused code and diagnostic cleanup",
   "verified_today": [
     {
       "champion": "ZED",
@@ -119,13 +119,13 @@
   },
   "item_artwork_registry": "Mail Aketon and Hosen share Mail_Aketon_F1_59x21; Blue Pants uses Blue_Pants_F1_61x18; Torch uses Torch_Ground_61x7; registry auto-reimport implemented",
   "next_actions": [
-    "D24T: compile and test map-driven stairs transitions and Level 12 open false wall.",
-    "D24S: complete staircase visual regression comparisons; exact near-wall composition and projection coverage remain unverified.",
-    "D24U: remove random ornament fallback only after D24T regression tests.",
-    "Test D24O held-item pointer visibility and restore paths.",
+    "Compile D24W and verify inscription, wall, Undo Key audio and staircase regressions; await Claude DOS wall geometry research.",
+    "D24V: obtain original DOS wall composition trace and destination/source rectangles; do not delete approved relative geometry rules until equivalent native replacement is verified.",
+    "Compile and regression-test D24T movement and D24S staircase visuals (not yet user-approved).",
+    "D24U: verify normal feature database loading across all levels and missing/invalid database cyan diagnostic; restore database after test.",
+    "D24V: audit remaining wall geometry special cases against verified original DOS layout tables.",
     "Confirm D24N Level 1 (1,2) floor traversal; closed door (1,3) remains blocked.",
     "Verify Iron Lock S1/S2/S3; F1–F3 already user-approved.",
-    "Install D24M and test IronLock F1 at Level 1 (0,2) South.",
     "Verify side image and F2/F3 projections against DOS.",
     "Install D24K registry and Progression.json in Assets/Editor; Refresh and confirm texture imports.",
     "Regression-test Bread 524 F1/F2/F3, F2 offsets 0/0; then Apple.",
@@ -12038,5 +12038,502 @@
       "ViewportLayoutEditor.cs": "C:\\Unity\\DM\\Assets\\Editor\\ViewportLayoutEditor.cs",
       "Progression.json": "C:\\Unity\\DM\\Assets\\Editor\\Progression.json"
     }
+  },
+  "checkpoint_d24u_ornament_database": {
+    "timestamp": "2026-11-30T14:04:25.469154+01:00",
+    "baseline": "D24T",
+    "changes": [
+      "Deleted Hall-only random wall and puddle generators, hash, hardcoded ornament counts/seed/table and raw-wall regex.",
+      "All levels load resolved wall/floor ornaments exclusively from DungeonFeaturePlacements.json. No procedural substitute.",
+      "Missing/empty/invalid database and absent level records emit cyan diagnostics. Clear wall/puddle/moss/pressure pad caches on failure.",
+      "Preserved separate champion mirror loader, door/sensor logic and all rendering routines. No new ornament types implemented."
+    ],
+    "source_database_audit": {
+      "levels": 14,
+      "all_levels_have_resolved_wall_records": true,
+      "records": 1110,
+      "resolved": 1029,
+      "unresolved": 81,
+      "resolved_wall": 842,
+      "resolved_floor": 98,
+      "resolved_door": 89,
+      "random_wall": 463,
+      "random_floor": 97,
+      "existing_supported_floor_types": {
+        "Puddle": 19,
+        "Moss": 33,
+        "SquarePressurePad": 1
+      },
+      "note": "Counts are source records, not rendered sprites. Remaining floor types and unresolved records are not implemented by this patch."
+    },
+    "tests": [
+      "Level 0 Hook/Slime/Grate/Wood Ring, Puddle and pressure pad unchanged with database present.",
+      "Level 1 Iron Lock and other wall ornaments unchanged.",
+      "Jump across levels; no stale prior-level wall/floor placements.",
+      "Temporarily rename database, refresh: cyan diagnostic, no synthetic wall/floor ornaments. Restore and refresh.",
+      "Malformed/empty database must clear placements without fallback.",
+      "Run D24S/D24T regression tests."
+    ],
+    "limitations": [
+      "Unity compilation and live rendering not executed.",
+      "Database completeness and DOS authenticity not independently established by this static audit.",
+      "D24T regression approval remains pending.",
+      "No broader project source audit beyond available files."
+    ],
+    "menuAudit": {
+      "scope": "ViewportLayoutEditor.cs and DungeonFeatureEditor.cs",
+      "unique_top_level_tools": 6
+    },
+    "destination": "C:\\Unity\\DM\\Assets\\Editor\\"
+  },
+  "checkpoint_d24v_wall_geometry_audit": {
+    "timestamp": "2026-11-30T14:08:10.766928+01:00",
+    "baseline": "D24U",
+    "status": "audit only; no C# changes",
+    "findings": [
+      {
+        "method": "GetViewport17LeftF3LaneEndDisplayX / GetViewport17RightF3DisplayX",
+        "lines": "12954–12966",
+        "current": "Left X=0 or 7; Right X=141 or 134, based on narrow approach/lane-end geometry. Shared by UI state and draw pass.",
+        "required": "Original DOS wall destination and crop rectangles for both shoulders."
+      },
+      {
+        "method": "IsViewport17RightD3F0Sliver / IsViewport17RightD3OuterCorridorSliver",
+        "lines": "13020–13060; 14443ff; 17405ff",
+        "current": "Viewer-relative rules permit otherwise culled outer face, X=178 or 180 and mirror true.",
+        "required": "Original outer D3 visibility, native source/crop and compositing order; mirrored counterpart."
+      },
+      {
+        "method": "IsViewport17F2SideVisiblePastD1CenterFront",
+        "lines": "13204–13223; 14458; 14483",
+        "current": "Both sides supported; allows F2 beside nearer D1 center if adjacent lane is open; requires existing command.",
+        "required": "DOS D2 side face visibility and exact clipped region."
+      },
+      {
+        "method": "IsViewport17VerifiedOpenLeftGap",
+        "lines": "13066–13089; 22556ff",
+        "current": "Full relative footprint suppresses FrontF3; historical comment explicitly says CSBwin; user-approved 14,12 West baseline.",
+        "required": "Direct DOS comparison for gap, rotation and reflected layouts before replacing rule."
+      }
+    ],
+    "resource696_scope": "Existing decoded records establish ornament anchors and viewport clipping, not these base wall-face rectangles. Original DOS executable/table bytes not included in available archives.",
+    "static_map_census": {
+      "scope": "All 14 maps, every CanEnter pose and four facings; reproduces D24T raw wall geometry including false-wall bits. Closed doors included as editor-selectable geometry, not live traversable states. Counts predicate matches, not actual drawn faces. F2 counts prerequisite only, without candidate command.",
+      "pose_count": 24124,
+      "counts": {
+        "F2 side visibility prerequisite": 4406,
+        "LeftF3 lane-end blocked by floor": 369,
+        "D3 narrow approach": 28,
+        "RightD3 F0 sliver": 76,
+        "RightD3 outer corridor sliver": 57,
+        "FrontF3 open-left gap": 1
+      },
+      "per_level": {
+        "0": {
+          "F2 side visibility prerequisite": 117,
+          "LeftF3 lane-end blocked by floor": 8,
+          "D3 narrow approach": 1,
+          "RightD3 F0 sliver": 8,
+          "RightD3 outer corridor sliver": 2,
+          "FrontF3 open-left gap": 1
+        },
+        "1": {
+          "F2 side visibility prerequisite": 425,
+          "LeftF3 lane-end blocked by floor": 37,
+          "RightD3 outer corridor sliver": 7,
+          "D3 narrow approach": 2,
+          "RightD3 F0 sliver": 4
+        },
+        "2": {
+          "F2 side visibility prerequisite": 376,
+          "LeftF3 lane-end blocked by floor": 29,
+          "D3 narrow approach": 1,
+          "RightD3 F0 sliver": 2
+        },
+        "3": {
+          "F2 side visibility prerequisite": 443,
+          "RightD3 F0 sliver": 14,
+          "LeftF3 lane-end blocked by floor": 35,
+          "RightD3 outer corridor sliver": 9
+        },
+        "4": {
+          "F2 side visibility prerequisite": 305,
+          "LeftF3 lane-end blocked by floor": 18,
+          "RightD3 F0 sliver": 8,
+          "D3 narrow approach": 6,
+          "RightD3 outer corridor sliver": 2
+        },
+        "5": {
+          "F2 side visibility prerequisite": 366,
+          "LeftF3 lane-end blocked by floor": 26,
+          "D3 narrow approach": 5,
+          "RightD3 outer corridor sliver": 2,
+          "RightD3 F0 sliver": 10
+        },
+        "6": {
+          "F2 side visibility prerequisite": 170,
+          "LeftF3 lane-end blocked by floor": 6,
+          "RightD3 outer corridor sliver": 2,
+          "D3 narrow approach": 2
+        },
+        "7": {
+          "F2 side visibility prerequisite": 235,
+          "RightD3 outer corridor sliver": 9,
+          "LeftF3 lane-end blocked by floor": 16,
+          "RightD3 F0 sliver": 4,
+          "D3 narrow approach": 1
+        },
+        "8": {
+          "F2 side visibility prerequisite": 438,
+          "LeftF3 lane-end blocked by floor": 42,
+          "RightD3 outer corridor sliver": 6,
+          "RightD3 F0 sliver": 8
+        },
+        "9": {
+          "RightD3 F0 sliver": 8,
+          "F2 side visibility prerequisite": 510,
+          "RightD3 outer corridor sliver": 3,
+          "LeftF3 lane-end blocked by floor": 64,
+          "D3 narrow approach": 1
+        },
+        "10": {
+          "F2 side visibility prerequisite": 449,
+          "LeftF3 lane-end blocked by floor": 38,
+          "RightD3 F0 sliver": 6
+        },
+        "11": {
+          "F2 side visibility prerequisite": 373,
+          "D3 narrow approach": 7,
+          "LeftF3 lane-end blocked by floor": 39,
+          "RightD3 outer corridor sliver": 8,
+          "RightD3 F0 sliver": 2
+        },
+        "12": {
+          "F2 side visibility prerequisite": 128,
+          "RightD3 outer corridor sliver": 4,
+          "LeftF3 lane-end blocked by floor": 6,
+          "D3 narrow approach": 1
+        },
+        "13": {
+          "F2 side visibility prerequisite": 71,
+          "LeftF3 lane-end blocked by floor": 5,
+          "RightD3 outer corridor sliver": 3,
+          "RightD3 F0 sliver": 2,
+          "D3 narrow approach": 1
+        }
+      },
+      "examples_level_x_y_facing": {
+        "F2 side visibility prerequisite": [
+          [
+            0,
+            6,
+            1,
+            "W"
+          ],
+          [
+            0,
+            5,
+            2,
+            "N"
+          ],
+          [
+            0,
+            5,
+            2,
+            "S"
+          ],
+          [
+            0,
+            6,
+            2,
+            "E"
+          ],
+          [
+            0,
+            4,
+            3,
+            "E"
+          ],
+          [
+            0,
+            6,
+            3,
+            "W"
+          ],
+          [
+            0,
+            7,
+            3,
+            "N"
+          ],
+          [
+            0,
+            7,
+            3,
+            "S"
+          ]
+        ],
+        "LeftF3 lane-end blocked by floor": [
+          [
+            0,
+            6,
+            1,
+            "W"
+          ],
+          [
+            0,
+            4,
+            3,
+            "E"
+          ],
+          [
+            0,
+            12,
+            4,
+            "S"
+          ],
+          [
+            0,
+            0,
+            5,
+            "S"
+          ],
+          [
+            0,
+            9,
+            6,
+            "E"
+          ],
+          [
+            0,
+            11,
+            6,
+            "W"
+          ],
+          [
+            0,
+            17,
+            7,
+            "W"
+          ],
+          [
+            0,
+            9,
+            8,
+            "E"
+          ]
+        ],
+        "D3 narrow approach": [
+          [
+            0,
+            15,
+            4,
+            "W"
+          ],
+          [
+            1,
+            15,
+            1,
+            "E"
+          ],
+          [
+            1,
+            18,
+            15,
+            "S"
+          ],
+          [
+            2,
+            14,
+            15,
+            "S"
+          ],
+          [
+            4,
+            15,
+            7,
+            "S"
+          ],
+          [
+            4,
+            14,
+            14,
+            "E"
+          ],
+          [
+            4,
+            15,
+            14,
+            "S"
+          ],
+          [
+            4,
+            15,
+            15,
+            "N"
+          ]
+        ],
+        "RightD3 F0 sliver": [
+          [
+            0,
+            17,
+            7,
+            "S"
+          ],
+          [
+            0,
+            16,
+            10,
+            "N"
+          ],
+          [
+            0,
+            7,
+            11,
+            "S"
+          ],
+          [
+            0,
+            14,
+            11,
+            "S"
+          ],
+          [
+            0,
+            13,
+            12,
+            "S"
+          ],
+          [
+            0,
+            6,
+            14,
+            "N"
+          ],
+          [
+            0,
+            13,
+            14,
+            "N"
+          ],
+          [
+            0,
+            12,
+            15,
+            "N"
+          ]
+        ],
+        "RightD3 outer corridor sliver": [
+          [
+            0,
+            9,
+            9,
+            "E"
+          ],
+          [
+            0,
+            1,
+            14,
+            "N"
+          ],
+          [
+            1,
+            14,
+            1,
+            "E"
+          ],
+          [
+            1,
+            18,
+            1,
+            "W"
+          ],
+          [
+            1,
+            1,
+            15,
+            "E"
+          ],
+          [
+            1,
+            24,
+            16,
+            "E"
+          ],
+          [
+            1,
+            1,
+            19,
+            "E"
+          ],
+          [
+            1,
+            31,
+            20,
+            "W"
+          ]
+        ],
+        "FrontF3 open-left gap": [
+          [
+            0,
+            14,
+            12,
+            "W"
+          ]
+        ]
+      }
+    },
+    "protected_regressions": [
+      "Level 0 11,4 West; 10,4 South; 12,14 West; 13,12 West; 14,12 West; 12,9 West; 13,9 South",
+      "Level 0 15,4 West (narrow approach); 7,11 South (X178); 9,9 East (X180); 7,11 West (F2 side); compare DOS at matching geometry and mirrored/rotated examples.",
+      "Bread 524 F1–F3; Iron Lock F1–F3; D24O/P approved interactions; D24Q–U live tests pending."
+    ],
+    "next_research": [
+      "Trace original DOS base wall selection from map through wall bitmap ID, source/destination rectangles, mirroring, clipping and painter order; identify executable routine/table offsets and versions.",
+      "Provide exact native geometry for four rules above, using original DOS captures; distinguish reconstructed engine from directly verified DOS data.",
+      "Audit all map census matches for final draw commands after visibility filtering; replace rules only with equivalent verified generic behavior."
+    ],
+    "menuAudit": {
+      "scope": "D24U ViewportLayoutEditor.cs and D24M DungeonFeatureEditor.cs",
+      "unique_top_level_tools": 6,
+      "commands": [
+        "Tools/Check Original Ground Items",
+        "Tools/Restore Original Ground Items",
+        "Tools/Audio Settings",
+        "Tools/ViewEdit &v",
+        "Tools/DOS Ornament Visibility Diagnostic",
+        "Tools/Dungeon Feature Editor &f"
+      ]
+    },
+    "limitations": [
+      "No Unity compilation or runtime comparisons performed.",
+      "No claim that remaining geometry rules are DOS-authentic or that every legacy wall dependency is eliminated.",
+      "No C# file modified; no new rendering fallback."
+    ]
+  },
+  "checkpoint_d24v1_undo_key_sound": {
+    "timestamp": "2026-11-30T14:10:23.348700+01:00",
+    "baseline": "D24U source / D24V progression",
+    "change": "Play exact Assets/Audio/Metallic_Thud.wav once after successful UndoLastKey restores consumed key to floor, using existing PlayEditorPreviewClip. Missing clip emits cyan diagnostic; no substitute. Failed or disabled undo is silent. Door animation and rendering untouched.",
+    "verification": "Static diff and archive checks; Unity compile and audio playback pending. D24W remains next planned cleanup."
+  },
+  "checkpoint_d24w_source_hygiene": {
+    "timestamp": "2026-11-30T14:14:13.986530+01:00",
+    "baseline": "D24V1",
+    "removed": [
+      "Unused MatchesV17Fingerprint method, V17FingerprintRequirement struct and V17FingerprintTile enum",
+      "Five fixed-pose diagnostic blocks (left edge wall warning and four inscription traces)",
+      "Altar mortar diagnostic log and diagnostic-only counter; actual pixel patch preserved"
+    ],
+    "net_lines_removed": 106,
+    "preserved": [
+      "D24V1 Metallic_Thud undo sound",
+      "Actual wall and inscription rendering including existing mortar patch",
+      "D24S/T staircase logic and geometry-driven calibration controls",
+      "Errors, missing artwork cyan diagnostics, and intentional test traces",
+      "Pressure pad S1 reference-pose UI exception retained pending generic visibility verification",
+      "D24V wall geometry rules pending verified DOS replacement"
+    ],
+    "verification": "Static diff, identifier search, menu declaration comparison and ZIP integrity; Unity compilation and live regression pending."
   }
 }
