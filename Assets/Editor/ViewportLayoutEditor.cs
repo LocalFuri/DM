@@ -20978,7 +20978,7 @@ private static void HandleGameViewPointerDown(
     if (monster.stationary
         || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, aggressiveMonsterAi,
             out int sight, out int scentRange,
-            out bool see360, out double delay))
+            out bool see360, out bool adjacentAwareness, out double delay))
       return false;
 
     int dx = previewX - monster.x, dy = previewY - monster.y;
@@ -20990,7 +20990,8 @@ private static void HandleGameViewPointerDown(
     bool inSightCone = distance <= sight
         && (see360 || (forward >= 0 && Mathf.Abs(lateral) <= forward + 1));
     // Direct scent ignores facing and shares the clear-path check with sight.
-    bool detectsParty = distance > 0 && (inSightCone || distance <= scentRange)
+    bool detectsParty = distance > 0
+        && (inSightCone || distance <= scentRange || (adjacentAwareness && distance == 1))
         && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
 
     if (detectsParty)

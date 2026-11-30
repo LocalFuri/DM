@@ -28,6 +28,7 @@ public static class DosMonsterBehaviourPreview
     public int sightDistance;      // MONSTERDESC "see"
     public int smell;              // MONSTERDESC scent strength
     public int aggressiveScentBonus; // Extra tiles when Aggressive is selected.
+    public bool aggressiveAdjacentAwareness;
     public bool see360;            // flag "360"
     public bool canSeeInDark;
     public int attackRange;        // word14 bits 12-15 ("Shoot if >1" column)
@@ -86,11 +87,12 @@ public static class DosMonsterBehaviourPreview
   }
 
   public static bool TryGetPursuitSettings(int type, bool aggressive, out int sightDistance, out int scentRange,
-      out bool see360, out double moveDelay)
+      out bool see360, out bool adjacentAwareness, out double moveDelay)
   {
     sightDistance = 0;
     scentRange = 0;
     see360 = false;
+    adjacentAwareness = false;
     moveDelay = 0;
     if (!TryLoad()) return false;
     TypeRow row = Array.Find(data.types, r => r != null && r.type == type);
@@ -102,6 +104,7 @@ public static class DosMonsterBehaviourPreview
     if (aggressive)
     {
       sightDistance++;
+      adjacentAwareness = row.aggressiveAdjacentAwareness;
       if (scentRange > 0) scentRange += Mathf.Clamp(row.aggressiveScentBonus, 0, 3);
       moveDelay = Math.Max(data.secondsPerTick, moveDelay * 0.8);
     }

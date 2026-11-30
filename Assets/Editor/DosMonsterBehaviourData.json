@@ -268,6 +268,7 @@
       "type": 9,
       "name": "Stone Golem",
       "moveTicks": 21,
+      "aggressiveAdjacentAwareness": true,
       "smell": 0,
       "sightDistance": 3,
       "see360": false,

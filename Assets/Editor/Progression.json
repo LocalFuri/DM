@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z46 - Monster bump turn in ViewEdit",
+  "checkpoint": "D24Z47 - Stone Golem close-range awareness",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13119,5 +13119,12 @@
     "limitations": "Preview turns immediately. The reference TT_M1 reaction waits one tick and also handles combat and fear state. Idle wandering remains pending.",
     "verification": "Checked reference report 08 and shared occupancy call sites. Unity testing pending.",
     "next_session": "Stand at Level 0 (16,6) East with the Stone Golem at (17,6) East. Verify it stays idle until you try to step into it, then turns West, blocks the step silently, and starts its normal attack delay."
+  },
+  "checkpoint_d24z47_golem_adjacent_awareness": {
+    "timestamp": "2026-11-30T22:50:39+01:00",
+    "baseline": "D24Z46",
+    "change": "Aggressive mode gives the Stone Golem clear-path awareness of the party one tile away in any direction. It turns and starts its existing attack delay even if the party is behind it and has not bumped it. This awareness does not grant scent or footprint tracking. DOS Reference retains directional sight and the existing silent bump response.",
+    "verification": "Validated behaviour JSON and settings call sites. Unity testing pending.",
+    "next_session": "In Aggressive mode, approach the Golem from directly behind without bumping it. Verify it turns as soon as the party stands one tile away. Compare against DOS Reference after the encounter reset."
   }
 }
