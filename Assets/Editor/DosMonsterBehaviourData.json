@@ -142,6 +142,7 @@
       "name": "Giggler",
       "moveTicks": 3,
       "smell": 3,
+      "aggressiveScentBonus": 1,
       "sightDistance": 6,
       "see360": false,
       "canSeeInDark": false,

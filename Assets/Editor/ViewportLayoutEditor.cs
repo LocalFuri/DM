@@ -12389,6 +12389,20 @@ private static void HandleGameViewPointerDown(
     DrawDoorFrameSelector();
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
+    using (new EditorGUI.DisabledScope(Application.isPlaying))
+    {
+      string mode = aggressiveMonsterAi ? "Aggressive" : "DOS Reference";
+      var label = new GUIContent("Monster AI: " + mode,
+          "Switch monster AI and reset the encounter at the current party position.");
+      if (GUILayout.Button(label, GUILayout.Width(188f)))
+      {
+        aggressiveMonsterAi = !aggressiveMonsterAi;
+        ResetDosMonsterPreview();
+        RefreshEditModePreview();
+        RepaintGameViews();
+        Repaint();
+      }
+    }
     DrawDoorAnimationMeasurement();
   }
 
@@ -20857,6 +20871,8 @@ private static void HandleGameViewPointerDown(
 
   private const int MaxPreviewPartyFootsteps = 32;
   private const double PreviewPartyFootstepLifetime = 12.0;
+  private const double AggressivePartyFootstepLifetime = 24.0;
+  private bool aggressiveMonsterAi;
   private readonly List<(Vector2Int from, Vector2Int to, double time, long sequence)> previewPartyFootsteps =
       new List<(Vector2Int from, Vector2Int to, double time, long sequence)>(MaxPreviewPartyFootsteps);
   private long previewPartyFootstepSequence;
@@ -20872,10 +20888,11 @@ private static void HandleGameViewPointerDown(
   private bool TryFollowPreviewPartyFootstep(DosMonsterPlacementRow monster, double now)
   {
     var position = new Vector2Int(monster.x, monster.y);
+    double lifetime = aggressiveMonsterAi ? AggressivePartyFootstepLifetime : PreviewPartyFootstepLifetime;
     for (int i = previewPartyFootsteps.Count - 1; i >= 0; i--)
     {
       var step = previewPartyFootsteps[i];
-      if (step.sequence <= monster.lastFollowedFootstep || now - step.time > PreviewPartyFootstepLifetime)
+      if (step.sequence <= monster.lastFollowedFootstep || now - step.time > lifetime)
         break;
       if (step.from != position) continue;
       if (!TryStepPreviewMonster(monster, step.to.x - monster.x, step.to.y - monster.y))
@@ -20947,7 +20964,8 @@ private static void HandleGameViewPointerDown(
   private bool UpdatePreviewMonsterPursuit(DosMonsterPlacementRow monster, DungeonFacing facing, double now)
   {
     if (monster.stationary
-        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, out int sight, out int scentRange,
+        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, aggressiveMonsterAi,
+            out int sight, out int scentRange,
             out bool see360, out double delay))
       return false;
 
