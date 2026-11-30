@@ -2245,15 +2245,15 @@
   ],
   "placements": [
     {
-      "name": "Animated Armour",
-      "type": 18,
+      "name": "Black Flame",
+      "type": 11,
       "level": 0,
       "x": 14,
       "y": 4,
       "facing": "South",
       "attacking": false,
       "count": 1,
-      "stationary": false
+      "stationary": true
     }
   ],
   "centerF2View": 5,

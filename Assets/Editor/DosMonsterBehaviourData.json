@@ -52,6 +52,19 @@
       "moveToAttackDelay": 4,
       "attackToMoveDelay": 1,
       "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
+    },
+    {
+      "type": 11,
+      "name": "Black Flame",
+      "moveTicks": 0,
+      "sightDistance": 4,
+      "see360": true,
+      "canSeeInDark": true,
+      "attackRange": 1,
+      "attackTicks": 8,
+      "moveToAttackDelay": 1,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": ""
     }
   ]
 }
