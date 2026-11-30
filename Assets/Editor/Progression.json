@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z23 - Couatl direct scent detection",
+  "checkpoint": "D24Z24 - Per-pixel wall occlusion for lateral monsters",
   "verified_today": [
     {
       "champion": "ZED",
@@ -12934,5 +12934,12 @@
     "limitations": "No footprint tracking. Preview scent uses the existing sight blocker rules.",
     "verification": "Static checks cover the reported side approach and the two-tile range. Unity testing pending.",
     "next_session": "Refresh at Level 0 (12,4) East. Couatl starts (14,4) South, detects the party by scent, moves to (13,4), and attacks when adjacent. At (11,4) East after Refresh it stays outside scent range."
+  },
+  "checkpoint_d24z24_lateral_monster_wall_pixels": {
+    "timestamp": "2026-11-30T20:11:26+01:00",
+    "baseline": "D24Z23",
+    "change": "Record actual wall pixels and their nearest depth in the ViewEdit compositor, including near F0 walls, side faces, centered walls and native F3 strips. Lateral monsters skip pixels painted by walls at the same or nearer depth. Transparent wall pixels do not block creatures.",
+    "verification": "Static checks cover wall drawing call sites and buffer-coordinate indexing. Unity visual verification pending.",
+    "next_session": "Retest Level 0 (1,6) South with Couatl (2,7). LeftF0 should cover the Couatl wherever the wall is drawn. Recheck the approved tail at (11,5) East and open corner at (17,7) West."
   }
 }

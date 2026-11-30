@@ -18747,7 +18747,7 @@ private static void HandleGameViewPointerDown(
     renderedDosY = previewY;
     renderedDosFacing = previewFacing;
     v17DrawnWalls.Clear();
-    System.Array.Clear(monsterFrontWallBounds, 0, monsterFrontWallBounds.Length);
+    System.Array.Clear(monsterWallDepths, 0, monsterWallDepths.Length);
     EnsureEditModePreviewTexture();
     if (editModePreviewTexture == null)
       return;
@@ -19258,7 +19258,7 @@ private static void HandleGameViewPointerDown(
               wallS3Texture,
               resolvedX,
               resolvedY,
-              handedMirror);
+              handedMirror, monsterWallDepths, 3);
           RecordV17DrawnWall(piece.Name, resolvedX, resolvedY, wallS3Texture.width);
           continue;
         }
@@ -19276,7 +19276,7 @@ private static void HandleGameViewPointerDown(
               f1Texture,
               resolvedX,
               resolvedY,
-              mirror);
+              mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
           continue;
         }
 
@@ -19293,7 +19293,7 @@ private static void HandleGameViewPointerDown(
               f2Texture,
               resolvedX,
               resolvedY,
-              mirror);
+              mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
           continue;
         }
 
@@ -19336,7 +19336,7 @@ private static void HandleGameViewPointerDown(
               texture,
               resolvedX,
               resolvedY,
-              mirror);
+              mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
           if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
             RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
@@ -19371,7 +19371,7 @@ private static void HandleGameViewPointerDown(
             texture,
             resolvedX,
             resolvedY,
-            mirror);
+            mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
         if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
           RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
@@ -20995,16 +20995,14 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  // The native center wall bitmaps are opaque. Keep their actual painted
-  // bounds in buffer coordinates so lateral sprites can be clipped by depth.
-  private readonly RectInt[] monsterFrontWallBounds = new RectInt[4];
+  // Zero means no wall was painted; other values encode wall depth + 1.
+  private readonly byte[] monsterWallDepths = new byte[PreviewWidth * PreviewHeight];
 
-  private bool IsLateralMonsterPixelOccluded(int x, int bufferY, int monsterDepth)
+  private static void RecordMonsterWallPixel(byte[] depths, int index, int depth)
   {
-    var pixel = new Vector2Int(x, bufferY);
-    for (int wallDepth = 1; wallDepth <= monsterDepth; wallDepth++)
-      if (monsterFrontWallBounds[wallDepth].Contains(pixel)) return true;
-    return false;
+    byte encodedDepth = (byte)(depth + 1);
+    if (depths[index] == 0 || encodedDepth < depths[index])
+      depths[index] = encodedDepth;
   }
 
   private bool IsMonsterPreviewLaneOpen(int depth, int lane, int fx, int fy)
@@ -21171,7 +21169,8 @@ private static void HandleGameViewPointerDown(
           int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
           Color32 pixel = source[sourceRow + sourceX];
           if (pixel.a == 0) continue;
-          if (lane != 0 && IsLateralMonsterPixelOccluded(dx, destinationRow / PreviewWidth, depth))
+          byte wallDepth = monsterWallDepths[destinationRow + dx];
+          if (lane != 0 && wallDepth != 0 && wallDepth <= depth + 1)
             continue;
           // Keep the eligible row even when Set hides its pixels.
           if (monsterEnabled) pixels[destinationRow + dx] = pixel;
@@ -22155,7 +22154,7 @@ private static void HandleGameViewPointerDown(
       int sourceMaxX,
       int destinationStartX,
       int destinationY,
-      bool mirrorHorizontally)
+      bool mirrorHorizontally, byte[] wallDepths)
   {
     if (dest == null || source == null || !source.isReadable)
       return;
@@ -22189,7 +22188,9 @@ private static void HandleGameViewPointerDown(
 
         Color32 colour = sourcePixels[sourceRow + sourceX];
         colour.a = 255;
-        dest[destRow + targetX] = colour;
+        int index = destRow + targetX;
+        dest[index] = colour;
+        RecordMonsterWallPixel(wallDepths, index, 3);
       }
     }
   }
@@ -22625,7 +22626,7 @@ private static void HandleGameViewPointerDown(
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF1", ref leftX, ref leftY);
       BlitPieceIntoPreview(
-          pixels, leftSource, leftX, leftY, leftMirror);
+          pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 1);
       RecordV17DrawnWall("LeftF1", leftX, leftY, leftSource.width);
     }
 
@@ -22638,7 +22639,7 @@ private static void HandleGameViewPointerDown(
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF1", ref rightX, ref rightY);
       BlitPieceIntoPreview(
-          pixels, rightSource, rightX, rightY, rightMirror);
+          pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 1);
       RecordV17DrawnWall("RightF1", rightX, rightY, rightSource.width);
     }
 
@@ -22656,10 +22657,8 @@ private static void HandleGameViewPointerDown(
         int centerY = destinationY;
         ApplyViewport17FamilyDestOverride("FrontF1", ref centerX, ref centerY);
         BlitPieceIntoPreview(
-            pixels, centerSource, centerX, centerY, centerMirror);
+            pixels, centerSource, centerX, centerY, centerMirror, monsterWallDepths, 1);
         RecordV17DrawnWall("FrontF1", centerX, centerY, centerSource.width);
-        if (centerSource.isReadable)
-          monsterFrontWallBounds[1] = new RectInt(centerX, centerY, centerSource.width, centerSource.height);
       }
       else
       {
@@ -22753,7 +22752,7 @@ private static void HandleGameViewPointerDown(
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF2", ref leftX, ref leftY);
       BlitPieceIntoPreview(
-          pixels, leftSource, leftX, leftY, leftMirror);
+          pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 2);
       RecordV17DrawnWall("LeftF2", leftX, leftY, leftSource.width);
     }
 
@@ -22766,7 +22765,7 @@ private static void HandleGameViewPointerDown(
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF2", ref rightX, ref rightY);
       BlitPieceIntoPreview(
-          pixels, rightSource, rightX, rightY, rightMirror);
+          pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 2);
       RecordV17DrawnWall("RightF2", rightX, rightY, rightSource.width);
     }
 
@@ -22790,10 +22789,8 @@ private static void HandleGameViewPointerDown(
         int centerY = destinationY;
         ApplyViewport17FamilyDestOverride("FrontF2", ref centerX, ref centerY);
         BlitPieceIntoPreview(
-            pixels, centerSource, centerX, centerY, centerMirror);
+            pixels, centerSource, centerX, centerY, centerMirror, monsterWallDepths, 2);
         RecordV17DrawnWall("FrontF2", centerX, centerY, centerSource.width);
-        if (centerSource.isReadable)
-          monsterFrontWallBounds[2] = new RectInt(centerX, centerY, centerSource.width, centerSource.height);
       }
       else
       {
@@ -22901,7 +22898,7 @@ private static void HandleGameViewPointerDown(
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF3", ref leftX, ref leftY);
       BlitPieceIntoPreview(
-          pixels, leftSource, leftX, leftY, leftMirror);
+          pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 3);
       RecordV17DrawnWall("LeftF3", leftX, leftY, leftSource.width);
     }
 
@@ -22914,7 +22911,7 @@ private static void HandleGameViewPointerDown(
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF3", ref rightX, ref rightY);
       BlitPieceIntoPreview(
-          pixels, rightSource, rightX, rightY, rightMirror);
+          pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 3);
       RecordV17DrawnWall("RightF3", rightX, rightY, rightSource.width);
     }
 
@@ -22993,7 +22990,7 @@ private static void HandleGameViewPointerDown(
             sourceMaxX,
             destinationX,
             frontY,
-            centerMirror);
+            centerMirror, monsterWallDepths);
         RecordV17DrawnWall("FrontF3 preview crop", destinationX, frontY, drawWidth);
         return;
       }
@@ -23038,7 +23035,7 @@ private static void HandleGameViewPointerDown(
             sourceMaxX,
             frontLeftX,
             frontY,
-            centerMirror);
+            centerMirror, monsterWallDepths);
         RecordV17DrawnWall("FrontF3 left gutter", frontLeftX, frontY, drawWidth);
       }
     }
@@ -23070,7 +23067,7 @@ private static void HandleGameViewPointerDown(
             NativeD3RightOpenSlitFrontWidth - 1,
             frontRightX,
             frontY,
-            false);
+            false, monsterWallDepths);
         RecordV17DrawnWall("FrontF3 right slit", frontRightX, frontY, NativeD3RightOpenSlitFrontWidth);
       }
     }
@@ -23098,7 +23095,7 @@ private static void HandleGameViewPointerDown(
               drawWidth - 1,
               frontRightX,
               frontY,
-              false);
+              false, monsterWallDepths);
         RecordV17DrawnWall("FrontF3 right gutter", frontRightX, frontY, drawWidth);
         }
       }
@@ -23114,7 +23111,7 @@ private static void HandleGameViewPointerDown(
       {
         BlitViewport17SourceStripPreview(
             pixels, frontSource, sourceStart, frontSource.width - 1,
-            frontLeftX, frontY, centerMirror);
+            frontLeftX, frontY, centerMirror, monsterWallDepths);
         RecordV17DrawnWall("FrontF3 left lane", frontLeftX, frontY, stripWidth);
       }
       if (frontRight
@@ -23124,7 +23121,7 @@ private static void HandleGameViewPointerDown(
       {
         BlitViewport17SourceStripPreview(
             pixels, frontSource, sourceStart, frontSource.width - 1,
-            frontRightX, frontY, centerMirror);
+            frontRightX, frontY, centerMirror, monsterWallDepths);
         RecordV17DrawnWall("FrontF3 right lane", frontRightX, frontY, stripWidth);
       }
     }
@@ -23138,10 +23135,8 @@ private static void HandleGameViewPointerDown(
           && centerSource.height == nativeHeight)
       {
         BlitPieceIntoPreview(
-            pixels, centerSource, frontCenterX, frontY, centerMirror);
+            pixels, centerSource, frontCenterX, frontY, centerMirror, monsterWallDepths, 3);
         RecordV17DrawnWall("FrontF3 center", frontCenterX, frontY, centerSource.width);
-        if (centerSource.isReadable)
-          monsterFrontWallBounds[3] = new RectInt(frontCenterX, frontY, centerSource.width, centerSource.height);
       }
       else
       {
@@ -31651,7 +31646,8 @@ private static void HandleGameViewPointerDown(
       Texture2D source,
       int destinationX,
       int destinationY,
-      bool mirrorHorizontally = false)
+      bool mirrorHorizontally = false,
+      byte[] wallDepths = null, int wallDepth = -1)
   {
     if (!source.isReadable)
       return;
@@ -31682,7 +31678,10 @@ private static void HandleGameViewPointerDown(
         if (sourceColour.a == 0)
           continue;
 
-        dest[targetY * PreviewWidth + targetX] = sourceColour;
+        int index = targetY * PreviewWidth + targetX;
+        dest[index] = sourceColour;
+        if (wallDepths != null && wallDepth >= 0)
+          RecordMonsterWallPixel(wallDepths, index, wallDepth);
       }
     }
   }
