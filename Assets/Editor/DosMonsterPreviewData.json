@@ -2253,7 +2253,7 @@
       "facing": "South",
       "attacking": false,
       "count": 1,
-      "stationary": true
+      "stationary": false
     }
   ],
   "centerF2View": 5,

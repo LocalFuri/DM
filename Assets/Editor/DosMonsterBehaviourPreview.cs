@@ -5,7 +5,7 @@ using UnityEngine;
 using DM.Dungeon;
 
 // ViewEdit-only near-party behaviour for stationary DOS monster test placements.
-// Scope: notice the party, alternate front <-> attack pose. No walking, no
+// Scope: near-party attacks and timing data for editor pursuit. No
 // corner shifts, no damage. One attack sound per strike (data-driven). Behaviour values come from
 // DosMonsterBehaviourData.json (CSBwin-derived research report 08); nothing
 // is hard-coded per creature and missing data disables the animation (cyan,
@@ -29,6 +29,7 @@ public static class DosMonsterBehaviourPreview
     public bool see360;            // flag "360"
     public bool canSeeInDark;
     public int attackRange;        // word14 bits 12-15 ("Shoot if >1" column)
+    public int moveTicks;          // Zero keeps the creature stationary.
     public int attackTicks;        // "Atk ticks"
     public int moveToAttackDelay;  // "Delays" first value
     public int attackToMoveDelay;  // "Delays" second value
@@ -82,6 +83,23 @@ public static class DosMonsterBehaviourPreview
     Reset();
   }
 
+  public static bool TryGetPursuitSettings(int type, out int sightDistance, out double moveDelay)
+  {
+    sightDistance = 0;
+    moveDelay = 0;
+    if (!TryLoad()) return false;
+    TypeRow row = Array.Find(data.types, r => r != null && r.type == type);
+    if (row == null || row.moveTicks <= 0) return false;
+    sightDistance = row.sightDistance;
+    moveDelay = row.moveTicks * (double)data.secondsPerTick;
+    return true;
+  }
+
+  public static void ForgetAttack(int level, int x, int y, int type)
+  {
+    states.Remove(Key(level, x, y, type));
+  }
+
   // Pose to draw. Placements without behaviour data keep their authored flag.
   public static bool IsAttacking(int level, int x, int y, int type, bool authoredAttacking)
   {
@@ -90,7 +108,7 @@ public static class DosMonsterBehaviourPreview
 
   // Advance all placements on the party's level. Returns true when any drawn
   // pose changed, so the caller recomposes the viewport only then.
-  // placements: (level, x, y, type, facing) of stationary single-creature placements.
+  // placements: (level, x, y, type, facing) of single-creature placements.
   // lightPaletteIndex: DM CurrentPalette (0 = brightest); pass 0 when unknown.
   public static bool Update(double realTimeSeconds, int partyLevel, int partyX, int partyY,
       IEnumerable<(int level, int x, int y, int type, DungeonFacing facing)> placements, int lightPaletteIndex)

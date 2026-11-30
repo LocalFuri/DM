@@ -2267,7 +2267,7 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
     EditorApplication.update -= UpdateDosMonsterBehaviourPreview;
-    DosMonsterBehaviourPreview.Reset();
+    ResetDosMonsterPreview();
     EditorApplication.update -= UpdateDoorOpeningPreview;
     ClearGeneratedDoorPanels();
     EditorApplication.update -= UpdateSuspendedThrowLandings;
@@ -2302,7 +2302,7 @@ public class ViewportLayoutEditor : EditorWindow
     if (state == PlayModeStateChange.ExitingEditMode
         || state == PlayModeStateChange.EnteredPlayMode)
     {
-      DosMonsterBehaviourPreview.Reset();
+      ResetDosMonsterPreview();
       // Hand the RawImage back to the scene RenderTexture before Play runs.
       HideHeldItemPointerOverlay();
       RestoreViewportTextureAndDestroyPreview();
@@ -12360,6 +12360,7 @@ private static void HandleGameViewPointerDown(
       }
       else
       {
+        ResetDosMonsterPreview();
         DosMonsterBehaviourPreview.ReloadData();
         ReloadViewEditArtworkForExplicitRefresh();
         ReloadWallInscriptionsFromLevelJson();
@@ -15890,7 +15891,7 @@ private static void HandleGameViewPointerDown(
       previewMiniMap = DungeonMap.LoadFromJsonText(json);
       LoadPreviewDoorTilesFromMap(previewMiniMap);
       previewDungeonLevel = level;
-      DosMonsterBehaviourPreview.Reset();
+      ResetDosMonsterPreview();
 
       ReloadWallInscriptionsFromLevelJson();
 
@@ -20697,6 +20698,8 @@ private static void HandleGameViewPointerDown(
     public string name, facing;
     public int type, level, x, y, count;
     public bool attacking, stationary;
+    [System.NonSerialized] public Vector2Int? lastSeenParty;
+    [System.NonSerialized] public double nextMoveTime;
   }
   [System.Serializable]
   private sealed class DosMonsterDistancePaletteRow
@@ -20846,19 +20849,123 @@ private static void HandleGameViewPointerDown(
     }
   }
 
+  private void ResetDosMonsterPreview()
+  {
+    dosMonsterPreviewData = null;
+    DosMonsterBehaviourPreview.Reset();
+  }
+
+  private bool IsMonsterSightTileOpen(int x, int y)
+  {
+    return PreviewTileIsOpen(x, y) && !previewDoorTiles.Contains(new Vector2Int(x, y));
+  }
+
+  private bool HasMonsterLineOfSight(int x, int y, int dx, int dy)
+  {
+    int width = Mathf.Abs(dx), height = Mathf.Abs(dy);
+    int stepX = System.Math.Sign(dx), stepY = System.Math.Sign(dy);
+    int crossedX = 0, crossedY = 0;
+    while (crossedX < width || crossedY < height)
+    {
+      // Compare the next vertical and horizontal grid crossings.
+      int compare = (2 * crossedX + 1) * height - (2 * crossedY + 1) * width;
+      if (compare == 0
+          && (!IsMonsterSightTileOpen(x + stepX, y) || !IsMonsterSightTileOpen(x, y + stepY)))
+        return false;
+      if (compare <= 0) { x += stepX; crossedX++; }
+      if (compare >= 0) { y += stepY; crossedY++; }
+      if (!IsMonsterSightTileOpen(x, y)) return false;
+    }
+    return true;
+  }
+
+  private bool TryStepPreviewMonster(DosMonsterPlacementRow monster, int dx, int dy)
+  {
+    if (dx == 0 && dy == 0) return false;
+    int x = monster.x + dx, y = monster.y + dy;
+    if ((x == previewX && y == previewY) || !IsMonsterSightTileOpen(x, y)
+        || previewMiniMap.GetTile(x, y).SourceType != DungeonSourceTileType.Floor
+        || IsPreviewMonsterOccupied(x, y))
+      return false;
+
+    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+    monster.x = x;
+    monster.y = y;
+    monster.facing = GetMonsterStepFacing(dx, dy).ToString();
+    return true;
+  }
+
+  private static DungeonFacing GetMonsterStepFacing(int dx, int dy)
+  {
+    return dx > 0 ? DungeonFacing.East : dx < 0 ? DungeonFacing.West
+        : dy > 0 ? DungeonFacing.South : DungeonFacing.North;
+  }
+
+  private bool UpdatePreviewMonsterPursuit(DosMonsterPlacementRow monster, DungeonFacing facing, double now)
+  {
+    if (monster.stationary
+        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, out int sight, out double delay))
+      return false;
+
+    int dx = previewX - monster.x, dy = previewY - monster.y;
+    int distance = Mathf.Abs(dx) + Mathf.Abs(dy);
+    int forward = facing == DungeonFacing.North ? -dy : facing == DungeonFacing.South ? dy
+        : facing == DungeonFacing.East ? dx : -dx;
+    int lateral = facing == DungeonFacing.North || facing == DungeonFacing.South ? dx : dy;
+    // CSBwin IsItInThisDirection includes the immediately adjacent side tiles.
+    bool seesParty = distance > 0 && distance <= sight && forward >= 0
+        && Mathf.Abs(lateral) <= forward + 1 && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
+
+    if (seesParty)
+    {
+      if (!monster.lastSeenParty.HasValue) monster.nextMoveTime = now + delay;
+      monster.lastSeenParty = new Vector2Int(previewX, previewY);
+      if (distance == 1)
+      {
+        monster.nextMoveTime = now + delay;
+        DungeonFacing towardParty = GetMonsterStepFacing(dx, dy);
+        if (facing == towardParty) return false;
+        monster.facing = towardParty.ToString();
+        return true;
+      }
+    }
+
+    if (!monster.lastSeenParty.HasValue || now < monster.nextMoveTime) return false;
+    Vector2Int target = monster.lastSeenParty.Value;
+    int targetX = target.x - monster.x, targetY = target.y - monster.y;
+    int stepX = System.Math.Sign(targetX), stepY = System.Math.Sign(targetY);
+    monster.nextMoveTime = now + delay;
+    bool moved = Mathf.Abs(targetX) >= Mathf.Abs(targetY)
+        ? TryStepPreviewMonster(monster, stepX, 0) || TryStepPreviewMonster(monster, 0, stepY)
+        : TryStepPreviewMonster(monster, 0, stepY) || TryStepPreviewMonster(monster, stepX, 0);
+    if (!moved || (monster.x == target.x && monster.y == target.y)) monster.lastSeenParty = null;
+    return moved;
+  }
+
   private void UpdateDosMonsterBehaviourPreview()
   {
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
     if (dosMonsterPreviewData == null || dosMonsterPreviewData.placements == null) return;
     var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
+    double now = EditorApplication.timeSinceStartup;
+    bool moved = false;
     foreach (DosMonsterPlacementRow item in dosMonsterPreviewData.placements)
-      if (item != null && item.count == 1 && item.stationary
-          && System.Enum.TryParse<DungeonFacing>(item.facing, true, out DungeonFacing facing)
-          && System.Enum.IsDefined(typeof(DungeonFacing), facing))
-        placements.Add((item.level, item.x, item.y, item.type, facing));
+    {
+      if (item == null || item.count != 1 || item.level != previewDungeonLevel
+          || !System.Enum.TryParse<DungeonFacing>(item.facing, true, out DungeonFacing facing)
+          || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
+        continue;
+
+      if (UpdatePreviewMonsterPursuit(item, facing, now))
+      {
+        moved = true;
+        facing = (DungeonFacing)System.Enum.Parse(typeof(DungeonFacing), item.facing);
+      }
+      placements.Add((item.level, item.x, item.y, item.type, facing));
+    }
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
-    bool changed = DosMonsterBehaviourPreview.Update(EditorApplication.timeSinceStartup,
+    bool changed = DosMonsterBehaviourPreview.Update(now,
         previewDungeonLevel, previewX, previewY, placements, 0);
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
@@ -20868,7 +20975,7 @@ private static void HandleGameViewPointerDown(
       if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + soundPath); continue; }
       PlayEditorPreviewClip(clip);
     }
-    if (changed)
+    if (moved || changed)
     {
       RefreshEditModePreview();
       RepaintGameViews();
@@ -20900,9 +21007,9 @@ private static void HandleGameViewPointerDown(
       foreach (DosMonsterPlacementRow item in data.placements)
       {
       if (item == null || item.level != previewDungeonLevel || item.x != tileX || item.y != tileY) continue;
-      if (item.count != 1 || !item.stationary)
+      if (item.count != 1)
       {
-        ReportDosMonsterPreview("unsupported group/movement test placement " + item.name); continue;
+        ReportDosMonsterPreview("unsupported group test placement " + item.name); continue;
       }
       DosMonsterTypeRow type = System.Array.Find(data.types, row => row != null && row.type == item.type);
       DosMonsterDescriptorRow descriptor = type == null ? null : System.Array.Find(data.descriptors, row => row != null && row.index == type.graphicDescriptor);

@@ -17,6 +17,7 @@
     {
       "type": 10,
       "name": "Mummy",
+      "moveTicks": 17,
       "sightDistance": 4,
       "see360": false,
       "canSeeInDark": true,
