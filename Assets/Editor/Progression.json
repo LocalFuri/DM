@@ -63,7 +63,7 @@
     ]
   },
   "project": "Dungeon Master Unity",
-  "checkpoint": "D24Z35 - Magenta Worm ViewEdit test",
+  "checkpoint": "D24Z38 - Oitu ViewEdit test",
   "verified_today": [
     {
       "champion": "ZED",
@@ -13033,5 +13033,28 @@
     "change": "Switched mobile Level 0 test placement at (14,4) South from Lord Chaos to Magenta Worm type 15. Added report 08 move 18, smell 10, directional sight 1, no dark vision, melee range 1, attack ticks 19 and delays 5/2. Assigned Attack_Magenta_Worm.wav; kept Lord Chaos Spell.wav.",
     "verification": "Validated JSON, four existing Worm sprite paths, WAV header and local CSBwin attack ordinal 5 resolving to sound ID 19. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,6) North in DOS Reference. Verify the Worm detects the party by scent, advances after about 4.6 seconds and uses its attack pose and audio when adjacent."
+  },
+  "checkpoint_d24z36_materializer_test": {
+    "timestamp": "2026-11-30T21:48:00+01:00",
+    "baseline": "D24Z35",
+    "change": "Switched mobile Level 0 test placement at (14,4) South to Materializer type 19. Added report 08 move 5, smell 2, directional sight 8, no dark vision, attack range 3, attack ticks 18, delays 1/1 and silent attack ordinal 0. Imported and registered existing original DOS front graphic 647. The sparse back sprite matches catalogue graphic 649.",
+    "limitations": "Ranged spells, levitation and non-material behavior remain outside this preview.",
+    "verification": "Checked RGBA bounds, asset registrations, importer settings, sound ordinal and JSON. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (14,5) North. Confirm the Materializer is visible in the front pose and switches to its silent attack pose. At (14,6) North verify pursuit."
+  },
+  "checkpoint_d24z37_materializer_spell_sound": {
+    "approval": "Owner approved Spell.wav as the Materializer attack cue in ViewEdit and described it as a perfect match.",
+    "timestamp": "2026-11-30T21:55:03+01:00",
+    "baseline": "D24Z36",
+    "change": "Assigned the existing Assets/Audio/Spell.wav as the Materializer ViewEdit attack cue. The local CSBwin attack ordinal is 0, so this is a custom preview cue. Existing playback uses one sound per successful strike.",
+    "verification": "Validated the WAV and behaviour JSON. Unity playback pending.",
+    "next_session": "Refresh at Level 0 (14,5) North and verify one Spell.wav cue per successful Materializer attack pose."
+  },
+  "checkpoint_d24z38_oitu_test": {
+    "timestamp": "2026-11-30T21:59:06+01:00",
+    "baseline": "D24Z37",
+    "change": "Switched mobile Level 0 test placement at (14,4) South from Materializer to Oitu type 21. Added report 08 move 7, smell 5, directional sight 2, no dark vision, melee range 1, attack ticks 15 and delays 2/2. Assigned existing shared Screamer/Oitu sound. Materializer artwork and approved attack cue remain registered.",
+    "verification": "Validated JSON, four existing sprite paths, WAV header and shared attack ordinal 3. Unity testing pending.",
+    "next_session": "Refresh at Level 0 (11,4) East. Verify Oitu detects the party by scent from three tiles away, advances at about 1.8 seconds per step in DOS Reference and uses the shared attack sound when adjacent."
   }
 }

@@ -179,6 +179,34 @@
       "moveToAttackDelay": 5,
       "attackToMoveDelay": 2,
       "attackSoundPath": "Assets/Audio/Attack_Magenta_Worm.wav"
+    },
+    {
+      "type": 19,
+      "name": "Materializer",
+      "moveTicks": 5,
+      "smell": 2,
+      "sightDistance": 8,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 3,
+      "attackTicks": 18,
+      "moveToAttackDelay": 1,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Spell.wav"
+    },
+    {
+      "type": 21,
+      "name": "Oitu",
+      "moveTicks": 7,
+      "smell": 5,
+      "sightDistance": 2,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 1,
+      "attackTicks": 15,
+      "moveToAttackDelay": 2,
+      "attackToMoveDelay": 2,
+      "attackSoundPath": "Assets/Audio/Attack_Screamer_-_Oitu.wav"
     }
   ]
 }

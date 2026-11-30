@@ -2105,6 +2105,12 @@
       "height": 89
     },
     {
+      "graphic": 647,
+      "path": "Assets/Art/Monster/Materializer_front_64x84.png",
+      "width": 64,
+      "height": 84
+    },
+    {
       "graphic": 648,
       "path": "Assets/Art/Monster/Materializer_side_64x84.png",
       "width": 64,
@@ -2245,8 +2251,8 @@
   ],
   "placements": [
     {
-      "name": "Magenta Worm",
-      "type": 15,
+      "name": "Oitu",
+      "type": 21,
       "level": 0,
       "x": 14,
       "y": 4,
