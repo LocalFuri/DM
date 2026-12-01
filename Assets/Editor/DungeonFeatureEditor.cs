@@ -1397,6 +1397,13 @@ public class DungeonFeatureEditor : EditorWindow
     Repaint();
   }
 
+  private void OnProjectChange()
+  {
+    // An open window may have cached a missing icon before Unity imported it.
+    floorItemInventoryIconCache.Clear();
+    Repaint();
+  }
+
   private void OnEnable()
   {
     showFloorItems = true; // Floor-item badges are always visible.

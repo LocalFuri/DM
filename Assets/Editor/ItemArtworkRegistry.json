@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "itemType": "Boulder",
+      "groundF1Path": "Assets/Art/Items/Boulder_23x14.png",
+      "width": 23,
+      "height": 14,
+      "dosNativeGraphic": 575,
+      "dosFlipOnRight": false
+    },
+    {
       "itemType": "Samurai Sword",
       "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
       "width": 72,
