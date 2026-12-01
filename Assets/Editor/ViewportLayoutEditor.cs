@@ -892,8 +892,8 @@ public class ViewportLayoutEditor : EditorWindow
   private const string InscriptionFontPath = "Assets/Art/Fonts/Inscription_Font_288x8.png";
   private const string DosInscriptionFrontPath = "Assets/Art/Interface/Wall_Inscription_Front_90x56.png";
   private const string DosInscriptionSidePath = "Assets/Art/Interface/Wall_Inscription_Side_10x42.png";
-  // The DOS two-line F2 reference draws the top 17 rows of the scaled graphic.
-  private const int DosTwoLineInscriptionF2Height = 17;
+  // Graphic 558's inclusive bottom rows for one, two, and three F2 front lines.
+  private static readonly int[] DosFrontInscriptionF2BottomRows = { 46, 53, 63 };
   private const int DosTwoLineInscriptionS2Height = 12;
 
   private sealed class ChampionMirrorMapRoot
@@ -24841,7 +24841,7 @@ private static void HandleGameViewPointerDown(
       x = 76;
       y = 118;
     }
-    if ((sideView >= 0 || (depth == 2 && lines.Length == 2))
+    if ((sideView >= 0 || depth == 2)
         && TryGetStrictDosGeometry(out var resolver))
     {
       var layout = resolver.Resolve(0, sideView >= 0 ? sideView : 10);
@@ -24852,7 +24852,7 @@ private static void HandleGameViewPointerDown(
     return false;
   }
 
-  private void BlitDosTwoLineInscription(Color32[] pixels, int view, int dx, int dy)
+  private void BlitDosInscription(Color32[] pixels, int view, int lineCount, int dx, int dy)
   {
     if (!TryGetStrictDosGeometry(out var resolver)) return;
     var layout = resolver.Resolve(0, view, dx, dy);
@@ -24865,9 +24865,17 @@ private static void HandleGameViewPointerDown(
       return;
     }
     if (!layout.SourceY.HasValue) return;
-    // The DOS two-line S2 capture stops two rows before the half-height crop.
-    int visibleHeight = view == 10 ? DosTwoLineInscriptionF2Height
-        : layout.ScaleY == 32 ? 21 : DosTwoLineInscriptionS2Height;
+    int visibleHeight = layout.Height;
+    if (view == 10)
+    {
+      if (lineCount <= DosFrontInscriptionF2BottomRows.Length)
+        visibleHeight = DosFrontInscriptionF2BottomRows[lineCount - 1] + 1 - (layout.Y - dy);
+    }
+    else
+    {
+      // Side projections currently accept two-line inscriptions only.
+      visibleHeight = layout.ScaleY == 32 ? 21 : DosTwoLineInscriptionS2Height;
+    }
     layout.ClippedHeight = Mathf.Min(layout.ClippedHeight, visibleHeight - layout.SourceY.Value);
     if (layout.ClippedHeight <= 0) return;
     Texture2D scaled = GenerateDmScaledWallDecoration(source, layout.Width, layout.Height,
@@ -24973,7 +24981,8 @@ private static void HandleGameViewPointerDown(
       ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
       if (useDosArtwork)
       {
-        BlitDosTwoLineInscription(pixels, sideView >= 0 ? sideView : 10, x - baseX, baseY - y);
+        BlitDosInscription(pixels, sideView >= 0 ? sideView : 10,
+            entry.Text.Split('\n').Length, x - baseX, baseY - y);
         continue;
       }
       if (sideView >= 0) continue;
