@@ -20740,7 +20740,7 @@ private static void HandleGameViewPointerDown(
 
   // Exact two export quantizations of the same original 3-bit RGB palette.
   // Do not use nearest-colour recovery or PNG palette slot numbers (the PNG
-  // exporter reordered entries). Ambiguous or unknown colours are rejected.
+  // exporter reordered entries). Ambiguous or unknown colours have no DOS index.
   private static bool TryGetMonsterSourcePaletteIndex(Color32 pixel, out int index)
   {
     index = -1;
@@ -20759,29 +20759,6 @@ private static void HandleGameViewPointerDown(
     return index >= 0;
   }
 
-  private static bool IsMonsterArtworkColor(int frontGraphic, Color32 pixel)
-  {
-    switch (frontGraphic)
-    {
-      case 588: // Swamp Slime
-      case 623: // Couatl
-        return pixel.r == 0 && pixel.g == 109 && pixel.b == 0;
-      case 596: // Pain Rat
-      case 600: // Ruster
-        return pixel.b == 0 && ((pixel.r == 109 && pixel.g == 73)
-            || (pixel.r == 146 && pixel.g == 109));
-      case 635: // Trolin
-        return pixel.r == 0 && pixel.g == 0
-            && (pixel.b == 123 || pixel.b == 146 || pixel.b == 156 || pixel.b == 182);
-      case 651: // Water Elemental
-        return pixel.r == 0 && pixel.g == 0 && (pixel.b == 146 || pixel.b == 182);
-      case 665: // Red Dragon
-        return pixel.g == 0 && pixel.b == 0 && (pixel.r == 109 || pixel.r == 146);
-      default:
-        return false;
-    }
-  }
-
   // Preflight the whole image before drawing, so a missing mapping cannot
   // leave a partially rendered creature. Palette validation is distance-local:
   // an unsupported distant palette never disables native F1 rendering.
@@ -20789,7 +20766,6 @@ private static void HandleGameViewPointerDown(
       DosMonsterDescriptorRow descriptor, int depth, DosMonsterArtworkRow artwork, Color32[] source)
   {
     string path = artwork.path;
-    bool isTrolin = artwork.graphic >= 635 && artwork.graphic <= 638;
     DosMonsterDistancePaletteRow row = data.distancePalettes == null ? null
         : System.Array.Find(data.distancePalettes, r => r != null && r.level == previewDungeonLevel);
     int[] map = row == null ? null : (depth == 2 ? row.medium : row.far);
@@ -20812,20 +20788,11 @@ private static void HandleGameViewPointerDown(
     {
       Color32 pixel = source[i];
       if (pixel.a == 0) continue;
-      // These colors are already baked into the registered artwork. Preserve
-      // them through the distance palette pass while scaling the sprite.
-      if (IsMonsterArtworkColor(descriptor.frontGraphic, pixel))
+      // Recolored artwork can contain RGB values outside the base DOS palette.
+      // Keep those colors and apply the DOS map to exact palette matches.
+      if (!TryGetMonsterSourcePaletteIndex(pixel, out int index))
         continue;
-      bool hasIndex = TryGetMonsterSourcePaletteIndex(pixel, out int index);
-      // Some Trolin exports store the DOS transparency key as opaque cyan.
-      if (isTrolin && hasIndex && index == descriptor.transparencyIndex)
-      {
-        source[i] = new Color32(0, 0, 0, 0);
-        continue;
-      }
-      if (!hasIndex
-          || (!supportsSpecialColors && (index == 9 || index == 10))
-          || index == descriptor.transparencyIndex)
+      if (!supportsSpecialColors && (index == 9 || index == 10))
       {
         ReportDosMonsterPreview("unverified native monster palette index: " + path);
         return false;
