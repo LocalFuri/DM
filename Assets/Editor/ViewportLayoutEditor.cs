@@ -20759,6 +20759,29 @@ private static void HandleGameViewPointerDown(
     return index >= 0;
   }
 
+  private static bool IsMonsterArtworkColor(int frontGraphic, Color32 pixel)
+  {
+    switch (frontGraphic)
+    {
+      case 588: // Swamp Slime
+      case 623: // Couatl
+        return pixel.r == 0 && pixel.g == 109 && pixel.b == 0;
+      case 596: // Pain Rat
+      case 600: // Ruster
+        return pixel.b == 0 && ((pixel.r == 109 && pixel.g == 73)
+            || (pixel.r == 146 && pixel.g == 109));
+      case 635: // Trolin
+        return pixel.r == 0 && pixel.g == 0
+            && (pixel.b == 123 || pixel.b == 146 || pixel.b == 156 || pixel.b == 182);
+      case 651: // Water Elemental
+        return pixel.r == 0 && pixel.g == 0 && (pixel.b == 146 || pixel.b == 182);
+      case 665: // Red Dragon
+        return pixel.g == 0 && pixel.b == 0 && (pixel.r == 109 || pixel.r == 146);
+      default:
+        return false;
+    }
+  }
+
   // Preflight the whole image before drawing, so a missing mapping cannot
   // leave a partially rendered creature. Palette validation is distance-local:
   // an unsupported distant palette never disables native F1 rendering.
@@ -20789,9 +20812,9 @@ private static void HandleGameViewPointerDown(
     {
       Color32 pixel = source[i];
       if (pixel.a == 0) continue;
-      // Keep the replacement Trolin blues through the distance pass. The DOS
-      // slots they replaced would turn them back into the original warm colors.
-      if (isTrolin && pixel.r == 0 && pixel.g == 0 && (pixel.b == 156 || pixel.b == 123))
+      // These colors are already baked into the registered artwork. Preserve
+      // them through the distance palette pass while scaling the sprite.
+      if (IsMonsterArtworkColor(descriptor.frontGraphic, pixel))
         continue;
       bool hasIndex = TryGetMonsterSourcePaletteIndex(pixel, out int index);
       // Some Trolin exports store the DOS transparency key as opaque cyan.

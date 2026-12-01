@@ -13166,5 +13166,9 @@
   },
   "giant_scorpion_preview_test_20261201": {
     "change": "Replaced the mobile Level 0 Demon test placement at (14,4) South with Giant Scorpion type 0 using its existing artwork, behavior, and attack cue."
+  },
+  "monster_reimport_palette_20261201": {
+    "change": "Preserve verified artwork colors through the F2/F3 palette pass for Swamp Slime, Pain Rat, Ruster, Couatl, Trolin, Water Elemental, and Red Dragon. Register the reimported Red Dragon side PNG.",
+    "verification": "Checked the dimensions, alpha, and level 0 distance palette conditions for all available registered poses in these families. The two registered Swamp Slime Unity PNGs are missing. Unity viewport testing is pending."
   }
 }
