@@ -20763,8 +20763,10 @@ private static void HandleGameViewPointerDown(
   // leave a partially rendered creature. Palette validation is distance-local:
   // an unsupported distant palette never disables native F1 rendering.
   private bool TryRemapDosMonsterDistance(DosMonsterPreviewRoot data,
-      DosMonsterDescriptorRow descriptor, int depth, string path, Color32[] source)
+      DosMonsterDescriptorRow descriptor, int depth, DosMonsterArtworkRow artwork, Color32[] source)
   {
+    string path = artwork.path;
+    bool isTrolin = artwork.graphic >= 635 && artwork.graphic <= 638;
     DosMonsterDistancePaletteRow row = data.distancePalettes == null ? null
         : System.Array.Find(data.distancePalettes, r => r != null && r.level == previewDungeonLevel);
     int[] map = row == null ? null : (depth == 2 ? row.medium : row.far);
@@ -20787,7 +20789,18 @@ private static void HandleGameViewPointerDown(
     {
       Color32 pixel = source[i];
       if (pixel.a == 0) continue;
-      if (!TryGetMonsterSourcePaletteIndex(pixel, out int index)
+      // Keep the replacement Trolin blues through the distance pass. The DOS
+      // slots they replaced would turn them back into the original warm colors.
+      if (isTrolin && pixel.r == 0 && pixel.g == 0 && (pixel.b == 156 || pixel.b == 123))
+        continue;
+      bool hasIndex = TryGetMonsterSourcePaletteIndex(pixel, out int index);
+      // Some Trolin exports store the DOS transparency key as opaque cyan.
+      if (isTrolin && hasIndex && index == descriptor.transparencyIndex)
+      {
+        source[i] = new Color32(0, 0, 0, 0);
+        continue;
+      }
+      if (!hasIndex
           || (!supportsSpecialColors && (index == 9 || index == 10))
           || index == descriptor.transparencyIndex)
       {
@@ -21220,7 +21233,7 @@ private static void HandleGameViewPointerDown(
       int stepX = DosSixBitStep(sprite.width, width), stepY = DosSixBitStep(sprite.height, height);
       // M4: palette remap before point sampling is equivalent to remap during
       // point sampling. F1 retains native RGBA, and the sampler is unchanged.
-      if (depth > 1 && !TryRemapDosMonsterDistance(data, descriptor, depth, art.path, source)) continue;
+      if (depth > 1 && !TryRemapDosMonsterDistance(data, descriptor, depth, art, source)) continue;
       for (int sy = 0; sy < height; sy++)
       {
         int dy = top + sy;
