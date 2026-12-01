@@ -10144,6 +10144,9 @@
     "next_research": "Generic DOS floor-item scaling, sampling, bitmap dimensions and anchoring; Bread F2 at Level 0 (4,11) East, seven-pixel initial X discrepancy. Preserve approved Gold Key F1/F2/F3 and current renderer until evidence and authorization. Palette research postponed.",
     "baseline": "D24A delivered archive; user confirmed cosmetic change works. No C# changes in this delivery."
   },
+  "claude_folder_access_rule_20261201": {
+    "rule": "At the start of each Claude research session, Claude requests read access to C:\\Unity\\DM via the folder-access prompt. The user approves it per session. Access is used strictly read-only, per research_partner_claude_20261129."
+  },
   "door_preview_toggle_D24B_20261129-191024": {
     "timestamp": "2026-11-29T19:10:24.269151+01:00",
     "status": "Implemented; Unity compilation and live verification pending",
@@ -13156,5 +13159,12 @@
     "change": "Behavior data now reloads when its file timestamp changes, clearing old attack timers and cached errors. Previously ViewEdit could show a newly selected monster using placement data while its attack logic still used a cached table without that monster. Trolin attack sprite and Combat_Attack.wav are present.",
     "verification": "Checked Trolin data and asset paths and the cache reload path. Unity testing pending.",
     "next_session": "Refresh at Level 0 (14,5) North and verify Trolin shows its attack pose and plays Combat_Attack.wav after about one second."
+  },
+  "demon_preview_test_20261201": {
+    "change": "Replaced the mobile Level 0 Trolin test placement at (14,4) South with Demon type 22. Uses the existing Demon artwork and behavior.",
+    "next_session": "Preview from (14,5), (14,6), and (14,7) facing North to check F1, F2, and F3."
+  },
+  "giant_scorpion_preview_test_20261201": {
+    "change": "Replaced the mobile Level 0 Demon test placement at (14,4) South with Giant Scorpion type 0 using its existing artwork, behavior, and attack cue."
   }
 }

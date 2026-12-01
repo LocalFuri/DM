@@ -2251,8 +2251,8 @@
   ],
   "placements": [
     {
-      "name": "Trolin",
-      "type": 16,
+      "name": "Giant Scorpion",
+      "type": 0,
       "level": 0,
       "x": 14,
       "y": 4,
