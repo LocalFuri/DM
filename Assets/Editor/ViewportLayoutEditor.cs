@@ -894,6 +894,7 @@ public class ViewportLayoutEditor : EditorWindow
   private const string DosInscriptionSidePath = "Assets/Art/Interface/Wall_Inscription_Side_10x42.png";
   // Graphic 558's inclusive bottom rows for one, two, and three F2 front lines.
   private static readonly int[] DosFrontInscriptionF2BottomRows = { 46, 53, 63 };
+  private static readonly int[] DosFrontInscriptionF3BottomRows = { 43, 49, 56 };
   private const int DosTwoLineInscriptionS2Height = 12;
 
   private sealed class ChampionMirrorMapRoot
@@ -24841,10 +24842,10 @@ private static void HandleGameViewPointerDown(
       x = 76;
       y = 118;
     }
-    if ((sideView >= 0 || depth == 2)
+    if ((sideView >= 0 || depth >= 2)
         && TryGetStrictDosGeometry(out var resolver))
     {
-      var layout = resolver.Resolve(0, sideView >= 0 ? sideView : 10);
+      var layout = resolver.Resolve(0, sideView >= 0 ? sideView : (depth == 2 ? 10 : 5));
       x = layout.X;
       y = PreviewHeight - 1 - 33 - layout.Y;
       return true;
@@ -24856,7 +24857,8 @@ private static void HandleGameViewPointerDown(
   {
     if (!TryGetStrictDosGeometry(out var resolver)) return;
     var layout = resolver.Resolve(0, view, dx, dy);
-    string path = view == 10 ? DosInscriptionFrontPath : DosInscriptionSidePath;
+    bool front = view == 10 || view == 5;
+    string path = front ? DosInscriptionFrontPath : DosInscriptionSidePath;
     Texture2D source = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     if (source == null || !source.isReadable || source.width != layout.NativeWidth
         || source.height != layout.NativeHeight)
@@ -24866,10 +24868,11 @@ private static void HandleGameViewPointerDown(
     }
     if (!layout.SourceY.HasValue) return;
     int visibleHeight = layout.Height;
-    if (view == 10)
+    if (front)
     {
-      if (lineCount <= DosFrontInscriptionF2BottomRows.Length)
-        visibleHeight = DosFrontInscriptionF2BottomRows[lineCount - 1] + 1 - (layout.Y - dy);
+      int[] bottomRows = view == 10 ? DosFrontInscriptionF2BottomRows : DosFrontInscriptionF3BottomRows;
+      if (lineCount <= bottomRows.Length)
+        visibleHeight = bottomRows[lineCount - 1] + 1 - (layout.Y - dy);
     }
     else
     {
@@ -24879,7 +24882,8 @@ private static void HandleGameViewPointerDown(
     layout.ClippedHeight = Mathf.Min(layout.ClippedHeight, visibleHeight - layout.SourceY.Value);
     if (layout.ClippedHeight <= 0) return;
     Texture2D scaled = GenerateDmScaledWallDecoration(source, layout.Width, layout.Height,
-        layout.ScaleY == 32 ? DosNativeOrnamentColorMap : WallOrnamentMediumColorMap,
+        layout.ScaleY == 32 ? DosNativeOrnamentColorMap
+            : view == 5 ? WallOrnamentFarColorMap : WallOrnamentMediumColorMap,
         "DOS inscription view " + view);
     if (scaled == null) return;
     try { BlitStrictDosOrnamentRect(pixels, scaled, layout, out _); }
@@ -24981,7 +24985,7 @@ private static void HandleGameViewPointerDown(
       ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
       if (useDosArtwork)
       {
-        BlitDosInscription(pixels, sideView >= 0 ? sideView : 10,
+        BlitDosInscription(pixels, sideView >= 0 ? sideView : (depth == 2 ? 10 : 5),
             entry.Text.Split('\n').Length, x - baseX, baseY - y);
         continue;
       }
