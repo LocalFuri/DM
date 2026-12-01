@@ -21401,6 +21401,9 @@ private static void HandleGameViewPointerDown(
     if (depth < 1 || depth > 3) return false;
     if (lane == 0 && string.Equals(face, back, System.StringComparison.OrdinalIgnoreCase))
       view = depth == 1 ? 14 : depth == 2 ? 10 : 5;
+    else if (depth == 2 && (lane == -1 || lane == 1)
+        && string.Equals(face, back, System.StringComparison.OrdinalIgnoreCase))
+      view = lane == -1 ? 9 : 11;
     else if (lane == -1 && string.Equals(face, right, System.StringComparison.OrdinalIgnoreCase))
       view = depth == 1 ? 12 : depth == 2 ? 7 : 2;
     else if (lane == 1 && string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
@@ -21450,8 +21453,8 @@ private static void HandleGameViewPointerDown(
   private void BlitStrictDosWallOrnaments(Color32[] pixels, bool side2Only = false, bool skipSide2 = false)
   {
     if (!IsViewport17WallAuthorityActive()) return;
-    // DOS view order is far to near. Standard and outer D3 side faces
-    // share this draw list; lateral front faces remain outside this stage.
+    // DOS view order is far to near. The D2 lateral front faces share
+    // the draw list with the other mapped wall faces.
     var pending = new List<KeyValuePair<int, WallOrnamentPlacement>>();
     if (previewWallOrnaments != null)
     foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
@@ -21596,6 +21599,8 @@ private static void HandleGameViewPointerDown(
     {
       case 14: projection = "F1"; break;
       case 10: projection = "F2"; break;
+      case 9: projection = "F2Lateral"; side = "Left"; break;
+      case 11: projection = "F2Lateral"; side = "Right"; break;
       case 5: projection = "F3"; break;
       case 12: projection = "S1"; side = "Left"; break;
       case 13: projection = "S1"; side = "Right"; break;
