@@ -894,6 +894,7 @@ public class ViewportLayoutEditor : EditorWindow
   private const string DosInscriptionSidePath = "Assets/Art/Interface/Wall_Inscription_Side_10x42.png";
   // The DOS two-line F2 reference draws the top 17 rows of the scaled graphic.
   private const int DosTwoLineInscriptionF2Height = 17;
+  private const int DosTwoLineInscriptionS2Height = 12;
 
   private sealed class ChampionMirrorMapRoot
   {
@@ -24864,8 +24865,9 @@ private static void HandleGameViewPointerDown(
       return;
     }
     if (!layout.SourceY.HasValue) return;
-    // Both side images show two lines in the top half of the source artwork.
-    int visibleHeight = view == 10 ? DosTwoLineInscriptionF2Height : (layout.Height + 1) / 2;
+    // The DOS two-line S2 capture stops two rows before the half-height crop.
+    int visibleHeight = view == 10 ? DosTwoLineInscriptionF2Height
+        : layout.ScaleY == 32 ? 21 : DosTwoLineInscriptionS2Height;
     layout.ClippedHeight = Mathf.Min(layout.ClippedHeight, visibleHeight - layout.SourceY.Value);
     if (layout.ClippedHeight <= 0) return;
     Texture2D scaled = GenerateDmScaledWallDecoration(source, layout.Width, layout.Height,
