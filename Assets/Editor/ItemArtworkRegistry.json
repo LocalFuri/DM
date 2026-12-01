@@ -1,6 +1,22 @@
 {
   "entries": [
     {
+      "itemType": "Compass",
+      "groundF1Path": "Assets/Art/Items/Compass_16x7.png",
+      "width": 16,
+      "height": 7,
+      "dosNativeGraphic": 533,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Chest",
+      "groundF1Path": "Assets/Art/Misc/Chest_47x27.png",
+      "width": 47,
+      "height": 27,
+      "dosNativeGraphic": 498,
+      "dosFlipOnRight": true
+    },
+    {
       "itemType": "Rock",
       "groundF1Path": "Assets/Art/Items/Rock_13x7.png",
       "width": 13,

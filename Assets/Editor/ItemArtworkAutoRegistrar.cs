@@ -1,6 +1,6 @@
 // Assets/Editor/ItemArtworkAutoRegistrar.cs
 // Registers strictly named F1 ground sprites without guessing artwork or
-// changing existing explicitly authored mappings/anchors.
+// changing existing explicitly authored mappings.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,7 +21,6 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
     [Serializable] private sealed class Registry
     {
         public Entry[] entries;
-        public Anchors groundF1Anchors;
     }
     [Serializable] private sealed class Entry
     {
@@ -29,9 +28,9 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
         public string groundF1Path;
         public int width;
         public int height;
+        public int dosNativeGraphic;
+        public bool dosFlipOnRight;
     }
-    [Serializable] private sealed class Anchors { public Anchor left; public Anchor right; }
-    [Serializable] private sealed class Anchor { public int x; public int y; }
 
     [MenuItem("Tools/Register Item Ground Artwork", false, 160)]
     private static void RunFromMenu() { Synchronize(); }
@@ -75,7 +74,7 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
             if (!File.Exists(RegistryPath))
             {
                 Debug.LogError("[ItemArtworkAutoRegistrar] Missing " + RegistryPath
-                    + "; refusing to create guessed anchors or an empty registry.");
+                    + "; no changes made.");
                 return;
             }
             Registry registry;
@@ -85,10 +84,9 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
                 Debug.LogError("[ItemArtworkAutoRegistrar] Invalid registry JSON: " + ex.Message);
                 return;
             }
-            if (registry == null || registry.entries == null || registry.groundF1Anchors == null
-                || registry.groundF1Anchors.left == null || registry.groundF1Anchors.right == null)
+            if (registry == null || registry.entries == null)
             {
-                Debug.LogError("[ItemArtworkAutoRegistrar] Registry entries or existing left/right anchors missing; no changes made.");
+                Debug.LogError("[ItemArtworkAutoRegistrar] Registry entries missing; no changes made.");
                 return;
             }
             var entries = new List<Entry>(registry.entries);
@@ -171,7 +169,8 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
                 AssetDatabase.ImportAsset(RegistryPath);
             }
             Debug.Log("[ItemArtworkAutoRegistrar] Registered " + added + " new F1 item(s); "
-                + entries.Count + " total. Existing entries and anchors preserved.");
+                + entries.Count + " total. Existing DOS artwork mappings preserved."
+                + (added > 0 ? " New entries still require a verified DOS graphic ID before rendering." : ""));
         }
         finally { running = false; }
     }
