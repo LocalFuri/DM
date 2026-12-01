@@ -890,6 +890,10 @@ public class ViewportLayoutEditor : EditorWindow
   // User-verified adjacent corridor coordinates remain the public ViewEdit label.
   private WallInscriptionEntry[] previewWallInscriptions = new WallInscriptionEntry[0];
   private const string InscriptionFontPath = "Assets/Art/Fonts/Inscription_Font_288x8.png";
+  private const string DosInscriptionFrontPath = "Assets/Art/Interface/Wall_Inscription_Front_90x56.png";
+  private const string DosInscriptionSidePath = "Assets/Art/Interface/Wall_Inscription_Side_10x42.png";
+  // The DOS two-line F2 reference draws the top 17 rows of the scaled graphic.
+  private const int DosTwoLineInscriptionF2Height = 17;
 
   private sealed class ChampionMirrorMapRoot
   {
@@ -24723,13 +24727,19 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  // Wall inscriptions are rendered only on a V17-authorized front face.
+  // Keep the front-only check for features that are specific to front views.
+  private bool TryGetInscriptionFrontProjection(WallInscriptionEntry inscription, out int depth)
+  {
+    return TryGetInscriptionProjection(inscription, out depth, out int sideView) && sideView < 0;
+  }
+
   // Text containing unverified DAT control codes remains data-only; it is not
   // silently changed into an arbitrary replacement glyph.
-  private bool TryGetInscriptionFrontProjection(
-      WallInscriptionEntry inscription, out int depth)
+  private bool TryGetInscriptionProjection(
+      WallInscriptionEntry inscription, out int depth, out int sideView)
   {
     depth = 0;
+    sideView = -1;
     if (inscription == null || inscription.Visible == 0
         || string.IsNullOrEmpty(inscription.Text)
         || inscription.Text.IndexOf('<') >= 0)
@@ -24762,12 +24772,32 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
     int dx = wallX - previewX, dy = wallY - previewY;
     depth = dx * fx + dy * fy;
-    if (depth < 1 || depth > 3 || dx * rx + dy * ry != 0
-        || !string.Equals(physicalFace, OppositeFacingName(previewFacing),
-            System.StringComparison.OrdinalIgnoreCase))
+    if (depth < 1 || depth > 3)
       return false;
-    bool visible = IsSharedWallFeatureVisible(wallX, wallY, physicalFace, true);
-    return visible;
+    int lane = dx * rx + dy * ry;
+    if (lane == 0)
+    {
+      if (!string.Equals(physicalFace, OppositeFacingName(previewFacing),
+          System.StringComparison.OrdinalIgnoreCase)) return false;
+    }
+    else
+    {
+      if (depth > 2 || Mathf.Abs(lane) != 1 || inscription.Text.Split('\n').Length != 2)
+        return false;
+      string inward = FacingName(lane < 0 ? TurnPreviewFacingRight(previewFacing)
+          : TurnPreviewFacingLeft(previewFacing));
+      if (!string.Equals(physicalFace, inward, System.StringComparison.OrdinalIgnoreCase))
+        return false;
+      sideView = depth == 1 ? (lane < 0 ? 12 : 13) : (lane < 0 ? 7 : 8);
+    }
+    return IsSharedWallFeatureVisible(wallX, wallY, physicalFace, true);
+  }
+
+  private static string InscriptionRenderKey(WallInscriptionEntry entry, int depth, int sideView)
+  {
+    return sideView < 0 ? InscriptionProjectionKey(entry, depth)
+        : "Inscription:" + entry.TextDataWordOffset + ":S" + depth
+          + (sideView == 12 || sideView == 7 ? "L" : "R");
   }
 
   private static string InscriptionProjectionKey(WallInscriptionEntry entry, int depth)
@@ -24783,8 +24813,9 @@ private static void HandleGameViewPointerDown(
     return "Inscription:" + entry.TextDataWordOffset + ":F" + depth;
   }
 
-  private static void GetInscriptionDefaultPosition(
-      WallInscriptionEntry entry, int depth, out int x, out int y, out int scale)
+  private bool GetInscriptionDefaultPosition(
+      WallInscriptionEntry entry, int depth, out int x, out int y, out int scale,
+      int sideView = -1)
   {
     // First-placement defaults are intentionally adjustable, not calibrated
     // pixel-exact originals. Nearest-neighbour character raster only.
@@ -24809,6 +24840,40 @@ private static void HandleGameViewPointerDown(
       x = 76;
       y = 118;
     }
+    if ((sideView >= 0 || (depth == 2 && lines.Length == 2))
+        && TryGetStrictDosGeometry(out var resolver))
+    {
+      var layout = resolver.Resolve(0, sideView >= 0 ? sideView : 10);
+      x = layout.X;
+      y = PreviewHeight - 1 - 33 - layout.Y;
+      return true;
+    }
+    return false;
+  }
+
+  private void BlitDosTwoLineInscription(Color32[] pixels, int view, int dx, int dy)
+  {
+    if (!TryGetStrictDosGeometry(out var resolver)) return;
+    var layout = resolver.Resolve(0, view, dx, dy);
+    string path = view == 10 ? DosInscriptionFrontPath : DosInscriptionSidePath;
+    Texture2D source = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (source == null || !source.isReadable || source.width != layout.NativeWidth
+        || source.height != layout.NativeHeight)
+    {
+      LogMissingArtworkCyan("WALL INSCRIPTION: missing or invalid DOS graphic " + layout.Graphic + ": " + path);
+      return;
+    }
+    if (!layout.SourceY.HasValue) return;
+    // Both side images show two lines in the top half of the source artwork.
+    int visibleHeight = view == 10 ? DosTwoLineInscriptionF2Height : (layout.Height + 1) / 2;
+    layout.ClippedHeight = Mathf.Min(layout.ClippedHeight, visibleHeight - layout.SourceY.Value);
+    if (layout.ClippedHeight <= 0) return;
+    Texture2D scaled = GenerateDmScaledWallDecoration(source, layout.Width, layout.Height,
+        layout.ScaleY == 32 ? DosNativeOrnamentColorMap : WallOrnamentMediumColorMap,
+        "DOS inscription view " + view);
+    if (scaled == null) return;
+    try { BlitStrictDosOrnamentRect(pixels, scaled, layout, out _); }
+    finally { UnityEngine.Object.DestroyImmediate(scaled); }
   }
 
   private bool HasVisibleEnabledWallInscriptionAtPreviewPose()
@@ -24819,9 +24884,9 @@ private static void HandleGameViewPointerDown(
 
     foreach (WallInscriptionEntry entry in previewWallInscriptions)
     {
-      if (!TryGetInscriptionFrontProjection(entry, out int depth))
+      if (!TryGetInscriptionProjection(entry, out int depth, out int sideView))
         continue;
-      if (IsPreviewFeatureEnabled(InscriptionProjectionKey(entry, depth)))
+      if (IsPreviewFeatureEnabled(InscriptionRenderKey(entry, depth, sideView)))
         return true;
     }
     return false;
@@ -24894,10 +24959,22 @@ private static void HandleGameViewPointerDown(
     Color32[] glyphs = null;
     foreach (WallInscriptionEntry entry in previewWallInscriptions)
     {
-      if (!TryGetInscriptionFrontProjection(entry, out int depth))
+      if (!TryGetInscriptionProjection(entry, out int depth, out int sideView))
         continue;
-      string key = InscriptionProjectionKey(entry, depth);
+      string key = InscriptionRenderKey(entry, depth, sideView);
       if (!IsPreviewFeatureEnabled(key)) continue;
+      bool useDosArtwork = GetInscriptionDefaultPosition(entry, depth,
+          out int x, out int y, out int scale, sideView);
+      int baseX = x, baseY = y;
+      bool mirror = false;
+      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
+      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
+      if (useDosArtwork)
+      {
+        BlitDosTwoLineInscription(pixels, sideView >= 0 ? sideView : 10, x - baseX, baseY - y);
+        continue;
+      }
+      if (sideView >= 0) continue;
       if (alphabet == null)
       {
         alphabet = AssetDatabase.LoadAssetAtPath<Texture2D>(InscriptionFontPath);
@@ -24910,11 +24987,6 @@ private static void HandleGameViewPointerDown(
         }
         glyphs = alphabet.GetPixels32();
       }
-      GetInscriptionDefaultPosition(entry, depth,
-          out int x, out int y, out int scale);
-      bool mirror = false;
-      ApplyAcceptedOrnamentReference(key, ref x, ref y, ref mirror);
-      ApplyPreviewFeatureRenderOverrides(key, ref x, ref y, ref mirror);
       string[] lines = entry.Text.ToUpperInvariant().Split('\n');
       int glyphWidth = (8 + scale - 1) / scale;
       int longestLine = 0;
@@ -24966,10 +25038,10 @@ private static void HandleGameViewPointerDown(
     if (previewWallInscriptions == null) return;
     foreach (WallInscriptionEntry entry in previewWallInscriptions)
     {
-      if (!TryGetInscriptionFrontProjection(entry, out int depth)) continue;
-      string key = InscriptionProjectionKey(entry, depth);
+      if (!TryGetInscriptionProjection(entry, out int depth, out int sideView)) continue;
+      string key = InscriptionRenderKey(entry, depth, sideView);
       GetInscriptionDefaultPosition(entry, depth,
-          out int baseX, out int baseY, out int ignoredScale);
+          out int baseX, out int baseY, out int ignoredScale, sideView);
       bool baseMirror = false;
       ApplyAcceptedOrnamentReference(key, ref baseX, ref baseY, ref baseMirror);
       int x = baseX, y = baseY;
@@ -24993,7 +25065,7 @@ private static void HandleGameViewPointerDown(
       string title = entry.Text.Replace('\n', ' ');
       if (title.Length > 27) title = title.Substring(0, 27) + "...";
       string caption = title + " " + entry.x + "," + entry.y + " "
-          + entry.dir + " F" + depth;
+          + entry.dir + (sideView < 0 ? " F" : " S") + depth;
       // Fit the label to its actual text instead of reserving a fixed 375 px.
       float captionWidth = green.CalcSize(new GUIContent(caption)).x + 3f;
       GUILayout.Label(caption, green, GUILayout.Width(captionWidth));
