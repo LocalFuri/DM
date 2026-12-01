@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "itemType": "Rock",
+      "groundF1Path": "Assets/Art/Items/Rock_13x7.png",
+      "width": 13,
+      "height": 7,
+      "dosNativeGraphic": 546,
+      "dosFlipOnRight": false
+    },
+    {
       "itemType": "Boulder",
       "groundF1Path": "Assets/Art/Items/Boulder_23x14.png",
       "width": 23,
@@ -82,7 +90,15 @@
     },
     {
       "itemType": "Bezerker Helm",
-      "groundF1Path": "Assets/Art/Armor/Bezerker_Helm_F1_32x20.png",
+      "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
+      "width": 32,
+      "height": 20,
+      "dosNativeGraphic": 508,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Berserker Helm",
+      "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
       "width": 32,
       "height": 20,
       "dosNativeGraphic": 508,
@@ -234,7 +250,7 @@
     },
     {
       "itemType": "Magical Box (Blue)",
-      "groundF1Path": "Assets/Art/Misc/Magical_Box_Blue_F1_15x13.png",
+      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
       "width": 15,
       "height": 13,
       "dosNativeGraphic": 578,
@@ -242,7 +258,7 @@
     },
     {
       "itemType": "Blue Magical Box",
-      "groundF1Path": "Assets/Art/Misc/Magical_Box_Blue_F1_15x13.png",
+      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
       "width": 15,
       "height": 13,
       "dosNativeGraphic": 578,
@@ -250,7 +266,7 @@
     },
     {
       "itemType": "Magical Box (Green)",
-      "groundF1Path": "Assets/Art/Misc/Magical_Box_Green_F1_15x13.png",
+      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
       "width": 15,
       "height": 13,
       "dosNativeGraphic": 562,
@@ -258,7 +274,23 @@
     },
     {
       "itemType": "Green Magical Box",
-      "groundF1Path": "Assets/Art/Misc/Magical_Box_Green_F1_15x13.png",
+      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
+      "width": 15,
+      "height": 13,
+      "dosNativeGraphic": 562,
+      "dosFlipOnRight": true
+    },
+    {
+      "itemType": "Magical Box A",
+      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
+      "width": 15,
+      "height": 13,
+      "dosNativeGraphic": 578,
+      "dosFlipOnRight": true
+    },
+    {
+      "itemType": "Magical Box B",
+      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
       "width": 15,
       "height": 13,
       "dosNativeGraphic": 562,

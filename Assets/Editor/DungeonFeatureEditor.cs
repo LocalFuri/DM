@@ -582,6 +582,10 @@ public class DungeonFeatureEditor : EditorWindow
         continue;
       int x = list[0].localX;
       int y = list[0].localY;
+      // The puddle sprite is the map marker for this tile. Floor items
+      // remain available through inspection and search.
+      if (puddleMapIcon != null && resolvedPuddleFloors.Contains(PackFloorFeatureTile(x, y)))
+        continue;
       Rect cell = new Rect(mapRect.x + x * CellSize, mapRect.y + y * CellSize, CellSize, CellSize);
       if (monsterGroups.ContainsKey(pair.Key))
         cell.width *= .5f;
@@ -598,7 +602,7 @@ public class DungeonFeatureEditor : EditorWindow
           float iconSize = Mathf.Max(1f, cell.width - iconMargin * 2f);
           Rect iconRect = new Rect(cell.center.x - iconSize * .5f,
               cell.center.y - iconSize * .5f, iconSize, iconSize);
-          GUI.DrawTexture(iconRect, itemIcon, ScaleMode.StretchToFill, true);
+          GUI.DrawTexture(iconRect, itemIcon, ScaleMode.ScaleToFit, true);
           continue;
         }
       }
@@ -634,16 +638,19 @@ public class DungeonFeatureEditor : EditorWindow
 
     string decodedName = DecodeFloorItemName(entry.recordType, type);
     Texture2D resolved = ResolveInventoryItemIcon(decodedName, entry.recordType);
+    bool isChest = string.Equals(entry.recordType, "Container", System.StringComparison.OrdinalIgnoreCase);
+    int expectedWidth = isChest ? 47 : 16;
+    int expectedHeight = isChest ? 27 : 16;
     if (resolved == null)
-      Debug.Log("<color=cyan>Dungeon Features: Missing 16x16 inventory map icon for '"
+      Debug.Log("<color=cyan>Dungeon Features: Missing " + expectedWidth + "x" + expectedHeight + " map icon for '"
           + decodedName + "' (" + entry.recordType + " Type " + type
           + ", record " + entry.id + ", level " + entry.level
           + ", tile (" + entry.localX + "," + entry.localY
           + ")). No replacement art is used.</color>");
-    else if (resolved.width != 16 || resolved.height != 16)
+    else if (resolved.width != expectedWidth || resolved.height != expectedHeight)
     {
       Debug.Log("<color=cyan>Dungeon Features: Inventory map icon for '" + decodedName
-          + "' must be 16x16, got " + resolved.width + "x" + resolved.height
+          + "' must be " + expectedWidth + "x" + expectedHeight + ", got " + resolved.width + "x" + resolved.height
           + " (asset " + resolved.name + "). No replacement art is used.</color>");
       resolved = null;
     }
@@ -655,6 +662,21 @@ public class DungeonFeatureEditor : EditorWindow
   {
     if (string.IsNullOrEmpty(decodedName))
       return null;
+
+    if (string.Equals(recordType, "Container", System.StringComparison.OrdinalIgnoreCase))
+      return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Chest_47x27.png");
+
+    if (string.Equals(recordType, "Junk", System.StringComparison.OrdinalIgnoreCase))
+    {
+      if (string.Equals(decodedName, "Magical Box A", System.StringComparison.OrdinalIgnoreCase))
+        return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Magical Box_blue_16x16.png");
+      if (string.Equals(decodedName, "Magical Box B", System.StringComparison.OrdinalIgnoreCase))
+        return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Magical Box_green_16x16.png");
+    }
+
+    if (string.Equals(recordType, "Armour", System.StringComparison.OrdinalIgnoreCase)
+        && string.Equals(decodedName, "Berserker Helm", System.StringComparison.OrdinalIgnoreCase))
+      return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Armor/Bezerker_Helmet_16x16.png");
 
     // Verified art filename for Junk Type 1. The displayed item name remains
     // Waterskin; the inventory sprite asset is named Waterskin_empty_16x16.
@@ -693,12 +715,7 @@ public class DungeonFeatureEditor : EditorWindow
     AddUniqueCandidate(candidates, sanitized);
     AddUniqueCandidate(candidates, sanitizedUnderscored);
 
-    if (string.Equals(recordType, "Container", System.StringComparison.OrdinalIgnoreCase))
-    {
-      AddUniqueCandidate(candidates, "Chest_16x16");
-      AddUniqueCandidate(candidates, "Chest");
-    }
-    else if (string.Equals(recordType, "Scroll", System.StringComparison.OrdinalIgnoreCase))
+    if (string.Equals(recordType, "Scroll", System.StringComparison.OrdinalIgnoreCase))
     {
       AddUniqueCandidate(candidates, "Scroll_16x16");
       AddUniqueCandidate(candidates, "Scroll");
@@ -2502,7 +2519,7 @@ public class DungeonFeatureEditor : EditorWindow
           iconSize, iconSize);
       Texture2D texture = GetFloorItemInventoryMapIcon(entry);
       if (texture != null)
-        GUI.DrawTexture(iconRect, texture, ScaleMode.StretchToFill, true);
+        GUI.DrawTexture(iconRect, texture, ScaleMode.ScaleToFit, true);
 
       itemX += itemWidth + itemGap;
     }

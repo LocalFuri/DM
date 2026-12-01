@@ -10415,10 +10415,8 @@ private static void HandleGameViewPointerDown(
     // STRICT lookup. Valid filenames are the canonical sprite key itself or the
     // canonical key with an explicit 16x16 / 18x18 size suffix. No prefix/score
     // guessing and no alternate artwork fallback.
-    string wanted16 = wantedKey + "16X16";
+    string wanted16 = wantedKey == "BEZERKERHELM" ? "BEZERKERHELMET16X16" : wantedKey + "16X16";
     string wanted18 = wantedKey + "18X18";
-    // Bezerker Helm is the exact canonical inventory identity.
-    // Do not silently accept differently spelled artwork filenames.
     string[] guids = AssetDatabase.FindAssets(
         "t:Texture2D", new[] { "Assets" });
     System.Collections.Generic.List<string> matches =
