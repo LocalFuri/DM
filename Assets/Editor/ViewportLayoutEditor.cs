@@ -13112,10 +13112,20 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private static bool HasViewport17OuterD3Edge(Viewport17Inspection inspection, int side)
+  {
+    return inspection.Cells != null
+        && IsViewport17LaneOpenAt(inspection, side, 0)
+        && IsViewport17LaneOpenAt(inspection, side, 1)
+        && IsViewport17LaneOpenAt(inspection, side, 2)
+        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, side, 3))
+        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, side * 2, 3));
+  }
+
   private static bool IsViewport17D3LeftEdgeFrontGutter(
       Viewport17Inspection inspection)
   {
-    if (inspection.Cells == null)
+    if (inspection.Cells == null || HasViewport17OuterD3Edge(inspection, -1))
       return false;
 
     if (!IsViewport17LaneOpenAt(inspection, -1, 0)
@@ -13148,7 +13158,7 @@ private static void HandleGameViewPointerDown(
   private static bool IsViewport17D3RightEdgeFrontGutter(
       Viewport17Inspection inspection)
   {
-    if (inspection.Cells == null)
+    if (inspection.Cells == null || HasViewport17OuterD3Edge(inspection, 1))
       return false;
 
     if (!IsViewport17LaneOpenAt(inspection, 1, 0)
@@ -23055,6 +23065,43 @@ private static void HandleGameViewPointerDown(
   private void BlitViewport17NativeD3Walls(
       Color32[] pixels,
       Viewport17Inspection inspection,
+      List<Viewport17RenderCommand> finalCommands)
+  {
+    if (previewDisableAllWalls || pixels == null || graphics == null || inspection.Cells == null)
+      return;
+
+    BlitViewport17NativeD3WallFaces(pixels, inspection, finalCommands);
+    bool mirror = GetSideWallMirrorFromPose();
+    BlitViewport17OuterD3Edge(pixels, inspection, -1, mirror);
+    BlitViewport17OuterD3Edge(pixels, inspection, 1, mirror);
+  }
+
+  private void BlitViewport17OuterD3Edge(
+      Color32[] pixels, Viewport17Inspection inspection, int side, bool mirror)
+  {
+    if (!HasViewport17OuterD3Edge(inspection, side))
+      return;
+
+    const int edgeWidth = NativeD3LeftF3DestX;
+    const int height = 49;
+    bool left = side < 0;
+    Texture2D source = graphics.GetTexture(left != mirror
+        ? DungeonGraphicType.WallD3L2 : DungeonGraphicType.WallD3R2);
+    if (source == null || !source.isReadable || source.width != 44 || source.height != height)
+      return;
+
+    int sourceX = left != mirror ? 0 : source.width - edgeWidth;
+    int x = left ? 0 : DungeonViewportWidth - edgeWidth;
+    int y = DisplayYToUnityY(58, height);
+    BlitViewport17SourceStripPreview(
+        pixels, source, sourceX, sourceX + edgeWidth - 1, x, y, mirror, monsterWallDepths);
+    RecordV17DrawnWall(left ? "LeftD3 edge" : "RightD3 edge", x, y, edgeWidth);
+  }
+
+
+  private void BlitViewport17NativeD3WallFaces(
+      Color32[] pixels,
+      Viewport17Inspection inspection,
       List<Viewport17RenderCommand> finalCommands,
       bool suppressCenter = false)
   {
@@ -23067,12 +23114,6 @@ private static void HandleGameViewPointerDown(
     if (pixels == null || graphics == null || inspection.Cells == null)
       return;
 
-    Viewport17Cell leftCell =
-        FindViewport17Cell(inspection.Cells, -1, 3);
-    Viewport17Cell centerCell =
-        FindViewport17Cell(inspection.Cells, 0, 3);
-    Viewport17Cell rightCell =
-        FindViewport17Cell(inspection.Cells, 1, 3);
 
     bool defaultMirror = GetSideWallMirrorFromPose();
     GetViewport17FinalFrontLanes(
@@ -23144,31 +23185,6 @@ private static void HandleGameViewPointerDown(
       BlitPieceIntoPreview(
           pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 3);
       RecordV17DrawnWall("LeftF3", leftX, leftY, leftSource.width);
-
-      // With the center approach open, a solid outer D3 tile supplies the
-      // edge before LeftF3. The blocked-center FrontF3 gutter is separate.
-      if (IsViewport17LaneOpenAt(inspection, -1, 0)
-          && IsViewport17LaneOpenAt(inspection, -1, 1)
-          && IsViewport17LaneOpenAt(inspection, -1, 2)
-          && IsViewport17LaneOpenAt(inspection, 0, 1)
-          && IsViewport17LaneOpenAt(inspection, 0, 2)
-          && IsViewport17Solid(centerCell)
-          && IsViewport17Solid(leftCell)
-          && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -2, 3)))
-      {
-        const int edgeWidth = NativeD3LeftF3DestX;
-        Texture2D outerSource = graphics.GetTexture(defaultMirror
-            ? DungeonGraphicType.WallD3R2 : DungeonGraphicType.WallD3L2);
-        if (outerSource != null && outerSource.isReadable
-            && outerSource.width == 44 && outerSource.height == nativeHeight)
-        {
-          int sourceX = defaultMirror ? outerSource.width - edgeWidth : 0;
-          BlitViewport17SourceStripPreview(
-              pixels, outerSource, sourceX, sourceX + edgeWidth - 1,
-              0, destinationY, defaultMirror, monsterWallDepths);
-          RecordV17DrawnWall("LeftD3 edge", 0, destinationY, edgeWidth);
-        }
-      }
     }
 
     if (rightEnabled
@@ -23182,30 +23198,6 @@ private static void HandleGameViewPointerDown(
       BlitPieceIntoPreview(
           pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 3);
       RecordV17DrawnWall("RightF3", rightX, rightY, rightSource.width);
-
-      // A solid D3 center and right shoulder can expose the outer wall's
-      // edge beyond RightF3 when the right approach is open.
-      if (IsViewport17LaneOpenAt(inspection, 1, 0)
-          && IsViewport17LaneOpenAt(inspection, 1, 1)
-          && IsViewport17LaneOpenAt(inspection, 1, 2)
-          && IsViewport17Solid(centerCell)
-          && IsViewport17Solid(rightCell)
-          && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 2, 3)))
-      {
-        const int edgeX = 217;
-        const int edgeWidth = DungeonViewportWidth - edgeX;
-        Texture2D outerSource = graphics.GetTexture(defaultMirror
-            ? DungeonGraphicType.WallD3L2 : DungeonGraphicType.WallD3R2);
-        if (outerSource != null && outerSource.isReadable
-            && outerSource.width == 44 && outerSource.height == nativeHeight)
-        {
-          int sourceX = defaultMirror ? 0 : outerSource.width - edgeWidth;
-          BlitViewport17SourceStripPreview(
-              pixels, outerSource, sourceX, sourceX + edgeWidth - 1,
-              edgeX, destinationY, defaultMirror, monsterWallDepths);
-          RecordV17DrawnWall("RightD3 edge", edgeX, destinationY, edgeWidth);
-        }
-      }
     }
 
     // Diagnostic isolation: side walls above remain visible, but none of the

@@ -13237,5 +13237,21 @@
     "player_tile": [7, 11],
     "facing": "East",
     "related_approval": "wall_d3_left_edge_15_5_north_approval"
+  },
+  "dos_d3_lateral_mirror_and_outer_edges_20261202": {
+    "timestamp": "2026-12-02T22:14:07+01:00",
+    "tiggy_mirror": "Level 0 (7,12) East, wall (10,13) West. D3 lateral fronts use views 4/6, resource 696 zones 1083/1085 for mirror type 43, and F3Lateral Left/Right calibration keys. Existing DOS artwork, anchors, palette and wall masks are used.",
+    "outer_d3_rule": "For either side, draw the seven-pixel native outer D3 strip when that lane is open at D0/D1/D2 and its inner and outer tiles are solid at D3. The rule is independent of center tiles and LeftF3/RightF3 manual Set controls. Wall parity swaps and mirrors the source. It takes precedence over the same-side legacy FrontF3 gutter, preserving the legacy code and the independent center-face calculation.",
+    "evidence": [
+      { "pose": "Level 0 (7,12) East", "side": "Right", "phase": "Even", "source": "Wall_D3R2 columns 37-43 unmirrored", "verification": "343/343 pixels matched the DOS screenshot." },
+      { "pose": "Level 0 (7,11) East", "side": "Right", "phase": "Odd", "approval": "Owner approved the existing result.", "approval_entry": "wall_d3_right_edge_7_11_east_approval" },
+      { "pose": "Level 0 (15,5) North", "side": "Left", "phase": "Even", "source": "Wall_D3L2 columns 0-6 unmirrored", "approval": "Owner approved the result. All 343 pixels matched the attached approved screenshot.", "approval_entry": "wall_d3_left_edge_15_5_north_approval" },
+      { "pose": "Level 0 (12,14) East", "side": "Left", "phase": "Odd", "source": "Wall_D3R2 columns 43-37 mirrored", "verification": "343/343 pixels matched the DOS screenshot. Compositing the crop into the supplied Unity capture matched the entire DOS viewport after the two known one-step gray normalizations. Live Unity verification pending." }
+    ],
+    "changed_legacy_poses": [
+      "Level 0 (6,1) West now selects the native left outer D3 edge in place of its FrontF3 gutter. Owner DOS verification pending.",
+      "Level 0 (9,4) East now selects the native right outer D3 edge in place of its FrontF3 gutter. Owner DOS verification pending."
+    ],
+    "regression_checks": "Static map evaluation preserved outer-edge selection at (7,12) East, (7,11) East, (15,5) North, (14,5) South and (11,5) North. Live compile and visual regression checks pending."
   }
 }
