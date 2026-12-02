@@ -21502,6 +21502,9 @@ private static void HandleGameViewPointerDown(
     else if (depth == 2 && (lane == -1 || lane == 1)
         && string.Equals(face, back, System.StringComparison.OrdinalIgnoreCase))
       view = lane == -1 ? 9 : 11;
+    else if (depth == 3 && (lane == -1 || lane == 1)
+        && string.Equals(face, back, System.StringComparison.OrdinalIgnoreCase))
+      view = lane == -1 ? 4 : 6;
     else if (lane == -1 && string.Equals(face, right, System.StringComparison.OrdinalIgnoreCase))
       view = depth == 1 ? 12 : depth == 2 ? 7 : 2;
     else if (lane == 1 && string.Equals(face, left, System.StringComparison.OrdinalIgnoreCase))
@@ -21702,6 +21705,8 @@ private static void HandleGameViewPointerDown(
       case 9: projection = "F2Lateral"; side = "Left"; break;
       case 11: projection = "F2Lateral"; side = "Right"; break;
       case 5: projection = "F3"; break;
+      case 4: projection = "F3Lateral"; side = "Left"; break;
+      case 6: projection = "F3Lateral"; side = "Right"; break;
       case 12: projection = "S1"; side = "Left"; break;
       case 13: projection = "S1"; side = "Right"; break;
       case 7: projection = "S2"; side = "Left"; break;
@@ -24717,6 +24722,21 @@ private static void HandleGameViewPointerDown(
         dungeonFeatureFace = side < 0 ? leftBoundaryDirection : rightBoundaryDirection;
         return true;
       }
+    }
+
+    // D3 lateral front faces look back across their own lane at D1/D2.
+    // The D3 center wall can be solid while either lateral face is visible.
+    if (maxFrontDepth >= 3 && ornament.wallTilePlacement
+        && TryGetStrictDosStandardView(ornament, out int lateralD3View)
+        && (lateralD3View == 4 || lateralD3View == 6)
+        && PreviewTileIsOrnamentWall(ornament.x, ornament.y)
+        && PreviewTileIsOpen(ornament.x - 2 * forwardX, ornament.y - 2 * forwardY)
+        && PreviewTileIsOpen(ornament.x - forwardX, ornament.y - forwardY))
+    {
+      dungeonFeatureX = ornament.x - forwardX;
+      dungeonFeatureY = ornament.y - forwardY;
+      dungeonFeatureFace = viewedWallSide;
+      return true;
     }
 
     // DOS views 9/11 are lateral D2 front faces. The center tile at D2
