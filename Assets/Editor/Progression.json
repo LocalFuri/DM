@@ -13183,5 +13183,10 @@
       "S2": { "x": 66, "y": 128 },
       "S1": { "x": 43, "y": 129 }
     }
+  },
+  "temporary_monster_test_paused_20261202": {
+    "timestamp": "2026-12-02T19:28:10+01:00",
+    "change": "Removed the temporary Giant Scorpion ViewEdit placement at Level 0 (14,4) South.",
+    "resume": "Keep temporary monster test placements disabled until the user explicitly asks to resume."
   }
 }
