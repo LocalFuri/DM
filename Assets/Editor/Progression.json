@@ -13218,6 +13218,7 @@
     "timestamp": "2026-12-02T20:34:17+01:00",
     "approval": "Owner visually approved the D2L2 strip in Unity at Level 0 (14,5) South. Owner requested a proper ViewEdit wall row.",
     "approved_geometry": "Outer-left wall at (16,7), resource 696 zone 707, DOS graphic 98 mirrored at screen X=0, Y=57, W=8, H=52.",
+    "generic_rule_approval": "Owner approved the geometry-based D2L2/D2R2 rule on 2026-12-02. At Level 0 (14,5) South, D2L2 is visible and RightF2 fully masks D2R2. Fully masked strips are omitted from ViewEdit. Visual verification at a second pose is pending.",
     "follow_up": "Generalized the DOS outer D2 draw to solid outer tiles on both sides, using zones 707/708, native graphics 98/99 and existing wall mirror parity. Added ViewEdit cards with temporary Set, Mirror and X/Y controls. The generalized rule and cards await live verification."
   }
 }
