@@ -23157,6 +23157,30 @@ private static void HandleGameViewPointerDown(
       BlitPieceIntoPreview(
           pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 3);
       RecordV17DrawnWall("RightF3", rightX, rightY, rightSource.width);
+
+      // A solid D3 center and right shoulder can expose the outer wall's
+      // edge beyond RightF3 when the right approach is open.
+      if (IsViewport17LaneOpenAt(inspection, 1, 0)
+          && IsViewport17LaneOpenAt(inspection, 1, 1)
+          && IsViewport17LaneOpenAt(inspection, 1, 2)
+          && IsViewport17Solid(centerCell)
+          && IsViewport17Solid(rightCell)
+          && IsViewport17Solid(FindViewport17Cell(inspection.Cells, 2, 3)))
+      {
+        const int edgeX = 217;
+        const int edgeWidth = DungeonViewportWidth - edgeX;
+        Texture2D outerSource = graphics.GetTexture(defaultMirror
+            ? DungeonGraphicType.WallD3L2 : DungeonGraphicType.WallD3R2);
+        if (outerSource != null && outerSource.isReadable
+            && outerSource.width == 44 && outerSource.height == nativeHeight)
+        {
+          int sourceX = defaultMirror ? 0 : outerSource.width - edgeWidth;
+          BlitViewport17SourceStripPreview(
+              pixels, outerSource, sourceX, sourceX + edgeWidth - 1,
+              edgeX, destinationY, defaultMirror, monsterWallDepths);
+          RecordV17DrawnWall("RightD3 edge", edgeX, destinationY, edgeWidth);
+        }
+      }
     }
 
     // Diagnostic isolation: side walls above remain visible, but none of the
