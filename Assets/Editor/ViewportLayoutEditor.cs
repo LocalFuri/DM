@@ -2190,9 +2190,9 @@ public class ViewportLayoutEditor : EditorWindow
     RepaintGameViews();
     Repaint();
 
-    if (SessionState.GetInt(ViewEditFocusAfterCompileKey, 0) == GetInstanceID())
+    if (SessionState.GetBool(ViewEditFocusAfterCompileKey, false))
     {
-      SessionState.EraseInt(ViewEditFocusAfterCompileKey);
+      SessionState.EraseBool(ViewEditFocusAfterCompileKey);
       Focus();
     }
   }
@@ -11771,11 +11771,8 @@ private static void HandleGameViewPointerDown(
   private static void HandleViewEditCompilationStarted(object compilationContext)
   {
     // Restore the active ViewEdit window once its post-reload preview is ready.
-    ViewportLayoutEditor activeViewEdit = focusedWindow as ViewportLayoutEditor;
-    if (activeViewEdit != null && !Application.isPlaying)
-      SessionState.SetInt(ViewEditFocusAfterCompileKey, activeViewEdit.GetInstanceID());
-    else
-      SessionState.EraseInt(ViewEditFocusAfterCompileKey);
+    SessionState.SetBool(
+        ViewEditFocusAfterCompileKey, focusedWindow is ViewportLayoutEditor && !Application.isPlaying);
 
     // Unity does not expose Console.Clear through a public Editor API.
     // Keep this optional and silent, so it cannot interfere with recompilation.
