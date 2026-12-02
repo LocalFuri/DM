@@ -18696,6 +18696,9 @@ private static void HandleGameViewPointerDown(
   {
     if (!IsViewport17WallAuthorityActive())
       return;
+    if (WasV17WallBlittedOnScreen("D2L2"))
+      EditorGUILayout.LabelField("D2L2 (outer left F2)");
+
     // ViewEdit must list only images that the V17 compositor actually blitted
     // for this pose. The preview switch alone does not make a wall visible.
     // Reuse the compositor's recorded draw, not a second geometry decision.
@@ -22802,6 +22805,20 @@ private static void HandleGameViewPointerDown(
       if (drawSideStairs)
         DrawStairProjections(pixels, StairProjectionPhase.Far);
       return;
+    }
+
+    // Verify the DOS outer D2 bitmap at this pose before generalizing it.
+    if (!previewDisableAllWalls && previewDungeonLevel == 0
+        && previewX == 14 && previewY == 5 && previewFacing == DungeonFacing.South)
+    {
+      const string path = "Assets/Art/Walls/Wall_D2R2_DOS_0098_8x52.png";
+      Texture2D outerWall = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+      if (outerWall != null && outerWall.isReadable && outerWall.width == 8 && outerWall.height == 52)
+      {
+        int y = DisplayYToUnityY(57, outerWall.height);
+        BlitPieceIntoPreview(pixels, outerWall, 0, y, true, monsterWallDepths, 2);
+        RecordV17DrawnWall("D2L2", 0, y, outerWall.width);
+      }
     }
 
     Viewport17Cell leftCell =
