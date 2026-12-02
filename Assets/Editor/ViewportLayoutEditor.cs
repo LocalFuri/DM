@@ -17087,7 +17087,6 @@ private static void HandleGameViewPointerDown(
   /// Y / Width / Mirror that Compose actually blits. Stationary-pose ViewEdit
   /// Enabled / Mirror / X/Y tests are applied afterward and still win.
   /// </summary>
-  private static string s_v17ActualLeftS3PaintLog;
   private static string s_v17LeftEdgeSelectionLog;
   private static string s_v17S3ShortConsoleKey;
 
@@ -19270,20 +19269,6 @@ private static void HandleGameViewPointerDown(
           if (wallS3Texture == null)
             continue;
 
-          // Report the actual final LeftS3 paint operation, not a selection
-          // prediction. No coordinate/facing guard: logs at any pose.
-          if (piece.Name == "LeftS3")
-          {
-            string key = previewDungeonLevel + "/" + previewX + "/"
-                + previewY + "/" + previewFacing + " x=" + resolvedX
-                + " y=" + resolvedY + " mirror=" + handedMirror
-                + " source=" + wallS3Texture.name;
-            if (key != s_v17ActualLeftS3PaintLog)
-            {
-              s_v17ActualLeftS3PaintLog = key;
-              Debug.LogWarning("V17 ACTUAL LEFTS3 BLIT: " + key);
-            }
-          }
           BlitPieceIntoPreview(
               pixels,
               wallS3Texture,
