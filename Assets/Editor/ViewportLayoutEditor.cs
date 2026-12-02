@@ -12406,20 +12406,40 @@ private static void HandleGameViewPointerDown(
     DrawDoorFrameSelector();
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
+    EditorGUILayout.BeginHorizontal();
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
+      var testLabel = new GUIContent(monsterTestEnabled ? "Monster Test: On" : "Monster Test: Off",
+          "Toggle the temporary Giant Scorpion encounter in ViewEdit.");
+      var testStyle = new GUIStyle(GUI.skin.button);
+      Color testColor = monsterTestEnabled ? Color.red : Color.green;
+      testStyle.normal.textColor = testColor;
+      testStyle.hover.textColor = testColor;
+      testStyle.active.textColor = testColor;
+      testStyle.focused.textColor = testColor;
+      bool resetEncounter = GUILayout.Button(testLabel, testStyle, GUILayout.Width(130f));
+      if (resetEncounter)
+        monsterTestEnabled = !monsterTestEnabled;
+
       string mode = aggressiveMonsterAi ? "Aggressive" : "DOS Reference";
       var label = new GUIContent("Monster AI: " + mode,
           "Switch monster AI and reset the encounter at the current party position.");
       if (GUILayout.Button(label, GUILayout.Width(188f)))
       {
         aggressiveMonsterAi = !aggressiveMonsterAi;
+        resetEncounter = true;
+      }
+
+      if (resetEncounter)
+      {
         ResetDosMonsterPreview();
         RefreshEditModePreview();
         RepaintGameViews();
         Repaint();
       }
     }
+    NoteContentRight();
+    EditorGUILayout.EndHorizontal();
     DrawDoorAnimationMeasurement();
   }
 
@@ -20851,6 +20871,9 @@ private static void HandleGameViewPointerDown(
   private bool TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
   {
     data = null;
+    if (!monsterTestEnabled)
+      return false;
+
     try
     {
       if (!File.Exists(DosMonsterPreviewDataPath))
@@ -20889,6 +20912,7 @@ private static void HandleGameViewPointerDown(
   private const int MaxPreviewPartyFootsteps = 32;
   private const double PreviewPartyFootstepLifetime = 12.0;
   private const double AggressivePartyFootstepLifetime = 24.0;
+  [System.NonSerialized] private bool monsterTestEnabled;
   private bool aggressiveMonsterAi;
   private readonly List<(Vector2Int from, Vector2Int to, double time, long sequence)> previewPartyFootsteps =
       new List<(Vector2Int from, Vector2Int to, double time, long sequence)>(MaxPreviewPartyFootsteps);
@@ -20896,6 +20920,9 @@ private static void HandleGameViewPointerDown(
 
   private void RecordPreviewPartyFootstep(int nextX, int nextY)
   {
+    if (!monsterTestEnabled)
+      return;
+
     if (previewPartyFootsteps.Count == MaxPreviewPartyFootsteps)
       previewPartyFootsteps.RemoveAt(0);
     previewPartyFootsteps.Add((new Vector2Int(previewX, previewY), new Vector2Int(nextX, nextY),
@@ -21035,7 +21062,7 @@ private static void HandleGameViewPointerDown(
   private void UpdateDosMonsterBehaviourPreview()
   {
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
-    if (dosMonsterPreviewData == null || dosMonsterPreviewData.placements == null) return;
+    if (!monsterTestEnabled || dosMonsterPreviewData == null || dosMonsterPreviewData.placements == null) return;
     var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
     double now = EditorApplication.timeSinceStartup;
     bool moved = false;
@@ -21264,7 +21291,7 @@ private static void HandleGameViewPointerDown(
 
   private void DrawDosNativeMonsterRows()
   {
-    if (championSheetVisible || editModePreviewTexture == null
+    if (!monsterTestEnabled || championSheetVisible || editModePreviewTexture == null
         || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
         || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
     if (renderedDosMonsterRows.Count == 0)

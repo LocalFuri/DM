@@ -2249,7 +2249,19 @@
       "height": 93
     }
   ],
-  "placements": [],
+  "placements": [
+    {
+      "name": "Giant Scorpion",
+      "type": 0,
+      "level": 0,
+      "x": 14,
+      "y": 4,
+      "facing": "South",
+      "attacking": false,
+      "count": 1,
+      "stationary": false
+    }
+  ],
   "centerF2View": 5,
   "mediumScale": 21,
   "centerF3View": 0,

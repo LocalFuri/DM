@@ -13188,5 +13188,12 @@
     "timestamp": "2026-12-02T19:28:10+01:00",
     "change": "Removed the temporary Giant Scorpion ViewEdit placement at Level 0 (14,4) South.",
     "resume": "Keep temporary monster test placements disabled until the user explicitly asks to resume."
+  },
+  "temporary_monster_test_toggle_20261202": {
+    "timestamp": "2026-12-02T19:30:29+01:00",
+    "change": "Added a Monster Test On/Off button beside Monster AI in ViewEdit. The test starts Off when ViewEdit opens or scripts reload.",
+    "placement": "Giant Scorpion, Level 0 (14,4) South.",
+    "toggle_behavior": "On starts the authored encounter. Off clears the live encounter, minimap marker, movement blocking and AI state. Either switch resets the encounter at the current party pose.",
+    "verification": "Validated JSON and reviewed the ViewEdit render, minimap, collision and behavior paths. Unity testing pending."
   }
 }
