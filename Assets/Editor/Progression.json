@@ -13253,5 +13253,12 @@
       "Level 0 (9,4) East now selects the native right outer D3 edge in place of its FrontF3 gutter. Owner DOS verification pending."
     ],
     "regression_checks": "Static map evaluation preserved outer-edge selection at (7,12) East, (7,11) East, (15,5) North, (14,5) South and (11,5) North. Live compile and visual regression checks pending."
+  },
+  "wall_view_14_5_north_approval": {
+    "timestamp": "2026-12-02T22:20:16+01:00",
+    "approval": "Owner approved the ViewEdit render at Level 0 (14,5) North.",
+    "level": 0,
+    "player_tile": [14, 5],
+    "facing": "North"
   }
 }
