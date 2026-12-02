@@ -2792,6 +2792,9 @@ public class ViewportLayoutEditor : EditorWindow
       if (!frontF3CardDrawn)
         DrawV17ActualWallRows();
 
+      DrawOuterD2WallCard(-1);
+      DrawOuterD2WallCard(1);
+
       // Non-wall map features are always listed directly below the wall rows
       // for the current pose. X/Y come first and the temporary Enabled switch
       // stays on the far right, so ViewEdit can be used as a visual checklist.
@@ -12768,9 +12771,9 @@ private static void HandleGameViewPointerDown(
 
   private static bool IsViewport17DrawableSidePair(int depth, int leftLocalX)
   {
-    // D2 outer cells are sampled for 19-slot classification, but CSBWin
-    // F2L2/F2R2 are NOP: they do not own a wall bitmap. D3 outer cells
-    // map to LeftD3/RightD3 and remain drawable.
+    // The DOS D2 compositor draws outer walls separately using zones 707/708.
+    // These cells do not generate ordinary side-pair commands. D3 outer cells
+    // map to LeftD3/RightD3 and remain drawable here.
     if (depth < 3 && (leftLocalX <= -2 || leftLocalX >= 1))
       return false;
 
@@ -15163,6 +15166,7 @@ private static void HandleGameViewPointerDown(
   {
     CancelDosDoorButtonPress(false);
     RevertUnappliedFrontF3Draft();
+    outerD2WallOverrides.Clear();
     // Restore manually overridden mirrors to their resolved geometry values.
     foreach (ViewportPiece overriddenPiece in previewMirrorOverrideByPiece.Keys)
     {
@@ -18692,12 +18696,60 @@ private static void HandleGameViewPointerDown(
     return false;
   }
 
+  private readonly Dictionary<int, (bool enabled, bool mirror, int x, int y)> outerD2WallOverrides =
+      new Dictionary<int, (bool enabled, bool mirror, int x, int y)>();
+
+  private bool HasOuterD2Wall(int side)
+  {
+    return SampleViewport17Cell(side * 2, 2).State == Viewport17CellState.Wall;
+  }
+
+  private (bool enabled, bool mirror, int x, int y) GetOuterD2WallState(int side)
+  {
+    return outerD2WallOverrides.TryGetValue(side, out var state)
+        ? state : (true, GetSideWallMirrorFromPose(), side < 0 ? 0 : 216, 57);
+  }
+
+  private void DrawOuterD2WallCard(int side)
+  {
+    if (!IsViewport17WallAuthorityActive() || !HasOuterD2Wall(side))
+      return;
+
+    var state = GetOuterD2WallState(side);
+    var previous = state;
+    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+    EditorGUILayout.BeginHorizontal();
+    GUILayout.Label(side < 0 ? "D2L2" : "D2R2", EditorStyles.boldLabel, GUILayout.Width(116f));
+    GUILayout.Label("Set", EditorStyles.miniLabel, GUILayout.Width(22f));
+    state.enabled = EditorGUILayout.Toggle(state.enabled, GUILayout.Width(18f));
+    GUILayout.Label("Mirror", EditorStyles.miniLabel, GUILayout.Width(40f));
+    state.mirror = EditorGUILayout.Toggle(state.mirror, GUILayout.Width(18f));
+    EditorGUILayout.EndHorizontal();
+    EditorGUILayout.BeginHorizontal();
+    GUILayout.Label("X", GUILayout.Width(12f));
+    state.x = EditorGUILayout.IntField(state.x, GUILayout.Width(ViewEditCoordinateInputWidth));
+    if (GUILayout.Button("-1", GUILayout.Width(31f))) state.x--;
+    if (GUILayout.Button("+1", GUILayout.Width(31f))) state.x++;
+    GUILayout.Label("Y", GUILayout.Width(12f));
+    state.y = EditorGUILayout.IntField(state.y, GUILayout.Width(ViewEditCoordinateInputWidth));
+    if (GUILayout.Button("-1", GUILayout.Width(31f))) state.y--;
+    if (GUILayout.Button("+1", GUILayout.Width(31f))) state.y++;
+    GUILayout.Label("W 8", GUILayout.Width(35f));
+    EditorGUILayout.EndHorizontal();
+    EditorGUILayout.EndVertical();
+
+    if (!state.Equals(previous))
+    {
+      outerD2WallOverrides[side] = state;
+      RefreshTemporaryNormalWallPreview();
+      Repaint();
+    }
+  }
+
   private void DrawV17ActualWallRows()
   {
     if (!IsViewport17WallAuthorityActive())
       return;
-    if (WasV17WallBlittedOnScreen("D2L2"))
-      EditorGUILayout.LabelField("D2L2 (outer left F2)");
 
     // ViewEdit must list only images that the V17 compositor actually blitted
     // for this pose. The preview switch alone does not make a wall visible.
@@ -22793,6 +22845,28 @@ private static void HandleGameViewPointerDown(
   /// On the alternate wall phase the DOS engine swaps the side source and
   /// flips it, while the center source is flipped in place.
   /// </summary>
+  private void BlitOuterD2Wall(Color32[] pixels, int side)
+  {
+    if (previewDisableAllWalls || !HasOuterD2Wall(side))
+      return;
+
+    var state = GetOuterD2WallState(side);
+    if (!state.enabled)
+      return;
+
+    // DOS zones 707/708 swap the left and right sources on the mirrored phase.
+    string path = (side < 0) != state.mirror
+        ? "Assets/Art/Walls/Wall_D2L2_DOS_0099_8x52.png"
+        : "Assets/Art/Walls/Wall_D2R2_DOS_0098_8x52.png";
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (texture == null || !texture.isReadable || texture.width != 8 || texture.height != 52)
+      return;
+
+    int y = DisplayYToUnityY(state.y, texture.height);
+    BlitPieceIntoPreview(pixels, texture, state.x, y, state.mirror, monsterWallDepths, 2);
+    RecordV17DrawnWall(side < 0 ? "D2L2" : "D2R2", state.x, y, texture.width);
+  }
+
   private void BlitViewport17NativeD2Walls(
       Color32[] pixels,
       Viewport17Inspection inspection,
@@ -22807,19 +22881,8 @@ private static void HandleGameViewPointerDown(
       return;
     }
 
-    // Verify the DOS outer D2 bitmap at this pose before generalizing it.
-    if (!previewDisableAllWalls && previewDungeonLevel == 0
-        && previewX == 14 && previewY == 5 && previewFacing == DungeonFacing.South)
-    {
-      const string path = "Assets/Art/Walls/Wall_D2R2_DOS_0098_8x52.png";
-      Texture2D outerWall = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (outerWall != null && outerWall.isReadable && outerWall.width == 8 && outerWall.height == 52)
-      {
-        int y = DisplayYToUnityY(57, outerWall.height);
-        BlitPieceIntoPreview(pixels, outerWall, 0, y, true, monsterWallDepths, 2);
-        RecordV17DrawnWall("D2L2", 0, y, outerWall.width);
-      }
-    }
+    BlitOuterD2Wall(pixels, -1);
+    BlitOuterD2Wall(pixels, 1);
 
     Viewport17Cell leftCell =
         FindViewport17Cell(inspection.Cells, -1, 2);
