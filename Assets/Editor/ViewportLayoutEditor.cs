@@ -2954,7 +2954,7 @@ public class ViewportLayoutEditor : EditorWindow
       string drawnFamily = GetViewport17NormalWallFamily(piece);
       if (string.IsNullOrEmpty(drawnFamily))
         drawnFamily = piece.Name;
-      if (!WasV17WallBlittedOnScreen(drawnFamily))
+      if (!WasV17WallBlittedOnScreen(drawnFamily) && !HasPendingWallCardCalibration(piece))
         return true;
     }
 
@@ -4024,6 +4024,27 @@ public class ViewportLayoutEditor : EditorWindow
     return !Application.isPlaying && !showOnlyWallsNeededForCurrentPose;
   }
 
+  private readonly Dictionary<ViewportPiece, (int x, int y, bool mirror)> appliedWallCardValues =
+      new Dictionary<ViewportPiece, (int x, int y, bool mirror)>();
+
+  private bool HasPendingWallCardCalibration(ViewportPiece piece)
+  {
+    if (!appliedWallCardValues.TryGetValue(piece, out var applied))
+      return false;
+
+    return (previewMirrorOverrideByPiece.TryGetValue(piece, out bool mirror)
+            && mirror != applied.mirror)
+        || (previewPositionOverrideByPiece.TryGetValue(piece, out Vector2Int position)
+            && (position.x != applied.x
+                || UnityYToDisplayY(position.y, GetPieceHeightForEditorY(piece)) != applied.y));
+  }
+
+  private static bool DrawWallCalibrationApply(bool pending)
+  {
+    using (new EditorGUI.DisabledScope(!pending))
+      return GUILayout.Button("Apply", GUILayout.Width(52f));
+  }
+
   private void DrawPieceCard(
       int index,
       ViewportPiece piece,
@@ -4309,64 +4330,20 @@ public class ViewportLayoutEditor : EditorWindow
     float mirrorLabelWidth =
         EditorStyles.label.CalcSize(new GUIContent(MirrorLabel)).x;
     EditorGUIUtility.labelWidth = mirrorLabelWidth;
+    bool hasAppliedWallValues = appliedWallCardValues.TryGetValue(piece, out var appliedWallValues);
+    Color previousMirrorColor = GUI.contentColor;
+    if (normalWallMirrorPreview && hasAppliedWallValues && mirrorBefore != appliedWallValues.mirror)
+      GUI.contentColor = Color.red;
     bool mirrorAfter = DrawMouseOnlyToggle(
         MirrorLabel,
         mirrorBefore,
         true,
         GUILayout.Width(mirrorLabelWidth + ToggleBoxWidth),
         GUILayout.ExpandWidth(false));
+    GUI.contentColor = previousMirrorColor;
     NoteContentRight();
     EditorGUIUtility.labelWidth = previousLabelWidth;
     GUILayout.Space(ToggleGroupGap);
-
-    if (piece.Name == "LeftS3")
-    {
-      // The same Apply action must persist X/Y and Mirror. X/Y use the
-      // displayed top-down coordinate system; the compositor converts Y.
-      bool leftS3Pending =
-          previewMirrorOverrideByPiece.ContainsKey(piece)
-          || previewPositionOverrideByPiece.ContainsKey(piece);
-      using (new EditorGUI.DisabledScope(!leftS3Pending))
-      {
-        if (GUILayout.Button("Apply", GUILayout.Width(52f)))
-        {
-          int saveX = 0;
-          int saveY = 57;
-          bool saveMirror = mirrorAfter;
-          if (TryGetAppliedLeftS3Calibration(
-                  out int appliedX, out int appliedY, out bool appliedMirror))
-          {
-            saveX = appliedX;
-            saveY = appliedY;
-          }
-          if (TryGetResolvedNormalWallState(
-                  piece, out ResolvedNormalWallState saveState))
-          {
-            saveX = saveState.X;
-            saveY = UnityYToDisplayY(
-                saveState.Y, GetPieceHeightForEditorY(piece));
-          }
-          if (previewPositionOverrideByPiece.TryGetValue(
-                  piece, out Vector2Int editedPosition))
-          {
-            saveX = editedPosition.x;
-            saveY = UnityYToDisplayY(
-                editedPosition.y, GetPieceHeightForEditorY(piece));
-          }
-          if (SaveAcceptedOrnamentReference(
-                  GetLeftS3MirrorCalibrationKey(), saveX, saveY, saveMirror))
-          {
-            previewPositionOverrideByPiece.Remove(piece);
-            previewPositionReferenceByPiece.Remove(piece);
-            previewMirrorOverrideByPiece.Remove(piece);
-            previewPositionChangedThisFrame = true;
-            previewMirrorChangedThisFrame = true;
-            RefreshTemporaryNormalWallPreview();
-          }
-        }
-      }
-      NoteContentRight();
-    }
 
     bool hasPieceCardReference = TryGetPieceCardReferenceXY(
         piece, mirrorAfter, out int canonicalRefX, out int canonicalRefY);
@@ -4585,11 +4562,17 @@ public class ViewportLayoutEditor : EditorWindow
         piece, mirrorAfter, out canonicalRefX, out canonicalRefY);
     int pieceHeightForY = GetPieceHeightForEditorY(piece);
     int displayYForRef = UnityYToDisplayY(editUnityY, pieceHeightForY);
+    if (temporaryPositionPreview && !hasAppliedWallValues)
+    {
+      appliedWallValues = (editX, displayYForRef, mirrorBefore);
+      appliedWallCardValues[piece] = appliedWallValues;
+    }
     bool xChanged = DrawIntStepperInline(
         "X",
         ref editX,
         snap,
-        hasCanonicalRef && editX != canonicalRefX,
+        temporaryPositionPreview ? editX != appliedWallValues.x
+            : hasCanonicalRef && editX != canonicalRefX,
         true);
     if (xChanged && editX != xBefore)
     {
@@ -4622,7 +4605,8 @@ public class ViewportLayoutEditor : EditorWindow
         ref editUnityY,
         pieceHeightForY,
         snap,
-        hasCanonicalRef && displayYForRef != canonicalRefY,
+        temporaryPositionPreview ? displayYForRef != appliedWallValues.y
+            : hasCanonicalRef && displayYForRef != canonicalRefY,
         true);
     if (yChanged && editUnityY != yBefore)
     {
@@ -4647,6 +4631,28 @@ public class ViewportLayoutEditor : EditorWindow
       }
     }
     EditorGUIUtility.labelWidth = savedXyLabelWidth;
+
+    if (temporaryPositionPreview)
+    {
+      var draft = (x: editX, y: UnityYToDisplayY(editUnityY, pieceHeightForY), mirror: mirrorAfter);
+      if (DrawWallCalibrationApply(!draft.Equals(appliedWallValues)))
+      {
+        if (piece.Name != "LeftS3")
+          appliedWallCardValues[piece] = draft;
+        else if (SaveAcceptedOrnamentReference(
+            GetLeftS3MirrorCalibrationKey(), draft.x, draft.y, draft.mirror))
+        {
+          appliedWallCardValues[piece] = draft;
+          previewPositionOverrideByPiece.Remove(piece);
+          previewPositionReferenceByPiece.Remove(piece);
+          previewMirrorOverrideByPiece.Remove(piece);
+          previewPositionChangedThisFrame = true;
+          previewMirrorChangedThisFrame = true;
+          RefreshTemporaryNormalWallPreview();
+        }
+        Repaint();
+      }
+    }
 
     // W is a read-only diagnostic from the actual V17 blit record.
     // It does not change the image, clipping, layout, or saved calibration.
@@ -15167,6 +15173,8 @@ private static void HandleGameViewPointerDown(
     CancelDosDoorButtonPress(false);
     RevertUnappliedFrontF3Draft();
     outerD2WallOverrides.Clear();
+    appliedOuterD2WallValues.Clear();
+    appliedWallCardValues.Clear();
     // Restore manually overridden mirrors to their resolved geometry values.
     foreach (ViewportPiece overriddenPiece in previewMirrorOverrideByPiece.Keys)
     {
@@ -18700,6 +18708,8 @@ private static void HandleGameViewPointerDown(
       new Dictionary<int, (bool enabled, bool mirror, int x, int y)>();
 
   private readonly HashSet<int> coveredOuterD2Walls = new HashSet<int>();
+  private readonly Dictionary<int, (int x, int y, bool mirror)> appliedOuterD2WallValues =
+      new Dictionary<int, (int x, int y, bool mirror)>();
 
   private bool HasOuterD2Wall(int side)
   {
@@ -18714,29 +18724,42 @@ private static void HandleGameViewPointerDown(
 
   private void DrawOuterD2WallCard(int side)
   {
-    if (!IsViewport17WallAuthorityActive() || !HasOuterD2Wall(side)
-        || coveredOuterD2Walls.Contains(side))
+    if (!IsViewport17WallAuthorityActive() || !HasOuterD2Wall(side))
       return;
 
     var state = GetOuterD2WallState(side);
     var previous = state;
+    bool hasApplied = appliedOuterD2WallValues.TryGetValue(side, out var applied);
+    bool pending = hasApplied && !(state.x, state.y, state.mirror).Equals(applied);
+    if (coveredOuterD2Walls.Contains(side) && !pending)
+      return;
+
+    if (!hasApplied)
+    {
+      applied = (state.x, state.y, state.mirror);
+      appliedOuterD2WallValues[side] = applied;
+    }
     EditorGUILayout.BeginVertical(EditorStyles.helpBox);
     EditorGUILayout.BeginHorizontal();
     GUILayout.Label(side < 0 ? "D2L2" : "D2R2", EditorStyles.boldLabel, GUILayout.Width(116f));
     GUILayout.Label("Set", EditorStyles.miniLabel, GUILayout.Width(22f));
     state.enabled = EditorGUILayout.Toggle(state.enabled, GUILayout.Width(18f));
+    Color previousColor = GUI.contentColor;
+    if (state.mirror != applied.mirror)
+      GUI.contentColor = Color.red;
     GUILayout.Label("Mirror", EditorStyles.miniLabel, GUILayout.Width(40f));
+    GUI.contentColor = previousColor;
     state.mirror = EditorGUILayout.Toggle(state.mirror, GUILayout.Width(18f));
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("X", GUILayout.Width(12f));
-    state.x = EditorGUILayout.IntField(state.x, GUILayout.Width(ViewEditCoordinateInputWidth));
-    if (GUILayout.Button("-1", GUILayout.Width(31f))) state.x--;
-    if (GUILayout.Button("+1", GUILayout.Width(31f))) state.x++;
-    GUILayout.Label("Y", GUILayout.Width(12f));
-    state.y = EditorGUILayout.IntField(state.y, GUILayout.Width(ViewEditCoordinateInputWidth));
-    if (GUILayout.Button("-1", GUILayout.Width(31f))) state.y--;
-    if (GUILayout.Button("+1", GUILayout.Width(31f))) state.y++;
+    DrawIntStepperInline("X", ref state.x, 1, state.x != applied.x, true, 31f);
+    DrawIntStepperInline("Y", ref state.y, 1, state.y != applied.y, true, 31f);
+    var draft = (state.x, state.y, state.mirror);
+    if (DrawWallCalibrationApply(!draft.Equals(applied)))
+    {
+      appliedOuterD2WallValues[side] = draft;
+      Repaint();
+    }
     GUILayout.Label("W 8", GUILayout.Width(35f));
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndVertical();
@@ -18758,7 +18781,7 @@ private static void HandleGameViewPointerDown(
     // for this pose. The preview switch alone does not make a wall visible.
     // Reuse the compositor's recorded draw, not a second geometry decision.
     bool frontF3EdgeDrawn = WasV17WallBlittedOnScreen("FrontF3 D3 edge crop");
-    if (!frontF3EdgeDrawn)
+    if (!frontF3EdgeDrawn && !IsFrontF3DraftModified())
       return;
     GUILayout.Space(2f);
     // Present the native V17 wall exactly where ordinary wall cards appear.
@@ -18776,7 +18799,11 @@ private static void HandleGameViewPointerDown(
     bool newLeft16 = EditorGUILayout.Toggle(
         previewAllowFrontF3Left16, GUILayout.Width(18f));
     GUILayout.Space(10f);
+    Color previousMirrorColor = GUI.contentColor;
+    if (previewFrontF3CropMirror != frontF3AppliedMirror)
+      GUI.contentColor = Color.red;
     GUILayout.Label("Mirror", EditorStyles.miniLabel, GUILayout.Width(40f));
+    GUI.contentColor = previousMirrorColor;
     bool newFrontF3Mirror = EditorGUILayout.Toggle(
         previewFrontF3CropMirror, GUILayout.Width(18f));
     using (new EditorGUI.DisabledScope(!IsFrontF3DraftModified()))
@@ -18801,31 +18828,14 @@ private static void HandleGameViewPointerDown(
       RefreshTemporaryNormalWallPreview();
       Repaint();
     }
-    // Coordinate row follows the exact compact X/Y + Ref layout of LeftF3.
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("X", GUILayout.Width(12f));
-    Color originalColorX = GUI.contentColor;
-    GUI.contentColor = previewFrontF3Left16X != frontF3AppliedX ? Color.red : originalColorX;
-    // ViewEdit X is relative to the first visible pixel of the accepted
-    // calibrated FrontF3 crop (source crop begins at -20; screen starts at 0).
-    // Keep the underlying blit position unchanged.
+    // Keep the displayed X relative to the accepted crop origin.
     const int FrontF3CropOffscreenX = -20;
-    int editX = EditorGUILayout.IntField(
-        previewFrontF3Left16X - FrontF3CropOffscreenX, GUILayout.Width(ViewEditCoordinateInputWidth));
-    GUI.contentColor = originalColorX;
-    if (GUILayout.Button("-1", GUILayout.Width(31f))) editX--;
-    if (GUILayout.Button("+1", GUILayout.Width(31f))) editX++;
-    GUILayout.Space(7f);
-    GUILayout.Label("Y", GUILayout.Width(12f));
-    Color originalColorY = GUI.contentColor;
-    GUI.contentColor = FrontF3Left16ReferenceY + previewFrontF3Left16YOffset != frontF3AppliedY
-        ? Color.red : originalColorY;
-    int editY = EditorGUILayout.IntField(
-        FrontF3Left16ReferenceY + previewFrontF3Left16YOffset,
-        GUILayout.Width(ViewEditCoordinateInputWidth));
-    GUI.contentColor = originalColorY;
-    if (GUILayout.Button("-1", GUILayout.Width(31f))) editY--;
-    if (GUILayout.Button("+1", GUILayout.Width(31f))) editY++;
+    EditorGUILayout.BeginHorizontal();
+    int editX = previewFrontF3Left16X - FrontF3CropOffscreenX;
+    int editY = FrontF3Left16ReferenceY + previewFrontF3Left16YOffset;
+    DrawIntStepperInline("X", ref editX, 1,
+        previewFrontF3Left16X != frontF3AppliedX, true, 31f);
+    DrawIntStepperInline("Y", ref editY, 1, editY != frontF3AppliedY, true, 31f);
     GUILayout.Space(6f);
     GUILayout.Label("Ref X " + (frontF3AppliedX - FrontF3CropOffscreenX)
         + " / Y " + frontF3AppliedY,
