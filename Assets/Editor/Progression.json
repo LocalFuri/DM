@@ -13195,5 +13195,15 @@
     "placement": "Giant Scorpion, Level 0 (14,4) South.",
     "toggle_behavior": "On starts the authored encounter. Off clears the live encounter, minimap marker, movement blocking and AI state. Either switch resets the encounter at the current party pose.",
     "verification": "Validated JSON and reviewed the ViewEdit render, minimap, collision and behavior paths. Unity testing pending."
+  },
+  "iaido_champion_mirror_d2_left_front_approval_20261202": {
+    "timestamp": "2026-12-02T19:44:04+01:00",
+    "approval": "Owner verified in Unity that Iaido's champion mirror renders pixel-exact to DOS and approved this viewpoint.",
+    "level": 0,
+    "player_tile": [11, 5],
+    "facing": "North",
+    "mirror_wall_tile": [10, 3],
+    "mirror_wall_face": "South",
+    "dos_view": 9
   }
 }

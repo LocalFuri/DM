@@ -24584,6 +24584,21 @@ private static void HandleGameViewPointerDown(
       }
     }
 
+    // DOS views 9/11 are lateral D2 front faces. The center tile at D2
+    // can also be solid: both walls face the player across the D1 row.
+    if (maxFrontDepth >= 2 && ornament.wallTilePlacement
+        && TryGetStrictDosStandardView(ornament, out int lateralFrontView)
+        && (lateralFrontView == 9 || lateralFrontView == 11)
+        && PreviewTileIsOrnamentWall(ornament.x, ornament.y)
+        && PreviewTileIsOpen(previewX + forwardX, previewY + forwardY)
+        && PreviewTileIsOpen(ornament.x - forwardX, ornament.y - forwardY))
+    {
+      dungeonFeatureX = ornament.x - forwardX;
+      dungeonFeatureY = ornament.y - forwardY;
+      dungeonFeatureFace = viewedWallSide;
+      return true;
+    }
+
     // Side S1..S3. This mirrors the renderer exactly: the center corridor
     // must stay open through the requested depth and only the immediate wall
     // to the left/right of that center lane can carry the visible ornament.
