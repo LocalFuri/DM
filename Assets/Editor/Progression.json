@@ -7,6 +7,7 @@
       "At the start of every new Dungeon Master session, request or open the latest Assets/Editor/Progression.json before technical work.",
       "Read the complete Progression.json and apply all permanent rules, including rules in older dated entries; do not read only the newest checkpoint.",
       "Never rely exclusively on ChatGPT memory or the prior conversation; Progression.json is the project handoff source of truth.",
+      "Standing rule from 2026-12-02: Whenever the user writes approved, record the approval in Assets/Editor/Progression.json before replying. Identify the approved item or change and save any relevant values or settings shown in the message or screenshot. Update the existing checkpoint when it covers the approved item, or add a dated approval entry.",
       "Check Unity Editor MenuItem paths before any new tool implementation: every tool must appear immediately under Tools (Tools/<name>), with no nested menu folders. Review the permanent 2026-11-08 and 2026-11-22 tool-menu rules each new session.",
       "Summarize or confirm the mandatory project rules before modifying code or generating deliverables.",
       "Resume from the latest saved checkpoint, preserving all approved implementations and regression checkpoints.",
@@ -13170,5 +13171,17 @@
   "monster_reimport_palette_20261201": {
     "change": "Preserve verified artwork colors through the F2/F3 palette pass for Swamp Slime, Pain Rat, Ruster, Couatl, Trolin, Water Elemental, and Red Dragon. Register the reimported Red Dragon side PNG.",
     "verification": "Checked the dimensions, alpha, and level 0 distance palette conditions for all available registered poses in these families. The two registered Swamp Slime Unity PNGs are missing. Unity viewport testing is pending."
+  },
+  "hall_of_champions_s1_s2_approval_20261202": {
+    "timestamp": "2026-12-02T19:18:52+01:00",
+    "approval": "Owner approved both ViewEdit inscription calibrations.",
+    "inscription": "HALL OF CHAMPIONS",
+    "level": 0,
+    "tile": [8, 4],
+    "facing": "South",
+    "calibrations": {
+      "S2": { "x": 66, "y": 128 },
+      "S1": { "x": 43, "y": 129 }
+    }
   }
 }

@@ -725,6 +725,9 @@ public class ViewportLayoutEditor : EditorWindow
   private float fittedContentRight;
 
 
+  private const string ViewEditFocusAfterCompileKey = "DM.ViewEdit.FocusAfterCompile";
+
+  [System.NonSerialized]
   private bool hookedViewEditGlobalNavigation;
 
   private static int s_viewEditGlobalNavOwners;
@@ -2186,6 +2189,12 @@ public class ViewportLayoutEditor : EditorWindow
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
+
+    if (SessionState.GetInt(ViewEditFocusAfterCompileKey, 0) == GetInstanceID())
+    {
+      SessionState.EraseInt(ViewEditFocusAfterCompileKey);
+      Focus();
+    }
   }
 
   private void OnEnable()
@@ -11753,14 +11762,21 @@ private static void HandleGameViewPointerDown(
   // Clear the previous Console messages at the BEGINNING of each script compile.
   // Compile errors and other new messages remain visible for diagnosis.
   [InitializeOnLoadMethod]
-  private static void RegisterViewEditConsoleClearOnCompile()
+  private static void RegisterViewEditCompilationStarted()
   {
-    UnityEditor.Compilation.CompilationPipeline.compilationStarted -= ClearConsoleForScriptCompilation;
-    UnityEditor.Compilation.CompilationPipeline.compilationStarted += ClearConsoleForScriptCompilation;
+    UnityEditor.Compilation.CompilationPipeline.compilationStarted -= HandleViewEditCompilationStarted;
+    UnityEditor.Compilation.CompilationPipeline.compilationStarted += HandleViewEditCompilationStarted;
   }
 
-  private static void ClearConsoleForScriptCompilation(object compilationContext)
+  private static void HandleViewEditCompilationStarted(object compilationContext)
   {
+    // Restore the active ViewEdit window once its post-reload preview is ready.
+    ViewportLayoutEditor activeViewEdit = focusedWindow as ViewportLayoutEditor;
+    if (activeViewEdit != null && !Application.isPlaying)
+      SessionState.SetInt(ViewEditFocusAfterCompileKey, activeViewEdit.GetInstanceID());
+    else
+      SessionState.EraseInt(ViewEditFocusAfterCompileKey);
+
     // Unity does not expose Console.Clear through a public Editor API.
     // Keep this optional and silent, so it cannot interfere with recompilation.
     try
