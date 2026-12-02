@@ -23144,6 +23144,31 @@ private static void HandleGameViewPointerDown(
       BlitPieceIntoPreview(
           pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 3);
       RecordV17DrawnWall("LeftF3", leftX, leftY, leftSource.width);
+
+      // With the center approach open, a solid outer D3 tile supplies the
+      // edge before LeftF3. The blocked-center FrontF3 gutter is separate.
+      if (IsViewport17LaneOpenAt(inspection, -1, 0)
+          && IsViewport17LaneOpenAt(inspection, -1, 1)
+          && IsViewport17LaneOpenAt(inspection, -1, 2)
+          && IsViewport17LaneOpenAt(inspection, 0, 1)
+          && IsViewport17LaneOpenAt(inspection, 0, 2)
+          && IsViewport17Solid(centerCell)
+          && IsViewport17Solid(leftCell)
+          && IsViewport17Solid(FindViewport17Cell(inspection.Cells, -2, 3)))
+      {
+        const int edgeWidth = NativeD3LeftF3DestX;
+        Texture2D outerSource = graphics.GetTexture(defaultMirror
+            ? DungeonGraphicType.WallD3R2 : DungeonGraphicType.WallD3L2);
+        if (outerSource != null && outerSource.isReadable
+            && outerSource.width == 44 && outerSource.height == nativeHeight)
+        {
+          int sourceX = defaultMirror ? outerSource.width - edgeWidth : 0;
+          BlitViewport17SourceStripPreview(
+              pixels, outerSource, sourceX, sourceX + edgeWidth - 1,
+              0, destinationY, defaultMirror, monsterWallDepths);
+          RecordV17DrawnWall("LeftD3 edge", 0, destinationY, edgeWidth);
+        }
+      }
     }
 
     if (rightEnabled

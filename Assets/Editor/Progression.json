@@ -13220,5 +13220,22 @@
     "approved_geometry": "Outer-left wall at (16,7), resource 696 zone 707, DOS graphic 98 mirrored at screen X=0, Y=57, W=8, H=52.",
     "generic_rule_approval": "Owner approved the geometry-based D2L2/D2R2 rule on 2026-12-02. At Level 0 (14,5) South, D2L2 is visible and RightF2 fully masks D2R2. Fully masked strips are omitted from ViewEdit. Visual verification at a second pose is pending.",
     "follow_up": "Generalized the DOS outer D2 draw to solid outer tiles on both sides, using zones 707/708, native graphics 98/99 and existing wall mirror parity. Added ViewEdit cards with temporary Set, Mirror and X/Y controls. The generalized rule and cards await live verification."
+  },
+  "wall_d3_left_edge_15_5_north_approval": {
+    "timestamp": "2026-12-02T21:58:41+01:00",
+    "approval": "Owner approved the ViewEdit left-edge correction at Level 0 (15,5) North.",
+    "level": 0,
+    "player_tile": [15, 5],
+    "facing": "North",
+    "wall": "Wall_D3L2",
+    "screen_rect": { "x": 0, "y": 58, "width": 7, "height": 49 }
+  },
+  "wall_d3_right_edge_7_11_east_approval": {
+    "timestamp": "2026-12-02T22:03:57+01:00",
+    "approval": "Owner approved the ViewEdit D3 wall-edge result at Level 0 (7,11) East and reconfirmed the approved Level 0 (15,5) North pose.",
+    "level": 0,
+    "player_tile": [7, 11],
+    "facing": "East",
+    "related_approval": "wall_d3_left_edge_15_5_north_approval"
   }
 }
