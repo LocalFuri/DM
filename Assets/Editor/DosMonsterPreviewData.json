@@ -2266,9 +2266,62 @@
   "mediumScale": 21,
   "centerF3View": 0,
   "farScale": 14,
+  "dungeonPlacements": [
+    {
+      "name": "Screamer",
+      "type": 6,
+      "level": 1,
+      "x": 4,
+      "y": 13,
+      "facing": "North",
+      "attacking": false,
+      "count": 1,
+      "stationary": true
+    }
+  ],
   "distancePalettes": [
     {
       "level": 0,
+      "usesDefaultSpecialColors": true,
+      "medium": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        3,
+        6,
+        7,
+        5,
+        10,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "far": [
+        0,
+        12,
+        1,
+        3,
+        4,
+        3,
+        0,
+        6,
+        3,
+        5,
+        5,
+        11,
+        0,
+        2,
+        0,
+        13
+      ]
+    },
+    {
+      "level": 1,
       "usesDefaultSpecialColors": true,
       "medium": [
         0,

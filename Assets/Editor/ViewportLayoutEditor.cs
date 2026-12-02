@@ -12408,6 +12408,13 @@ private static void HandleGameViewPointerDown(
         Repaint();
       }
     }
+    bool canGiveKey = TryGetFrontDoorKeyDrop(out FloorItemPlacement keyDrop);
+    using (new EditorGUI.DisabledScope(!canGiveKey))
+    {
+      if (GUILayout.Button(new GUIContent("Give Key", "Drop the front door's key on the floor beside its lock."),
+          GUILayout.Width(75f)))
+        GiveFrontDoorKey(keyDrop);
+    }
     using (new EditorGUI.DisabledScope(!CanUndoLastKey()))
     {
       if (GUILayout.Button("Undo Key", GUILayout.Width(75f))) UndoLastKey();
@@ -14870,7 +14877,7 @@ private static void HandleGameViewPointerDown(
     if (current.type == EventType.Repaint && TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot monsterData))
     {
       monsterFacings = new Dictionary<Vector2Int, DungeonFacing>();
-      foreach (DosMonsterPlacementRow monster in monsterData.placements)
+      foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(monsterData))
       {
         if (monster == null || monster.level != previewDungeonLevel || monster.count <= 0
             || !System.Enum.TryParse<DungeonFacing>(monster.facing, true, out DungeonFacing facing)
@@ -15424,7 +15431,7 @@ private static void HandleGameViewPointerDown(
   private DosMonsterPlacementRow FindPreviewMonsterAt(int x, int y)
   {
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return null;
-    foreach (DosMonsterPlacementRow item in data.placements)
+    foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(data))
       if (item != null && item.count > 0 && item.level == previewDungeonLevel
           && item.x == x && item.y == y)
         return item;
@@ -20798,6 +20805,7 @@ private static void HandleGameViewPointerDown(
     public DosMonsterTypeRow[] types;
     public DosMonsterArtworkRow[] artwork;
     public DosMonsterPlacementRow[] placements;
+    public DosMonsterPlacementRow[] dungeonPlacements;
     public DosMonsterDistancePaletteRow[] distancePalettes;
   }
   [System.Serializable]
@@ -20950,9 +20958,6 @@ private static void HandleGameViewPointerDown(
   private bool TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
   {
     data = null;
-    if (!monsterTestEnabled)
-      return false;
-
     try
     {
       if (!File.Exists(DosMonsterPreviewDataPath))
@@ -20977,6 +20982,8 @@ private static void HandleGameViewPointerDown(
         dosMonsterPreviewData = parsed;
         dosMonsterPreviewWriteTime = stamp;
       }
+      if (!HasViewEditMonsterPlacements())
+        return false;
       data = dosMonsterPreviewData;
       return true;
     }
@@ -20986,6 +20993,26 @@ private static void HandleGameViewPointerDown(
       ReportDosMonsterPreview("data read failed: " + ex.Message + "; not drawn (no fallback)");
       return false;
     }
+  }
+
+  private bool HasViewEditMonsterPlacements()
+  {
+    return dosMonsterPreviewData != null
+        && (monsterTestEnabled
+            || (dosMonsterPreviewData.dungeonPlacements != null
+                && System.Array.Exists(dosMonsterPreviewData.dungeonPlacements,
+                    item => item != null && item.level == previewDungeonLevel)));
+  }
+
+  private IEnumerable<DosMonsterPlacementRow> GetViewEditMonsterPlacements(DosMonsterPreviewRoot data)
+  {
+    if (data.dungeonPlacements != null)
+      foreach (DosMonsterPlacementRow item in data.dungeonPlacements)
+        yield return item;
+
+    if (monsterTestEnabled)
+      foreach (DosMonsterPlacementRow item in data.placements)
+        yield return item;
   }
 
   private const int MaxPreviewPartyFootsteps = 32;
@@ -21141,11 +21168,11 @@ private static void HandleGameViewPointerDown(
   private void UpdateDosMonsterBehaviourPreview()
   {
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
-    if (!monsterTestEnabled || dosMonsterPreviewData == null || dosMonsterPreviewData.placements == null) return;
+    if (!HasViewEditMonsterPlacements()) return;
     var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
     double now = EditorApplication.timeSinceStartup;
     bool moved = false;
-    foreach (DosMonsterPlacementRow item in dosMonsterPreviewData.placements)
+    foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
       if (item == null || item.count != 1 || item.level != previewDungeonLevel
           || !System.Enum.TryParse<DungeonFacing>(item.facing, true, out DungeonFacing facing)
@@ -21222,7 +21249,7 @@ private static void HandleGameViewPointerDown(
     // Farther creatures first, including the two adjacent viewport lanes.
     for (int depth = 3; depth >= 1; depth--)
     {
-      foreach (DosMonsterPlacementRow item in data.placements)
+      foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(data))
       {
       if (item == null || item.level != previewDungeonLevel) continue;
       int tileDeltaX = item.x - previewX;
@@ -21370,7 +21397,7 @@ private static void HandleGameViewPointerDown(
 
   private void DrawDosNativeMonsterRows()
   {
-    if (!monsterTestEnabled || championSheetVisible || editModePreviewTexture == null
+    if (!HasViewEditMonsterPlacements() || championSheetVisible || editModePreviewTexture == null
         || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
         || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
     if (renderedDosMonsterRows.Count == 0)
@@ -31790,32 +31817,88 @@ private static void HandleGameViewPointerDown(
   }
 
   // D24P: key identity is independent of shared floor graphic 517/561.
-  // DOS inventory icon indices from the corroborated ObjectInfo table.
+  // DOS inventory icon indices 176 through 191, in ObjectInfo order.
+  private static readonly string[] DosKeyNames =
+  {
+    "Iron Key", "Key of B", "Solid Key", "Square Key",
+    "Tourquoise Key", "Cross Key", "Onyx Key", "Skeleton Key",
+    "Gold Key", "Winged Key", "Topaz Key", "Sapphire Key",
+    "Emerald Key", "Ruby Key", "Ra Key", "Master Key"
+  };
+
   private static int GetDosKeyIconIndex(string name)
   {
-    switch (NormalizeChampionAssetKey(name))
-    {
-      case "IRONKEY": return 176;
-      case "KEYOFB": return 177;
-      case "SOLIDKEY": return 178;
-      case "SQUAREKEY": return 179;
-      case "TOURQUOISEKEY": return 180;
-      case "CROSSKEY": return 181;
-      case "ONYXKEY": return 182;
-      case "SKELETONKEY": return 183;
-      case "GOLDKEY": return 184;
-      case "WINGEDKEY": return 185;
-      case "TOPAZKEY": return 186;
-      case "SAPPHIREKEY": return 187;
-      case "EMERALDKEY": return 188;
-      case "RUBYKEY": return 189;
-      case "RAKEY": return 190;
-      case "MASTERKEY": return 191;
-      case "TURQUOISEKEY": return 180;
-      default: return -1;
-    }
+    string normalized = NormalizeChampionAssetKey(name);
+    if (normalized == "TURQUOISEKEY")
+      return 180;
+    for (int i = 0; i < DosKeyNames.Length; i++)
+      if (normalized == NormalizeChampionAssetKey(DosKeyNames[i]))
+        return 176 + i;
+    return -1;
   }
 
+  private bool TryGetFrontDoorKeyDrop(out FloorItemPlacement placement)
+  {
+    placement = null;
+    if (Application.isPlaying || championSheetVisible || previewMiniMap == null)
+      return false;
+
+    for (int depth = 1; depth <= 3; depth++)
+    {
+      if (!TryGetFrontDoorCell(depth, out Viewport17Cell door))
+        continue;
+      if (!previewMiniMap.TryGetKeyLockForDoor(door.MapX, door.MapY,
+          out Vector2Int wall, out DungeonFacing face, out int keyIcon))
+        return false;
+
+      DungeonMap.GetForwardOffset(face, out int fx, out int fy);
+      int x = wall.x + fx, y = wall.y + fy;
+      if (!PreviewTileIsOpen(x, y))
+        return false;
+
+      string id = "give-key:" + previewDungeonLevel + ":" + door.MapX + "," + door.MapY;
+      if (previewItemInstances.ContainsKey(id))
+        return false;
+
+      DungeonFacing towardLock = OppositePreviewFacing(face);
+      DungeonMap.GetRightOffset(towardLock, out int rx, out int ry);
+      bool right = (door.MapX - x) * rx + (door.MapY - y) * ry > 0;
+      placement = new FloorItemPlacement
+      {
+        instanceId = id,
+        type = DosKeyNames[keyIcon - 176],
+        level = previewDungeonLevel,
+        x = x,
+        y = y,
+        cell = FloorCornerForFacing(towardLock, right)
+      };
+      return true;
+    }
+    return false;
+  }
+
+  private const string KeyDropSoundPath = "Assets/Audio/Metallic_Thud.wav";
+
+  private void GiveFrontDoorKey(FloorItemPlacement placement)
+  {
+    if (GetFloorItemTexture(placement) == null)
+      return;
+
+    string id = placement.instanceId;
+    if (EnsureWorldItemInstance(id, placement.type, "Floor",
+        placement.level, placement.x, placement.y, placement.cell) == null)
+      return;
+    previewMovedFloorItems.Add(id, placement);
+    previewMovedFloorItemOrder.Add(id);
+    AudioClip dropSound = AssetDatabase.LoadAssetAtPath<AudioClip>(KeyDropSoundPath);
+    if (dropSound != null)
+      PlayEditorPreviewClip(dropSound);
+    else
+      LogMissingArtworkCyan("GIVE KEY: missing audio " + KeyDropSoundPath + ".");
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+  }
   // D24Q: a single editor-only undo, retaining the actual physical item.
   private sealed class LastKeyUndo
   {
@@ -31859,11 +31942,11 @@ private static void HandleGameViewPointerDown(
     MoveItemInstance(record.item, "Floor", level: record.placement.level,
         tileX: record.placement.x, tileY: record.placement.y, corner: record.placement.cell);
     lastKeyUndo = null;
-    AudioClip undoKeySound = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Metallic_Thud.wav");
+    AudioClip undoKeySound = AssetDatabase.LoadAssetAtPath<AudioClip>(KeyDropSoundPath);
     if (undoKeySound != null)
       PlayEditorPreviewClip(undoKeySound);
     else
-      LogMissingArtworkCyan("UNDO KEY: missing audio Assets/Audio/Metallic_Thud.wav.");
+      LogMissingArtworkCyan("UNDO KEY: missing audio " + KeyDropSoundPath + ".");
     lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     RefreshEditModePreview();
     RepaintGameViews();

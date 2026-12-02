@@ -543,6 +543,126 @@
       "height": 13,
       "dosNativeGraphic": 505,
       "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Iron Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Key of B",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Solid Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Square Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Tourquoise Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Cross Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Onyx Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Skeleton Key",
+      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+      "width": 16,
+      "height": 4,
+      "dosNativeGraphic": 517,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Winged Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Topaz Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Sapphire Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Emerald Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Ruby Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Ra Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
+    },
+    {
+      "itemType": "Master Key",
+      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+      "width": 16,
+      "height": 5,
+      "dosNativeGraphic": 561,
+      "dosFlipOnRight": false
     }
   ]
 }

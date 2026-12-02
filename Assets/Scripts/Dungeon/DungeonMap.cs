@@ -146,6 +146,36 @@ namespace DM.Dungeon
     private readonly HashSet<DoorExportLocation> _usedKeyDoorSensors =
         new HashSet<DoorExportLocation>();
 
+    public bool TryGetKeyLockForDoor(int doorX, int doorY,
+        out Vector2Int wall, out DungeonFacing face, out int keyIcon)
+    {
+      wall = default;
+      face = default;
+      keyIcon = -1;
+      if (!TryGetDoorData(doorX, doorY, out DoorData door)
+          || door.IsMoving || door.CurrentState < 1 || door.CurrentState > 4)
+        return false;
+
+      DoorExportLocation match = null;
+      foreach (var sensors in _keyDoorSensors.Values)
+      foreach (var record in sensors)
+      {
+        if (record.thing.TargetMapX != doorX || record.thing.TargetMapY != doorY
+            || _usedKeyDoorSensors.Contains(record))
+          continue;
+        if (match != null)
+          return false;
+        match = record;
+      }
+      if (match == null)
+        return false;
+
+      wall = new Vector2Int(match.x, match.y);
+      face = (DungeonFacing)match.cell;
+      keyIcon = match.thing.Type_Data >> 7;
+      return true;
+    }
+
     public bool TryActivateKeyDoorSensor(int x, int y, int face, int ornamentOrdinal,
         int keyIconIndex, out bool audible, out Func<bool, bool> undo)
     {

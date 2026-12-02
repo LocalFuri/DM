@@ -18,6 +18,12 @@
       "ornamentOrdinal": 0,
       "level": -1,
       "mode": "NativePerDistance"
+    },
+    {
+      "graphicSet": 1,
+      "ornamentOrdinal": 1,
+      "level": 1,
+      "mode": "NativePerDistance"
     }
   ]
 }
