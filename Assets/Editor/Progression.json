@@ -13205,5 +13205,13 @@
     "mirror_wall_tile": [10, 3],
     "mirror_wall_face": "South",
     "dos_view": 9
+  },
+  "right_f0_grate_occlusion_approval_20261202": {
+    "timestamp": "2026-12-02T19:50:37+01:00",
+    "approval": "Owner approved the ViewEdit correction that hides the grate behind RightF0.",
+    "level": 0,
+    "player_tile": [11, 5],
+    "facing": "North",
+    "change": "Painted wall pixels at a strictly nearer depth mask wall ornament pixels."
   }
 }

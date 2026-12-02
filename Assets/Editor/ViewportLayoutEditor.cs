@@ -21598,7 +21598,9 @@ private static void HandleGameViewPointerDown(
           ReportStrictOrnamentMissing(family, r.ViewName, "scaled DOS artwork", entry.Value);
           continue;
         }
-        if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds))
+        int wallDepth = entry.Key <= 6 ? 3 : entry.Key <= 11 ? 2 : 1;
+        if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds,
+            monsterWallDepths, wallDepth))
           renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
             placement = entry.Value, family = family, view = entry.Key,
             screenBounds = screenBounds, width = r.Width, height = r.Height, dx = dx, dy = dy
@@ -21770,7 +21772,8 @@ private static void HandleGameViewPointerDown(
   }
 
   private static bool BlitStrictDosOrnamentRect(Color32[] dest, Texture2D source,
-      DosOrnamentGeometryResolver.Result r, out Rect screenBounds)
+      DosOrnamentGeometryResolver.Result r, out Rect screenBounds,
+      byte[] wallDepths = null, int ornamentDepth = 0)
   {
     screenBounds = new Rect();
     int minX = PreviewWidth, minY = PreviewHeight, maxX = -1, maxY = -1;
@@ -21791,6 +21794,12 @@ private static void HandleGameViewPointerDown(
         int sx = r.SourceX.Value + x;
         if (r.Mirrored) sx = source.width - 1 - sx;
         if (dx < 0 || dx >= DungeonViewportWidth || sx < 0 || sx >= source.width) continue;
+        int destination = dy * PreviewWidth + dx;
+        // The depth buffer stores depth + 1. Only a strictly nearer painted
+        // wall masks an ornament, so its own wall still receives the artwork.
+        if (wallDepths != null && wallDepths[destination] != 0
+            && wallDepths[destination] <= ornamentDepth)
+          continue;
         Color32 pixel = artwork[(source.height - 1 - sy) * source.width + sx];
         // Record the same clipped destination rectangle the blitter visits,
         // in top-down screen coordinates. Transparent padding stays inside
@@ -21800,7 +21809,7 @@ private static void HandleGameViewPointerDown(
         minY = Mathf.Min(minY, screenY); maxY = Mathf.Max(maxY, screenY);
         if (pixel.a != 0)
         {
-          dest[dy * PreviewWidth + dx] = pixel;
+          dest[destination] = pixel;
           drewPixel = true;
         }
       }
