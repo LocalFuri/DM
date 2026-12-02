@@ -18699,6 +18699,8 @@ private static void HandleGameViewPointerDown(
   private readonly Dictionary<int, (bool enabled, bool mirror, int x, int y)> outerD2WallOverrides =
       new Dictionary<int, (bool enabled, bool mirror, int x, int y)>();
 
+  private readonly HashSet<int> coveredOuterD2Walls = new HashSet<int>();
+
   private bool HasOuterD2Wall(int side)
   {
     return SampleViewport17Cell(side * 2, 2).State == Viewport17CellState.Wall;
@@ -18712,7 +18714,8 @@ private static void HandleGameViewPointerDown(
 
   private void DrawOuterD2WallCard(int side)
   {
-    if (!IsViewport17WallAuthorityActive() || !HasOuterD2Wall(side))
+    if (!IsViewport17WallAuthorityActive() || !HasOuterD2Wall(side)
+        || coveredOuterD2Walls.Contains(side))
       return;
 
     var state = GetOuterD2WallState(side);
@@ -18865,6 +18868,7 @@ private static void HandleGameViewPointerDown(
     renderedDosY = previewY;
     renderedDosFacing = previewFacing;
     v17DrawnWalls.Clear();
+    coveredOuterD2Walls.Clear();
     System.Array.Clear(monsterWallDepths, 0, monsterWallDepths.Length);
     EnsureEditModePreviewTexture();
     if (editModePreviewTexture == null)
@@ -22851,8 +22855,6 @@ private static void HandleGameViewPointerDown(
       return;
 
     var state = GetOuterD2WallState(side);
-    if (!state.enabled)
-      return;
 
     // DOS zones 707/708 swap the left and right sources on the mirrored phase.
     string path = (side < 0) != state.mirror
@@ -22863,8 +22865,41 @@ private static void HandleGameViewPointerDown(
       return;
 
     int y = DisplayYToUnityY(state.y, texture.height);
-    BlitPieceIntoPreview(pixels, texture, state.x, y, state.mirror, monsterWallDepths, 2);
-    RecordV17DrawnWall(side < 0 ? "D2L2" : "D2R2", state.x, y, texture.width);
+    Color32[] source = texture.GetPixels32();
+    bool visible = false;
+    for (int sy = 0; sy < texture.height; sy++)
+    {
+      int dy = y + sy;
+      if (dy < 0 || dy >= PreviewHeight)
+        continue;
+
+      for (int sx = 0; sx < texture.width; sx++)
+      {
+        int dx = state.x + sx;
+        if (dx < 0 || dx >= DungeonViewportWidth)
+          continue;
+
+        int sampleX = state.mirror ? texture.width - 1 - sx : sx;
+        Color32 color = source[sy * texture.width + sampleX];
+        int index = dy * PreviewWidth + dx;
+        byte wallDepth = monsterWallDepths[index];
+        // The inner D2 wall has already drawn. Keep its opaque pixels in front.
+        if (color.a == 0 || (wallDepth != 0 && wallDepth <= 3))
+          continue;
+
+        visible = true;
+        if (!state.enabled)
+          continue;
+
+        pixels[index] = color;
+        RecordMonsterWallPixel(monsterWallDepths, index, 2);
+      }
+    }
+
+    if (!visible)
+      coveredOuterD2Walls.Add(side);
+    else if (state.enabled)
+      RecordV17DrawnWall(side < 0 ? "D2L2" : "D2R2", state.x, y, texture.width);
   }
 
   private void BlitViewport17NativeD2Walls(
@@ -22881,8 +22916,6 @@ private static void HandleGameViewPointerDown(
       return;
     }
 
-    BlitOuterD2Wall(pixels, -1);
-    BlitOuterD2Wall(pixels, 1);
 
     Viewport17Cell leftCell =
         FindViewport17Cell(inspection.Cells, -1, 2);
@@ -22961,6 +22994,9 @@ private static void HandleGameViewPointerDown(
           pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 2);
       RecordV17DrawnWall("RightF2", rightX, rightY, rightSource.width);
     }
+
+    BlitOuterD2Wall(pixels, -1);
+    BlitOuterD2Wall(pixels, 1);
 
     // D24X: side stairs are D2 geometry, not an overlay on D2C.
     // Draw after lateral faces and before the center wall so its actual
