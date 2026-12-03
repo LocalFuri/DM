@@ -20037,7 +20037,27 @@ private static void HandleGameViewPointerDown(
     generatedDoorPanels.Clear();
   }
 
-  private Texture2D ResolveDosDoorPanelArtwork(DosDoorPanelRoot root, DosDoorPanelView view)
+  internal static Texture2D CreateDecoratedDoorMapPreview(int level, DungeonMap.DoorData door)
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.schemaVersion != 2 || root.views == null)
+        throw new InvalidDataException("invalid door panel registry");
+      var view = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == level && candidate.graphicSet == door.GraphicSet
+          && candidate.ornamentOrdinal == door.OrnamentOrdinal && candidate.ornament != null);
+      return view == null ? null : ResolveDosDoorPanelArtwork(root, view, null);
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("door map preview: " + ex.Message);
+      return null;
+    }
+  }
+
+  private static Texture2D ResolveDosDoorPanelArtwork(DosDoorPanelRoot root, DosDoorPanelView view,
+      Dictionary<string, GeneratedDoorPanel> generatedDoorPanels)
   {
     var rules = JsonUtility.FromJson<DosDoorArtworkRulesRoot>(File.ReadAllText(DosDoorArtworkRulesPath));
     if (rules == null || rules.schemaVersion != 1 || rules.rules == null)
@@ -20057,7 +20077,7 @@ private static void HandleGameViewPointerDown(
     {
       Texture2D panel = LoadDoorFrameTexture(view.path, view.width, view.height);
       if (panel == null || string.IsNullOrEmpty(rule.ornamentPath)) return panel;
-      return CompositeDosDoorOrnament(panel, view, rule);
+      return CompositeDosDoorOrnament(panel, view, rule, generatedDoorPanels);
     }
     if (rule.mode != "ScaledFromF1") throw new System.IO.InvalidDataException("unknown door artwork mode " + rule.mode);
     if (view.depth == 1) return LoadDoorFrameTexture(view.path, view.width, view.height);
@@ -20125,7 +20145,8 @@ private static void HandleGameViewPointerDown(
     return generated;
   }
 
-  private Texture2D CompositeDosDoorOrnament(Texture2D panel, DosDoorPanelView view, DosDoorArtworkRule rule)
+  private static Texture2D CompositeDosDoorOrnament(Texture2D panel, DosDoorPanelView view,
+      DosDoorArtworkRule rule, Dictionary<string, GeneratedDoorPanel> generatedDoorPanels)
   {
     var rect = view.ornament;
     if (rect == null || rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0
@@ -20136,7 +20157,7 @@ private static void HandleGameViewPointerDown(
         + "|" + rect.x + "," + rect.y + "," + rect.width + "," + rect.height;
     Hash128 panelHash = AssetDatabase.GetAssetDependencyHash(view.path);
     Hash128 ornamentHash = AssetDatabase.GetAssetDependencyHash(rule.ornamentPath);
-    if (generatedDoorPanels.TryGetValue(key, out GeneratedDoorPanel cached))
+    if (generatedDoorPanels != null && generatedDoorPanels.TryGetValue(key, out GeneratedDoorPanel cached))
     {
       if (cached.texture != null && cached.dependencyHash.Equals(panelHash)
           && cached.ornamentHash.Equals(ornamentHash))
@@ -20206,8 +20227,9 @@ private static void HandleGameViewPointerDown(
     };
     composite.SetPixels32(panelPixels);
     composite.Apply(false, false);
-    generatedDoorPanels[key] = new GeneratedDoorPanel
-    { dependencyHash = panelHash, ornamentHash = ornamentHash, texture = composite };
+    if (generatedDoorPanels != null)
+      generatedDoorPanels[key] = new GeneratedDoorPanel
+      { dependencyHash = panelHash, ornamentHash = ornamentHash, texture = composite };
     return composite;
   }
 
@@ -20251,7 +20273,7 @@ private static void HandleGameViewPointerDown(
             || view.sourceBottomClipRows < 0 || view.sourceBottomClipRows >= view.height
             || view.x + view.width > DungeonViewportWidth || view.y + view.height > DungeonViewportHeight)
           throw new System.IO.InvalidDataException("invalid panel geometry");
-        source = ResolveDosDoorPanelArtwork(root, view);
+        source = ResolveDosDoorPanelArtwork(root, view, generatedDoorPanels);
       }
       catch (System.Exception ex)
       { ReportDoorArtworkProblem("door panel registry/artwork rules: " + ex.Message); continue; }

@@ -1182,8 +1182,25 @@ public class DungeonFeatureEditor : EditorWindow
     return doorOrnamentToc != null && index >= 0 && index < doorOrnamentToc.Length
         ? doorOrnamentToc[index] : -1;
   }
+  private Texture2D archedGridDoorPreview;
+
+  private bool IsWoodenArchedGridDoor(DungeonMap.DoorData door)
+  {
+    return currentDungeonLevel == 1 && door.GraphicSet == 1 && DoorOrnamentId(door) == 4;
+  }
+
+  private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
+  {
+    if (!IsWoodenArchedGridDoor(door))
+      return assetPath == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+    if (archedGridDoorPreview == null)
+      archedGridDoorPreview = ViewportLayoutEditor.CreateDecoratedDoorMapPreview(currentDungeonLevel, door);
+    return archedGridDoorPreview;
+  }
+
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsWoodenArchedGridDoor(door)) return "Wooden Arched Grid Door";
     // Set 1 is the wooden base panel; the unornamented variant is verified in CSBwin.
     if (door.GraphicSet == 1 && (door.OrnamentOrdinal == 0 || DoorOrnamentId(door) == 3)) return "Wooden Door";
     if (DoorOrnamentId(door) == 7) return "Black Door";
@@ -1230,8 +1247,7 @@ public class DungeonFeatureEditor : EditorWindow
             : door.OrnamentOrdinal == 0 ? "S" + door.GraphicSet
             : DoorOrnamentId(door) >= 0 ? "O" + DoorOrnamentId(door) : "L" + door.OrnamentOrdinal;
         string assetPath = DoorPreviewAssetPath(name);
-        Texture2D texture = assetPath != null
-            ? AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath) : null;
+        Texture2D texture = GetDoorPreview(door, assetPath);
         if (texture != null)
         {
           // Same inset as the single floor-item icon, but preserve door proportions.
@@ -1274,7 +1290,7 @@ public class DungeonFeatureEditor : EditorWindow
   {
     string name = DoorName(door);
     string path = DoorPreviewAssetPath(name);
-    Texture2D texture = path != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(path) : null;
+    Texture2D texture = GetDoorPreview(door, path);
     if (texture == null && path != null) ReportMissingMapIcon(path,"door inspection icon");
     DrawSelectedFeaturePopup(popup, tileCenter, "door", name,
         DoorDetails(inspectedDoorX,inspectedDoorY,door), texture, "Door");
@@ -1414,8 +1430,16 @@ public class DungeonFeatureEditor : EditorWindow
     Repaint();
   }
 
+  private void OnDisable()
+  {
+    if (archedGridDoorPreview != null) DestroyImmediate(archedGridDoorPreview);
+    archedGridDoorPreview = null;
+  }
+
   private void OnProjectChange()
   {
+    if (archedGridDoorPreview != null) DestroyImmediate(archedGridDoorPreview);
+    archedGridDoorPreview = null;
     // An open window may have cached a missing icon before Unity imported it.
     floorItemInventoryIconCache.Clear();
     Repaint();
