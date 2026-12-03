@@ -4456,6 +4456,16 @@ public class DungeonFeatureEditor : EditorWindow
     Repaint();
   }
 
+  private void InspectClickedWallOrnaments(int x, int y)
+  {
+    inspectedDoorX = inspectedDoorY = -1;
+    inspectedFloorItemX = inspectedFloorItemY = -1;
+    inspectedInscriptionX = inspectedInscriptionY = -1;
+    inspectedOrnamentX = x;
+    inspectedOrnamentY = y;
+    Repaint();
+  }
+
   private void HandleGridClick(Rect mapRect)
   {
     Event current = Event.current;
@@ -4491,6 +4501,27 @@ public class DungeonFeatureEditor : EditorWindow
       }
       else
         InspectClickedFloorItems(x, y);
+      current.Use();
+      GUI.changed = true;
+      return;
+    }
+
+    if (!doubleClick && map.GetTile(x, y).Type == DungeonTileType.Wall
+        && GetInscriptionRecordsAt(x, y).Count == 0 && resolvedWallOrnaments != null
+        && System.Array.Exists(resolvedWallOrnaments, marker => marker != null && marker.X == x && marker.Y == y))
+    {
+      if (searchOverviewActive)
+      {
+        int clickedLevel = currentDungeonLevel;
+        EditorApplication.delayCall += () =>
+        {
+          if (this == null || currentDungeonLevel != clickedLevel) return;
+          ResetFeatureSearch();
+          InspectClickedWallOrnaments(x, y);
+        };
+      }
+      else
+        InspectClickedWallOrnaments(x, y);
       current.Use();
       GUI.changed = true;
       return;
@@ -4590,11 +4621,9 @@ public class DungeonFeatureEditor : EditorWindow
         OriginalWallOrnamentMarker marker = resolvedWallOrnaments[i];
         if (marker == null || marker.X != x || marker.Y != y)
           continue;
-        inspectedOrnamentX = x;
-        inspectedOrnamentY = y;
+        InspectClickedWallOrnaments(x, y);
         current.Use();
         GUI.changed = true;
-        Repaint();
         return;
       }
     }
