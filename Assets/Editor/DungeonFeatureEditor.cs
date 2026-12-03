@@ -4446,6 +4446,16 @@ public class DungeonFeatureEditor : EditorWindow
     Repaint();
   }
 
+  private void InspectClickedFloorItems(int x, int y)
+  {
+    inspectedDoorX = inspectedDoorY = -1;
+    inspectedOrnamentX = inspectedOrnamentY = -1;
+    inspectedInscriptionX = inspectedInscriptionY = -1;
+    inspectedFloorItemX = x;
+    inspectedFloorItemY = y;
+    Repaint();
+  }
+
   private void HandleGridClick(Rect mapRect)
   {
     Event current = Event.current;
@@ -4461,6 +4471,30 @@ public class DungeonFeatureEditor : EditorWindow
 
     if (!map.IsInside(x, y))
       return;
+
+    bool doubleClick = current.clickCount == 2;
+    if (!doubleClick && showFloorItems
+        && resolvedFloorItems.TryGetValue(PackFloorFeatureTile(x, y), out var clickedItems)
+        && clickedItems != null && clickedItems.Count > 0)
+    {
+      if (searchOverviewActive)
+      {
+        // Leave the overview after this GUI event so hit-testing and drawing
+        // use the same zoom. The item detail replaces the search panel.
+        int clickedLevel = currentDungeonLevel;
+        EditorApplication.delayCall += () =>
+        {
+          if (this == null || currentDungeonLevel != clickedLevel) return;
+          ResetFeatureSearch();
+          InspectClickedFloorItems(x, y);
+        };
+      }
+      else
+        InspectClickedFloorItems(x, y);
+      current.Use();
+      GUI.changed = true;
+      return;
+    }
 
     // In overview mode a click on a named feature changes the search query
     // to that feature. Empty tiles still clear the search and expand to 1x.
@@ -4494,7 +4528,6 @@ public class DungeonFeatureEditor : EditorWindow
       };
     }
 
-    bool doubleClick = current.clickCount == 2;
     inspectedDoorX = x;
     inspectedDoorY = y;
     if (!doubleClick && GetInspectedMonsterGroup() != null)
@@ -4578,21 +4611,6 @@ public class DungeonFeatureEditor : EditorWindow
       inspectedFloorItemX = -1;
       inspectedFloorItemY = -1;
     }
-    // Inspect item records on a SINGLE click only. A second click must
-    // remain available for the existing double-click tile navigation.
-    if (!doubleClick && showFloorItems
-        && resolvedFloorItems.TryGetValue(PackFloorFeatureTile(x, y),
-               out List<FloorItemPlacementRecord> clickedItems)
-        && clickedItems != null && clickedItems.Count > 0)
-    {
-      inspectedFloorItemX = x;
-      inspectedFloorItemY = y;
-      current.Use();
-      GUI.changed = true;
-      Repaint();
-      return;
-    }
-
     // INS markers specify a wall-facing direction. Navigation from these
     // markers must not inherit the previous camera orientation.
     if (doubleClick)
