@@ -12408,12 +12408,12 @@ private static void HandleGameViewPointerDown(
         Repaint();
       }
     }
-    bool canGiveKey = TryGetFrontDoorKeyDrop(out FloorItemPlacement keyDrop);
+    bool canGiveKey = TryGetLastOpenedDoorKeyDrop(out FloorItemPlacement keyDrop);
     using (new EditorGUI.DisabledScope(!canGiveKey))
     {
-      if (GUILayout.Button(new GUIContent("Give Key", "Drop the front door's key on the floor beside its lock."),
+      if (GUILayout.Button(new GUIContent("Give Key", "Drop the last opened door's key on the floor beside its lock."),
           GUILayout.Width(75f)))
-        GiveFrontDoorKey(keyDrop);
+        GiveDoorKey(keyDrop);
     }
     using (new EditorGUI.DisabledScope(!CanUndoLastKey()))
     {
@@ -31837,49 +31837,48 @@ private static void HandleGameViewPointerDown(
     return -1;
   }
 
-  private bool TryGetFrontDoorKeyDrop(out FloorItemPlacement placement)
+  private bool TryGetLastOpenedDoorKeyDrop(out FloorItemPlacement placement)
   {
     placement = null;
     if (Application.isPlaying || championSheetVisible || previewMiniMap == null)
       return false;
 
-    for (int depth = 1; depth <= 3; depth++)
+    if (!previewMiniMap.TryGetLastOpenedDoorKeyLock(out Vector2Int door,
+        out Vector2Int wall, out DungeonFacing face, out int keyIcon))
+      return false;
+
+    DungeonMap.GetForwardOffset(face, out int fx, out int fy);
+    int x = wall.x + fx, y = wall.y + fy;
+    if (!PreviewTileIsOpen(x, y))
+      return false;
+
+    string baseId = "give-key:" + previewDungeonLevel + ":" + door.x + "," + door.y;
+    string id = baseId;
+    for (int copy = 1; previewItemInstances.TryGetValue(id, out ItemInstance existing); copy++)
     {
-      if (!TryGetFrontDoorCell(depth, out Viewport17Cell door))
-        continue;
-      if (!previewMiniMap.TryGetKeyLockForDoor(door.MapX, door.MapY,
-          out Vector2Int wall, out DungeonFacing face, out int keyIcon))
+      if (existing.Location != "Consumed")
         return false;
-
-      DungeonMap.GetForwardOffset(face, out int fx, out int fy);
-      int x = wall.x + fx, y = wall.y + fy;
-      if (!PreviewTileIsOpen(x, y))
-        return false;
-
-      string id = "give-key:" + previewDungeonLevel + ":" + door.MapX + "," + door.MapY;
-      if (previewItemInstances.ContainsKey(id))
-        return false;
-
-      DungeonFacing towardLock = OppositePreviewFacing(face);
-      DungeonMap.GetRightOffset(towardLock, out int rx, out int ry);
-      bool right = (door.MapX - x) * rx + (door.MapY - y) * ry > 0;
-      placement = new FloorItemPlacement
-      {
-        instanceId = id,
-        type = DosKeyNames[keyIcon - 176],
-        level = previewDungeonLevel,
-        x = x,
-        y = y,
-        cell = FloorCornerForFacing(towardLock, right)
-      };
-      return true;
+      id = baseId + ":" + copy;
     }
-    return false;
+
+    DungeonFacing towardLock = OppositePreviewFacing(face);
+    DungeonMap.GetRightOffset(towardLock, out int rx, out int ry);
+    bool right = (door.x - x) * rx + (door.y - y) * ry > 0;
+    placement = new FloorItemPlacement
+    {
+      instanceId = id,
+      type = DosKeyNames[keyIcon - 176],
+      level = previewDungeonLevel,
+      x = x,
+      y = y,
+      cell = FloorCornerForFacing(towardLock, right)
+    };
+    return true;
   }
 
   private const string KeyDropSoundPath = "Assets/Audio/Metallic_Thud.wav";
 
-  private void GiveFrontDoorKey(FloorItemPlacement placement)
+  private void GiveDoorKey(FloorItemPlacement placement)
   {
     if (GetFloorItemTexture(placement) == null)
       return;

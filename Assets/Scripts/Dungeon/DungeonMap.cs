@@ -18,6 +18,11 @@ namespace DM.Dungeon
     private readonly bool _restrictHallEntrance;
     private readonly Dictionary<Vector2Int, DoorData> _doors = new Dictionary<Vector2Int, DoorData>();
 
+    private readonly Dictionary<Vector2Int, DoorExportLocation> _openingKeySensors =
+        new Dictionary<Vector2Int, DoorExportLocation>();
+    private Vector2Int? _lastOpenedDoor;
+    private DoorExportLocation _lastOpeningKeySensor;
+
     public sealed class DoorData
     {
       public int Type { get; internal set; }
@@ -62,9 +67,27 @@ namespace DM.Dungeon
       if (!TryGetDoorData(x, y, out DoorData door) || !door.HasButton
           || !door.OpensVertically || door.IsMoving
           || door.CurrentState < 1 || door.CurrentState > 4) return false;
-      door.Opening = true;
-      door.OpeningElapsedSeconds = 0;
+      BeginDoorOpening(new Vector2Int(x, y), door);
       return true;
+    }
+
+    private void BeginDoorOpening(Vector2Int position, DoorData door, DoorExportLocation keySensor = null)
+    {
+      door.Opening = door.OpensVertically;
+      door.OpeningElapsedSeconds = 0;
+      if (keySensor != null) _openingKeySensors.Add(position, keySensor);
+      if (!door.Opening)
+      {
+        door.CurrentState = 0;
+        RecordOpenedDoor(position);
+      }
+    }
+
+    private void RecordOpenedDoor(Vector2Int position)
+    {
+      _lastOpenedDoor = position;
+      _openingKeySensors.TryGetValue(position, out _lastOpeningKeySensor);
+      _openingKeySensors.Remove(position);
     }
 
     // D19K: stationary open door closes; otherwise use the existing open action.
@@ -83,21 +106,19 @@ namespace DM.Dungeon
     public bool ToggleDoorsForPreview()
     {
       bool changed = false;
-      foreach (var door in _doors.Values)
+      foreach (var entry in _doors)
       {
+        var door = entry.Value;
         if (door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4) continue;
-        bool close = door.CurrentState == 0;
-        door.OpeningElapsedSeconds = 0;
-        if (door.OpensVertically)
+        if (door.CurrentState != 0)
+          BeginDoorOpening(entry.Key, door);
+        else if (door.OpensVertically)
         {
-          door.Closing = close;
-          door.Opening = !close;
+          door.Closing = true;
+          door.OpeningElapsedSeconds = 0;
         }
         else
-        {
-          // Horizontal door animation is not implemented yet.
-          door.CurrentState = close ? 4 : 0;
-        }
+          door.CurrentState = 4;
         changed = true;
       }
       return changed;
@@ -106,6 +127,9 @@ namespace DM.Dungeon
     // Editor test reset: restore map-defined states, not a forced closed state.
     public void ResetDoorsToInitialState()
     {
+      _openingKeySensors.Clear();
+      _lastOpenedDoor = null;
+      _lastOpeningKeySensor = null;
       foreach (var door in _doors.Values)
       {
         door.CurrentState = door.InitialState;
@@ -146,29 +170,30 @@ namespace DM.Dungeon
     private readonly HashSet<DoorExportLocation> _usedKeyDoorSensors =
         new HashSet<DoorExportLocation>();
 
-    public bool TryGetKeyLockForDoor(int doorX, int doorY,
+    public bool TryGetLastOpenedDoorKeyLock(out Vector2Int doorPosition,
         out Vector2Int wall, out DungeonFacing face, out int keyIcon)
     {
+      doorPosition = default;
       wall = default;
       face = default;
       keyIcon = -1;
-      if (!TryGetDoorData(doorX, doorY, out DoorData door)
-          || door.IsMoving || door.CurrentState < 1 || door.CurrentState > 4)
-        return false;
+      if (!_lastOpenedDoor.HasValue) return false;
 
-      DoorExportLocation match = null;
-      foreach (var sensors in _keyDoorSensors.Values)
-      foreach (var record in sensors)
-      {
-        if (record.thing.TargetMapX != doorX || record.thing.TargetMapY != doorY
-            || _usedKeyDoorSensors.Contains(record))
-          continue;
-        if (match != null)
-          return false;
-        match = record;
-      }
+      doorPosition = _lastOpenedDoor.Value;
+
+      DoorExportLocation match = _lastOpeningKeySensor;
       if (match == null)
-        return false;
+      {
+        foreach (var sensors in _keyDoorSensors.Values)
+        foreach (var record in sensors)
+        {
+          if (record.thing.TargetMapX != doorPosition.x || record.thing.TargetMapY != doorPosition.y)
+            continue;
+          if (match != null) return false;
+          match = record;
+        }
+      }
+      if (match == null) return false;
 
       wall = new Vector2Int(match.x, match.y);
       face = (DungeonFacing)match.cell;
@@ -198,8 +223,7 @@ namespace DM.Dungeon
           || !door.OpensVertically || door.IsMoving
           || door.CurrentState < 1 || door.CurrentState > 4) return false;
       // Same scheduler and sound steps as a door button; no button required.
-      door.Opening = true;
-      door.OpeningElapsedSeconds = 0;
+      BeginDoorOpening(new Vector2Int(action.TargetMapX, action.TargetMapY), door, match);
       if (action.OnceOnly != 0) _usedKeyDoorSensors.Add(match);
       audible = action.Audible != 0;
       // D24Q: capture the exact sensor and door, not a second lookup by key type.
@@ -230,19 +254,8 @@ namespace DM.Dungeon
       foreach (var sensor in sensors)
       {
         if (!TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out var door)) continue;
-        if (door.CurrentState >= 1 && door.CurrentState <= 4)
-        {
-          if (door.OpensVertically)
-          {
-            if (!door.IsMoving)
-            {
-              door.Opening = true;
-              door.OpeningElapsedSeconds = 0;
-            }
-          }
-          else
-            door.CurrentState = 0; // Preserve D7A behavior; horizontal animation is not implemented.
-        }
+        if (door.CurrentState >= 1 && door.CurrentState <= 4 && (!door.OpensVertically || !door.IsMoving))
+          BeginDoorOpening(new Vector2Int(sensor.TargetMapX, sensor.TargetMapY), door);
         audible |= sensor.Audible != 0;
       }
       return audible;
@@ -256,13 +269,19 @@ namespace DM.Dungeon
       for (int i = 0; i < 4; i++)
         if (stepMilliseconds[i] <= 0) throw new ArgumentOutOfRangeException(nameof(stepMilliseconds));
       bool changed = false;
-      foreach (var door in _doors.Values)
+      foreach (var entry in _doors)
       {
+        var door = entry.Value;
         if (!door.IsMoving) continue;
         bool closing = door.Closing;
         if (closing ? (door.CurrentState < 0 || door.CurrentState > 3)
                     : (door.CurrentState < 1 || door.CurrentState > 4))
-        { door.Opening = false; door.Closing = false; continue; }
+        {
+          door.Opening = false;
+          door.Closing = false;
+          _openingKeySensors.Remove(entry.Key);
+          continue;
+        }
         door.OpeningElapsedSeconds += elapsedSeconds;
         if (smoothVisual) changed = true;
         do
@@ -273,7 +292,11 @@ namespace DM.Dungeon
           door.CurrentState += closing ? 1 : -1;
           changed = true;
           if (closing && door.CurrentState == 4) door.Closing = false;
-          if (!closing && door.CurrentState == 0) door.Opening = false;
+          if (!closing && door.CurrentState == 0)
+          {
+            door.Opening = false;
+            RecordOpenedDoor(entry.Key);
+          }
           onDoorStep?.Invoke();
         } while (smoothVisual && door.IsMoving);
       }
