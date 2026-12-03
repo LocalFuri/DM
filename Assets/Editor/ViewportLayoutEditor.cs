@@ -223,7 +223,7 @@ public class ViewportLayoutEditor : EditorWindow
             "Assets/Art/Ornaments/Hook_S1_14x19.png") },
         { "IronLock", new DosWallOrnamentRegistration(5,
             "Assets/Art/Keyholes/Iron_Keyhole_28x27.png",
-            "Assets/Art/Keyholes/Iron_Keyhole_Side_14x19.png") },
+            "Assets/Art/Keyholes/Iron_Lock_Side_14x19.png") },
         { "Manacles", new DosWallOrnamentRegistration(36,
             "Assets/Art/Ornaments/Manacles_F1.png",
             "Assets/Art/Ornaments/Manacles_S1.png") },
@@ -5600,15 +5600,15 @@ private static void HandleGameViewPointerDown(
       Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
     return DispatchGameViewChampionRightClickClose(gameView, windowMouse, imguiEvent, pointerEvent)
-        || DispatchGameViewLockKeyDrop(gameView, windowMouse, imguiEvent, pointerEvent);
+        || DispatchGameViewDungeonRightClick(gameView, windowMouse, imguiEvent, pointerEvent);
   }
 
-  private static bool DispatchGameViewLockKeyDrop(EditorWindow gameView, Vector2 windowMouse,
+  private static bool DispatchGameViewDungeonRightClick(EditorWindow gameView, Vector2 windowMouse,
       Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
     ViewportLayoutEditor window = FindOpenViewEditWindow();
     if (window == null || !window.TryGetLogical320x200FromGameView(gameView, windowMouse, out Vector2 logical)
-        || !window.TryDropKeyForClickedLock(logical.x, logical.y))
+        || (!window.TryDefeatVisibleMonster(logical) && !window.TryDropKeyForClickedLock(logical.x, logical.y)))
       return false;
 
     if (imguiEvent != null) imguiEvent.Use();
@@ -18904,6 +18904,7 @@ private static void HandleGameViewPointerDown(
     dosCurrentOrnamentGeometry = "";
     renderedDosWallOrnaments.Clear();
     renderedDosMonsterRows.Clear();
+    System.Array.Clear(f1MonsterHitPixels, 0, f1MonsterHitPixels.Length);
     renderedDosFloorRows.Clear();
     renderedDosDoorFrameRows.Clear();
     renderedDoorButtonF1 = false;
@@ -19649,6 +19650,7 @@ private static void HandleGameViewPointerDown(
       BlitWallInscriptionsIntoPreview(pixels);
     BlitFloorItemsIntoPreview(pixels);
     BlitDosNativeMonstersIntoPreview(pixels);
+    BlitMonsterDeathCloud(pixels);
     // Preserve the approved D16A center panel order. F2 lateral panels
     // are drawn only in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
@@ -20361,7 +20363,9 @@ private static void HandleGameViewPointerDown(
           Color32 pixel = art[(source.height - 1 - y - lift) * source.width + x];
           if (pixel.a == 0) continue;
           pixel.a = 255;
-          pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = pixel;
+          int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
+          pixels[destination] = pixel;
+          if (depth == 1) f1MonsterHitPixels[destination] = null;
         }
       }
     }
@@ -20986,6 +20990,7 @@ private static void HandleGameViewPointerDown(
     [System.NonSerialized] public Vector2Int? lastDetectedParty;
     [System.NonSerialized] public double nextMoveTime;
     [System.NonSerialized] public long lastFollowedFootstep;
+    [System.NonSerialized] public bool defeated;
   }
   [System.Serializable]
   private sealed class DosMonsterDistancePaletteRow
@@ -21166,11 +21171,11 @@ private static void HandleGameViewPointerDown(
   {
     if (data.dungeonPlacements != null)
       foreach (DosMonsterPlacementRow item in data.dungeonPlacements)
-        yield return item;
+        if (item != null && !item.defeated) yield return item;
 
     if (monsterTestEnabled)
       foreach (DosMonsterPlacementRow item in data.placements)
-        yield return item;
+        if (item != null && !item.defeated) yield return item;
   }
 
   private const int MaxPreviewPartyFootsteps = 32;
@@ -21214,6 +21219,7 @@ private static void HandleGameViewPointerDown(
   private void ResetDosMonsterPreview()
   {
     previewPartyFootsteps.Clear();
+    activeMonsterDeathCloud = null;
     dosMonsterPreviewData = null;
     DosMonsterBehaviourPreview.Reset();
   }
@@ -21326,9 +21332,10 @@ private static void HandleGameViewPointerDown(
   private void UpdateDosMonsterBehaviourPreview()
   {
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
-    if (!HasViewEditMonsterPlacements()) return;
-    var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
     double now = EditorApplication.timeSinceStartup;
+    bool cloudChanged = AdvanceMonsterDeathCloud(now);
+    if (!cloudChanged && !HasViewEditMonsterPlacements()) return;
+    var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
     bool moved = false;
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
@@ -21356,7 +21363,7 @@ private static void HandleGameViewPointerDown(
       if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + soundPath); continue; }
       PlayEditorPreviewClip(clip);
     }
-    if (moved || changed)
+    if (moved || changed || cloudChanged)
     {
       RefreshEditModePreview();
       RepaintGameViews();
@@ -21529,6 +21536,11 @@ private static void HandleGameViewPointerDown(
       int top = anchor.y - height + 1 + offset.y;
       const int dungeonScreenTop = 33;
       bool drawn = false;
+      F1MonsterHit hit = depth == 1 && monsterEnabled ? new F1MonsterHit
+      {
+        monster = item, center = new Vector2Int(left + width / 2, top + height / 2),
+        strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
+      } : null;
       int stepX = DosSixBitStep(sprite.width, width), stepY = DosSixBitStep(sprite.height, height);
       // M4: palette remap before point sampling is equivalent to remap during
       // point sampling. F1 retains native RGBA, and the sampler is unchanged.
@@ -21552,7 +21564,11 @@ private static void HandleGameViewPointerDown(
           if (lane != 0 && wallDepth != 0 && wallDepth <= depth + 1)
             continue;
           // Keep the eligible row even when Set hides its pixels.
-          if (monsterEnabled) pixels[destinationRow + dx] = pixel;
+          if (monsterEnabled)
+          {
+            pixels[destinationRow + dx] = pixel;
+            if (hit != null) f1MonsterHitPixels[destinationRow + dx] = hit;
+          }
           drawn = true;
         }
       }
@@ -21565,6 +21581,109 @@ private static void HandleGameViewPointerDown(
         });
       }
       else if (lane == 0) ReportDosMonsterPreview("no opaque monster pixels reached viewport");
+      }
+    }
+  }
+
+  private const string MonsterDeathCloudPath = "Assets/Art/Explosion/Death_Cloud_147x91.png";
+  private const double MonsterDeathCloudTickSeconds = 1.0 / 6.0;
+
+  private sealed class F1MonsterHit
+  {
+    public DosMonsterPlacementRow monster;
+    public Vector2Int center;
+    public int strength;
+  }
+
+  private sealed class MonsterDeathCloud
+  {
+    public Vector2Int center, playerTile;
+    public DungeonFacing facing;
+    public int level, strength;
+    public double nextTick;
+  }
+
+  private readonly F1MonsterHit[] f1MonsterHitPixels = new F1MonsterHit[PreviewWidth * PreviewHeight];
+  private MonsterDeathCloud activeMonsterDeathCloud;
+
+  private bool TryDefeatVisibleMonster(Vector2 logical)
+  {
+    if (championSheetVisible || renderedDosLevel != previewDungeonLevel
+        || renderedDosX != previewX || renderedDosY != previewY || renderedDosFacing != previewFacing
+        || logical.x < 0 || logical.x >= DungeonViewportWidth
+        || logical.y < 33 || logical.y >= 33 + DungeonViewportHeight)
+      return false;
+
+    int index = (PreviewHeight - 1 - Mathf.FloorToInt(logical.y)) * PreviewWidth + Mathf.FloorToInt(logical.x);
+    F1MonsterHit hit = f1MonsterHitPixels[index];
+    if (hit == null || hit.monster.defeated) return false;
+
+    var monster = hit.monster;
+    monster.defeated = true;
+    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+    activeMonsterDeathCloud = new MonsterDeathCloud
+    {
+      center = hit.center,
+      playerTile = new Vector2Int(previewX, previewY),
+      facing = previewFacing,
+      level = previewDungeonLevel,
+      strength = hit.strength,
+      nextTick = EditorApplication.timeSinceStartup + MonsterDeathCloudTickSeconds
+    };
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+    return true;
+  }
+
+  private bool AdvanceMonsterDeathCloud(double now)
+  {
+    var cloud = activeMonsterDeathCloud;
+    if (cloud == null || now < cloud.nextTick) return false;
+    do
+    {
+      // The original death cloud timer removes the record at 55 or less.
+      if (cloud.strength <= 55)
+      {
+        activeMonsterDeathCloud = null;
+        break;
+      }
+      cloud.strength -= 40;
+      cloud.nextTick += MonsterDeathCloudTickSeconds;
+    } while (now >= cloud.nextTick);
+    return true;
+  }
+
+  private void BlitMonsterDeathCloud(Color32[] pixels)
+  {
+    var cloud = activeMonsterDeathCloud;
+    if (cloud == null || cloud.level != previewDungeonLevel || cloud.facing != previewFacing
+        || cloud.playerTile.x != previewX || cloud.playerTile.y != previewY) return;
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(MonsterDeathCloudPath);
+    if (texture == null || !texture.isReadable || texture.width != 147 || texture.height != 91)
+    {
+      ReportDosMonsterPreview("missing or invalid death cloud artwork " + MonsterDeathCloudPath);
+      return;
+    }
+
+    // ViewEdit anchors the original cloud sprite on the rendered F1 monster.
+    int scale = Mathf.Max(4, ((cloud.strength + 1) * 32 >> 8) & ~1);
+    int width = (texture.width * scale + (scale >> 1)) >> 5;
+    int height = (texture.height * scale + (scale >> 1)) >> 5;
+    int left = cloud.center.x - width / 2;
+    int top = cloud.center.y - height / 2;
+    int stepX = DosSixBitStep(texture.width, width), stepY = DosSixBitStep(texture.height, height);
+    Color32[] art = texture.GetPixels32();
+    for (int y = Mathf.Max(0, -top); y < Mathf.Min(height, DungeonViewportHeight - top); y++)
+    {
+      int sourceRow = (texture.height - 1 - DosSixBitSample(stepY, y, texture.height)) * texture.width;
+      int targetRow = (PreviewHeight - 1 - 33 - top - y) * PreviewWidth;
+      for (int x = Mathf.Max(0, -left); x < Mathf.Min(width, DungeonViewportWidth - left); x++)
+      {
+        Color32 pixel = art[sourceRow + DosSixBitSample(stepX, x, texture.width)];
+        int destination = targetRow + left + x;
+        if (pixel.a != 0 && !IsWallPixelOccluding(paintedWallDepths[destination], 2))
+          pixels[destination] = pixel;
       }
     }
   }
