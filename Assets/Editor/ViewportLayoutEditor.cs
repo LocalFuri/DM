@@ -242,6 +242,9 @@ public class ViewportLayoutEditor : EditorWindow
         { "Slime", new DosWallOrnamentRegistration(33,
             "Assets/Art/Ornaments/Slime_F1_22x16.png",
             "Assets/Art/Ornaments/Slime_S1_16x10.png") },
+        { "Fountain", new DosWallOrnamentRegistration(35,
+            "Assets/Art/Ornaments/Fountain_Front_96x56.png",
+            "Assets/Art/Ornaments/Fountain_Side_32x48.png") },
         { "ViAltar", new DosWallOrnamentRegistration(2,
             "Assets/Art/Ornaments/Altar_of_Vi_96,56.png",
             "Assets/Art/Ornaments/Altar_of_Vi_S1_20x48.png") },
@@ -5444,16 +5447,13 @@ public class ViewportLayoutEditor : EditorWindow
   /// GameView.OnGUI mouse path. Unity 6 still draws Game View through IMGUI
   /// OnGUI, which invokes globalEventHandler for left-button down.
   /// </summary>
-  // Unity mouse button indices are zero-based.
-  private const int GameViewGiveKeyMouseButton = 4;
-
   private static bool TryDispatchViewEditGameViewOnGuiMouse()
   {
     Event current = Event.current;
     if (current == null
         || (current.type != EventType.MouseDown && current.type != EventType.MouseUp
             && current.type != EventType.MouseDrag)
-        || (current.button != 0 && current.button != 1 && current.button != GameViewGiveKeyMouseButton)
+        || (current.button != 0 && current.button != 1)
         || Application.isPlaying)
     {
       return false;
@@ -5463,14 +5463,9 @@ public class ViewportLayoutEditor : EditorWindow
     if (gameView == null)
       return false;
 
-    if (current.button == GameViewGiveKeyMouseButton)
-      return current.type == EventType.MouseDown
-          && DispatchGameViewLockKeyDrop(gameView, current.mousePosition, current, null);
-
     if (current.button == 1)
       return current.type == EventType.MouseDown
-          && DispatchGameViewChampionRightClickClose(
-              gameView, current.mousePosition, current, null);
+          && DispatchGameViewRightClick(gameView, current.mousePosition, current, null);
 
     if (current.type == EventType.MouseDrag)
     {
@@ -5578,7 +5573,7 @@ public class ViewportLayoutEditor : EditorWindow
 private static void HandleGameViewPointerDown(
       UnityEngine.UIElements.PointerDownEvent evt)
   {
-    if (evt == null || (evt.button != 0 && evt.button != 1 && evt.button != GameViewGiveKeyMouseButton)
+    if (evt == null || (evt.button != 0 && evt.button != 1)
         || Application.isPlaying)
       return;
 
@@ -5588,16 +5583,9 @@ private static void HandleGameViewPointerDown(
     if (gameView == null)
       return;
 
-    if (evt.button == GameViewGiveKeyMouseButton)
-    {
-      DispatchGameViewLockKeyDrop(gameView, evt.position, null, evt);
-      return;
-    }
-
     if (evt.button == 1)
     {
-      DispatchGameViewChampionRightClickClose(
-          gameView, evt.position, null, evt);
+      DispatchGameViewRightClick(gameView, evt.position, null, evt);
       return;
     }
 
@@ -5606,6 +5594,13 @@ private static void HandleGameViewPointerDown(
         evt.position,
         null,
         evt);
+  }
+
+  private static bool DispatchGameViewRightClick(EditorWindow gameView, Vector2 windowMouse,
+      Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
+  {
+    return DispatchGameViewChampionRightClickClose(gameView, windowMouse, imguiEvent, pointerEvent)
+        || DispatchGameViewLockKeyDrop(gameView, windowMouse, imguiEvent, pointerEvent);
   }
 
   private static bool DispatchGameViewLockKeyDrop(EditorWindow gameView, Vector2 windowMouse,
