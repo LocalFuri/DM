@@ -203,6 +203,33 @@ namespace DM.Dungeon
       return true;
     }
 
+    public bool TryGetKeyForLock(int x, int y, int face, int ornamentOrdinal,
+        out Vector2Int doorPosition, out int keyIcon)
+    {
+      doorPosition = default;
+      keyIcon = -1;
+      if (!_keyDoorSensors.TryGetValue(new Vector2Int(x, y), out var sensors))
+        return false;
+
+      DoorExportLocation match = null;
+      foreach (var record in sensors)
+      {
+        if (record.cell != face || record.thing.OrnamentOrdinal != ornamentOrdinal
+            || _usedKeyDoorSensors.Contains(record)) continue;
+        if (match != null) return false;
+        match = record;
+      }
+      if (match == null) return false;
+
+      int doorX = match.thing.TargetMapX, doorY = match.thing.TargetMapY;
+      if (!TryGetDoorData(doorX, doorY, out DoorData door)
+          || door.IsMoving || door.CurrentState < 1 || door.CurrentState > 4)
+        return false;
+      doorPosition = new Vector2Int(doorX, doorY);
+      keyIcon = match.thing.Type_Data >> 7;
+      return true;
+    }
+
     public bool TryActivateKeyDoorSensor(int x, int y, int face, int ornamentOrdinal,
         int keyIconIndex, out bool audible, out Func<bool, bool> undo)
     {

@@ -5444,13 +5444,16 @@ public class ViewportLayoutEditor : EditorWindow
   /// GameView.OnGUI mouse path. Unity 6 still draws Game View through IMGUI
   /// OnGUI, which invokes globalEventHandler for left-button down.
   /// </summary>
+  // Unity mouse button indices are zero-based.
+  private const int GameViewGiveKeyMouseButton = 4;
+
   private static bool TryDispatchViewEditGameViewOnGuiMouse()
   {
     Event current = Event.current;
     if (current == null
         || (current.type != EventType.MouseDown && current.type != EventType.MouseUp
             && current.type != EventType.MouseDrag)
-        || (current.button != 0 && current.button != 1)
+        || (current.button != 0 && current.button != 1 && current.button != GameViewGiveKeyMouseButton)
         || Application.isPlaying)
     {
       return false;
@@ -5459,6 +5462,10 @@ public class ViewportLayoutEditor : EditorWindow
     EditorWindow gameView = GetCurrentExecutingGameView();
     if (gameView == null)
       return false;
+
+    if (current.button == GameViewGiveKeyMouseButton)
+      return current.type == EventType.MouseDown
+          && DispatchGameViewLockKeyDrop(gameView, current.mousePosition, current, null);
 
     if (current.button == 1)
       return current.type == EventType.MouseDown
@@ -5571,7 +5578,7 @@ public class ViewportLayoutEditor : EditorWindow
 private static void HandleGameViewPointerDown(
       UnityEngine.UIElements.PointerDownEvent evt)
   {
-    if (evt == null || (evt.button != 0 && evt.button != 1)
+    if (evt == null || (evt.button != 0 && evt.button != 1 && evt.button != GameViewGiveKeyMouseButton)
         || Application.isPlaying)
       return;
 
@@ -5580,6 +5587,12 @@ private static void HandleGameViewPointerDown(
       gameView = FindGameViewWindow();
     if (gameView == null)
       return;
+
+    if (evt.button == GameViewGiveKeyMouseButton)
+    {
+      DispatchGameViewLockKeyDrop(gameView, evt.position, null, evt);
+      return;
+    }
 
     if (evt.button == 1)
     {
@@ -5593,6 +5606,19 @@ private static void HandleGameViewPointerDown(
         evt.position,
         null,
         evt);
+  }
+
+  private static bool DispatchGameViewLockKeyDrop(EditorWindow gameView, Vector2 windowMouse,
+      Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
+  {
+    ViewportLayoutEditor window = FindOpenViewEditWindow();
+    if (window == null || !window.TryGetLogical320x200FromGameView(gameView, windowMouse, out Vector2 logical)
+        || !window.TryDropKeyForClickedLock(logical.x, logical.y))
+      return false;
+
+    if (imguiEvent != null) imguiEvent.Use();
+    if (pointerEvent != null) pointerEvent.StopPropagation();
+    return true;
   }
 
   // Right-click closes an open champion sheet anywhere inside the game's
@@ -20037,17 +20063,23 @@ private static void HandleGameViewPointerDown(
     generatedDoorPanels.Clear();
   }
 
-  internal static Texture2D CreateDecoratedDoorMapPreview(int level, DungeonMap.DoorData door)
+  internal static Texture2D CreateArchedGridDoorMapPreview(int graphicSet)
   {
     try
     {
       var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
       if (root == null || root.schemaVersion != 2 || root.views == null)
         throw new InvalidDataException("invalid door panel registry");
-      var view = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
-          && candidate.level == level && candidate.graphicSet == door.GraphicSet
-          && candidate.ornamentOrdinal == door.OrnamentOrdinal && candidate.ornament != null);
-      return view == null ? null : ResolveDosDoorPanelArtwork(root, view, null);
+      // Reuse the calibrated Arched Grid placement with the native F1 panel
+      // for this door's graphic set. The map only shows a closed thumbnail.
+      var template = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == 1 && candidate.graphicSet == 1 && candidate.ornamentOrdinal == 1);
+      var baseView = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
+      if (template == null || baseView == null)
+        throw new InvalidDataException("missing Arched Grid or base panel entry");
+      Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
+      return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
     }
     catch (System.Exception ex)
     {
@@ -20056,8 +20088,7 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  private static Texture2D ResolveDosDoorPanelArtwork(DosDoorPanelRoot root, DosDoorPanelView view,
-      Dictionary<string, GeneratedDoorPanel> generatedDoorPanels)
+  private static DosDoorArtworkRule FindDosDoorArtworkRule(DosDoorPanelView view)
   {
     var rules = JsonUtility.FromJson<DosDoorArtworkRulesRoot>(File.ReadAllText(DosDoorArtworkRulesPath));
     if (rules == null || rules.schemaVersion != 1 || rules.rules == null)
@@ -20073,6 +20104,13 @@ private static void HandleGameViewPointerDown(
     }
     if (rule == null) throw new System.IO.InvalidDataException("no explicit door artwork rule for set "
         + view.graphicSet + " ordinal " + view.ornamentOrdinal + " level " + view.level);
+    return rule;
+  }
+
+  private static Texture2D ResolveDosDoorPanelArtwork(DosDoorPanelRoot root, DosDoorPanelView view,
+      Dictionary<string, GeneratedDoorPanel> generatedDoorPanels)
+  {
+    DosDoorArtworkRule rule = FindDosDoorArtworkRule(view);
     if (rule.mode == "NativePerDistance")
     {
       Texture2D panel = LoadDoorFrameTexture(view.path, view.width, view.height);
@@ -32018,6 +32056,16 @@ private static void HandleGameViewPointerDown(
     if (!PreviewTileIsOpen(x, y))
       return false;
 
+    DungeonFacing towardLock = OppositePreviewFacing(face);
+    DungeonMap.GetRightOffset(towardLock, out int rx, out int ry);
+    bool right = (door.x - x) * rx + (door.y - y) * ry > 0;
+    return TryCreateDoorKeyDrop(door, keyIcon, x, y, towardLock, right, out placement);
+  }
+
+  private bool TryCreateDoorKeyDrop(Vector2Int door, int keyIcon, int x, int y,
+      DungeonFacing facing, bool right, out FloorItemPlacement placement)
+  {
+    placement = null;
     string baseId = "give-key:" + previewDungeonLevel + ":" + door.x + "," + door.y;
     string id = baseId;
     for (int copy = 1; previewItemInstances.TryGetValue(id, out ItemInstance existing); copy++)
@@ -32027,9 +32075,6 @@ private static void HandleGameViewPointerDown(
       id = baseId + ":" + copy;
     }
 
-    DungeonFacing towardLock = OppositePreviewFacing(face);
-    DungeonMap.GetRightOffset(towardLock, out int rx, out int ry);
-    bool right = (door.x - x) * rx + (door.y - y) * ry > 0;
     placement = new FloorItemPlacement
     {
       instanceId = id,
@@ -32037,7 +32082,7 @@ private static void HandleGameViewPointerDown(
       level = previewDungeonLevel,
       x = x,
       y = y,
-      cell = FloorCornerForFacing(towardLock, right)
+      cell = FloorCornerForFacing(facing, right)
     };
     return true;
   }
@@ -32118,18 +32163,39 @@ private static void HandleGameViewPointerDown(
     Repaint();
   }
 
-  private bool TryUseHeldKeyOnFrontLock(float x, float y)
+  private bool TryGetRenderedFrontLock(float x, float y, out WallOrnamentPlacement ornament)
   {
-    if (championSheetVisible || previewMiniMap == null || !HasAnyItemOnCursor()) return false;
-    WallOrnamentPlacement ornament = null;
-    // Use the existing composed-frame F1 hit test; never invent a click rectangle.
+    // Share the composed-frame F1 hit test with key insertion.
     foreach (string family in DosWallOrnamentRegistry.Keys)
     {
       if (!family.EndsWith("Lock", System.StringComparison.OrdinalIgnoreCase)
           && !family.EndsWith("Keyhole", System.StringComparison.OrdinalIgnoreCase)) continue;
-      if (TryGetRenderedDosFrontOrnamentHit(family, x, y, out ornament)) break;
+      if (TryGetRenderedDosFrontOrnamentHit(family, x, y, out ornament)) return true;
     }
-    if (ornament == null) return false;
+    ornament = null;
+    return false;
+  }
+
+  private bool TryDropKeyForClickedLock(float x, float y)
+  {
+    if (championSheetVisible || previewMiniMap == null
+        || !TryGetRenderedFrontLock(x, y, out WallOrnamentPlacement lockPlacement))
+      return false;
+    if (lockPlacement.wallTilePlacement
+        && System.Enum.TryParse(lockPlacement.wall, out DungeonFacing face)
+        && previewMiniMap.TryGetKeyForLock(lockPlacement.x, lockPlacement.y, (int)face,
+            lockPlacement.ornamentOrdinal, out Vector2Int door, out int keyIcon)
+        && TryCreateDoorKeyDrop(door, keyIcon, previewX, previewY, previewFacing, x >= 112f,
+            out FloorItemPlacement placement))
+      GiveDoorKey(placement);
+    return true;
+  }
+
+  private bool TryUseHeldKeyOnFrontLock(float x, float y)
+  {
+    if (championSheetVisible || previewMiniMap == null || !HasAnyItemOnCursor()
+        || !TryGetRenderedFrontLock(x, y, out WallOrnamentPlacement ornament))
+      return false;
     // All clicks on a reachable lock while carrying an item are handled here,
     // including wrong keys. Never fall through to throw/drop.
     ItemInstance physical = null;
@@ -32149,16 +32215,8 @@ private static void HandleGameViewPointerDown(
     if (physical == null || physical.Location != "Cursor") return true;
     int keyIcon = GetDosKeyIconIndex(physical.ItemType);
     if (keyIcon < 0 || !ornament.wallTilePlacement) return true;
-    int face;
-    switch (ornament.wall)
-    {
-      case "North": face = 0; break;
-      case "East": face = 1; break;
-      case "South": face = 2; break;
-      case "West": face = 3; break;
-      default: return true;
-    }
-    if (!previewMiniMap.TryActivateKeyDoorSensor(ornament.x, ornament.y, face,
+    if (!System.Enum.TryParse(ornament.wall, out DungeonFacing face)) return true;
+    if (!previewMiniMap.TryActivateKeyDoorSensor(ornament.x, ornament.y, (int)face,
         ornament.ornamentOrdinal, keyIcon, out bool audible,
         out System.Func<bool, bool> undoSensor)) return true;
     // The F1 hit establishes the adjacent floor square. The existing wall-drop

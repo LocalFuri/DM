@@ -1182,25 +1182,33 @@ public class DungeonFeatureEditor : EditorWindow
     return doorOrnamentToc != null && index >= 0 && index < doorOrnamentToc.Length
         ? doorOrnamentToc[index] : -1;
   }
-  private Texture2D archedGridDoorPreview;
+  private readonly Dictionary<int, Texture2D> archedGridDoorPreviews = new Dictionary<int, Texture2D>();
 
-  private bool IsWoodenArchedGridDoor(DungeonMap.DoorData door)
+  private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
-    return currentDungeonLevel == 1 && door.GraphicSet == 1 && DoorOrnamentId(door) == 4;
+    return DoorOrnamentId(door) == 4;
   }
 
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
-    if (!IsWoodenArchedGridDoor(door))
+    if (!IsArchedGridDoor(door))
       return assetPath == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-    if (archedGridDoorPreview == null)
-      archedGridDoorPreview = ViewportLayoutEditor.CreateDecoratedDoorMapPreview(currentDungeonLevel, door);
-    return archedGridDoorPreview;
+    if (!archedGridDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D preview))
+    {
+      preview = ViewportLayoutEditor.CreateArchedGridDoorMapPreview(door.GraphicSet);
+      archedGridDoorPreviews.Add(door.GraphicSet, preview);
+    }
+    return preview;
   }
 
   private string DoorName(DungeonMap.DoorData door)
   {
-    if (IsWoodenArchedGridDoor(door)) return "Wooden Arched Grid Door";
+    if (IsArchedGridDoor(door))
+    {
+      if (door.GraphicSet == 1) return "Wooden Arched Grid Door";
+      if (door.GraphicSet == 0) return "Arched Grid Portcullis";
+      return "Arched Grid Door";
+    }
     // Set 1 is the wooden base panel; the unornamented variant is verified in CSBwin.
     if (door.GraphicSet == 1 && (door.OrnamentOrdinal == 0 || DoorOrnamentId(door) == 3)) return "Wooden Door";
     if (DoorOrnamentId(door) == 7) return "Black Door";
@@ -1430,16 +1438,21 @@ public class DungeonFeatureEditor : EditorWindow
     Repaint();
   }
 
+  private void ClearArchedGridDoorPreviews()
+  {
+    foreach (Texture2D preview in archedGridDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    archedGridDoorPreviews.Clear();
+  }
+
   private void OnDisable()
   {
-    if (archedGridDoorPreview != null) DestroyImmediate(archedGridDoorPreview);
-    archedGridDoorPreview = null;
+    ClearArchedGridDoorPreviews();
   }
 
   private void OnProjectChange()
   {
-    if (archedGridDoorPreview != null) DestroyImmediate(archedGridDoorPreview);
-    archedGridDoorPreview = null;
+    ClearArchedGridDoorPreviews();
     // An open window may have cached a missing icon before Unity imported it.
     floorItemInventoryIconCache.Clear();
     Repaint();
