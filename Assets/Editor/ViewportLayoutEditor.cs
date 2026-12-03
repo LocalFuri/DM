@@ -18896,7 +18896,7 @@ private static void HandleGameViewPointerDown(
     renderedDosFacing = previewFacing;
     v17DrawnWalls.Clear();
     coveredOuterD2Walls.Clear();
-    System.Array.Clear(monsterWallDepths, 0, monsterWallDepths.Length);
+    System.Array.Clear(paintedWallDepths, 0, paintedWallDepths.Length);
     EnsureEditModePreviewTexture();
     if (editModePreviewTexture == null)
       return;
@@ -19393,7 +19393,7 @@ private static void HandleGameViewPointerDown(
               wallS3Texture,
               resolvedX,
               resolvedY,
-              handedMirror, monsterWallDepths, 3);
+              handedMirror, paintedWallDepths, 3);
           RecordV17DrawnWall(piece.Name, resolvedX, resolvedY, wallS3Texture.width);
           continue;
         }
@@ -19411,7 +19411,7 @@ private static void HandleGameViewPointerDown(
               f1Texture,
               resolvedX,
               resolvedY,
-              mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
+              mirror, paintedWallDepths, GetNormalWallRenderDepth(piece));
           continue;
         }
 
@@ -19428,7 +19428,7 @@ private static void HandleGameViewPointerDown(
               f2Texture,
               resolvedX,
               resolvedY,
-              mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
+              mirror, paintedWallDepths, GetNormalWallRenderDepth(piece));
           continue;
         }
 
@@ -19471,7 +19471,7 @@ private static void HandleGameViewPointerDown(
               texture,
               resolvedX,
               resolvedY,
-              mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
+              mirror, paintedWallDepths, GetNormalWallRenderDepth(piece));
           if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
             RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
@@ -19506,7 +19506,7 @@ private static void HandleGameViewPointerDown(
             texture,
             resolvedX,
             resolvedY,
-            mirror, monsterWallDepths, GetNormalWallRenderDepth(piece));
+            mirror, paintedWallDepths, GetNormalWallRenderDepth(piece));
         if (IsLeftD3Piece(piece) || IsRightD3Piece(piece))
           RecordV17DrawnWall(IsLeftD3Piece(piece) ? "LeftD3" : "RightD3", resolvedX, resolvedY, texture.width);
 
@@ -20008,14 +20008,16 @@ private static void HandleGameViewPointerDown(
   [System.Serializable] private sealed class DosDoorPanelRoot
   { public int schemaVersion; public DosDoorPanelView[] views; }
   [System.Serializable] private sealed class DosDoorPanelView
-  { public int graphicSet, depth, x, y, width, height, verticalLiftPerStep, ornamentOrdinal, level, sourceBottomClipRows; public string path, caption; }
+  { public int graphicSet, depth, x, y, width, height, verticalLiftPerStep, ornamentOrdinal, level, sourceBottomClipRows; public string path, caption; public DosDoorOrnamentPlacement ornament; }
+  [System.Serializable] private sealed class DosDoorOrnamentPlacement
+  { public int x, y, width, height; }
 
   // Explicit acquisition policy, independent of the installed geometry registry.
   private const string DosDoorArtworkRulesPath = "Assets/Editor/DosDoorArtworkRules.json";
   [System.Serializable] private sealed class DosDoorArtworkRulesRoot
   { public int schemaVersion; public DosDoorArtworkRule[] rules; }
   [System.Serializable] private sealed class DosDoorArtworkRule
-  { public int graphicSet, ornamentOrdinal, level; public string mode; }
+  { public int graphicSet, ornamentOrdinal, level, ornamentWidth, ornamentHeight; public string mode, ornamentPath; }
   // Door-ornament depth palettes (Graphic 558, documented in ScummVM DM
   // drawDoorOrnament). Distinct from wall-ornament palettes. DOS PC match
   // still requires visual confirmation. Native per-distance panels bypass these.
@@ -20024,7 +20026,7 @@ private static void HandleGameViewPointerDown(
   private static readonly byte[] DosDoorOrnamentFarColorMap =
   { 0, 12, 1, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13 };
   private sealed class GeneratedDoorPanel
-  { public Hash128 dependencyHash; public Texture2D texture; }
+  { public Hash128 dependencyHash, ornamentHash; public Texture2D texture; }
   private readonly Dictionary<string, GeneratedDoorPanel> generatedDoorPanels =
       new Dictionary<string, GeneratedDoorPanel>(System.StringComparer.Ordinal);
 
@@ -20051,7 +20053,12 @@ private static void HandleGameViewPointerDown(
     }
     if (rule == null) throw new System.IO.InvalidDataException("no explicit door artwork rule for set "
         + view.graphicSet + " ordinal " + view.ornamentOrdinal + " level " + view.level);
-    if (rule.mode == "NativePerDistance") return LoadDoorFrameTexture(view.path, view.width, view.height);
+    if (rule.mode == "NativePerDistance")
+    {
+      Texture2D panel = LoadDoorFrameTexture(view.path, view.width, view.height);
+      if (panel == null || string.IsNullOrEmpty(rule.ornamentPath)) return panel;
+      return CompositeDosDoorOrnament(panel, view, rule);
+    }
     if (rule.mode != "ScaledFromF1") throw new System.IO.InvalidDataException("unknown door artwork mode " + rule.mode);
     if (view.depth == 1) return LoadDoorFrameTexture(view.path, view.width, view.height);
     DosDoorPanelView native = null;
@@ -20116,6 +20123,72 @@ private static void HandleGameViewPointerDown(
     generated.Apply(false, false);
     generatedDoorPanels[key] = new GeneratedDoorPanel { dependencyHash = hash, texture = generated };
     return generated;
+  }
+
+  private Texture2D CompositeDosDoorOrnament(Texture2D panel, DosDoorPanelView view, DosDoorArtworkRule rule)
+  {
+    var rect = view.ornament;
+    if (rect == null || rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0
+        || rect.width > panel.width - rect.x || rect.height > panel.height - rect.y)
+      throw new InvalidDataException("invalid door ornament geometry for F" + view.depth);
+
+    Texture2D artwork = LoadDoorFrameTexture(rule.ornamentPath, rule.ornamentWidth, rule.ornamentHeight);
+    if (artwork == null) return null;
+    string key = view.path + "|" + rule.ornamentPath + "|F" + view.depth
+        + "|" + rect.x + "," + rect.y + "," + rect.width + "," + rect.height;
+    Hash128 panelHash = AssetDatabase.GetAssetDependencyHash(view.path);
+    Hash128 ornamentHash = AssetDatabase.GetAssetDependencyHash(rule.ornamentPath);
+    if (generatedDoorPanels.TryGetValue(key, out GeneratedDoorPanel cached))
+    {
+      if (cached.texture != null && cached.dependencyHash.Equals(panelHash)
+          && cached.ornamentHash.Equals(ornamentHash))
+        return cached.texture;
+      if (cached.texture != null) UnityEngine.Object.DestroyImmediate(cached.texture);
+      generatedDoorPanels.Remove(key);
+    }
+
+    Texture2D scaled = null;
+    Color32[] ornamentPixels;
+    try
+    {
+      if (view.depth != 1)
+      {
+        byte[] palette = view.depth == 2 ? DosDoorOrnamentMediumColorMap : DosDoorOrnamentFarColorMap;
+        scaled = GenerateDmScaledWallDecoration(artwork, rect.width, rect.height, palette, rule.ornamentPath);
+        if (scaled == null) throw new InvalidDataException("failed to scale door ornament for F" + view.depth);
+      }
+      else if (artwork.width != rect.width || artwork.height != rect.height)
+        throw new InvalidDataException("F1 door ornament requires native dimensions");
+      ornamentPixels = (scaled ?? artwork).GetPixels32();
+    }
+    finally
+    {
+      if (scaled != null) UnityEngine.Object.DestroyImmediate(scaled);
+    }
+
+    Color32[] panelPixels = panel.GetPixels32();
+    // Composite before the existing panel lift and clip so the ornament moves with the wood.
+    int firstRow = panel.height - rect.y - rect.height;
+    for (int y = 0; y < rect.height; y++)
+    for (int x = 0; x < rect.width; x++)
+    {
+      Color32 pixel = ornamentPixels[y * rect.width + x];
+      if (pixel.a != 0)
+        panelPixels[(firstRow + y) * panel.width + rect.x + x] = pixel;
+    }
+
+    var composite = new Texture2D(panel.width, panel.height, TextureFormat.RGBA32, false)
+    {
+      name = view.caption,
+      hideFlags = HideFlags.HideAndDontSave,
+      filterMode = FilterMode.Point,
+      wrapMode = TextureWrapMode.Clamp
+    };
+    composite.SetPixels32(panelPixels);
+    composite.Apply(false, false);
+    generatedDoorPanels[key] = new GeneratedDoorPanel
+    { dependencyHash = panelHash, ornamentHash = ornamentHash, texture = composite };
+    return composite;
   }
 
   private void BlitDosDoorPanels(Color32[] pixels, int lateralDepth)
@@ -21207,13 +21280,18 @@ private static void HandleGameViewPointerDown(
   }
 
   // Zero means no wall was painted; other values encode wall depth + 1.
-  private readonly byte[] monsterWallDepths = new byte[PreviewWidth * PreviewHeight];
+  private readonly byte[] paintedWallDepths = new byte[PreviewWidth * PreviewHeight];
 
-  private static void RecordMonsterWallPixel(byte[] depths, int index, int depth)
+  private static void RecordPaintedWallPixel(byte[] depths, int index, int depth)
   {
     byte encodedDepth = (byte)(depth + 1);
     if (depths[index] == 0 || encodedDepth < depths[index])
       depths[index] = encodedDepth;
+  }
+
+  private static bool IsWallPixelOccluding(byte wallDepthCode, int maxWallDepthCode)
+  {
+    return wallDepthCode != 0 && wallDepthCode <= maxWallDepthCode;
   }
 
   private bool IsMonsterPreviewLaneOpen(int depth, int lane, int fx, int fy)
@@ -21374,7 +21452,7 @@ private static void HandleGameViewPointerDown(
           int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
           Color32 pixel = source[sourceRow + sourceX];
           if (pixel.a == 0) continue;
-          byte wallDepth = monsterWallDepths[destinationRow + dx];
+          byte wallDepth = paintedWallDepths[destinationRow + dx];
           if (lane != 0 && wallDepth != 0 && wallDepth <= depth + 1)
             continue;
           // Keep the eligible row even when Set hides its pixels.
@@ -21709,7 +21787,7 @@ private static void HandleGameViewPointerDown(
         }
         int wallDepth = entry.Key <= 6 ? 3 : entry.Key <= 11 ? 2 : 1;
         if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds,
-            monsterWallDepths, wallDepth))
+            paintedWallDepths, wallDepth))
           renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
             placement = entry.Value, family = family, view = entry.Key,
             screenBounds = screenBounds, width = r.Width, height = r.Height, dx = dx, dy = dy
@@ -21884,7 +21962,7 @@ private static void HandleGameViewPointerDown(
 
   private static bool BlitStrictDosOrnamentRect(Color32[] dest, Texture2D source,
       DosOrnamentGeometryResolver.Result r, out Rect screenBounds,
-      byte[] wallDepths = null, int ornamentDepth = 0)
+      byte[] wallDepths = null, int maxOccludingWallDepthCode = 0)
   {
     screenBounds = new Rect();
     int minX = PreviewWidth, minY = PreviewHeight, maxX = -1, maxY = -1;
@@ -21906,10 +21984,9 @@ private static void HandleGameViewPointerDown(
         if (r.Mirrored) sx = source.width - 1 - sx;
         if (dx < 0 || dx >= DungeonViewportWidth || sx < 0 || sx >= source.width) continue;
         int destination = dy * PreviewWidth + dx;
-        // The depth buffer stores depth + 1. Only a strictly nearer painted
-        // wall masks an ornament, so its own wall still receives the artwork.
-        if (wallDepths != null && wallDepths[destination] != 0
-            && wallDepths[destination] <= ornamentDepth)
+        // Callers select the cutoff in the buffer's depth + 1 encoding.
+        // Wall ornaments exclude their supporting wall from the cutoff.
+        if (wallDepths != null && IsWallPixelOccluding(wallDepths[destination], maxOccludingWallDepthCode))
           continue;
         Color32 pixel = artwork[(source.height - 1 - sy) * source.width + sx];
         // Record the same clipped destination rectangle the blitter visits,
@@ -22414,7 +22491,7 @@ private static void HandleGameViewPointerDown(
         colour.a = 255;
         int index = destRow + targetX;
         dest[index] = colour;
-        RecordMonsterWallPixel(wallDepths, index, 3);
+        RecordPaintedWallPixel(wallDepths, index, 3);
       }
     }
   }
@@ -22850,7 +22927,7 @@ private static void HandleGameViewPointerDown(
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF1", ref leftX, ref leftY);
       BlitPieceIntoPreview(
-          pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 1);
+          pixels, leftSource, leftX, leftY, leftMirror, paintedWallDepths, 1);
       RecordV17DrawnWall("LeftF1", leftX, leftY, leftSource.width);
     }
 
@@ -22863,7 +22940,7 @@ private static void HandleGameViewPointerDown(
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF1", ref rightX, ref rightY);
       BlitPieceIntoPreview(
-          pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 1);
+          pixels, rightSource, rightX, rightY, rightMirror, paintedWallDepths, 1);
       RecordV17DrawnWall("RightF1", rightX, rightY, rightSource.width);
     }
 
@@ -22881,7 +22958,7 @@ private static void HandleGameViewPointerDown(
         int centerY = destinationY;
         ApplyViewport17FamilyDestOverride("FrontF1", ref centerX, ref centerY);
         BlitPieceIntoPreview(
-            pixels, centerSource, centerX, centerY, centerMirror, monsterWallDepths, 1);
+            pixels, centerSource, centerX, centerY, centerMirror, paintedWallDepths, 1);
         RecordV17DrawnWall("FrontF1", centerX, centerY, centerSource.width);
       }
       else
@@ -22934,7 +23011,7 @@ private static void HandleGameViewPointerDown(
         int sampleX = state.mirror ? texture.width - 1 - sx : sx;
         Color32 color = source[sy * texture.width + sampleX];
         int index = dy * PreviewWidth + dx;
-        byte wallDepth = monsterWallDepths[index];
+        byte wallDepth = paintedWallDepths[index];
         // The inner D2 wall has already drawn. Keep its opaque pixels in front.
         if (color.a == 0 || (wallDepth != 0 && wallDepth <= 3))
           continue;
@@ -22944,7 +23021,7 @@ private static void HandleGameViewPointerDown(
           continue;
 
         pixels[index] = color;
-        RecordMonsterWallPixel(monsterWallDepths, index, 2);
+        RecordPaintedWallPixel(paintedWallDepths, index, 2);
       }
     }
 
@@ -23030,7 +23107,7 @@ private static void HandleGameViewPointerDown(
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF2", ref leftX, ref leftY);
       BlitPieceIntoPreview(
-          pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 2);
+          pixels, leftSource, leftX, leftY, leftMirror, paintedWallDepths, 2);
       RecordV17DrawnWall("LeftF2", leftX, leftY, leftSource.width);
     }
 
@@ -23043,7 +23120,7 @@ private static void HandleGameViewPointerDown(
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF2", ref rightX, ref rightY);
       BlitPieceIntoPreview(
-          pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 2);
+          pixels, rightSource, rightX, rightY, rightMirror, paintedWallDepths, 2);
       RecordV17DrawnWall("RightF2", rightX, rightY, rightSource.width);
     }
 
@@ -23070,7 +23147,7 @@ private static void HandleGameViewPointerDown(
         int centerY = destinationY;
         ApplyViewport17FamilyDestOverride("FrontF2", ref centerX, ref centerY);
         BlitPieceIntoPreview(
-            pixels, centerSource, centerX, centerY, centerMirror, monsterWallDepths, 2);
+            pixels, centerSource, centerX, centerY, centerMirror, paintedWallDepths, 2);
         RecordV17DrawnWall("FrontF2", centerX, centerY, centerSource.width);
       }
       else
@@ -23121,7 +23198,7 @@ private static void HandleGameViewPointerDown(
     int x = left ? 0 : DungeonViewportWidth - edgeWidth;
     int y = DisplayYToUnityY(58, height);
     BlitViewport17SourceStripPreview(
-        pixels, source, sourceX, sourceX + edgeWidth - 1, x, y, mirror, monsterWallDepths);
+        pixels, source, sourceX, sourceX + edgeWidth - 1, x, y, mirror, paintedWallDepths);
     RecordV17DrawnWall(left ? "LeftD3 edge" : "RightD3 edge", x, y, edgeWidth);
   }
 
@@ -23210,7 +23287,7 @@ private static void HandleGameViewPointerDown(
       int leftY = destinationY;
       ApplyViewport17FamilyDestOverride("LeftF3", ref leftX, ref leftY);
       BlitPieceIntoPreview(
-          pixels, leftSource, leftX, leftY, leftMirror, monsterWallDepths, 3);
+          pixels, leftSource, leftX, leftY, leftMirror, paintedWallDepths, 3);
       RecordV17DrawnWall("LeftF3", leftX, leftY, leftSource.width);
     }
 
@@ -23223,7 +23300,7 @@ private static void HandleGameViewPointerDown(
       int rightY = destinationY;
       ApplyViewport17FamilyDestOverride("RightF3", ref rightX, ref rightY);
       BlitPieceIntoPreview(
-          pixels, rightSource, rightX, rightY, rightMirror, monsterWallDepths, 3);
+          pixels, rightSource, rightX, rightY, rightMirror, paintedWallDepths, 3);
       RecordV17DrawnWall("RightF3", rightX, rightY, rightSource.width);
     }
 
@@ -23302,7 +23379,7 @@ private static void HandleGameViewPointerDown(
             sourceMaxX,
             destinationX,
             frontY,
-            centerMirror, monsterWallDepths);
+            centerMirror, paintedWallDepths);
         RecordV17DrawnWall("FrontF3 preview crop", destinationX, frontY, drawWidth);
         return;
       }
@@ -23347,7 +23424,7 @@ private static void HandleGameViewPointerDown(
             sourceMaxX,
             frontLeftX,
             frontY,
-            centerMirror, monsterWallDepths);
+            centerMirror, paintedWallDepths);
         RecordV17DrawnWall("FrontF3 left gutter", frontLeftX, frontY, drawWidth);
       }
     }
@@ -23379,7 +23456,7 @@ private static void HandleGameViewPointerDown(
             NativeD3RightOpenSlitFrontWidth - 1,
             frontRightX,
             frontY,
-            false, monsterWallDepths);
+            false, paintedWallDepths);
         RecordV17DrawnWall("FrontF3 right slit", frontRightX, frontY, NativeD3RightOpenSlitFrontWidth);
       }
     }
@@ -23407,7 +23484,7 @@ private static void HandleGameViewPointerDown(
               drawWidth - 1,
               frontRightX,
               frontY,
-              false, monsterWallDepths);
+              false, paintedWallDepths);
         RecordV17DrawnWall("FrontF3 right gutter", frontRightX, frontY, drawWidth);
         }
       }
@@ -23423,7 +23500,7 @@ private static void HandleGameViewPointerDown(
       {
         BlitViewport17SourceStripPreview(
             pixels, frontSource, sourceStart, frontSource.width - 1,
-            frontLeftX, frontY, centerMirror, monsterWallDepths);
+            frontLeftX, frontY, centerMirror, paintedWallDepths);
         RecordV17DrawnWall("FrontF3 left lane", frontLeftX, frontY, stripWidth);
       }
       if (frontRight
@@ -23433,7 +23510,7 @@ private static void HandleGameViewPointerDown(
       {
         BlitViewport17SourceStripPreview(
             pixels, frontSource, sourceStart, frontSource.width - 1,
-            frontRightX, frontY, centerMirror, monsterWallDepths);
+            frontRightX, frontY, centerMirror, paintedWallDepths);
         RecordV17DrawnWall("FrontF3 right lane", frontRightX, frontY, stripWidth);
       }
     }
@@ -23447,7 +23524,7 @@ private static void HandleGameViewPointerDown(
           && centerSource.height == nativeHeight)
       {
         BlitPieceIntoPreview(
-            pixels, centerSource, frontCenterX, frontY, centerMirror, monsterWallDepths, 3);
+            pixels, centerSource, frontCenterX, frontY, centerMirror, paintedWallDepths, 3);
         RecordV17DrawnWall("FrontF3 center", frontCenterX, frontY, centerSource.width);
       }
       else
@@ -29018,7 +29095,7 @@ private static void HandleGameViewPointerDown(
       if (!flying)
       {
         Color32[] before = trace ? (Color32[])pixels.Clone() : null;
-        BlitProjectedFloorItem(pixels, item, texture, depth, isRight, pileOffset, indexInPile);
+        BlitNativeDosFloorItem(pixels, item, texture, indexInPile, maskByWalls: true);
         if (trace)
         {
           floorTraceIndices = new List<int>();
@@ -29062,6 +29139,7 @@ private static void HandleGameViewPointerDown(
           int sourceCenterY = (minY + maxY) / 2;
           int targetCenterY = PreviewHeight / 2 - GenericThrowFlightYOffset;
           int deltaY = targetCenterY - sourceCenterY; // Pixel buffer origin is bottom-left.
+          int maxWallDepthCode = GetFloorItemOccludingWallDepthCode(item);
           for (int py = 0; py < PreviewHeight; py++)
           {
             int dstY = py + deltaY;
@@ -29071,7 +29149,9 @@ private static void HandleGameViewPointerDown(
             for (int px = 0; px < 224; px++)
             {
               Color32 c = itemPixels[srcRow + px];
-              if (c.a != 0) pixels[dstRow + px] = c;
+              int destination = dstRow + px;
+              if (c.a != 0 && !IsWallPixelOccluding(paintedWallDepths[destination], maxWallDepthCode))
+                pixels[destination] = c;
             }
           }
         }
@@ -29149,7 +29229,24 @@ private static void HandleGameViewPointerDown(
     return pile;
   }
 
-  private void BlitNativeDosFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture, int pileOrder)
+  private int GetFloorItemOccludingWallDepthCode(FloorItemPlacement item)
+  {
+    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
+    // Compare map tile depths. The F1/F2/F3 artwork band can span two tiles.
+    int tileDepth = (item.x - previewX) * forwardX + (item.y - previewY) * forwardY;
+    return tileDepth + 1;
+  }
+
+  private bool IsFloorItemClickOccluded(FloorItemPlacement item, float x, float y)
+  {
+    if (x < 0 || x >= DungeonViewportWidth || y < 33 || y >= 33 + DungeonViewportHeight)
+      return false;
+    int index = (PreviewHeight - 1 - Mathf.FloorToInt(y)) * PreviewWidth + Mathf.FloorToInt(x);
+    return IsWallPixelOccluding(paintedWallDepths[index], GetFloorItemOccludingWallDepthCode(item));
+  }
+
+  private void BlitNativeDosFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture,
+      int pileOrder, bool maskByWalls = false)
   {
     Texture2D scaled = null;
     try
@@ -29176,7 +29273,9 @@ private static void HandleGameViewPointerDown(
       }
       scaled=GenerateDmScaledWallDecoration(texture,r.Width,r.Height,map,"DOS floor "+item.type);
       if(scaled==null) throw new InvalidDataException("DOS sampling failed");
-      BlitStrictDosOrnamentRect(pixels,scaled,r,out _);
+      BlitStrictDosOrnamentRect(pixels, scaled, r, out _,
+          maskByWalls ? paintedWallDepths : null,
+          maskByWalls ? GetFloorItemOccludingWallDepthCode(item) : 0);
     }
     catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
     finally { if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled); }
@@ -30316,6 +30415,7 @@ private static void HandleGameViewPointerDown(
           && TryProjectFloorItem(candidate, out FloorItemDepth candidateDepth,
               out bool candidateRight)
           && GetViewEditFloorItemDistance(candidate) == "F1"
+          && !IsFloorItemClickOccluded(candidate, x, y)
           && TryGetFloorItemScreenRect(candidate, out Rect hitRect)
           // The sword is only a few pixels high at distance; allow a small
           // click tolerance while retaining the item's true rendering rect.
@@ -31775,7 +31875,8 @@ private static void HandleGameViewPointerDown(
       if(!previewDroppedTorches.TryGetValue(id, out DroppedTorch item) || !TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right)) continue;
       var placement = DroppedTorchPlacement(item);
       var sprite = GetFloorItemTexture(placement);
-      if(sprite != null) BlitNativeDosFloorItem(pixels, placement, sprite, DroppedTorchPile(item));
+      if (sprite != null)
+        BlitNativeDosFloorItem(pixels, placement, sprite, DroppedTorchPile(item), maskByWalls: true);
     }
   }
 
@@ -31793,7 +31894,9 @@ private static void HandleGameViewPointerDown(
         return true;
       }
       if (!TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right) || GetViewEditFloorItemDistance(DroppedTorchPlacement(item)) != "F1") continue;
-      var r = ResolveNativeDosFloorItem(DroppedTorchPlacement(item), DroppedTorchPile(item));
+      var placement = DroppedTorchPlacement(item);
+      if (IsFloorItemClickOccluded(placement, logicalX, logicalY)) continue;
+      var r = ResolveNativeDosFloorItem(placement, DroppedTorchPile(item));
       if (r == null || !r.ClippedX.HasValue || !r.ClippedY.HasValue || !new Rect(r.ClippedX.Value, r.ClippedY.Value+33, r.ClippedWidth, r.ClippedHeight).Contains(new Vector2(logicalX, logicalY))) continue;
       Texture2D cursor = FindExactTorchTexture("Torch_Unlit_16x16.png", 16, 16);
       if (cursor == null || GetTorchGroundTexture() == null)
@@ -32159,7 +32262,7 @@ private static void HandleGameViewPointerDown(
         int index = targetY * PreviewWidth + targetX;
         dest[index] = sourceColour;
         if (wallDepths != null && wallDepth >= 0)
-          RecordMonsterWallPixel(wallDepths, index, wallDepth);
+          RecordPaintedWallPixel(wallDepths, index, wallDepth);
       }
     }
   }

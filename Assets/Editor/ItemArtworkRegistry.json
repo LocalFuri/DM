@@ -1,668 +1,676 @@
 {
-  "entries": [
-    {
-      "itemType": "Compass",
-      "groundF1Path": "Assets/Art/Items/Compass_16x7.png",
-      "width": 16,
-      "height": 7,
-      "dosNativeGraphic": 533,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Chest",
-      "groundF1Path": "Assets/Art/Misc/Chest_47x27.png",
-      "width": 47,
-      "height": 27,
-      "dosNativeGraphic": 498,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Rock",
-      "groundF1Path": "Assets/Art/Items/Rock_13x7.png",
-      "width": 13,
-      "height": 7,
-      "dosNativeGraphic": 546,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Boulder",
-      "groundF1Path": "Assets/Art/Items/Boulder_23x14.png",
-      "width": 23,
-      "height": 14,
-      "dosNativeGraphic": 575,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Samurai Sword",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
-      "width": 72,
-      "height": 8,
-      "dosNativeGraphic": 511,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Ghi Trousers",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Ghi Body",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Ghi",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Mail Aketon",
-      "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
-      "width": 59,
-      "height": 21,
-      "dosNativeGraphic": 518,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Hosen",
-      "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
-      "width": 59,
-      "height": 21,
-      "dosNativeGraphic": 518,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Blue Pants",
-      "groundF1Path": "Assets/Art/Armor/Blue_Pants_F1_61x18.png",
-      "width": 61,
-      "height": 18,
-      "dosNativeGraphic": 568,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Torch",
-      "groundF1Path": "Assets/Art/Weapons/Torch_Ground_61x7.png",
-      "width": 61,
-      "height": 7,
-      "dosNativeGraphic": 534,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Barbarian Hide",
-      "groundF1Path": "Assets/Art/Armor/Barbarian_Hide_F1_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 522,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Bezerker Helm",
-      "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
-      "width": 32,
-      "height": 20,
-      "dosNativeGraphic": 508,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Berserker Helm",
-      "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
-      "width": 32,
-      "height": 20,
-      "dosNativeGraphic": 508,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Sandals",
-      "groundF1Path": "Assets/Art/Armor/Sandals_F1_44x16.png",
-      "width": 44,
-      "height": 16,
-      "dosNativeGraphic": 554,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Arrow",
-      "groundF1Path": "Assets/Art/Weapons/Arrow_F1_46x5.png",
-      "width": 46,
-      "height": 5,
-      "dosNativeGraphic": 515,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Club",
-      "groundF1Path": "Assets/Art/Weapons/Club_F1_64x10.png",
-      "width": 64,
-      "height": 10,
-      "dosNativeGraphic": 542,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Leather Jerkin",
-      "groundF1Path": "Assets/Art/Armor/Leather_Jerkin_F1_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 522,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Silk Shirt",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Body_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Gunna",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
-      "width": 61,
-      "height": 18,
-      "dosNativeGraphic": 568,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Moonstone",
-      "groundF1Path": "Assets/Art/Amulets/Moonstone_F1_16x8.png",
-      "width": 16,
-      "height": 8,
-      "dosNativeGraphic": 557,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Leather Pants",
-      "groundF1Path": "Assets/Art/Armor/Leather_Pants_F1_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 522,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Leather Boots",
-      "groundF1Path": "Assets/Art/Armor/Leather_Boots_F1_74x24.png",
-      "width": 74,
-      "height": 24,
-      "dosNativeGraphic": 507,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Tunic",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
-      "width": 61,
-      "height": 18,
-      "dosNativeGraphic": 568,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Rabbit's Foot",
-      "groundF1Path": "Assets/Art/Misc/Rabbits_Foot_F1_16x7.png",
-      "width": 16,
-      "height": 7,
-      "dosNativeGraphic": 572,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Suede Boots",
-      "groundF1Path": "Assets/Art/Armor/Suede_Boots_F1_74x24.png",
-      "width": 74,
-      "height": 24,
-      "dosNativeGraphic": 528,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Sling",
-      "groundF1Path": "Assets/Art/Weapons/Sling_F1_64x4.png",
-      "width": 64,
-      "height": 4,
-      "dosNativeGraphic": 510,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Staff",
-      "groundF1Path": "Assets/Art/Weapons/Sling_F1_64x4.png",
-      "width": 64,
-      "height": 4,
-      "dosNativeGraphic": 510,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Robe",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Robe (Legs)",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Robe Body",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Robe (Body)",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Magical Box (Blue)",
-      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
-      "width": 15,
-      "height": 13,
-      "dosNativeGraphic": 578,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Blue Magical Box",
-      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
-      "width": 15,
-      "height": 13,
-      "dosNativeGraphic": 578,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Magical Box (Green)",
-      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
-      "width": 15,
-      "height": 13,
-      "dosNativeGraphic": 562,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Green Magical Box",
-      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
-      "width": 15,
-      "height": 13,
-      "dosNativeGraphic": 562,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Magical Box A",
-      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
-      "width": 15,
-      "height": 13,
-      "dosNativeGraphic": 578,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Magical Box B",
-      "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
-      "width": 15,
-      "height": 13,
-      "dosNativeGraphic": 562,
-      "dosFlipOnRight": true
-    },
-    {
-      "itemType": "Tabard",
-      "groundF1Path": "Assets/Art/Armor/Ghi_Body_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 523,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Apple",
-      "groundF1Path": "Assets/Art/Food/Apple_19x13.png",
-      "width": 19,
-      "height": 13,
-      "dosNativeGraphic": 526,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Elven Doublet",
-      "groundF1Path": "Assets/Art/Armor/Elven_Doublet_F1_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 506,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Throwing Star",
-      "groundF1Path": "Assets/Art/Weapons/Throwing_Star_F1_15x9.png",
-      "width": 15,
-      "height": 9,
-      "dosNativeGraphic": 548,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Dagger",
-      "groundF1Path": "Assets/Art/Weapons/Dagger_F1_26x9.png",
-      "width": 26,
-      "height": 9,
-      "dosNativeGraphic": 516,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Hide Shield",
-      "groundF1Path": "Assets/Art/Armor/Hide_Shield_F1_57x23.png",
-      "width": 57,
-      "height": 23,
-      "dosNativeGraphic": 553,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Halter",
-      "groundF1Path": "Assets/Art/Armor/Halter_F1_55x17.png",
-      "width": 55,
-      "height": 17,
-      "dosNativeGraphic": 583,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Kirtle",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
-      "width": 61,
-      "height": 18,
-      "dosNativeGraphic": 568,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Cloak of Night",
-      "groundF1Path": "Assets/Art/Armor/Leather_Jerkin_F1_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 522,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Elven Huke",
-      "groundF1Path": "Assets/Art/Armor/Elven_Huke_F1_64x16.png",
-      "width": 64,
-      "height": 16,
-      "dosNativeGraphic": 506,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Elven Boots",
-      "groundF1Path": "Assets/Art/Armor/Elven_Boots_F1_48x25.png",
-      "width": 48,
-      "height": 25,
-      "dosNativeGraphic": 556,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Bow",
-      "groundF1Path": "Assets/Art/Weapons/Bow_F1_80x17.png",
-      "width": 80,
-      "height": 17,
-      "dosNativeGraphic": 513,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Poison Dart",
-      "groundF1Path": "Assets/Art/Weapons/Poison_Dart_F1_32x5.png",
-      "width": 32,
-      "height": 5,
-      "dosNativeGraphic": 547,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Rope",
-      "groundF1Path": "Assets/Art/Misc/Rope_F1_32x15.png",
-      "width": 32,
-      "height": 15,
-      "dosNativeGraphic": 571,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Choker",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0574_15x9.png",
-      "width": 15,
-      "height": 9,
-      "dosNativeGraphic": 574,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Sword",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
-      "width": 72,
-      "height": 8,
-      "dosNativeGraphic": 511,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Corn",
-      "groundF1Path": "Assets/Art/Food/Corn_27x10.png",
-      "width": 27,
-      "height": 10,
-      "dosNativeGraphic": 527,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Bread",
-      "groundF1Path": "Assets/Art/Food/Bread_27x16.png",
-      "width": 27,
-      "height": 16,
-      "dosNativeGraphic": 524,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Cheese",
-      "groundF1Path": "Assets/Art/Food/Cheese_29x15.png",
-      "width": 29,
-      "height": 15,
-      "dosNativeGraphic": 525,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Dragon Steak",
-      "groundF1Path": "Assets/Art/Food/Dragon_Steak_25x10.png",
-      "width": 25,
-      "height": 10,
-      "dosNativeGraphic": 565,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Screamer Slice",
-      "groundF1Path": "Assets/Art/Food/Screamer_Slice_21x24.png",
-      "width": 21,
-      "height": 24,
-      "dosNativeGraphic": 570,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Worm Round",
-      "groundF1Path": "Assets/Art/Food/Worm_Round_30x23.png",
-      "width": 30,
-      "height": 23,
-      "dosNativeGraphic": 569,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Axe",
-      "groundF1Path": "Assets/Art/Weapons/Axe_F1_64x17.png",
-      "width": 64,
-      "height": 17,
-      "dosNativeGraphic": 512,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Waterskin",
-      "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
-      "width": 40,
-      "height": 13,
-      "dosNativeGraphic": 505,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Scroll",
-      "groundF1Path": "Assets/Art/DOSFloor/Graphic_0500_39x8.png",
-      "width": 39,
-      "height": 8,
-      "dosNativeGraphic": 500,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Gold Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Drumstick",
-      "groundF1Path": "Assets/Art/Food/Drumstick_32x11.png",
-      "width": 32,
-      "height": 11,
-      "dosNativeGraphic": 504,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Waterskin Empty",
-      "groundF1Path": "Assets/Art/Food/Waterskin_empty_40x14.png",
-      "width": 40,
-      "height": 14,
-      "dosNativeGraphic": 535,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Waterskin Full",
-      "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
-      "width": 40,
-      "height": 13,
-      "dosNativeGraphic": 505,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Iron Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Key of B",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Solid Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Square Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Tourquoise Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Cross Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Onyx Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Skeleton Key",
-      "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
-      "width": 16,
-      "height": 4,
-      "dosNativeGraphic": 517,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Winged Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Topaz Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Sapphire Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Emerald Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Ruby Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Ra Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    },
-    {
-      "itemType": "Master Key",
-      "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
-      "width": 16,
-      "height": 5,
-      "dosNativeGraphic": 561,
-      "dosFlipOnRight": false
-    }
-  ]
+    "entries": [
+        {
+            "itemType": "Compass",
+            "groundF1Path": "Assets/Art/Items/Compass_16x7.png",
+            "width": 16,
+            "height": 7,
+            "dosNativeGraphic": 533,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Chest",
+            "groundF1Path": "Assets/Art/Misc/Chest_47x27.png",
+            "width": 47,
+            "height": 27,
+            "dosNativeGraphic": 498,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Rock",
+            "groundF1Path": "Assets/Art/Items/Rock_13x7.png",
+            "width": 13,
+            "height": 7,
+            "dosNativeGraphic": 546,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Boulder",
+            "groundF1Path": "Assets/Art/Items/Boulder_23x14.png",
+            "width": 23,
+            "height": 14,
+            "dosNativeGraphic": 575,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Samurai Sword",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Ghi Trousers",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Ghi Body",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Ghi",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Mail Aketon",
+            "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
+            "width": 59,
+            "height": 21,
+            "dosNativeGraphic": 518,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Hosen",
+            "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
+            "width": 59,
+            "height": 21,
+            "dosNativeGraphic": 518,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Blue Pants",
+            "groundF1Path": "Assets/Art/Armor/Blue_Pants_F1_61x18.png",
+            "width": 61,
+            "height": 18,
+            "dosNativeGraphic": 568,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Torch",
+            "groundF1Path": "Assets/Art/Weapons/Torch_Ground_61x7.png",
+            "width": 61,
+            "height": 7,
+            "dosNativeGraphic": 534,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Barbarian Hide",
+            "groundF1Path": "Assets/Art/Armor/Barbarian_Hide_F1_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 522,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Bezerker Helm",
+            "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
+            "width": 32,
+            "height": 20,
+            "dosNativeGraphic": 508,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Berserker Helm",
+            "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
+            "width": 32,
+            "height": 20,
+            "dosNativeGraphic": 508,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Sandals",
+            "groundF1Path": "Assets/Art/Armor/Sandals_F1_44x16.png",
+            "width": 44,
+            "height": 16,
+            "dosNativeGraphic": 554,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Arrow",
+            "groundF1Path": "Assets/Art/Weapons/Arrow_F1_46x5.png",
+            "width": 46,
+            "height": 5,
+            "dosNativeGraphic": 515,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Club",
+            "groundF1Path": "Assets/Art/Weapons/Club_F1_64x10.png",
+            "width": 64,
+            "height": 10,
+            "dosNativeGraphic": 542,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Leather Jerkin",
+            "groundF1Path": "Assets/Art/Armor/Leather_Jerkin_F1_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 522,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Silk Shirt",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Body_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Gunna",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
+            "width": 61,
+            "height": 18,
+            "dosNativeGraphic": 568,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Moonstone",
+            "groundF1Path": "Assets/Art/Amulets/Moonstone_F1_16x8.png",
+            "width": 16,
+            "height": 8,
+            "dosNativeGraphic": 557,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Leather Pants",
+            "groundF1Path": "Assets/Art/Armor/Leather_Pants_F1_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 522,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Leather Boots",
+            "groundF1Path": "Assets/Art/Armor/Leather_Boots_F1_74x24.png",
+            "width": 74,
+            "height": 24,
+            "dosNativeGraphic": 507,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Tunic",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
+            "width": 61,
+            "height": 18,
+            "dosNativeGraphic": 568,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Rabbit's Foot",
+            "groundF1Path": "Assets/Art/Misc/Rabbits_Foot_F1_16x7.png",
+            "width": 16,
+            "height": 7,
+            "dosNativeGraphic": 572,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Suede Boots",
+            "groundF1Path": "Assets/Art/Armor/Suede_Boots_F1_74x24.png",
+            "width": 74,
+            "height": 24,
+            "dosNativeGraphic": 528,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Sling",
+            "groundF1Path": "Assets/Art/Weapons/Sling_F1_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Staff",
+            "groundF1Path": "Assets/Art/Weapons/Sling_F1_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Robe",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Robe (Legs)",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Robe Body",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Robe (Body)",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Magical Box (Blue)",
+            "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
+            "width": 15,
+            "height": 13,
+            "dosNativeGraphic": 578,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Blue Magical Box",
+            "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
+            "width": 15,
+            "height": 13,
+            "dosNativeGraphic": 578,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Magical Box (Green)",
+            "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
+            "width": 15,
+            "height": 13,
+            "dosNativeGraphic": 562,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Green Magical Box",
+            "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
+            "width": 15,
+            "height": 13,
+            "dosNativeGraphic": 562,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Magical Box A",
+            "groundF1Path": "Assets/Art/Amulets/Magical_Box_Blue_15x13.png",
+            "width": 15,
+            "height": 13,
+            "dosNativeGraphic": 578,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Magical Box B",
+            "groundF1Path": "Assets/Art/Amulets/Magical_Box_Green_15x13.png",
+            "width": 15,
+            "height": 13,
+            "dosNativeGraphic": 562,
+            "dosFlipOnRight": true
+        },
+        {
+            "itemType": "Tabard",
+            "groundF1Path": "Assets/Art/Armor/Ghi_Body_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Apple",
+            "groundF1Path": "Assets/Art/Food/Apple_19x13.png",
+            "width": 19,
+            "height": 13,
+            "dosNativeGraphic": 526,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Elven Doublet",
+            "groundF1Path": "Assets/Art/Armor/Elven_Doublet_F1_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 506,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Throwing Star",
+            "groundF1Path": "Assets/Art/Weapons/Throwing_Star_F1_15x9.png",
+            "width": 15,
+            "height": 9,
+            "dosNativeGraphic": 548,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Dagger",
+            "groundF1Path": "Assets/Art/Weapons/Dagger_F1_26x9.png",
+            "width": 26,
+            "height": 9,
+            "dosNativeGraphic": 516,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Hide Shield",
+            "groundF1Path": "Assets/Art/Armor/Hide_Shield_F1_57x23.png",
+            "width": 57,
+            "height": 23,
+            "dosNativeGraphic": 553,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Halter",
+            "groundF1Path": "Assets/Art/Armor/Halter_F1_55x17.png",
+            "width": 55,
+            "height": 17,
+            "dosNativeGraphic": 583,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Kirtle",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
+            "width": 61,
+            "height": 18,
+            "dosNativeGraphic": 568,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Cloak of Night",
+            "groundF1Path": "Assets/Art/Armor/Leather_Jerkin_F1_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 522,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Elven Huke",
+            "groundF1Path": "Assets/Art/Armor/Elven_Huke_F1_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 506,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Elven Boots",
+            "groundF1Path": "Assets/Art/Armor/Elven_Boots_F1_48x25.png",
+            "width": 48,
+            "height": 25,
+            "dosNativeGraphic": 556,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Bow",
+            "groundF1Path": "Assets/Art/Weapons/Bow_F1_80x17.png",
+            "width": 80,
+            "height": 17,
+            "dosNativeGraphic": 513,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Poison Dart",
+            "groundF1Path": "Assets/Art/Weapons/Poison_Dart_F1_32x5.png",
+            "width": 32,
+            "height": 5,
+            "dosNativeGraphic": 547,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Rope",
+            "groundF1Path": "Assets/Art/Misc/Rope_F1_32x15.png",
+            "width": 32,
+            "height": 15,
+            "dosNativeGraphic": 571,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Choker",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0574_15x9.png",
+            "width": 15,
+            "height": 9,
+            "dosNativeGraphic": 574,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Sword",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Corn",
+            "groundF1Path": "Assets/Art/Food/Corn_27x10.png",
+            "width": 27,
+            "height": 10,
+            "dosNativeGraphic": 527,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Bread",
+            "groundF1Path": "Assets/Art/Food/Bread_27x16.png",
+            "width": 27,
+            "height": 16,
+            "dosNativeGraphic": 524,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Cheese",
+            "groundF1Path": "Assets/Art/Food/Cheese_29x15.png",
+            "width": 29,
+            "height": 15,
+            "dosNativeGraphic": 525,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Dragon Steak",
+            "groundF1Path": "Assets/Art/Food/Dragon_Steak_25x10.png",
+            "width": 25,
+            "height": 10,
+            "dosNativeGraphic": 565,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Screamer Slice",
+            "groundF1Path": "Assets/Art/Food/Screamer_Slice_21x24.png",
+            "width": 21,
+            "height": 24,
+            "dosNativeGraphic": 570,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Worm Round",
+            "groundF1Path": "Assets/Art/Food/Worm_Round_30x23.png",
+            "width": 30,
+            "height": 23,
+            "dosNativeGraphic": 569,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Axe",
+            "groundF1Path": "Assets/Art/Weapons/Axe_F1_64x17.png",
+            "width": 64,
+            "height": 17,
+            "dosNativeGraphic": 512,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Waterskin",
+            "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
+            "width": 40,
+            "height": 13,
+            "dosNativeGraphic": 505,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Scroll",
+            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0500_39x8.png",
+            "width": 39,
+            "height": 8,
+            "dosNativeGraphic": 500,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Gold Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Drumstick",
+            "groundF1Path": "Assets/Art/Food/Drumstick_32x11.png",
+            "width": 32,
+            "height": 11,
+            "dosNativeGraphic": 504,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Waterskin Empty",
+            "groundF1Path": "Assets/Art/Food/Waterskin_empty_40x14.png",
+            "width": 40,
+            "height": 14,
+            "dosNativeGraphic": 535,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Waterskin Full",
+            "groundF1Path": "Assets/Art/Food/Waterskin_full_40x13.png",
+            "width": 40,
+            "height": 13,
+            "dosNativeGraphic": 505,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Iron Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Key of B",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Solid Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Square Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Tourquoise Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Cross Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Onyx Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Skeleton Key",
+            "groundF1Path": "Assets/Art/Keys/Iron_Key_F1_16x4.png",
+            "width": 16,
+            "height": 4,
+            "dosNativeGraphic": 517,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Winged Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Topaz Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Sapphire Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Emerald Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Ruby Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Ra Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Master Key",
+            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "width": 16,
+            "height": 5,
+            "dosNativeGraphic": 561,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Wand",
+            "groundF1Path": "Assets/Art/Weapons/Wand_F1_22x3.png",
+            "width": 22,
+            "height": 3,
+            "dosNativeGraphic": 0,
+            "dosFlipOnRight": false
+        }
+    ]
 }
