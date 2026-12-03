@@ -801,6 +801,18 @@ public class ViewportLayoutEditor : EditorWindow
   private readonly Dictionary<string, int> previewChampionWater =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
   private const int ChampionMaximumFood = 2048;
+  private const int ChampionWaterStart = 1500;
+  private const int ChampionMaximumWater = 2048;
+  private const int ContainerWaterPerDrink = 800;
+  private const double WaterDrinkCooldownSeconds = 1.0;
+  private const string WaterDrinkSoundPath = "Assets/Audio/Swallow.wav";
+  private double nextWaterDrinkTime;
+
+  private int GetChampionWater(string championName)
+  {
+    return previewChampionWater.TryGetValue(championName ?? "", out int water)
+        ? water : ChampionWaterStart;
+  }
   private const int ChampionFoodVisualTestStart = 100;
   private const int ChampionFoodVisualRedThreshold = 100;
 
@@ -5784,6 +5796,15 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
+    if (hasLogical && window.TryFillHeldContainerAtFountain(logical.x, logical.y))
+    {
+      s_lastGameViewClickTime = now;
+      if (imguiEvent != null) imguiEvent.Use();
+      if (pointerEvent != null) pointerEvent.StopPropagation();
+      UpdateHeldItemPointerOverlay(gameView, windowMouse);
+      return true;
+    }
+
     if (hasLogical && window.TryBeginDosDoorButtonPress(gameView, logical.x, logical.y))
     {
       s_lastGameViewClickTime = now;
@@ -6902,6 +6923,7 @@ private static void HandleGameViewPointerDown(
     public bool HasTorchState;
     public bool IsBurning;
     public int RemainingFuel;
+    public int WaterServings = -1; // Negative means use the authored container state.
   }
   private readonly Dictionary<string, ItemInstance> previewItemInstances =
       new Dictionary<string, ItemInstance>(System.StringComparer.Ordinal);
@@ -7390,7 +7412,7 @@ private static void HandleGameViewPointerDown(
         Debug.LogError("WEAPON HAND PICKUP: Missing instance " + worldWeapon.itemId);
         return true;
       }
-      Texture2D icon = GetChampionInventoryItemTexture(worldWeapon.originalFloor.type);
+      Texture2D icon = GetChampionInventoryItemTexture(GetFloorItemArtworkType(worldWeapon.originalFloor));
       if (icon == null || !icon.isReadable || icon.width != 16 || icon.height != 16)
       {
         LogMissingArtworkCyan("WEAPON HAND PICKUP: Missing exact 16x16 sprite; item unchanged.");
@@ -7507,7 +7529,7 @@ private static void HandleGameViewPointerDown(
       {
         displacedName = GetChampionStartingItemName(
             hero.StartingItems[occupiedIndex]);
-        displacedTexture = GetChampionInventoryItemTexture(displacedName);
+        displacedTexture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, occupiedIndex, displacedName));
         if (displacedTexture == null || !displacedTexture.isReadable
             || displacedTexture.width != ChampionSheetItemSize
             || displacedTexture.height != ChampionSheetItemSize)
@@ -7575,7 +7597,8 @@ private static void HandleGameViewPointerDown(
         return true;
       }
       string name = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
-      Texture2D sprite = GetChampionInventoryItemTexture(name);
+      Texture2D sprite = GetChampionInventoryItemTexture(
+          GetChampionItemArtworkType(origin.Name, received.sourceIndex, name));
       if (sprite == null || !sprite.isReadable || sprite.width != 16 || sprite.height != 16)
       {
         LogMissingArtworkCyan("CHAMPION TRANSFER: Missing 16x16 sprite for '" + name + "'.");
@@ -7599,7 +7622,7 @@ private static void HandleGameViewPointerDown(
       return true;
     string itemName = GetChampionStartingItemName(
         hero.StartingItems[occupiedIndex]);
-    Texture2D texture = GetChampionInventoryItemTexture(itemName);
+    Texture2D texture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, occupiedIndex, itemName));
     if (texture == null || !texture.isReadable
         || texture.width != ChampionSheetItemSize
         || texture.height != ChampionSheetItemSize)
@@ -7848,6 +7871,7 @@ private static void HandleGameViewPointerDown(
           && logicalY >= heldMouthY && logicalY < heldMouthY + 16f;
       if (mouthHit && HasAnyItemOnCursor())
       {
+        if (TryDrinkHeldWater()) return true;
         string heldFoodName = null;
         if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0
             && !string.IsNullOrEmpty(previewHeldChampionName))
@@ -8629,7 +8653,8 @@ private static void HandleGameViewPointerDown(
       return;
     }
     HeroStartingItem item = hero.StartingItems[previewHeldChampionItemIndex];
-    string name = GetChampionStartingItemName(item);
+    string name = GetChampionItemArtworkType(previewHeldChampionName, previewHeldChampionItemIndex,
+        GetChampionStartingItemName(item));
     // Present the canonical Empty Flask artwork name in the Eye inspector.
     // Keep the underlying starting-item identity unchanged.
     if (NormalizeChampionAssetKey(name) == "EMPTYFLASK"
@@ -9540,7 +9565,7 @@ private static void HandleGameViewPointerDown(
               pixels,
               localX,
               localY,
-              itemName,
+              GetChampionItemArtworkType(hero.Name, i, itemName),
               SuppressHalkEquipmentSpriteErrors
                   && string.Equals(hero.Name, "HALK", System.StringComparison.OrdinalIgnoreCase)))
       {
@@ -9562,7 +9587,7 @@ private static void HandleGameViewPointerDown(
       if (!string.Equals(equipped.ownerHero, hero,
               System.StringComparison.OrdinalIgnoreCase)) continue;
       if (!DrawChampionSheetItemIcon(pixels, equipped.slot.x, equipped.slot.y,
-              equipped.originalFloor.type, false))
+              GetFloorItemArtworkType(equipped.originalFloor), false))
         Debug.LogError("WEAPON AUTO PICKUP: Cannot render '"
             + equipped.originalFloor.type + "' for " + hero + ".");
     }
@@ -9581,7 +9606,7 @@ private static void HandleGameViewPointerDown(
       string itemName = GetChampionStartingItemName(
           source.StartingItems[received.sourceIndex]);
       if (!DrawChampionSheetItemIcon(pixels, received.slot.x,
-              received.slot.y, itemName, false))
+              received.slot.y, GetChampionItemArtworkType(received.sourceHero, received.sourceIndex, itemName), false))
         Debug.LogError("CHAMPION TRANSFER: Cannot render '" + itemName
             + "' for " + hero + ". No fallback.");
     }
@@ -10409,6 +10434,8 @@ private static void HandleGameViewPointerDown(
       case "POTIONEMPTY":
         // Canonical 16x16 inventory sprite: Potion_Empty_16x16.png.
         return "Potion Empty";
+      case "WATERFLASK":
+        return "Water Flask";
       case "WATERSKIN":
         // Exact inventory sprite identity: Waterskin_full_16x16.png.
         // Ground F1 artwork remains separately registered.
@@ -11239,11 +11266,9 @@ private static void HandleGameViewPointerDown(
   private void UpdateChampionEatAnimation()
   {
     if (championEatAnimationStarted < 0) return;
-    if (!championSheetVisible ||
-        EditorApplication.timeSinceStartup - championEatAnimationStarted >= championEatAnimationDurationSeconds)
-    {
+    double now = EditorApplication.timeSinceStartup;
+    if (!championSheetVisible || now - championEatAnimationStarted >= championEatAnimationDurationSeconds)
       championEatAnimationStarted = -1;
-    }
     PresentEditModePreviewToGameView();
     Repaint();
   }
@@ -11278,6 +11303,12 @@ private static void HandleGameViewPointerDown(
 
   // Mouth sprite calibration: X=54, Y=46 (16x16, unscaled).
   // Diagnostic slot 32 frame remains fixed at (52,45).
+  private static int GetChampionMouthFrame(double elapsed, double duration)
+  {
+    int phase = (int)(elapsed * 4.0 / duration);
+    return phase == 1 || phase == 3 ? 1 : phase == 2 ? 0 : 2;
+  }
+
   private void PaintChampionEatingAnimation(Color32[] pixels)
   {
     if (!championSheetVisible || pixels == null
@@ -11292,9 +11323,7 @@ private static void HandleGameViewPointerDown(
     if (championEatAnimationStarted >= 0)
     {
       double elapsed = EditorApplication.timeSinceStartup - championEatAnimationStarted;
-      int phase = (int)(elapsed * 4.0 / championEatAnimationDurationSeconds);
-      if (phase >= 0 && phase < 4)
-        frameIndex = phase == 0 ? 2 : (phase == 2 ? 0 : 1);
+      frameIndex = GetChampionMouthFrame(elapsed, championEatAnimationDurationSeconds);
     }
 
     Texture2D frame = GetChampionEatingFrame(frameIndex);
@@ -11368,10 +11397,9 @@ private static void HandleGameViewPointerDown(
     FillChampionSheetRect(pixels, 111, 108, foodFillWidth, shadowHeight, shadowColour);
 
     // WATER: independently tracked value; shadow follows its fill width.
-    int currentWater = previewChampionWater.TryGetValue(championSheetName ?? "",
-        out int waterLevel) ? waterLevel : ChampionMaximumFood;
+    int currentWater = GetChampionWater(championSheetName);
     int waterFillWidth = Mathf.Clamp(Mathf.RoundToInt(fullBarWidth
-        * Mathf.Clamp01((float)currentWater / ChampionMaximumFood)), 0, fullBarWidth);
+        * Mathf.Clamp01((float)currentWater / ChampionMaximumWater)), 0, fullBarWidth);
     FillChampionSheetRect(pixels, 111, 125, waterFillWidth, barHeight, waterColour);
     FillChampionSheetRect(pixels, 111, 131, waterFillWidth, shadowHeight, shadowColour);
 
@@ -19632,7 +19660,6 @@ private static void HandleGameViewPointerDown(
     // status values. Preserve the established top-down position X=4, Y=174
     // and text format while avoiding DungeonBitmapFont scaling/bearings.
     DrawPreviewPosePixelText(pixels);
-
     editModePreviewTexture.SetPixels32(pixels);
     editModePreviewTexture.Apply(false);
   }
@@ -29253,7 +29280,7 @@ private static void HandleGameViewPointerDown(
   // Every floor item, including Apple and Bread, uses the same registry path.
   private Texture2D GetFloorItemTexture(FloorItemPlacement item)
   {
-    return item == null ? null : LoadRegisteredF1GroundArtwork(item.type);
+    return item == null ? null : LoadRegisteredF1GroundArtwork(GetFloorItemArtworkType(item));
   }
 
   private static int DosFloorAbsoluteCorner(string cell)
@@ -29384,13 +29411,13 @@ private static void HandleGameViewPointerDown(
 
   private bool IsNativeDosFloorItem(FloorItemPlacement item)
   {
-    var a = item == null ? null : GetRegisteredGroundArtwork(item.type);
+    var a = item == null ? null : GetRegisteredGroundArtwork(GetFloorItemArtworkType(item));
     return a != null && a.dosNativeGraphic > 0;
   }
 
   private DosOrnamentGeometryResolver.Result ResolveNativeDosFloorItem(FloorItemPlacement item, int pileOrder, bool calibrated = true)
   {
-    var a = GetRegisteredGroundArtwork(item.type);
+    var a = GetRegisteredGroundArtwork(GetFloorItemArtworkType(item));
     if (a == null || a.dosNativeGraphic <= 0 || !TryGetStrictDosGeometry(out var resolver)) return null;
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     int dx = item.x-previewX, dy = item.y-previewY;
@@ -29492,7 +29519,8 @@ private static void HandleGameViewPointerDown(
         bool exact=false;
         foreach (Color32 col in DungeonViewportLightPalettes[0])
           if(c.r==col.r && c.g==col.g && c.b==col.b) {exact=true;break;}
-        if(!exact) throw new InvalidDataException("Non-DOS native artwork colour");
+        if (!exact && !(WaterContainerCapacity(item.type) == 1 && TryGetMonsterSourcePaletteIndex(c, out _)))
+          throw new InvalidDataException("Non-DOS native artwork colour");
       }
       scaled=GenerateDmScaledWallDecoration(texture,r.Width,r.Height,map,"DOS floor "+item.type);
       if(scaled==null) throw new InvalidDataException("DOS sampling failed");
@@ -30724,7 +30752,8 @@ private static void HandleGameViewPointerDown(
         }
         string swordItemName = GetChampionStartingItemName(
             swordHero.StartingItems[identity.itemIndex]);
-        Texture2D swordCursor = GetChampionInventoryItemTexture(swordItemName);
+        Texture2D swordCursor = GetChampionInventoryItemTexture(
+            GetChampionItemArtworkType(identity.heroName, identity.itemIndex, swordItemName));
         if (swordCursor == null || !swordCursor.isReadable
             || swordCursor.width != 16 || swordCursor.height != 16)
         {
@@ -30751,7 +30780,7 @@ private static void HandleGameViewPointerDown(
       }
       // Inventory art is always the explicitly named 16x16 sprite, never
       // the differently sized floor sprite. Do not search globally or fall back.
-      Texture2D cursor = GetChampionInventoryItemTexture(item.type);
+      Texture2D cursor = GetChampionInventoryItemTexture(GetFloorItemArtworkType(item));
       if (cursor == null || cursor.width != 16 || cursor.height != 16
           || !cursor.isReadable)
       {
@@ -31293,7 +31322,7 @@ private static void HandleGameViewPointerDown(
           previewHeldChampionItemIndex, itemType, previewHeldChampionSourceSlot);
       if (physical == null) return false;
       id = physical.InstanceId;
-      texture = GetFloorItemTexture(new FloorItemPlacement { type = itemType });
+      texture = GetFloorItemTexture(new FloorItemPlacement { type = itemType, instanceId = id });
     }
     if (texture == null || !texture.isReadable)
     {
@@ -31444,7 +31473,7 @@ private static void HandleGameViewPointerDown(
         hero.StartingItems[previewHeldChampionItemIndex]);
     // Only registered world art is eligible. F1 placement validation below
     // independently rejects types without verified screen coordinates.
-    GroundArtworkEntry artwork = GetRegisteredGroundArtwork(itemName);
+    GroundArtworkEntry artwork = GetRegisteredGroundArtwork(GetChampionItemArtworkType(previewHeldChampionName, previewHeldChampionItemIndex, itemName));
     if (artwork == null)
     {
       LogMissingArtworkCyan("CHAMPION FLOOR DROP: no unique registered ground artwork for '"
@@ -31460,8 +31489,6 @@ private static void HandleGameViewPointerDown(
       y = dropY,
       cell = dropCorner
     };
-    Texture2D groundTexture = GetFloorItemTexture(floorItem);
-    if (groundTexture == null) return true;
     ItemInstance droppedInstance = EnsureChampionItemInstance(
         previewHeldChampionName, previewHeldChampionItemIndex,
         itemName, previewHeldChampionSourceSlot);
@@ -31474,6 +31501,7 @@ private static void HandleGameViewPointerDown(
       return true;
     }
     floorItem.instanceId = id;
+    if (GetFloorItemTexture(floorItem) == null) return true;
     previewChampionFloorIds.Add(id, new ChampionFloorIdentity
     {
       heroName = previewHeldChampionName,
@@ -32304,6 +32332,126 @@ private static void HandleGameViewPointerDown(
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
+  }
+
+  private static int WaterContainerCapacity(string itemType)
+  {
+    switch (NormalizeChampionAssetKey(itemType))
+    {
+      case "WATERSKIN":
+      case "WATERSKINFULL":
+      case "WATERSKINEMPTY": return 3;
+      case "POTIONEMPTY":
+      case "EMPTYFLASK":
+      case "EMPTYPOTIONFLASK":
+      case "EMPTYPOTION":
+      case "WATERFLASK": return 1;
+      default: return 0;
+    }
+  }
+
+  private static int GetWaterServings(ItemInstance item)
+  {
+    if (item.WaterServings >= 0) return item.WaterServings;
+    switch (NormalizeChampionAssetKey(item.ItemType))
+    {
+      case "WATERSKIN":
+      case "WATERSKINFULL": return 3;
+      case "WATERFLASK": return 1;
+      default: return 0;
+    }
+  }
+
+  private static string WaterContainerArtworkType(int capacity, int servings)
+  {
+    if (capacity == 3) return servings > 0 ? "Waterskin Full" : "Waterskin Empty";
+    return servings > 0 ? "Water Flask" : "Potion Empty";
+  }
+
+  private string GetPhysicalItemArtworkType(string id, string authoredType)
+  {
+    if (id != null && previewItemInstances.TryGetValue(id, out ItemInstance item)
+        && item.WaterServings >= 0)
+      return WaterContainerArtworkType(WaterContainerCapacity(item.ItemType), item.WaterServings);
+    return WaterContainerCapacity(authoredType) == 1
+        && NormalizeChampionAssetKey(authoredType) != "WATERFLASK" ? "Potion Empty" : authoredType;
+  }
+
+  private string GetChampionItemArtworkType(string hero, int itemIndex, string authoredType)
+  {
+    previewChampionItemInstanceIds.TryGetValue(ChampionItemSourceKey(hero, itemIndex), out string id);
+    return GetPhysicalItemArtworkType(id, authoredType);
+  }
+
+  private string GetFloorItemArtworkType(FloorItemPlacement item)
+  {
+    return GetPhysicalItemArtworkType(GetFloorItemInstanceId(item), item.type);
+  }
+
+  private bool TryGetHeldWaterContainer(out ItemInstance item, out bool fromChampion, out int capacity)
+  {
+    fromChampion = previewHeldChampionCursor != null;
+    string id = previewFloorPickupCompleted ? previewHeldFloorItemId : null;
+    if (fromChampion)
+      previewChampionItemInstanceIds.TryGetValue(ChampionItemSourceKey(
+          previewHeldChampionName, previewHeldChampionItemIndex), out id);
+    item = null;
+    capacity = 0;
+    if (string.IsNullOrEmpty(id) || !previewItemInstances.TryGetValue(id, out item)
+        || item.Location != "Cursor") return false;
+    capacity = WaterContainerCapacity(item.ItemType);
+    return capacity != 0;
+  }
+
+  private bool TrySetHeldWaterServings(ItemInstance item, bool fromChampion, int capacity, int servings)
+  {
+    Texture2D texture = GetChampionInventoryItemTexture(WaterContainerArtworkType(capacity, servings));
+    if (texture == null || !texture.isReadable || texture.width != 16 || texture.height != 16)
+      return false;
+    item.WaterServings = servings;
+    if (fromChampion) previewHeldChampionCursor = texture;
+    else previewHeldFloorItemCursor = texture;
+    return true;
+  }
+
+  private bool TryFillHeldContainerAtFountain(float x, float y)
+  {
+    if (!TryGetRenderedDosFrontOrnamentHit("Fountain", x, y, out _)
+        || !TryGetHeldWaterContainer(out ItemInstance item, out bool fromChampion, out int capacity))
+      return false;
+    if (GetWaterServings(item) < capacity
+        && TrySetHeldWaterServings(item, fromChampion, capacity, capacity))
+    {
+      ShowPickupNotification(capacity == 3 ? "Waterskin filled 3/3" : "Flask filled");
+      PresentEditModePreviewToGameView();
+    }
+    return true;
+  }
+
+  private bool TryDrinkHeldWater()
+  {
+    if (!TryGetHeldWaterContainer(out ItemInstance item, out bool fromChampion, out int capacity))
+      return false;
+    int servings = GetWaterServings(item);
+    double now = EditorApplication.timeSinceStartup;
+    if (servings == 0 || now < nextWaterDrinkTime || string.IsNullOrEmpty(championSheetName))
+      return true;
+    AudioClip swallow = AssetDatabase.LoadAssetAtPath<AudioClip>(WaterDrinkSoundPath);
+    if (swallow == null)
+    {
+      LogMissingArtworkCyan("DRINK: missing audio " + WaterDrinkSoundPath + ".");
+      return true;
+    }
+    if (!TrySetHeldWaterServings(item, fromChampion, capacity, servings - 1)) return true;
+
+    previewChampionWater[championSheetName] = Mathf.Min(ChampionMaximumWater,
+        GetChampionWater(championSheetName) + ContainerWaterPerDrink);
+    championEatAnimationStarted = now;
+    championEatAnimationDurationSeconds = System.Math.Max(0.01, swallow.length);
+    nextWaterDrinkTime = now + System.Math.Max(WaterDrinkCooldownSeconds, championEatAnimationDurationSeconds);
+    PlayEditorPreviewClip(swallow);
+    PresentEditModePreviewToGameView();
+    return true;
   }
 
   private bool TryGetRenderedFrontLock(float x, float y, out WallOrnamentPlacement ornament)

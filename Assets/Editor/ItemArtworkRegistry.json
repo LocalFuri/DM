@@ -671,6 +671,22 @@
             "height": 3,
             "dosNativeGraphic": 0,
             "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Potion Empty",
+            "groundF1Path": "Assets/Art/Potions/Potion_Empty_F1_16x18.png",
+            "width": 16,
+            "height": 18,
+            "dosNativeGraphic": 579,
+            "dosFlipOnRight": false
+        },
+        {
+            "itemType": "Water Flask",
+            "groundF1Path": "Assets/Art/Potions/Potion_Water_16x18.png",
+            "width": 16,
+            "height": 18,
+            "dosNativeGraphic": 501,
+            "dosFlipOnRight": false
         }
     ]
 }
