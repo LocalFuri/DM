@@ -2289,6 +2289,8 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.update -= UpdateDoorOpeningPreview;
     ClearGeneratedDoorPanels();
     EditorApplication.update -= UpdateSuspendedThrowLandings;
+    EditorApplication.update -= ExpirePickupStatus;
+    pickupStatusText = null;
     EditorApplication.update -= UpdateChampionAutoHighlights;
 
     if (cachedNativeFrontF2ReadableCopy != null)
@@ -10784,9 +10786,15 @@ private static void HandleGameViewPointerDown(
     Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
     string text = "LEVEL " + previewDungeonLevel + " - " + previewX + "," + previewY + " - " + previewFacing;
 
+    DrawPreviewStatusLine(pixels, glyphs, text, 174, new Color32(0, 0, 0, 255));
+    if (pickupStatusText != null && EditorApplication.timeSinceStartup < pickupStatusExpiresAt)
+      DrawPreviewStatusLine(pixels, glyphs, pickupStatusText, 182, new Color32(255, 0, 0, 255));
+  }
+
+  private void DrawPreviewStatusLine(Color32[] pixels, Dictionary<char, Color32[]> glyphs,
+      string text, int screenTop, Color32 ink)
+  {
     const int screenX = 4;
-    const int screenTop = 174;
-    Color32 ink = new Color32(0, 0, 0, 255);
     Color32 generatedInk = new Color32(182, 182, 182, 255);
 
     int cursor = screenX;
@@ -10796,7 +10804,7 @@ private static void HandleGameViewPointerDown(
       if (character != ' ' && !glyphs.ContainsKey(character)
           && ChampionSheetUnknownGlyphErrors.Add(character))
         Debug.LogError("[ViewportLayoutEditor] ERROR: Unsupported Champion Sheet font character '"
-            + character + "' (U+" + ((int)character).ToString("X4") + ") in pose text: " + text);
+            + character + "' (U+" + ((int)character).ToString("X4") + ") in preview status text: " + text);
       if (character != ' ' && glyphs.TryGetValue(character, out Color32[] glyph))
       {
         for (int row = 0; row < ChampionSheetGlyphHeight; row++)
@@ -30607,11 +30615,23 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private string pickupStatusText;
+  private double pickupStatusExpiresAt;
+
   private void ShowPickupNotification(string itemName)
   {
-    EditorWindow target = FindGameViewWindow();
-    if (target == null) target = this;
-    target.ShowNotification(new GUIContent("Picked up " + itemName), 5.0);
+    pickupStatusText = "Picked up " + itemName;
+    pickupStatusExpiresAt = EditorApplication.timeSinceStartup + 2.0;
+    EditorApplication.update -= ExpirePickupStatus;
+    EditorApplication.update += ExpirePickupStatus;
+  }
+
+  private void ExpirePickupStatus()
+  {
+    if (EditorApplication.timeSinceStartup < pickupStatusExpiresAt) return;
+    EditorApplication.update -= ExpirePickupStatus;
+    pickupStatusText = null;
+    PresentEditModePreviewToGameView();
   }
 
   private bool TryPickupVisibleFloorItem(float x, float y)
@@ -32136,8 +32156,8 @@ private static void HandleGameViewPointerDown(
       previewDroppedTorches.Remove(item.id);
       previewDroppedTorchOrder.RemoveAt(i);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-      RefreshEditModePreview();
       ShowPickupNotification(pickupTorchInstance.ItemType);
+      RefreshEditModePreview();
       return true;
     }
     return false;
@@ -32437,8 +32457,8 @@ private static void HandleGameViewPointerDown(
     previewHeldTorchCursor = cursorImage;
     previewRemovedTorchHolderKeys.Add(id);
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-    RefreshEditModePreview();
     ShowPickupNotification(heldTorchInstance.ItemType);
+    RefreshEditModePreview();
     return true;
   }
 
