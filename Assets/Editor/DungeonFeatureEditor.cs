@@ -2180,6 +2180,10 @@ public class DungeonFeatureEditor : EditorWindow
     DrawInscriptionMarkers(mapRect);
     DrawDoorMapMarkers(mapRect);
     DrawMonsterMapIcons(mapRect);
+    // Show the matching face above other icons on tiles with several features.
+    if (searchOverviewActive && wallSearchOverviewMarker != null
+        && wallSearchOverviewMarker.Type == "Fountain")
+      DrawWallOrnamentIconList(mapRect, resolvedWallOrnaments, "Fountain");
     // The click may have selected a new tile during this GUI event.
     // Floor-item panels are rendered AFTER EndScrollView, so they can reach
     // the true top of the window without being clipped by its scroll area.
@@ -3154,6 +3158,20 @@ public class DungeonFeatureEditor : EditorWindow
 
       List<OriginalWallOrnamentMarker> wallMarkers =
           new List<OriginalWallOrnamentMarker>();
+      var authoredWallFaces = new HashSet<(int x, int y, WallSide side)>();
+      var otherRandomWallFaces = new HashSet<(int x, int y, WallSide side)>();
+      foreach (DungeonOrnamentPlacement placement in database.ornamentPlacements)
+      {
+        if (placement == null || placement.level != currentDungeonLevel || placement.domain != "Wall"
+            || placement.resolved == null || placement.resolved.type == "Fountain"
+            || !TryParseWallSide(placement.normalisedFace, out WallSide side)) continue;
+        var face = (placement.normalisedX, placement.normalisedY, side);
+        if (placement.source == "explicitRecord"
+            && placement.localX == placement.normalisedX && placement.localY == placement.normalisedY)
+          authoredWallFaces.Add(face);
+        else if (placement.source == "randomWallFlag")
+          otherRandomWallFaces.Add(face);
+      }
       resolvedPressurePadFloors.Clear();
       resolvedPuddleFloors.Clear();
       resolvedMossFloors.Clear();
@@ -3227,6 +3245,19 @@ public class DungeonFeatureEditor : EditorWindow
                 out WallSide side))
         {
           continue;
+        }
+
+        // Resolve competing artwork on the same face before building both
+        // the map icons and their search index.
+        if (placement.resolved.type == "Fountain")
+        {
+          var face = (placement.normalisedX, placement.normalisedY, side);
+          bool projectedFloorSensor = placement.source == "explicitRecord"
+              && (placement.localX != placement.normalisedX || placement.localY != placement.normalisedY);
+          if ((placement.source != "explicitRecord" || projectedFloorSensor) && authoredWallFaces.Contains(face))
+            continue;
+          if (projectedFloorSensor && otherRandomWallFaces.Contains(face))
+            continue;
         }
 
         wallMarkers.Add(
@@ -3427,7 +3458,7 @@ public class DungeonFeatureEditor : EditorWindow
 
   private void DrawWallOrnamentIconList(
       Rect mapRect,
-      OriginalWallOrnamentMarker[] markers)
+      OriginalWallOrnamentMarker[] markers, string onlyType = null)
   {
     if (markers == null)
       return;
@@ -3453,7 +3484,8 @@ public class DungeonFeatureEditor : EditorWindow
     {
       OriginalWallOrnamentMarker marker = markers[i];
       // Virtual DOS wall records have no physical minimap cell.
-      if (marker == null || map == null || !map.IsInside(marker.X, marker.Y)) continue;
+      if (marker == null || map == null || !map.IsInside(marker.X, marker.Y)
+          || (onlyType != null && marker.Type != onlyType)) continue;
 
       Rect cellRect = new Rect(
           mapRect.x + marker.X * CellSize,
