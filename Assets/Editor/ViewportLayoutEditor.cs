@@ -30493,6 +30493,13 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private void ShowPickupNotification(string itemName)
+  {
+    EditorWindow target = FindGameViewWindow();
+    if (target == null) target = this;
+    target.ShowNotification(new GUIContent("Picked up " + itemName), 5.0);
+  }
+
   private bool TryPickupVisibleFloorItem(float x, float y)
   {
     if (championSheetVisible) return false;
@@ -30603,6 +30610,7 @@ private static void HandleGameViewPointerDown(
         previewHeldChampionItemIndex = identity.itemIndex;
         previewHeldChampionSourceSlot = identity.previousSlot;
         previewHeldChampionCursor = swordCursor;
+        ShowPickupNotification(retrievedInstance.ItemType);
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
         RefreshEditModePreview();
         return true;
@@ -30636,6 +30644,7 @@ private static void HandleGameViewPointerDown(
       };
       previewHeldFloorItemCursor = cursor;
       previewFloorPickupCompleted = true;
+      ShowPickupNotification(floorInstance.ItemType);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
       RefreshEditModePreview();
       return true;
@@ -32014,7 +32023,7 @@ private static void HandleGameViewPointerDown(
       previewDroppedTorchOrder.RemoveAt(i);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
       RefreshEditModePreview();
-      Debug.Log("TORCH PICKUP: retrieved existing floor item " + item.id);
+      ShowPickupNotification(pickupTorchInstance.ItemType);
       return true;
     }
     return false;
@@ -32315,7 +32324,7 @@ private static void HandleGameViewPointerDown(
     previewRemovedTorchHolderKeys.Add(id);
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     RefreshEditModePreview();
-    Debug.Log("TORCH PICKUP: picked up unique item " + id + "; holder empty.");
+    ShowPickupNotification(heldTorchInstance.ItemType);
     return true;
   }
 
