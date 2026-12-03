@@ -66,6 +66,12 @@
             "dx": -1,
             "dy": 0,
             "doorTopMirror": true
+        },
+        {
+            "key": "OrnamentProjection:LeverDown:F1",
+            "dx": 0,
+            "dy": 0,
+            "doorTopMirror": false
         }
     ]
 }

@@ -95,9 +95,28 @@ namespace DM.Dungeon
     // D19K: stationary open door closes; otherwise use the existing open action.
     public bool TryToggleDoorFromButton(int x, int y)
     {
-      if (!TryGetDoorData(x, y, out DoorData door) || !door.HasButton
-          || !door.OpensVertically || door.IsMoving) return false;
-      if (door.CurrentState != 0) return TryOpenDoorFromButton(x, y);
+      return TryGetDoorData(x, y, out DoorData door) && door.HasButton
+          && TryToggleVerticalDoor(new Vector2Int(x, y), door);
+    }
+
+    public bool TryToggleDoorFromWallSwitch(Vector2Int wall, DungeonFacing face)
+    {
+      if (!_wallSwitchToggleDoors.TryGetValue((wall.x, wall.y, (int)face), out Vector2Int? target)
+          || !target.HasValue || !_doors.TryGetValue(target.Value, out DoorData door)
+          || (door.CurrentState == 0 && PlayerX == target.Value.x && PlayerY == target.Value.y))
+        return false;
+      return TryToggleVerticalDoor(target.Value, door);
+    }
+
+    private bool TryToggleVerticalDoor(Vector2Int position, DoorData door)
+    {
+      if (!door.OpensVertically || door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4)
+        return false;
+      if (door.CurrentState != 0)
+      {
+        BeginDoorOpening(position, door);
+        return true;
+      }
       door.Closing = true;
       door.OpeningElapsedSeconds = 0;
       return true;
@@ -205,6 +224,9 @@ namespace DM.Dungeon
 
     private readonly Dictionary<(int x, int y, int face, int ordinal), bool> _wallSwitchPressRules =
         new Dictionary<(int x, int y, int face, int ordinal), bool>();
+
+    private readonly Dictionary<(int x, int y, int face), Vector2Int?> _wallSwitchToggleDoors =
+        new Dictionary<(int x, int y, int face), Vector2Int?>();
 
     public bool TryGetWallSwitchPressRule(int x, int y, DungeonFacing face, int ordinal, out bool onceOnly)
     {
@@ -382,6 +404,17 @@ namespace DM.Dungeon
           var ruleKey = (record.x, record.y, record.cell, sensor.OrnamentOrdinal);
           _wallSwitchPressRules.TryGetValue(ruleKey, out bool existingOnceOnly);
           _wallSwitchPressRules[ruleKey] = existingOnceOnly || sensor.OnceOnly != 0;
+          if (sensor.LocalEffect == 0 && sensor.RevertEffect == 0 && sensor.Effect == 2
+              && TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out DoorData switchDoor)
+              && switchDoor.OpensVertically)
+          {
+            var switchFace = (record.x, record.y, record.cell);
+            var doorPosition = new Vector2Int(sensor.TargetMapX, sensor.TargetMapY);
+            // Several independent targets on one face are outside the single-door preview action.
+            _wallSwitchToggleDoors[switchFace] =
+                _wallSwitchToggleDoors.TryGetValue(switchFace, out Vector2Int? existing) && existing != doorPosition
+                ? (Vector2Int?)null : doorPosition;
+          }
         }
         // A key sensor is not a pressure plate. Retain the original packed
         // type/data and target only for the supported consuming open effect.

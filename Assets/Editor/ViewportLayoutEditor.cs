@@ -25857,6 +25857,20 @@ private static void HandleGameViewPointerDown(
       DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
       if (row.family != "ChampionMirror")
         GUILayout.Label(row.width + "x" + row.height, GUILayout.Width(48f));
+      if (row.placement.alternateSwitchState != null && row.view >= 12)
+      {
+        using (new EditorGUI.DisabledScope(!enabled || row.placement.switchSpent))
+        {
+          string state = row.family == "LeverUp" ? "Up" : "Down";
+          string nextState = state == "Up" ? "Down" : "Up";
+          if (GUILayout.Button(new GUIContent("Lever: " + state, "Move the lever " + nextState + "."),
+              GUILayout.Width(86f)) && TryToggleLever(row.placement))
+          {
+            PlayPressureSwitchSound();
+            refresh = true;
+          }
+        }
+      }
       bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
       NoteContentRight();
       EditorGUILayout.EndHorizontal();
@@ -32037,6 +32051,8 @@ private static void HandleGameViewPointerDown(
       initial.switchOneShot = initialOneShot;
       alternate.switchOneShot = alternateOneShot;
       initial.alternateSwitchState = alternate;
+      if (IsLevelOnePortcullisLever(initial))
+        initial.switchStateActive = initial.type == "LeverUp";
       ornaments.RemoveAt(alternateIndex);
       i--;
     }
@@ -32061,14 +32077,31 @@ private static void HandleGameViewPointerDown(
     if (hit.ornament == null || IsWallPixelOccluding(paintedWallDepths[index], hit.depth)) return false;
     PlayPressureSwitchSound();
 
-    var control = hit.ornament;
-    if (hit.depth == 1 && control.alternateSwitchState != null && !control.switchSpent)
-    {
-      var current = control.switchStateActive ? control.alternateSwitchState : control;
-      control.switchSpent = current.switchOneShot;
-      control.switchStateActive = !control.switchStateActive;
+    if (hit.depth == 1 && TryToggleLever(hit.ornament))
       PresentEditModePreviewToGameView();
+    return true;
+  }
+
+  private bool IsLevelOnePortcullisLever(WallOrnamentPlacement control)
+  {
+    // Verified from the party pose Level 1 (4,11) North.
+    return previewDungeonLevel == 1 && control.x == 4 && control.y == 10 && control.wall == "South";
+  }
+
+  private bool TryToggleLever(WallOrnamentPlacement control)
+  {
+    if (control.alternateSwitchState == null || control.switchSpent)
+      return false;
+    if (IsLevelOnePortcullisLever(control))
+    {
+      if (previewMiniMap == null || !previewMiniMap.TryToggleDoorFromWallSwitch(
+          new Vector2Int(control.x, control.y), DungeonFacing.South))
+        return false;
+      lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     }
+    var current = control.switchStateActive ? control.alternateSwitchState : control;
+    control.switchSpent = current.switchOneShot;
+    control.switchStateActive = !control.switchStateActive;
     return true;
   }
 
