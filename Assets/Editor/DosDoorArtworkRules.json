@@ -26,7 +26,17 @@
       "mode": "NativePerDistance",
       "ornamentPath": "Assets/Art/Doors/Arched_Grid_30x19.png",
       "ornamentWidth": 30,
-      "ornamentHeight": 19
+      "ornamentHeight": 19,
+      "cutOutColor10": true
+    },
+    {
+      "graphicSet": 1,
+      "ornamentOrdinal": 3,
+      "level": 1,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Wooden_Bars_92x72.png",
+      "ornamentWidth": 92,
+      "ornamentHeight": 72
     }
   ]
 }

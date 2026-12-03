@@ -668,6 +668,9 @@ public class DungeonFeatureEditor : EditorWindow
 
     if (string.Equals(recordType, "Junk", System.StringComparison.OrdinalIgnoreCase))
     {
+      // DOS inventory icon 125 is the copper-colored Sar Coin.
+      if (string.Equals(decodedName, "Sar Coin", System.StringComparison.OrdinalIgnoreCase))
+        return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Copper_Coin_16x16.png");
       if (string.Equals(decodedName, "Magical Box A", System.StringComparison.OrdinalIgnoreCase))
         return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Magical Box_blue_16x16.png");
       if (string.Equals(decodedName, "Magical Box B", System.StringComparison.OrdinalIgnoreCase))
@@ -3641,6 +3644,34 @@ public class DungeonFeatureEditor : EditorWindow
 
       case "Hook":
         return hookMapIcon;
+
+      case "Fountain":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Fountain_Front_96x56.png");
+
+      case "LeverDown":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Lever_Down_Front_14x28.png");
+
+      case "LeverUp":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Lever_Up_Front_14x28.png");
+
+      case "SquareAlcove":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Square_Alcove_Front_90x56.png");
+
+      case "BigSwitchOut":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Big_Switch_Out_Front_26x28.png");
+
+      case "GreenSwitchIn":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Green_Switch_In_Front_14x26.png");
+
+      case "GreenSwitchOut":
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(
+            "Assets/Art/Ornaments/Green_Switch_Out_Front_14x26.png");
 
       case "IronLock":
         return AssetDatabase.LoadAssetAtPath<Texture2D>(

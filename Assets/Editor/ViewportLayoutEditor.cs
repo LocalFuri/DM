@@ -20040,7 +20040,7 @@ private static void HandleGameViewPointerDown(
   [System.Serializable] private sealed class DosDoorArtworkRulesRoot
   { public int schemaVersion; public DosDoorArtworkRule[] rules; }
   [System.Serializable] private sealed class DosDoorArtworkRule
-  { public int graphicSet, ornamentOrdinal, level, ornamentWidth, ornamentHeight; public string mode, ornamentPath; }
+  { public int graphicSet, ornamentOrdinal, level, ornamentWidth, ornamentHeight; public string mode, ornamentPath; public bool cutOutColor10; }
   // Door-ornament depth palettes (Graphic 558, documented in ScummVM DM
   // drawDoorOrnament). Distinct from wall-ornament palettes. DOS PC match
   // still requires visual confirmation. Native per-distance panels bypass these.
@@ -20243,7 +20243,7 @@ private static void HandleGameViewPointerDown(
         int sourceX = DosSixBitSample(stepX, x, rule.ornamentWidth);
         Color32 nativePixel = nativePixels[sourceY * rule.ornamentWidth + sourceX];
         int panelIndex = (firstRow + y) * panel.width + rect.x + x;
-        if (nativePixel.r == 219 && nativePixel.g == 146 && nativePixel.b == 109)
+        if (rule.cutOutColor10 && nativePixel.r == 219 && nativePixel.g == 146 && nativePixel.b == 109)
           panelPixels[panelIndex] = new Color32(219, 146, 109, 0);
         else
         {
@@ -32319,8 +32319,6 @@ private static void HandleGameViewPointerDown(
     if (championSheetVisible || previewMiniMap == null || !HasAnyItemOnCursor()
         || !TryGetRenderedFrontLock(x, y, out WallOrnamentPlacement ornament))
       return false;
-    // All clicks on a reachable lock while carrying an item are handled here,
-    // including wrong keys. Never fall through to throw/drop.
     ItemInstance physical = null;
     bool fromChampion = previewHeldChampionCursor != null;
     if (fromChampion)
@@ -32335,9 +32333,11 @@ private static void HandleGameViewPointerDown(
     {
       if (!previewItemInstances.TryGetValue(previewHeldFloorItemId, out physical)) return true;
     }
-    if (physical == null || physical.Location != "Cursor") return true;
+    if (physical == null || physical.Location != "Cursor") return false;
     int keyIcon = GetDosKeyIconIndex(physical.ItemType);
-    if (keyIcon < 0 || !ornament.wallTilePlacement) return true;
+    if (keyIcon < 0 || !ornament.wallTilePlacement) return false;
+    // A key aimed at the keyhole is an insertion attempt even if it is rejected.
+    // Other held items continue through the ordinary wall-click handling.
     if (!System.Enum.TryParse(ornament.wall, out DungeonFacing face)) return true;
     if (!previewMiniMap.TryActivateKeyDoorSensor(ornament.x, ornament.y, (int)face,
         ornament.ornamentOrdinal, keyIcon, out bool audible,

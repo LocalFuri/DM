@@ -162,6 +162,65 @@
       "verticalLiftPerStep": 10,
       "ornamentOrdinal": 1,
       "level": 1
+    },
+    {
+      "graphicSet": 1,
+      "depth": 1,
+      "x": 64,
+      "y": 16,
+      "width": 96,
+      "height": 88,
+      "path": "Assets/Art/Doors/Door Wooden_F1_96x88.png",
+      "caption": "Door Wooden Bars F1",
+      "verticalLiftPerStep": 22,
+      "ornamentOrdinal": 3,
+      "level": 1,
+      "sourceBottomClipRows": 2,
+      "ornament": {
+        "x": 2,
+        "y": 8,
+        "width": 92,
+        "height": 72
+      }
+    },
+    {
+      "graphicSet": 1,
+      "depth": 2,
+      "x": 80,
+      "y": 24,
+      "width": 64,
+      "height": 61,
+      "path": "Assets/Art/Doors/Door Wooden_F2_64x61.png",
+      "caption": "Door Wooden Bars F2",
+      "verticalLiftPerStep": 15,
+      "ornamentOrdinal": 3,
+      "level": 1,
+      "sourceBottomClipRows": 2,
+      "ornament": {
+        "x": 1,
+        "y": 5,
+        "width": 62,
+        "height": 50
+      }
+    },
+    {
+      "graphicSet": 1,
+      "depth": 3,
+      "x": 90,
+      "y": 30,
+      "width": 44,
+      "height": 38,
+      "path": "Assets/Art/Doors/Door Wooden_F3_44x38.png",
+      "caption": "Door Wooden Bars F3",
+      "verticalLiftPerStep": 10,
+      "ornamentOrdinal": 3,
+      "level": 1,
+      "ornament": {
+        "x": 1,
+        "y": 3,
+        "width": 42,
+        "height": 32
+      }
     }
   ]
 }
