@@ -8,6 +8,7 @@
       "Read the complete Progression.json and apply all permanent rules, including rules in older dated entries; do not read only the newest checkpoint.",
       "Never rely exclusively on ChatGPT memory or the prior conversation; Progression.json is the project handoff source of truth.",
       "Standing rule from 2026-12-02: Whenever the user writes approved, record the approval in Assets/Editor/Progression.json before replying. Identify the approved item or change and save any relevant values or settings shown in the message or screenshot. Update the existing checkpoint when it covers the approved item, or add a dated approval entry.",
+      "Standing rule from 2026-12-03: When the user sends a Dungeon Master request, stop any Unity preview audio currently playing before starting the requested work.",
       "Check Unity Editor MenuItem paths before any new tool implementation: every tool must appear immediately under Tools (Tools/<name>), with no nested menu folders. Review the permanent 2026-11-08 and 2026-11-22 tool-menu rules each new session.",
       "Summarize or confirm the mandatory project rules before modifying code or generating deliverables.",
       "Resume from the latest saved checkpoint, preserving all approved implementations and regression checkpoints.",

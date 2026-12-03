@@ -242,6 +242,51 @@ public class ViewportLayoutEditor : EditorWindow
         { "Slime", new DosWallOrnamentRegistration(33,
             "Assets/Art/Ornaments/Slime_F1_22x16.png",
             "Assets/Art/Ornaments/Slime_S1_16x10.png") },
+        { "LeverUp", new DosWallOrnamentRegistration(44,
+            "Assets/Art/Ornaments/Lever_Up_Front_14x28.png",
+            "Assets/Art/Ornaments/Lever_Up_Side_16x19.png") },
+        { "LeverDown", new DosWallOrnamentRegistration(45,
+            "Assets/Art/Ornaments/Lever_Down_Front_14x28.png",
+            "Assets/Art/Ornaments/Lever_Down_Side_16x19.png") },
+        { "SmallSwitch", new DosWallOrnamentRegistration(7,
+            "Assets/Art/Ornaments/Small_Switch_Front_12x28.png",
+            "Assets/Art/Ornaments/Small_Switch_Side_16x19.png") },
+        { "TinySwitch", new DosWallOrnamentRegistration(14,
+            "Assets/Art/Ornaments/Tiny_Switch_Front_30x28.png",
+            "Assets/Art/Ornaments/Tiny_Switch_Side_12x19.png") },
+        { "GreenSwitchOut", new DosWallOrnamentRegistration(15,
+            "Assets/Art/Ornaments/Green_Switch_Out_Front_14x26.png",
+            "Assets/Art/Ornaments/Green_Switch_Out_Side_16x19.png") },
+        { "BlueSwitchOut", new DosWallOrnamentRegistration(16,
+            "Assets/Art/Ornaments/Blue_Switch_Out_Front_14x26.png",
+            "Assets/Art/Ornaments/Blue_Switch_Out_Side_16x19.png") },
+        { "RedSwitchOut", new DosWallOrnamentRegistration(47,
+            "Assets/Art/Ornaments/Red_Switch_Out_Front_16x26.png",
+            "Assets/Art/Ornaments/Red_Switch_Out_Side_16x19.png") },
+        { "EyeSwitch", new DosWallOrnamentRegistration(48,
+            "Assets/Art/Ornaments/Eye_Switch_Front_32x17.png",
+            "Assets/Art/Ornaments/Eye_Switch_Side_16x19.png") },
+        { "BigSwitchOut", new DosWallOrnamentRegistration(49,
+            "Assets/Art/Ornaments/Big_Switch_Out_Front_26x28.png",
+            "Assets/Art/Ornaments/Big_Switch_Out_Side_16x19.png") },
+        { "CrackSwitchOut", new DosWallOrnamentRegistration(50,
+            "Assets/Art/Ornaments/Crack_Switch_Out_Front_30x28.png",
+            "Assets/Art/Ornaments/Crack_Switch_Out_Side_16x19.png") },
+        { "GreenSwitchIn", new DosWallOrnamentRegistration(51,
+            "Assets/Art/Ornaments/Green_Switch_In_Front_14x26.png",
+            "Assets/Art/Ornaments/Green_Switch_In_Side_16x19.png") },
+        { "BlueSwitchIn", new DosWallOrnamentRegistration(52,
+            "Assets/Art/Ornaments/Blue_Switch_In_Front_14x26.png",
+            "Assets/Art/Ornaments/Blue_Switch_In_Side_16x19.png") },
+        { "RedSwitchIn", new DosWallOrnamentRegistration(53,
+            "Assets/Art/Ornaments/Red_Switch_In_Front_16x26.png",
+            "Assets/Art/Ornaments/Red_Switch_In_Side_16x19.png") },
+        { "BigSwitchIn", new DosWallOrnamentRegistration(54,
+            "Assets/Art/Ornaments/Big_Switch_In_Front_26x28.png",
+            "Assets/Art/Ornaments/Big_Switch_In_Side_16x19.png") },
+        { "CrackSwitchIn", new DosWallOrnamentRegistration(55,
+            "Assets/Art/Ornaments/Crack_Switch_In_Front_30x28.png",
+            "Assets/Art/Ornaments/Crack_Switch_In_Side_16x19.png") },
         { "Fountain", new DosWallOrnamentRegistration(35,
             "Assets/Art/Ornaments/Fountain_Front_96x56.png",
             "Assets/Art/Ornaments/Fountain_Side_32x48.png") },
@@ -969,6 +1014,8 @@ public class ViewportLayoutEditor : EditorWindow
   {
     public string type;
     public string champion; // Identity for ChampionMirror artwork selection only.
+    public WallOrnamentPlacement alternateSwitchState;
+    public bool switchStateActive, switchOneShot, switchSpent;
 
     // IMPORTANT: for explicit DUNGEON.DAT Sensor mechanisms this is the
     // LEVEL-LOCAL 1-based wall ornament ordinal, not the global ornament ID.
@@ -5802,6 +5849,14 @@ private static void HandleGameViewPointerDown(
       if (imguiEvent != null) imguiEvent.Use();
       if (pointerEvent != null) pointerEvent.StopPropagation();
       UpdateHeldItemPointerOverlay(gameView, windowMouse);
+      return true;
+    }
+
+    if (hasLogical && window.TryPlayWallSwitchClick(logical))
+    {
+      s_lastGameViewClickTime = now;
+      if (imguiEvent != null) imguiEvent.Use();
+      if (pointerEvent != null) pointerEvent.StopPropagation();
       return true;
     }
 
@@ -18939,6 +18994,7 @@ private static void HandleGameViewPointerDown(
     dosCurrentOrnamentFailures.Clear();
     dosCurrentOrnamentGeometry = "";
     renderedDosWallOrnaments.Clear();
+    System.Array.Clear(wallSwitchHits, 0, wallSwitchHits.Length);
     renderedDosMonsterRows.Clear();
     System.Array.Clear(f1MonsterHitPixels, 0, f1MonsterHitPixels.Length);
     renderedDosFloorRows.Clear();
@@ -20401,6 +20457,7 @@ private static void HandleGameViewPointerDown(
           int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
           pixels[destination] = pixel;
           if (depth == 1) f1MonsterHitPixels[destination] = null;
+          if (depth <= wallSwitchHits[destination].depth) wallSwitchHits[destination] = default;
         }
       }
     }
@@ -22037,7 +22094,8 @@ private static void HandleGameViewPointerDown(
         }
         int wallDepth = entry.Key <= 6 ? 3 : entry.Key <= 11 ? 2 : 1;
         if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds,
-            paintedWallDepths, wallDepth))
+            paintedWallDepths, wallDepth, wallSwitchHits,
+            IsWallSwitchOrLever(family) ? new WallSwitchHit(entry.Value, wallDepth) : default))
           renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
             placement = entry.Value, family = family, view = entry.Key,
             screenBounds = screenBounds, width = r.Width, height = r.Height, dx = dx, dy = dy
@@ -22212,7 +22270,8 @@ private static void HandleGameViewPointerDown(
 
   private static bool BlitStrictDosOrnamentRect(Color32[] dest, Texture2D source,
       DosOrnamentGeometryResolver.Result r, out Rect screenBounds,
-      byte[] wallDepths = null, int maxOccludingWallDepthCode = 0)
+      byte[] wallDepths = null, int maxOccludingWallDepthCode = 0,
+      WallSwitchHit[] switchHits = null, WallSwitchHit switchHit = default)
   {
     screenBounds = new Rect();
     int minX = PreviewWidth, minY = PreviewHeight, maxX = -1, maxY = -1;
@@ -22248,6 +22307,7 @@ private static void HandleGameViewPointerDown(
         if (pixel.a != 0)
         {
           dest[destination] = pixel;
+          if (switchHits != null) switchHits[destination] = switchHit;
           drewPixel = true;
         }
       }
@@ -24328,6 +24388,7 @@ private static void HandleGameViewPointerDown(
             + previewDungeonLevel + " (no fallback).");
         return false;
       }
+      ResolveLeverStates(wallOrnaments);
       previewWallOrnaments = wallOrnaments.ToArray();
       if (previewDungeonLevel == 0 && previewPressurePadFloors.Count == 0)
         LogMissingArtworkCyan("PRESSURE PAD F1: no SquarePressurePad floor ornament in Level 0 feature database");
@@ -31918,7 +31979,8 @@ private static void HandleGameViewPointerDown(
   // fixture stays empty; only the existing same-fixture return is supported.
   private string GetCurrentDosWallOrnamentFamily(WallOrnamentPlacement ornament)
   {
-    string family = ornament.type ?? "Unknown";
+    string family = ornament.switchStateActive && ornament.alternateSwitchState != null
+        ? ornament.alternateSwitchState.type : ornament.type ?? "Unknown";
     if (string.Equals(family, "FullTorchHolder", System.StringComparison.OrdinalIgnoreCase)
         && previewRemovedTorchHolderKeys.Contains(MakeTorchHolderInstanceKey(ornament)))
       return "EmptyTorchHolder";
@@ -31927,6 +31989,89 @@ private static void HandleGameViewPointerDown(
 
   // Generic hit-test: use the last composed frame, not a second projection.
   // Original reach rule: only the central front F1 wall is interactive.
+  private readonly struct WallSwitchHit
+  {
+    public readonly WallOrnamentPlacement ornament;
+    public readonly int depth;
+
+    public WallSwitchHit(WallOrnamentPlacement ornament, int depth)
+    {
+      this.ornament = ornament;
+      this.depth = depth;
+    }
+  }
+
+  private readonly WallSwitchHit[] wallSwitchHits = new WallSwitchHit[PreviewWidth * PreviewHeight];
+
+  private static string GetAlternateLeverFamily(string family)
+  {
+    switch (family)
+    {
+      case "LeverUp": return "LeverDown";
+      case "LeverDown": return "LeverUp";
+      default: return null;
+    }
+  }
+
+  private void ResolveLeverStates(List<WallOrnamentPlacement> ornaments)
+  {
+    if (previewMiniMap == null) return;
+    // The last authored actuator on a face supplies the initial graphic.
+    for (int i = ornaments.Count - 1; i >= 0; i--)
+    {
+      var initial = ornaments[i];
+      string alternateFamily = GetAlternateLeverFamily(initial.type);
+      if (alternateFamily == null || !System.Enum.TryParse(initial.wall, out DungeonFacing face)
+          || !previewMiniMap.TryGetWallSwitchPressRule(initial.x, initial.y, face,
+              initial.ornamentOrdinal, out bool initialOneShot))
+        continue;
+
+      int alternateIndex = ornaments.FindLastIndex(i, i + 1, candidate =>
+          candidate.type == alternateFamily && candidate.x == initial.x && candidate.y == initial.y
+          && candidate.wall == initial.wall && previewMiniMap.TryGetWallSwitchPressRule(
+              candidate.x, candidate.y, face, candidate.ornamentOrdinal, out _));
+      if (alternateIndex < 0) continue;
+      var alternate = ornaments[alternateIndex];
+      previewMiniMap.TryGetWallSwitchPressRule(alternate.x, alternate.y, face, alternate.ornamentOrdinal,
+          out bool alternateOneShot);
+      initial.switchOneShot = initialOneShot;
+      alternate.switchOneShot = alternateOneShot;
+      initial.alternateSwitchState = alternate;
+      ornaments.RemoveAt(alternateIndex);
+      i--;
+    }
+  }
+
+  private static bool IsWallSwitchOrLever(string family)
+  {
+    return family.IndexOf("Switch", System.StringComparison.OrdinalIgnoreCase) >= 0
+        || family == "LeverUp" || family == "LeverDown";
+  }
+
+  private bool TryPlayWallSwitchClick(Vector2 logical)
+  {
+    if (championSheetVisible || editModePreviewTexture == null
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing
+        || logical.x < 0 || logical.x >= DungeonViewportWidth
+        || logical.y < 33 || logical.y >= 33 + DungeonViewportHeight)
+      return false;
+    int index = (PreviewHeight - 1 - Mathf.FloorToInt(logical.y)) * PreviewWidth + Mathf.FloorToInt(logical.x);
+    WallSwitchHit hit = wallSwitchHits[index];
+    if (hit.ornament == null || IsWallPixelOccluding(paintedWallDepths[index], hit.depth)) return false;
+    PlayPressureSwitchSound();
+
+    var control = hit.ornament;
+    if (hit.depth == 1 && control.alternateSwitchState != null && !control.switchSpent)
+    {
+      var current = control.switchStateActive ? control.alternateSwitchState : control;
+      control.switchSpent = current.switchOneShot;
+      control.switchStateActive = !control.switchStateActive;
+      PresentEditModePreviewToGameView();
+    }
+    return true;
+  }
+
   private bool TryGetRenderedDosFrontOrnamentHit(string family, float x, float y,
       out WallOrnamentPlacement ornament)
   {

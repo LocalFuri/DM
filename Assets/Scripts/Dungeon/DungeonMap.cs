@@ -203,6 +203,14 @@ namespace DM.Dungeon
       return true;
     }
 
+    private readonly Dictionary<(int x, int y, int face, int ordinal), bool> _wallSwitchPressRules =
+        new Dictionary<(int x, int y, int face, int ordinal), bool>();
+
+    public bool TryGetWallSwitchPressRule(int x, int y, DungeonFacing face, int ordinal, out bool onceOnly)
+    {
+      return _wallSwitchPressRules.TryGetValue((x, y, (int)face, ordinal), out onceOnly);
+    }
+
     public bool TryGetKeyForLock(int x, int y, int face, int ornamentOrdinal,
         out Vector2Int doorPosition, out int keyIcon)
     {
@@ -367,6 +375,14 @@ namespace DM.Dungeon
       {
         if (record == null || record.type != "Sensor" || record.thing == null || !IsInside(record.x, record.y)) continue;
         var sensor = record.thing;
+        // Type 1 permits a direct click, except for constant-pressure effects.
+        if (GetTile(record.x, record.y).SourceType == DungeonSourceTileType.Wall
+            && (sensor.Type_Data & 127) == 1 && sensor.Effect != 3 && sensor.OrnamentOrdinal > 0)
+        {
+          var ruleKey = (record.x, record.y, record.cell, sensor.OrnamentOrdinal);
+          _wallSwitchPressRules.TryGetValue(ruleKey, out bool existingOnceOnly);
+          _wallSwitchPressRules[ruleKey] = existingOnceOnly || sensor.OnceOnly != 0;
+        }
         // A key sensor is not a pressure plate. Retain the original packed
         // type/data and target only for the supported consuming open effect.
         int requiredIcon = sensor.Type_Data >> 7;
