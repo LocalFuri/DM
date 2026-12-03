@@ -20132,8 +20132,6 @@ private static void HandleGameViewPointerDown(
         || rect.width > panel.width - rect.x || rect.height > panel.height - rect.y)
       throw new InvalidDataException("invalid door ornament geometry for F" + view.depth);
 
-    Texture2D artwork = LoadDoorFrameTexture(rule.ornamentPath, rule.ornamentWidth, rule.ornamentHeight);
-    if (artwork == null) return null;
     string key = view.path + "|" + rule.ornamentPath + "|F" + view.depth
         + "|" + rect.x + "," + rect.y + "," + rect.width + "," + rect.height;
     Hash128 panelHash = AssetDatabase.GetAssetDependencyHash(view.path);
@@ -20147,10 +20145,18 @@ private static void HandleGameViewPointerDown(
       generatedDoorPanels.Remove(key);
     }
 
+    // Unity's import can replace the RGB of alpha-zero pixels. Read the PNG
+    // directly so DOS color 10 remains distinct from transparent padding.
+    var artwork = new Texture2D(2, 2, TextureFormat.RGBA32, false);
     Texture2D scaled = null;
+    Color32[] nativePixels;
     Color32[] ornamentPixels;
     try
     {
+      if (!artwork.LoadImage(File.ReadAllBytes(rule.ornamentPath), false)
+          || artwork.width != rule.ornamentWidth || artwork.height != rule.ornamentHeight)
+        throw new InvalidDataException("invalid door ornament PNG: " + rule.ornamentPath);
+      nativePixels = artwork.GetPixels32();
       if (view.depth != 1)
       {
         byte[] palette = view.depth == 2 ? DosDoorOrnamentMediumColorMap : DosDoorOrnamentFarColorMap;
@@ -20159,22 +20165,36 @@ private static void HandleGameViewPointerDown(
       }
       else if (artwork.width != rect.width || artwork.height != rect.height)
         throw new InvalidDataException("F1 door ornament requires native dimensions");
-      ornamentPixels = (scaled ?? artwork).GetPixels32();
+      ornamentPixels = scaled != null ? scaled.GetPixels32() : nativePixels;
     }
     finally
     {
       if (scaled != null) UnityEngine.Object.DestroyImmediate(scaled);
+      UnityEngine.Object.DestroyImmediate(artwork);
     }
 
     Color32[] panelPixels = panel.GetPixels32();
     // Composite before the existing panel lift and clip so the ornament moves with the wood.
     int firstRow = panel.height - rect.y - rect.height;
+    int stepX = DosSixBitStep(rule.ornamentWidth, rect.width);
+    int stepY = DosSixBitStep(rule.ornamentHeight, rect.height);
     for (int y = 0; y < rect.height; y++)
-    for (int x = 0; x < rect.width; x++)
     {
-      Color32 pixel = ornamentPixels[y * rect.width + x];
-      if (pixel.a != 0)
-        panelPixels[(firstRow + y) * panel.width + rect.x + x] = pixel;
+      int sourceY = rule.ornamentHeight - 1
+          - DosSixBitSample(stepY, rect.height - 1 - y, rule.ornamentHeight);
+      for (int x = 0; x < rect.width; x++)
+      {
+        int sourceX = DosSixBitSample(stepX, x, rule.ornamentWidth);
+        Color32 nativePixel = nativePixels[sourceY * rule.ornamentWidth + sourceX];
+        int panelIndex = (firstRow + y) * panel.width + rect.x + x;
+        if (nativePixel.r == 219 && nativePixel.g == 146 && nativePixel.b == 109)
+          panelPixels[panelIndex] = new Color32(219, 146, 109, 0);
+        else
+        {
+          Color32 pixel = ornamentPixels[y * rect.width + x];
+          if (pixel.a != 0) panelPixels[panelIndex] = pixel;
+        }
+      }
     }
 
     var composite = new Texture2D(panel.width, panel.height, TextureFormat.RGBA32, false)
@@ -21294,12 +21314,23 @@ private static void HandleGameViewPointerDown(
     return wallDepthCode != 0 && wallDepthCode <= maxWallDepthCode;
   }
 
+  private bool IsMonsterCenterDrawTileOpen(int x, int y)
+  {
+    if (IsMonsterSightTileOpen(x, y)) return true;
+    if (!PreviewTileIsOpen(x, y) || !previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door))
+      return false;
+    // Center panels draw after monsters. Their opaque pixels mask the monster
+    // while the portcullis and Arched Grid gaps expose the corridor behind them.
+    return (door.GraphicSet == 0 && door.OrnamentOrdinal == 0)
+        || (previewDungeonLevel == 1 && door.GraphicSet == 1 && door.OrnamentOrdinal == 1);
+  }
+
   private bool IsMonsterPreviewLaneOpen(int depth, int lane, int fx, int fy)
   {
     if (lane == 0)
     {
       for (int step = 1; step <= depth; step++)
-        if (!IsMonsterSightTileOpen(previewX + fx * step, previewY + fy * step)) return false;
+        if (!IsMonsterCenterDrawTileOpen(previewX + fx * step, previewY + fy * step)) return false;
       return true;
     }
 

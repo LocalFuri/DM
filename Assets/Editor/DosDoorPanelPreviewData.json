@@ -127,7 +127,7 @@
       "width": 96,
       "height": 88,
       "path": "Assets/Art/Doors/Door Wooden_F1_96x88.png",
-      "ornament": { "x": 32, "y": 13, "width": 30, "height": 19 },
+      "ornament": { "x": 33, "y": 22, "width": 30, "height": 19 },
       "caption": "Door Wooden Arched Grid F1",
       "verticalLiftPerStep": 22,
       "ornamentOrdinal": 1,
