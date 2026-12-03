@@ -20986,6 +20986,9 @@ private static void HandleGameViewPointerDown(
     }
     int transparent = map[descriptor.transparencyIndex];
     Color32[] palette = DungeonViewportLightPalettes[0];
+    // Graphic 603 is the Screamer front. The Level 1 closed-door DOS capture
+    // shows its F2 foliage at (0,109,0); darker dungeon light can dim it further.
+    bool useScreamerF2Green = previewDungeonLevel == 1 && depth == 2 && descriptor.frontGraphic == 603;
     for (int i = 0; i < source.Length; i++)
     {
       Color32 pixel = source[i];
@@ -21005,6 +21008,13 @@ private static void HandleGameViewPointerDown(
       {
         ReportDosMonsterPreview("unverified dynamic monster palette colour: " + path);
         return false;
+      }
+      if (useScreamerF2Green && (mapped == 6 || mapped == 7))
+      {
+        int lightStage = Mathf.Clamp(previewDungeonLightStage, 0, DungeonViewportLightPalettes.Length - 1);
+        byte green = DungeonViewportLightPalettes[lightStage][mapped].g;
+        source[i] = new Color32(0, (byte)Mathf.Min(green, 109), 0, pixel.a);
+        continue;
       }
       // Emit the canonical project palette so existing dungeon lighting can
       // operate on the mapped index in the normal post-composition pass.

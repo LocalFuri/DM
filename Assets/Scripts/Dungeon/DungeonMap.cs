@@ -16,6 +16,8 @@ namespace DM.Dungeon
 
     private readonly DungeonTile[,] _tiles;
     private readonly bool _restrictHallEntrance;
+    private const int GoldKeyIconIndex = 184;
+    private int _originalDungeonLevel;
     private readonly Dictionary<Vector2Int, DoorData> _doors = new Dictionary<Vector2Int, DoorData>();
 
     private readonly Dictionary<Vector2Int, DoorExportLocation> _openingKeySensors =
@@ -144,7 +146,7 @@ namespace DM.Dungeon
       public DoorExportMapInfo map_info;
       public DoorExportLocation[] located_things;
     }
-    [Serializable] private sealed class DoorExportMapInfo { public int DoorSet0, DoorSet1; }
+    [Serializable] private sealed class DoorExportMapInfo { public int DoorSet0, DoorSet1, Level; }
     [Serializable] private sealed class DoorExportLocation
     {
       public int x, y, cell;
@@ -208,12 +210,14 @@ namespace DM.Dungeon
       undo = null;
       if (keyIconIndex < 176 || keyIconIndex > 191 || face < 0 || face > 3
           || !_keyDoorSensors.TryGetValue(new Vector2Int(x, y), out var sensors)) return false;
+      bool isLevelGoldPasskey = _originalDungeonLevel == 1 && keyIconIndex == GoldKeyIconIndex;
       DoorExportLocation match = null;
       foreach (var record in sensors)
       {
         var sensor = record.thing;
         if (record.cell != face || sensor.OrnamentOrdinal != ornamentOrdinal
-            || (sensor.Type_Data >> 7) != keyIconIndex || _usedKeyDoorSensors.Contains(record)) continue;
+            || _usedKeyDoorSensors.Contains(record)) continue;
+        if (!isLevelGoldPasskey && (sensor.Type_Data >> 7) != keyIconIndex) continue;
         if (match != null) return false; // ambiguous target: do not consume the key
         match = record;
       }
@@ -307,6 +311,7 @@ namespace DM.Dungeon
     {
       var root = JsonUtility.FromJson<DoorExportRoot>(json);
       if (root == null || root.map_info == null || root.located_things == null) return;
+      _originalDungeonLevel = root.map_info.Level;
       foreach (var record in root.located_things)
       {
         if (record == null || record.type != "Door") continue;
