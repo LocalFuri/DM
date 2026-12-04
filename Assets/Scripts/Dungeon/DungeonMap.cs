@@ -119,6 +119,32 @@ namespace DM.Dungeon
       return true;
     }
 
+    public void ResetWallSwitchTargets(int x, int y, DungeonFacing face)
+    {
+      var switchFace = (x, y, (int)face);
+      if (_wallSwitchToggleDoors.TryGetValue(switchFace, out Vector2Int? doorPosition)
+          && doorPosition.HasValue && _doors.TryGetValue(doorPosition.Value, out DoorData door))
+      {
+        door.CurrentState = door.InitialState;
+        door.Opening = false;
+        door.Closing = false;
+        door.OpeningElapsedSeconds = 0;
+        _openingKeySensors.Remove(doorPosition.Value);
+        if (_lastOpenedDoor == doorPosition)
+        {
+          _lastOpenedDoor = null;
+          _lastOpeningKeySensor = null;
+        }
+      }
+
+      if (_wallSwitchTogglePits.TryGetValue(switchFace, out Vector2Int? pitPosition)
+          && pitPosition.HasValue && _initialSwitchPitOpenBits.TryGetValue(pitPosition.Value, out int openBit))
+      {
+        DungeonTile pit = GetTile(pitPosition.Value.x, pitPosition.Value.y);
+        pit.Raw = (pit.Raw & ~0x08) | openBit;
+      }
+    }
+
     private bool TryToggleVerticalDoor(Vector2Int position, DoorData door)
     {
       if (!door.OpensVertically || door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4)
@@ -242,6 +268,9 @@ namespace DM.Dungeon
 
     private readonly Dictionary<(int x, int y, int face), Vector2Int?> _wallSwitchTogglePits =
         new Dictionary<(int x, int y, int face), Vector2Int?>();
+
+    private readonly Dictionary<Vector2Int, int> _initialSwitchPitOpenBits =
+        new Dictionary<Vector2Int, int>();
 
     public bool TryGetWallSwitchPressRule(int x, int y, DungeonFacing face, int ordinal, out bool onceOnly)
     {
@@ -445,6 +474,7 @@ namespace DM.Dungeon
           {
             var switchFace = (record.x, record.y, record.cell);
             var pitPosition = new Vector2Int(sensor.TargetMapX, sensor.TargetMapY);
+            _initialSwitchPitOpenBits[pitPosition] = GetTile(pitPosition.x, pitPosition.y).Raw & 0x08;
             _wallSwitchTogglePits[switchFace] =
                 _wallSwitchTogglePits.TryGetValue(switchFace, out Vector2Int? existing) && existing != pitPosition
                 ? (Vector2Int?)null : pitPosition;

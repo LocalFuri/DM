@@ -1015,7 +1015,7 @@ public class ViewportLayoutEditor : EditorWindow
     public string type;
     public string champion; // Identity for ChampionMirror artwork selection only.
     public WallOrnamentPlacement alternateSwitchState;
-    public bool switchStateActive, switchOneShot, switchSpent;
+    public bool switchStateActive, switchInitialState, switchOneShot, switchSpent;
 
     // IMPORTANT: for explicit DUNGEON.DAT Sensor mechanisms this is the
     // LEVEL-LOCAL 1-based wall ornament ordinal, not the global ornament ID.
@@ -26049,6 +26049,12 @@ private static void HandleGameViewPointerDown(
             refresh = true;
           }
         }
+        if (GUILayout.Button(new GUIContent("Reset Switch", "Reset all levers and their linked doors and pits on this level."),
+            GUILayout.Width(92f)))
+        {
+          ResetPreviewLevers();
+          refresh = true;
+        }
       }
       bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
       NoteContentRight();
@@ -32406,8 +32412,8 @@ private static void HandleGameViewPointerDown(
       initial.switchOneShot = initialOneShot;
       alternate.switchOneShot = alternateOneShot;
       initial.alternateSwitchState = alternate;
-      if (IsLevelOnePortcullisLever(initial))
-        initial.switchStateActive = initial.type == "LeverUp";
+      initial.switchInitialState = IsLevelOnePortcullisLever(initial) && initial.type == "LeverUp";
+      initial.switchStateActive = initial.switchInitialState;
       ornaments.RemoveAt(alternateIndex);
       i--;
     }
@@ -32445,8 +32451,31 @@ private static void HandleGameViewPointerDown(
 
   private bool TryToggleLever(WallOrnamentPlacement control)
   {
-    if (control.alternateSwitchState == null || control.switchSpent)
+    if (control.alternateSwitchState == null || control.switchSpent || !TryApplyLeverTarget(control))
       return false;
+
+    var current = control.switchStateActive ? control.alternateSwitchState : control;
+    control.switchSpent = current.switchOneShot;
+    control.switchStateActive = !control.switchStateActive;
+    return true;
+  }
+
+  private void ResetPreviewLevers()
+  {
+    foreach (WallOrnamentPlacement control in previewWallOrnaments)
+    {
+      if (control.alternateSwitchState == null)
+        continue;
+
+      control.switchStateActive = control.switchInitialState;
+      control.switchSpent = false;
+      if (previewMiniMap != null && System.Enum.TryParse(control.wall, out DungeonFacing face))
+        previewMiniMap.ResetWallSwitchTargets(control.x, control.y, face);
+    }
+  }
+
+  private bool TryApplyLeverTarget(WallOrnamentPlacement control)
+  {
     if (IsLevelOnePortcullisLever(control))
     {
       if (previewMiniMap == null || !previewMiniMap.TryToggleDoorFromWallSwitch(
@@ -32460,9 +32489,6 @@ private static void HandleGameViewPointerDown(
       previewMiniMap.TryTogglePitFromWallSwitch(new Vector2Int(control.x, control.y), face);
     }
 
-    var current = control.switchStateActive ? control.alternateSwitchState : control;
-    control.switchSpent = current.switchOneShot;
-    control.switchStateActive = !control.switchStateActive;
     return true;
   }
 
