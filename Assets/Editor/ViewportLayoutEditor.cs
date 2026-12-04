@@ -19671,6 +19671,7 @@ private static void HandleGameViewPointerDown(
 
     // Near stair artwork includes calibrated wall replacement crops. Keep
     // their established composition order until DOS layer comparisons pass.
+    BlitNearFloorPits(pixels);
     DrawStairProjections(pixels, StairProjectionPhase.Near);
     BlitPressurePadF1IntoPreview(pixels);
     BlitPressurePadF2IntoPreview(pixels);
@@ -26856,6 +26857,49 @@ private static void HandleGameViewPointerDown(
     int y = viewportY ? DungeonViewportHeight - topY - height
         : DisplayYToUnityY(topY, height);
     BlitPieceIntoPreview(pixels, texture, x, y, mirror);
+  }
+
+  private void BlitNearFloorPits(Color32[] pixels)
+  {
+    if (previewMiniMap == null) return;
+
+    const string root = "Assets/Art/Walls/Pits/";
+    const int top = 93;
+    const int height = 24;
+    for (int lane = -1; lane <= 1; lane++)
+    {
+      Viewport17Cell cell = SampleViewport17Cell(lane, 1);
+      if (!cell.IsInside) continue;
+
+      DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+      // The supplied artwork is for open pits with the obscure bit clear.
+      if (tile.SourceType != DungeonSourceTileType.Pit || (tile.Raw & 0x0C) != 0x08)
+        continue;
+
+      string path = root + (lane == 0 ? "Floor_pit_F1_55_139x24.png" : "Floor_pit_S1_57x24.png");
+      int width = lane == 0 ? 139 : 57;
+      Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+      if (texture == null || !texture.isReadable || texture.width != width || texture.height != height)
+      {
+        LogMissingArtworkCyan("FLOOR PIT: missing or invalid artwork " + path);
+        continue;
+      }
+
+      int left = lane < 0 ? 0 : (lane == 0 ? (DungeonViewportWidth - width) / 2 : DungeonViewportWidth - width);
+      int bottom = DungeonViewportHeight - top - height;
+      Color32[] art = texture.GetPixels32();
+      for (int y = 0; y < height; y++)
+      {
+        int row = (bottom + y) * PreviewWidth + left;
+        for (int x = 0; x < width; x++)
+        {
+          int sourceX = lane > 0 ? width - 1 - x : x;
+          Color32 pixel = art[y * width + sourceX];
+          if (pixel.a != 0 && !IsWallPixelOccluding(paintedWallDepths[row + x], 2))
+            pixels[row + x] = pixel;
+        }
+      }
+    }
   }
 
   private void DrawStairProjections(Color32[] pixels, StairProjectionPhase phase)
