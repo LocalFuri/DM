@@ -30742,13 +30742,7 @@ private static void HandleGameViewPointerDown(
   private bool TryPickupVisibleFloorItem(float x, float y)
   {
     if (championSheetVisible) return false;
-    if (HasAnyItemOnCursor())
-    {
-      Debug.LogWarning("F1 FLOOR PICKUP BLOCKED: another item is already on cursor; heldFloor="
-          + previewHeldFloorItemId + ", heldChampion=" + previewHeldChampionName
-          + ", heldTorch=" + previewHeldTorchId);
-      return false;
-    }
+    if (HasAnyItemOnCursor()) return false;
     EnsurePreviewMiniMapLoaded();
     if (previewMiniMap == null) return false;
     var items = GetCurrentFloorItems();
@@ -31166,10 +31160,6 @@ private static void HandleGameViewPointerDown(
       TraceUnityThrow("LAND", item, item.silentWallDrop ? "silent wall drop" :
           (item.remainingRange <= item.decay ? "range exhausted" : "blocked or other"));
       suspendedThrownItems.RemoveAt(i);
-      Debug.Log("THROW LAND AFTER FLIGHT: objectId=" + item.id
-          + " level=" + item.level + " tile=(" + item.tileX
-          + "," + item.tileY + ") floorCorner=" + corner
-          + (item.silentWallDrop ? "" : " (from missileCorner=" + item.landingCorner + ")"));
       changed = true;
     }
     if (changed) { RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
@@ -31363,10 +31353,6 @@ private static void HandleGameViewPointerDown(
     bool silentWallDrop = frontWall && y >= 32f && y < 169f;
     bool yAllowed = silentWallDrop || (y >= 0f && y <= GenericThrowMouseYMax);
     bool xAllowed = x >= 32f && x <= 191f;
-    Debug.Log("THROW MOUSE CHECK: x=" + x.ToString("F1")
-        + " y=" + y.ToString("F1") + " Y=" + (yAllowed ? "PASS" : "BLOCK")
-        + " X=" + (xAllowed ? "PASS" : "BLOCK")
-        + " wallDrop=" + silentWallDrop);
     if (!yAllowed || !xAllowed) return false;
     // On a front wall, never reinterpret a lower click as a floor drop into
     // another tile. The ordinary four-region floor drop handler remains
@@ -31449,11 +31435,7 @@ private static void HandleGameViewPointerDown(
     if (!silentWallDrop)
       TraceUnityThrow("LAUNCH", suspendedThrownItems[suspendedThrownItems.Count - 1],
           "press; waiting for release");
-    if (silentWallDrop)
-      Debug.Log("SILENT WALL DROP: objectId=" + id
-          + " at tile=(" + previewX + "," + previewY + ")"
-          + " corner=" + suspendedThrownItems[suspendedThrownItems.Count - 1].landingCorner);
-    else Debug.Log("THROW FLIGHT START F1: objectId=" + id
+    if (!silentWallDrop) Debug.Log("THROW FLIGHT START F1: objectId=" + id
         + " start=(" + previewX + "," + previewY + ")"
         + " launchTile=(" + destX + "," + destY + ")"
         + " waiting for mouse UP; testRange=" + TestThrowInitialRange

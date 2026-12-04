@@ -863,8 +863,8 @@ public class DungeonFeatureEditor : EditorWindow
           case 25: return "Berserker Helm";
           case 26: return "Helmet";
           case 27: return "Basinet";
-          case 28: return "Neta Shield";
-          case 29: return "Crystal Shield";
+          case 28: return "Buckler";
+          case 29: return "Hide Shield";
           case 30: return "Wooden Shield";
           case 31: return "Small Shield";
           case 32: return "Mail Aketon";
