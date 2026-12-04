@@ -29568,11 +29568,14 @@ private static void HandleGameViewPointerDown(
             + (string.IsNullOrEmpty(wall) ? "" : " " + wall.Substring(0, 1).ToUpperInvariant())
         : "Registry";
     string key = (ornamentX.HasValue ? previewDungeonLevel + ":" : "") + location + " | " + message;
-    string currentFailure = location + " | " + message + dosCurrentOrnamentGeometry;
+    string previewLocation = "Level " + previewDungeonLevel + " "
+        + previewX + "/" + previewY + " " + previewFacing;
+    string consoleMessage = previewLocation + " | " + message;
+    string currentFailure = consoleMessage + dosCurrentOrnamentGeometry;
     if (!dosCurrentOrnamentFailures.Contains(currentFailure))
       dosCurrentOrnamentFailures.Add(currentFailure);
     if (StrictOrnamentMissingDiagnostics.Add(key))
-      Debug.Log("<color=cyan>" + location + " | " + message + "</color>");
+      LogMissingArtworkCyan(consoleMessage);
   }
 
   private void ReportStrictOrnamentMissing(string family, string projection,
