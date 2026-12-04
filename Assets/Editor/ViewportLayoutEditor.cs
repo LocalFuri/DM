@@ -10870,7 +10870,7 @@ private static void HandleGameViewPointerDown(
 
     DrawPreviewStatusLine(pixels, glyphs, text, 174, new Color32(0, 0, 0, 255));
     if (pickupStatusText != null && EditorApplication.timeSinceStartup < pickupStatusExpiresAt)
-      DrawPreviewStatusLine(pixels, glyphs, pickupStatusText, 182, new Color32(255, 0, 0, 255));
+      DrawPreviewStatusLine(pixels, glyphs, pickupStatusText, 182, pickupStatusColor);
   }
 
   private void DrawPreviewStatusLine(Color32[] pixels, Dictionary<char, Color32[]> glyphs,
@@ -30719,12 +30719,14 @@ private static void HandleGameViewPointerDown(
   }
 
   private string pickupStatusText;
+  private Color32 pickupStatusColor;
   private double pickupStatusExpiresAt;
 
-  private void ShowPickupNotification(string itemName)
+  private void ShowPickupNotification(string itemName, bool fromFloor = false)
   {
     pickupStatusText = "Picked up " + itemName;
-    pickupStatusExpiresAt = EditorApplication.timeSinceStartup + 2.0;
+    pickupStatusColor = fromFloor ? new Color32(0, 255, 255, 255) : new Color32(255, 0, 0, 255);
+    pickupStatusExpiresAt = EditorApplication.timeSinceStartup + (fromFloor ? 3.0 : 2.0);
     EditorApplication.update -= ExpirePickupStatus;
     EditorApplication.update += ExpirePickupStatus;
   }
@@ -30848,7 +30850,7 @@ private static void HandleGameViewPointerDown(
         previewHeldChampionItemIndex = identity.itemIndex;
         previewHeldChampionSourceSlot = identity.previousSlot;
         previewHeldChampionCursor = swordCursor;
-        ShowPickupNotification(retrievedInstance.ItemType);
+        ShowPickupNotification(retrievedInstance.ItemType, fromFloor: true);
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
         RefreshEditModePreview();
         return true;
@@ -30882,7 +30884,7 @@ private static void HandleGameViewPointerDown(
       };
       previewHeldFloorItemCursor = cursor;
       previewFloorPickupCompleted = true;
-      ShowPickupNotification(floorInstance.ItemType);
+      ShowPickupNotification(floorInstance.ItemType, fromFloor: true);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
       RefreshEditModePreview();
       return true;
