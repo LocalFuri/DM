@@ -9,6 +9,9 @@ namespace DM.Dungeon
     // Original map-file tile value from the JSON "raw" field.
     public int Raw;
 
+    public bool HasVisibleTeleportHaze =>
+        SourceType == DungeonSourceTileType.Teleporter && (Raw & 0x0C) == 0x0C;
+
     // Display helper only. Must not be used by movement or collision.
     public bool TryGetStairsDirection(out bool isUp)
     {

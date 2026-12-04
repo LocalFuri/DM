@@ -2180,6 +2180,7 @@ public class DungeonFeatureEditor : EditorWindow
     DrawInscriptionMarkers(mapRect);
     DrawDoorMapMarkers(mapRect);
     DrawMonsterMapIcons(mapRect);
+    DrawTeleportHazeMapIcons(mapRect);
     // Show the matching face above other icons on tiles with several features.
     if (searchOverviewActive && wallSearchOverviewMarker != null
         && wallSearchOverviewMarker.Type == "Fountain")
@@ -3057,6 +3058,26 @@ public class DungeonFeatureEditor : EditorWindow
         GUI.DrawTexture(icon, pressurePadMapIcon, ScaleMode.ScaleToFit, true);
         GUI.Label(icon, new GUIContent(string.Empty, "Pressure Pad " + x + "," + y));
       }
+  }
+
+  private void DrawTeleportHazeMapIcons(Rect mapRect)
+  {
+    if (Event.current.type != EventType.Repaint) return;
+
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(ViewportLayoutEditor.TeleportHazePath);
+    if (texture == null) return;
+
+    for (int y = 0; y < map.Height; y++)
+    {
+      for (int x = 0; x < map.Width; x++)
+      {
+        if (!map.GetTile(x, y).HasVisibleTeleportHaze) continue;
+
+        Rect cell = new Rect(mapRect.x + x * CellSize, mapRect.y + y * CellSize, CellSize, CellSize);
+        GUI.DrawTexture(cell, texture, ScaleMode.ScaleToFit, true);
+        GUI.Label(cell, new GUIContent(string.Empty, "Active teleporter (" + x + "," + y + ")"));
+      }
+    }
   }
 
   private void DrawPuddleFloorIcons(Rect mapRect)

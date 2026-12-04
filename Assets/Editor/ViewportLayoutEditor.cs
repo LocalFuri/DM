@@ -15678,6 +15678,9 @@ private static void HandleGameViewPointerDown(
 
         previewX = x;
         previewY = y;
+        // Face the return teleporter immediately after this pit landing.
+        if (level == 2 && x == 2 && y == 12 && destination.GetTile(2, 11).HasVisibleTeleportHaze)
+          previewFacing = DungeonFacing.North;
         previewMiniMap.SetPlayerPose(x, y, previewFacing);
         previewLevelJumpText = level.ToString();
         previewPartyFootsteps.Clear();
@@ -26942,7 +26945,7 @@ private static void HandleGameViewPointerDown(
     BlitPieceIntoPreview(pixels, texture, x, y, mirror);
   }
 
-  private const string TeleportHazePath = "Assets/Art/Effects/Teleport_Haze_32x32.png";
+  internal const string TeleportHazePath = "Assets/Art/Effects/Teleport_Haze_32x32.png";
   private bool teleportHazeVisible;
   private int drawnTeleportHazeFrame;
 
@@ -26963,7 +26966,7 @@ private static void HandleGameViewPointerDown(
     if (!cell.IsInside) return;
 
     DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
-    if (tile.SourceType != DungeonSourceTileType.Teleporter || (tile.Raw & 0x0C) != 0x0C)
+    if (!tile.HasVisibleTeleportHaze)
       return;
 
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TeleportHazePath);
