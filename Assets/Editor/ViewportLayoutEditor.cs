@@ -15678,9 +15678,6 @@ private static void HandleGameViewPointerDown(
 
         previewX = x;
         previewY = y;
-        // Face the return teleporter immediately after this pit landing.
-        if (level == 2 && x == 2 && y == 12 && destination.GetTile(2, 11).HasVisibleTeleportHaze)
-          previewFacing = DungeonFacing.North;
         previewMiniMap.SetPlayerPose(x, y, previewFacing);
         previewLevelJumpText = level.ToString();
         previewPartyFootsteps.Clear();
@@ -19765,13 +19762,13 @@ private static void HandleGameViewPointerDown(
     floorTraceIndices = null;
     BlitPostMapFeaturesAndOrnamentsIntoPreview(pixels, side2OrnamentsDrawn);
     FinishFloorTrace(pixels);
-    BlitTeleportHazeF1(pixels);
     // Apply the selected original-DM light palette to the completed dungeon
     // scene before any HUD/debug redraws.  This is a pure in-place colour
     // remap of the already composed 224x136 dungeon viewport; it does not
     // resize, crop, move, or blit the framebuffer.
     CaptureDosFloorPixelTrace(pixels);
     ApplyDungeonViewportLightPalette(pixels, previewDungeonLightStage);
+    BlitTeleportHazeF1(pixels);
 
     // DIAGNOSTIC: redraw Champion Status Slot 4 once on top of the normal
     // composition, before pose/debug text. Slots 1–3 are not redrawn.
@@ -26946,14 +26943,30 @@ private static void HandleGameViewPointerDown(
   }
 
   internal const string TeleportHazePath = "Assets/Art/Effects/Teleport_Haze_32x32.png";
+  // CSBwin Normal speed redraws the dungeon after 15 vertical blanks of 17 ms.
+  private const double TeleportHazeTickSeconds = 15 * 0.017;
   private bool teleportHazeVisible;
-  private int drawnTeleportHazeFrame;
+  private int drawnTeleportHazeTick = -1;
+  private uint teleportHazeRandomState = 12345;
+  private int teleportHazeBlockCount;
+  private int teleportHazeStartBlock;
+
+  private static int GetTeleportHazeTick()
+  {
+    return (int)(EditorApplication.timeSinceStartup / TeleportHazeTickSeconds);
+  }
+
+  private int NextTeleportHazeRandom(int limit)
+  {
+    teleportHazeRandomState = unchecked(teleportHazeRandomState * 0xbb40e62du + 11u);
+    return (int)((teleportHazeRandomState >> 7) % (uint)limit);
+  }
 
   private void UpdateTeleportHazePreview()
   {
     if (!teleportHazeVisible || EditorApplication.isPlayingOrWillChangePlaymode)
       return;
-    if ((int)(EditorApplication.timeSinceStartup * 8) == drawnTeleportHazeFrame)
+    if (GetTeleportHazeTick() == drawnTeleportHazeTick)
       return;
 
     RefreshEditModePreview();
@@ -26977,22 +26990,36 @@ private static void HandleGameViewPointerDown(
     }
 
     teleportHazeVisible = true;
-    drawnTeleportHazeFrame = (int)(EditorApplication.timeSinceStartup * 8);
-    int offsetX = (drawnTeleportHazeFrame * 13) & 31;
-    int offsetY = (drawnTeleportHazeFrame * 7) & 31;
-    Color32[] art = texture.GetPixels32();
+    int tick = GetTeleportHazeTick();
+    if (tick != drawnTeleportHazeTick)
+    {
+      drawnTeleportHazeTick = tick;
+      teleportHazeBlockCount = 62 + NextTeleportHazeRandom(2);
+      teleportHazeStartBlock = NextTeleportHazeRandom(32);
+    }
 
-    // Level 2 DOS capture, measured inside the dungeon viewport.
-    for (int y = 9; y <= 119; y++)
+    Color32[] art = texture.GetPixels32();
+    var hazeBlue = new Color32(0, 0, 218, 255);
+    const int left = 32, top = 9, width = 160, height = 111;
+    // The original blitter streams 16-pixel blocks across scanlines.
+    // A 62-block wrap with a start at block 5 matches the Level 2 DOS capture.
+    int block = teleportHazeStartBlock;
+    for (int y = top; y < top + height; y++)
     {
       int row = DisplayYToUnityY(33 + y, 1) * PreviewWidth;
-      int sourceRow = ((31 - y + offsetY) & 31) * 32;
-      for (int x = 32; x <= 191; x++)
+      for (int x = left; x < left + width; x += 16)
       {
-        Color32 ink = art[sourceRow + ((x + offsetX) & 31)];
-        int index = row + x;
-        if (ink.a != 0 && !IsWallPixelOccluding(paintedWallDepths[index], 1))
-          pixels[index] = ink;
+        int source = (31 - block / 2) * 32 + (block % 2) * 16;
+        for (int pixel = 0; pixel < 16; pixel++)
+        {
+          Color32 ink = art[source + pixel];
+          int index = row + x + pixel;
+          if (ink.a == 0 || IsWallPixelOccluding(paintedWallDepths[index], 1))
+            continue;
+
+          pixels[index] = ink.r == 0 && ink.g == 0 && ink.b == 255 ? hazeBlue : ink;
+        }
+        block = (block + 1) % teleportHazeBlockCount;
       }
     }
   }

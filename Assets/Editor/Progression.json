@@ -13347,5 +13347,61 @@
     },
     "projection": "S1 left",
     "artwork": "Assets/Art/Walls/Pits/Floor_pit_S1_57x24.png"
+  },
+  "pit_landing_positions_20261204": {
+    "date": "2026-12-04",
+    "facing": "The party keeps its entry facing. Level 1 (7,8) South lands at Level 2 (2,12) South.",
+    "verification": "Calculated from all 14 original map exports. Each fall preserves global X/Y through the map offsets and continues through any open real pit on the next level. These are final landing tiles for the 31 initially open real pits.",
+    "landings_by_source_level": {
+      "level_01": [
+        "(24,5) -> Level 2 (19,9)",
+        "(7,8) -> Level 2 (2,12)",
+        "(13,15) -> Level 2 (8,19)"
+      ],
+      "level_02": [
+        "(15,3) -> Level 3 (20,13)",
+        "(16,5) -> Level 3 (21,15)",
+        "(20,13) -> Level 3 (25,23)",
+        "(6,16) -> Level 3 (11,26)"
+      ],
+      "level_03": [
+        "(7,4) -> Level 4 (2,4)",
+        "(6,13) -> Level 4 (1,13)"
+      ],
+      "level_04": [
+        "(8,25) -> Level 5 (8,20)"
+      ],
+      "level_05": [
+        "(15,27) -> Level 6 (15,27)",
+        "(17,27) -> Level 6 (17,27)"
+      ],
+      "level_07": [
+        "(1,1) -> Level 8 (9,7)",
+        "(12,13) -> Level 8 (20,19)",
+        "(14,13) -> Level 8 (22,19)",
+        "(18,15) -> Level 8 (26,21)",
+        "(19,16) -> Level 8 (27,22)",
+        "(8,17) -> Level 8 (16,23)",
+        "(19,23) -> Level 8 (27,29)",
+        "(17,24) -> Level 8 (25,30)"
+      ],
+      "level_08": [
+        "(9,6) -> Level 9 (11,1)",
+        "(18,20) -> Level 9 (20,15)"
+      ],
+      "level_11": [
+        "(15,11) -> Level 12 (10,1)",
+        "(16,11) -> Level 12 (11,1)",
+        "(15,12) -> Level 12 (10,2)",
+        "(16,12) -> Level 12 (11,2)"
+      ],
+      "level_12": [
+        "(19,9) -> Level 13 (19,7)",
+        "(16,10) -> Level 13 (16,8)",
+        "(15,11) -> Level 13 (15,9)",
+        "(19,13) -> Level 13 (19,11)",
+        "(12,14) -> Level 13 (12,12)"
+      ]
+    }
   }
 }
