@@ -15376,7 +15376,7 @@ private static void HandleGameViewPointerDown(
     if (previewMiniMap != null)
       previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
 
-    if (positionChanged)
+    if (positionChanged && !TryPreviewPitFall())
       TryPreviewStairsTransition();
 
     ApplyCurrentPoseVisibilityToLayout();
@@ -15425,7 +15425,7 @@ private static void HandleGameViewPointerDown(
         PlayPressureSwitchSound();
     }
 
-    if (positionChanged)
+    if (positionChanged && !TryPreviewPitFall())
       TryPreviewStairsTransition();
 
     // Initialize every entered pose through the normal authoritative wall/door renderer.
@@ -15636,6 +15636,62 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private static bool IsOpenFallThroughPit(DungeonTile tile)
+  {
+    return tile != null && tile.SourceType == DungeonSourceTileType.Pit
+        && (tile.Raw & 0x09) == 0x08;
+  }
+
+  private bool TryPreviewPitFall()
+  {
+    if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY)
+        || !IsOpenFallThroughPit(previewMiniMap.GetTile(previewX, previewY)))
+      return false;
+
+    try
+    {
+      string sourceJson = File.ReadAllText(PreviewLevelMapPaths[previewDungeonLevel]);
+      if (!TryReadPreviewMapOffsets(sourceJson, out int sourceOffsetX, out int sourceOffsetY))
+        throw new System.InvalidOperationException("Missing source map offsets.");
+
+      int worldX = previewX + sourceOffsetX;
+      int worldY = previewY + sourceOffsetY;
+      for (int level = previewDungeonLevel + 1; level < PreviewLevelMapPaths.Length; level++)
+      {
+        string json = File.ReadAllText(PreviewLevelMapPaths[level]);
+        if (!TryReadPreviewMapOffsets(json, out int offsetX, out int offsetY))
+          throw new System.InvalidOperationException("Missing landing map offsets for level " + level + ".");
+
+        DungeonMap destination = DungeonMap.LoadFromJsonText(json);
+        int x = worldX - offsetX;
+        int y = worldY - offsetY;
+        if (!destination.CanEnter(x, y))
+          throw new System.InvalidOperationException("Invalid landing tile on level " + level + ".");
+        if (IsOpenFallThroughPit(destination.GetTile(x, y)))
+          continue;
+        if (!TryLoadPreviewLevel(level))
+          throw new System.InvalidOperationException("Could not load landing level " + level + ".");
+
+        previewX = x;
+        previewY = y;
+        previewMiniMap.SetPlayerPose(x, y, previewFacing);
+        previewLevelJumpText = level.ToString();
+        previewPartyFootsteps.Clear();
+        SaveSessionPrefs();
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
+        return true;
+      }
+
+      Debug.LogError("ViewEdit: No landing level below this pit.");
+    }
+    catch (System.Exception ex)
+    {
+      Debug.LogError("ViewEdit: Pit fall could not resolve a landing. " + ex.Message);
+    }
+
+    return false;
+  }
+
   private bool TryPreviewStairsTransition()
   {
     if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY))
@@ -15663,8 +15719,8 @@ private static void HandleGameViewPointerDown(
 
     string sourceJson = File.ReadAllText(sourcePath);
     string targetJson = File.ReadAllText(targetPath);
-    if (!TryReadStairMapOffsets(sourceJson, out int sourceOffsetX, out int sourceOffsetY)
-        || !TryReadStairMapOffsets(targetJson, out int targetOffsetX, out int targetOffsetY))
+    if (!TryReadPreviewMapOffsets(sourceJson, out int sourceOffsetX, out int sourceOffsetY)
+        || !TryReadPreviewMapOffsets(targetJson, out int targetOffsetX, out int targetOffsetY))
     {
       Debug.LogError("ViewEdit: Missing OffsetMapX/OffsetMapY in stair maps.");
       return false;
@@ -15711,7 +15767,7 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private static bool TryReadStairMapOffsets(
+  private static bool TryReadPreviewMapOffsets(
       string json, out int offsetX, out int offsetY)
   {
     offsetX = 0;

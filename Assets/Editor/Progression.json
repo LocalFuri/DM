@@ -13331,5 +13331,21 @@
       "height": 24
     },
     "scope": "F1 center open pit at this pose."
+  },
+  "floor_pit_s1_pixel_exact_20261204": {
+    "date": "2026-12-04",
+    "status": "Owner confirmed the view is pixel exact against DOS at Level 1 (6,7) South.",
+    "pose": {
+      "level": 1,
+      "x": 6,
+      "y": 7,
+      "facing": "South"
+    },
+    "pit_tile": {
+      "x": 7,
+      "y": 8
+    },
+    "projection": "S1 left",
+    "artwork": "Assets/Art/Walls/Pits/Floor_pit_S1_57x24.png"
   }
 }
