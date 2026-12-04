@@ -108,6 +108,17 @@ namespace DM.Dungeon
       return TryToggleVerticalDoor(target.Value, door);
     }
 
+    public bool TryTogglePitFromWallSwitch(Vector2Int wall, DungeonFacing face)
+    {
+      if (!_wallSwitchTogglePits.TryGetValue((wall.x, wall.y, (int)face), out Vector2Int? target)
+          || !target.HasValue)
+        return false;
+
+      // The raw open bit drives both pit rendering and fall-through checks.
+      GetTile(target.Value.x, target.Value.y).Raw ^= 0x08;
+      return true;
+    }
+
     private bool TryToggleVerticalDoor(Vector2Int position, DoorData door)
     {
       if (!door.OpensVertically || door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4)
@@ -227,6 +238,9 @@ namespace DM.Dungeon
         new Dictionary<(int x, int y, int face, int ordinal), bool>();
 
     private readonly Dictionary<(int x, int y, int face), Vector2Int?> _wallSwitchToggleDoors =
+        new Dictionary<(int x, int y, int face), Vector2Int?>();
+
+    private readonly Dictionary<(int x, int y, int face), Vector2Int?> _wallSwitchTogglePits =
         new Dictionary<(int x, int y, int face), Vector2Int?>();
 
     public bool TryGetWallSwitchPressRule(int x, int y, DungeonFacing face, int ordinal, out bool onceOnly)
@@ -424,6 +438,16 @@ namespace DM.Dungeon
             _wallSwitchToggleDoors[switchFace] =
                 _wallSwitchToggleDoors.TryGetValue(switchFace, out Vector2Int? existing) && existing != doorPosition
                 ? (Vector2Int?)null : doorPosition;
+          }
+          else if (sensor.LocalEffect == 0 && sensor.RevertEffect == 0 && sensor.Effect == 2
+              && IsInside(sensor.TargetMapX, sensor.TargetMapY)
+              && GetTile(sensor.TargetMapX, sensor.TargetMapY).SourceType == DungeonSourceTileType.Pit)
+          {
+            var switchFace = (record.x, record.y, record.cell);
+            var pitPosition = new Vector2Int(sensor.TargetMapX, sensor.TargetMapY);
+            _wallSwitchTogglePits[switchFace] =
+                _wallSwitchTogglePits.TryGetValue(switchFace, out Vector2Int? existing) && existing != pitPosition
+                ? (Vector2Int?)null : pitPosition;
           }
         }
         // A key sensor is not a pressure plate. Retain the original packed

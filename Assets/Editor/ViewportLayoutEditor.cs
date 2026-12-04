@@ -32454,6 +32454,12 @@ private static void HandleGameViewPointerDown(
         return false;
       lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     }
+    else if (previewMiniMap != null
+        && System.Enum.TryParse(control.wall, out DungeonFacing face))
+    {
+      previewMiniMap.TryTogglePitFromWallSwitch(new Vector2Int(control.x, control.y), face);
+    }
+
     var current = control.switchStateActive ? control.alternateSwitchState : control;
     control.switchSpent = current.switchOneShot;
     control.switchStateActive = !control.switchStateActive;
