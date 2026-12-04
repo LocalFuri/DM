@@ -19237,7 +19237,6 @@ private static void HandleGameViewPointerDown(
       bool viewport17NativeD1Drawn = false;
       // Draw the S1 floor plate once, immediately before the first near wall.
       // This is not conditional on any wall's Enabled setting.
-      bool pressurePadS1Drawn = false;
       bool stairsDepth2Drawn = false;
       bool stairsRightSideDrawn = false;
       for (int i = 0; i < layout.Pieces.Count; i++)
@@ -19279,18 +19278,6 @@ private static void HandleGameViewPointerDown(
         {
           stairsDepth2Drawn = true;
           DrawStairProjections(pixels, StairProjectionPhase.Far);
-        }
-
-        // The plate belongs behind the F1/F0 wall bands. Draw it before
-        // evaluating the wall's visibility, so disabling all walls never
-        // prevents the plate itself from drawing.
-        if (!pressurePadS1Drawn && piece != null && IsNormalWallPiece(piece)
-            && GetNormalWallRenderDepth(piece) >= 0
-            && GetNormalWallRenderDepth(piece) <= 1)
-        {
-          BlitPressurePadS1IntoPreview(pixels);
-          BlitPressurePadF1LateralIntoPreview(pixels);
-          pressurePadS1Drawn = true;
         }
 
         if (previewDisableAllWalls
@@ -19805,13 +19792,6 @@ private static void HandleGameViewPointerDown(
       if (!f1LateralDoorPanelsDrawn)
         BlitDosDoorPanels(pixels, lateralDepth: 1);
 
-      // Maps without near wall cards still draw the independently detected S1.
-      if (!pressurePadS1Drawn)
-      {
-        BlitPressurePadS1IntoPreview(pixels);
-        BlitPressurePadF1LateralIntoPreview(pixels);
-      }
-
       if (!stairsRightSideDrawn)
         DrawStairProjections(pixels, StairProjectionPhase.BeforeRightWall);
 
@@ -19826,12 +19806,17 @@ private static void HandleGameViewPointerDown(
 
     // Near stair artwork includes calibrated wall replacement crops. Keep
     // their established composition order until DOS layer comparisons pass.
-    BlitNearFloorPits(pixels);
     DrawStairProjections(pixels, StairProjectionPhase.Near);
+    DrawStairProjections(pixels, StairProjectionPhase.NearAfterPads);
+    BlitDosOccupiedDoorWall(pixels);
+
+    // All floor artwork is composed after structural walls.
+    BlitNearFloorPits(pixels);
     BlitPressurePadF1IntoPreview(pixels);
     BlitPressurePadF2IntoPreview(pixels);
     BlitPressurePadF3IntoPreview(pixels);
-    DrawStairProjections(pixels, StairProjectionPhase.NearAfterPads);
+    BlitPressurePadS1IntoPreview(pixels);
+    BlitPressurePadF1LateralIntoPreview(pixels);
 
     // Remaining feature layers retain their established post-map order.
     // S2 wall ornaments already composed at D2 must not be drawn again.
@@ -19902,7 +19887,6 @@ private static void HandleGameViewPointerDown(
     // Preserve the approved D16A center panel order. F2 lateral panels
     // are drawn only in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
-    BlitDosOccupiedDoorWall(pixels);
     BlitDosDoorButtonF3(pixels);
     BlitDosDoorButtonF2(pixels);
     BlitDosDoorButtonF1(pixels);
@@ -20777,7 +20761,7 @@ private static void HandleGameViewPointerDown(
 
   private void BlitDosDoorFrameProjection(Color32[] pixels, Texture2D source,
       Color32[] art, OrnamentCalibrationJsonStore calibration, string key,
-      string feature, string caption, Vector2Int reference, bool mirror)
+      string feature, string caption, Vector2Int reference, bool mirror, int wallDepth = -1)
   {
       if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
       renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
@@ -20804,7 +20788,9 @@ private static void HandleGameViewPointerDown(
           Color32 pixel = art[(source.height - 1 - y) * source.width + sx];
           if (pixel.a == 0) continue;
           pixel.a = 255;
-          pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = pixel;
+          int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
+          pixels[destination] = pixel;
+          if (wallDepth >= 0) RecordPaintedWallPixel(paintedWallDepths, destination, wallDepth);
         }
       }
   }
@@ -20831,7 +20817,7 @@ private static void HandleGameViewPointerDown(
     string feature = MakePreviewFeatureKey("DoorOccupiedWall:" + previewDungeonLevel + ":S0",
         previewX, previewY, null);
     BlitDosDoorFrameProjection(pixels, source, source.GetPixels32(), calibration,
-        key, feature, "Door Wall S0", new Vector2Int(96, 0), false);
+        key, feature, "Door Wall S0", new Vector2Int(96, 0), false, wallDepth: 0);
   }
 
   private const string DosDoorLateralFrameDataPath = "Assets/Editor/DosDoorLateralFramePreviewData.json";
@@ -21178,8 +21164,7 @@ private static void HandleGameViewPointerDown(
             int dst = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
             // DOS draws nearer geometry over floor decorations. The stored depth is
             // depth + 1, so a cutoff of depth covers only strictly nearer surfaces.
-            if (IsWallPixelOccluding(paintedWallDepths[dst], depth)
-                || IsWallPixelOccluding(paintedLateralDoorDepths[dst], depth))
+            if (IsFloorPixelOccluded(dst, depth))
             {
               hasOccludedPixel = true;
               continue;
@@ -21682,6 +21667,12 @@ private static void HandleGameViewPointerDown(
   private static bool IsWallPixelOccluding(byte wallDepthCode, int maxWallDepthCode)
   {
     return wallDepthCode != 0 && wallDepthCode <= maxWallDepthCode;
+  }
+
+  private bool IsFloorPixelOccluded(int index, int depthCode)
+  {
+    return IsWallPixelOccluding(paintedWallDepths[index], depthCode)
+        || IsWallPixelOccluding(paintedLateralDoorDepths[index], depthCode);
   }
 
   private bool IsMonsterCenterDrawTileOpen(int x, int y)
@@ -22477,7 +22468,8 @@ private static void HandleGameViewPointerDown(
   private static bool BlitStrictDosOrnamentRect(Color32[] dest, Texture2D source,
       DosOrnamentGeometryResolver.Result r, out Rect screenBounds,
       byte[] wallDepths = null, int maxOccludingWallDepthCode = 0,
-      WallSwitchHit[] switchHits = null, WallSwitchHit switchHit = default)
+      WallSwitchHit[] switchHits = null, WallSwitchHit switchHit = default,
+      byte[] lateralDoorDepths = null)
   {
     screenBounds = new Rect();
     int minX = PreviewWidth, minY = PreviewHeight, maxX = -1, maxY = -1;
@@ -22501,7 +22493,9 @@ private static void HandleGameViewPointerDown(
         int destination = dy * PreviewWidth + dx;
         // Callers select the cutoff in the buffer's depth + 1 encoding.
         // Wall ornaments exclude their supporting wall from the cutoff.
-        if (wallDepths != null && IsWallPixelOccluding(wallDepths[destination], maxOccludingWallDepthCode))
+        if ((wallDepths != null && IsWallPixelOccluding(wallDepths[destination], maxOccludingWallDepthCode))
+            || (lateralDoorDepths != null
+                && IsWallPixelOccluding(lateralDoorDepths[destination], maxOccludingWallDepthCode)))
           continue;
         Color32 pixel = artwork[(source.height - 1 - sy) * source.width + sx];
         // Record the same clipped destination rectangle the blitter visits,
@@ -26343,6 +26337,27 @@ private static void HandleGameViewPointerDown(
         && IsPreviewFeatureEnabled(MakePreviewFeatureKey("SquarePressurePad", tileX, tileY, null));
   }
 
+  private void BlitGroundDecoration(Color32[] pixels, Texture2D texture,
+      int left, int displayY, bool mirror, int depth)
+  {
+    int bottom = DisplayYToUnityY(displayY, texture.height);
+    Color32[] art = texture.GetPixels32();
+    for (int y = 0; y < texture.height; y++)
+    {
+      int targetY = bottom + y;
+      if (targetY < 0 || targetY >= PreviewHeight) continue;
+      for (int x = 0; x < texture.width; x++)
+      {
+        int targetX = left + x;
+        if (targetX < 0 || targetX >= DungeonViewportWidth) continue;
+        Color32 ink = art[y * texture.width + (mirror ? texture.width - 1 - x : x)];
+        int index = targetY * PreviewWidth + targetX;
+        if (ink.a != 0 && !IsFloorPixelOccluded(index, depth))
+          pixels[index] = ink;
+      }
+    }
+  }
+
   private void BlitPressurePadF1IntoPreview(Color32[] pixels)
   {
     if (pixels == null || !IsPressurePadF1ReferencePose() || !pressurePadF1Enabled)
@@ -26360,8 +26375,7 @@ private static void HandleGameViewPointerDown(
       LogMissingArtworkCyan("PRESSURE PAD F1: expected readable 62x21 image: " + assetPath);
       return;
     }
-    BlitPieceIntoPreview(pixels, sprite, pressurePadF1X,
-        DisplayYToUnityY(pressurePadF1Y, sprite.height), pressurePadF1Mirror);
+    BlitGroundDecoration(pixels, sprite, pressurePadF1X, pressurePadF1Y, pressurePadF1Mirror, 1);
   }
 
   private bool SavePressurePadF1Calibration()
@@ -26542,8 +26556,7 @@ private static void HandleGameViewPointerDown(
       LogMissingArtworkCyan("PRESSURE PAD F2: expected readable 42x11 image: " + assetPath);
       return;
     }
-    BlitPieceIntoPreview(pixels, sprite, pressurePadF2X,
-        DisplayYToUnityY(pressurePadF2Y, sprite.height), pressurePadF2Mirror);
+    BlitGroundDecoration(pixels, sprite, pressurePadF2X, pressurePadF2Y, pressurePadF2Mirror, 2);
   }
 
   private bool SavePressurePadF2Calibration()
@@ -26715,8 +26728,7 @@ private static void HandleGameViewPointerDown(
       LogMissingArtworkCyan("PRESSURE PAD F3: expected readable 26x6 image: " + assetPath);
       return;
     }
-    BlitPieceIntoPreview(pixels, sprite, pressurePadF3X,
-        DisplayYToUnityY(pressurePadF3Y, sprite.height), pressurePadF3Mirror);
+    BlitGroundDecoration(pixels, sprite, pressurePadF3X, pressurePadF3Y, pressurePadF3Mirror, 3);
   }
 
   private bool SavePressurePadF3Calibration()
@@ -26895,8 +26907,7 @@ private static void HandleGameViewPointerDown(
     }
     // Both lanes share the native image and the existing clipped floor blit.
     if (drawLeft)
-      BlitPieceIntoPreview(pixels, sprite, pressurePadS1X,
-          DisplayYToUnityY(pressurePadS1Y, sprite.height), pressurePadS1Mirror);
+      BlitGroundDecoration(pixels, sprite, pressurePadS1X, pressurePadS1Y, pressurePadS1Mirror, 2);
     if (!hasRight || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
     const string key = "FloorOrnamentProjection:SquarePressurePad:S1:Right";
     string feature = MakePreviewFeatureKey("SquarePressurePad", right.MapX, right.MapY, null);
@@ -26913,8 +26924,7 @@ private static void HandleGameViewPointerDown(
     });
     if (!IsPreviewFeatureEnabled(feature)) return;
     Vector2Int dest = reference + offset;
-    BlitPieceIntoPreview(pixels, sprite, dest.x,
-        DisplayYToUnityY(dest.y, sprite.height), mirror);
+    BlitGroundDecoration(pixels, sprite, dest.x, dest.y, mirror, 2);
   }
 
   // D23I: native F1 lateral floor projection, graphic 395. The right-hand
@@ -26949,8 +26959,7 @@ private static void HandleGameViewPointerDown(
       });
       if (!IsPreviewFeatureEnabled(feature)) continue;
       Vector2Int dest = reference + offset;
-      BlitPieceIntoPreview(pixels, sprite, dest.x,
-          DisplayYToUnityY(dest.y, sprite.height), mirror);
+      BlitGroundDecoration(pixels, sprite, dest.x, dest.y, mirror, 1);
     }
   }
 
@@ -27276,7 +27285,7 @@ private static void HandleGameViewPointerDown(
         {
           int sourceX = lane > 0 ? width - 1 - x : x;
           Color32 pixel = art[sourceRow + sourceX];
-          if (pixel.a != 0 && !IsWallPixelOccluding(paintedWallDepths[row + x], 2))
+          if (pixel.a != 0 && !IsFloorPixelOccluded(row + x, 2))
             pixels[row + x] = pixel;
         }
       }
@@ -29903,7 +29912,7 @@ private static void HandleGameViewPointerDown(
             {
               Color32 c = itemPixels[srcRow + px];
               int destination = dstRow + px;
-              if (c.a != 0 && !IsWallPixelOccluding(paintedWallDepths[destination], maxWallDepthCode))
+              if (c.a != 0 && !IsFloorPixelOccluded(destination, maxWallDepthCode))
                 pixels[destination] = c;
             }
           }
@@ -29995,7 +30004,7 @@ private static void HandleGameViewPointerDown(
     if (x < 0 || x >= DungeonViewportWidth || y < 33 || y >= 33 + DungeonViewportHeight)
       return false;
     int index = (PreviewHeight - 1 - Mathf.FloorToInt(y)) * PreviewWidth + Mathf.FloorToInt(x);
-    return IsWallPixelOccluding(paintedWallDepths[index], GetFloorItemOccludingWallDepthCode(item));
+    return IsFloorPixelOccluded(index, GetFloorItemOccludingWallDepthCode(item));
   }
 
   private void BlitNativeDosFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture,
@@ -30029,7 +30038,8 @@ private static void HandleGameViewPointerDown(
       if(scaled==null) throw new InvalidDataException("DOS sampling failed");
       BlitStrictDosOrnamentRect(pixels, scaled, r, out _,
           maskByWalls ? paintedWallDepths : null,
-          maskByWalls ? GetFloorItemOccludingWallDepthCode(item) : 0);
+          maskByWalls ? GetFloorItemOccludingWallDepthCode(item) : 0,
+          lateralDoorDepths: maskByWalls ? paintedLateralDoorDepths : null);
     }
     catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
     finally { if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled); }
