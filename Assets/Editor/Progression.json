@@ -13287,5 +13287,26 @@
       "In Unity at Level 1 (2,13) East, check the Arched Grid door, click Give Key and listen for one metallic thud. Pick up the Iron Key and use it on the north wall lock, then verify the Screamer appears behind the open door and at F1 from (3,13) East.",
       "Finish the DOS comparisons for the new native D3 edges at Level 0 (6,1) West and (9,4) East. Recheck (12,14) East in the live Unity viewport; the simulated crop matched the supplied DOS capture after normalization."
     ]
+  },
+  "lever_initial_state_audit_20261204": {
+    "date": "2026-12-04",
+    "summary": "12 levers across 14 exported project levels. Eleven start Up and one starts Down.",
+    "verification": "Cross-checked the 14 map exports against DungeonFeaturePlacements.json, using the per-level wall ornament tables to resolve DOS graphics 44 (Up) and 45 (Down). Each audited wall face holds two actuator records. ViewEdit ResolveLeverStates selects the last authored lever actuator on the face as the initial graphic.",
+    "screenshot": "Level 1 wall (6,8) North starts Up. Dungeon Features lists both authored states for the same lever.",
+    "initial_states": [
+      "Level 1 (4,10) South: Up",
+      "Level 1 (6,8) North: Up",
+      "Level 1 (13,19) East: Up",
+      "Level 1 (15,28) East: Up",
+      "Level 1 (15,28) West: Up",
+      "Level 1 (23,19) West: Up",
+      "Level 3 (13,29) South: Up",
+      "Level 4 (8,22) South: Up",
+      "Level 5 (8,29) West: Up",
+      "Level 5 (12,27) East: Up",
+      "Level 8 (10,8) South: Up",
+      "Level 13 (18,5) West: Down"
+    ],
+    "live_verification": "Live DOS and Unity views were not tested."
   }
 }
