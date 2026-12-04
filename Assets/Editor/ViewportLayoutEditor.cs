@@ -15381,7 +15381,7 @@ private static void HandleGameViewPointerDown(
       previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
 
     if (positionChanged && !TryPreviewPitFall() && !TryPreviewStairsTransition())
-      PlayPreviewTeleportEntrySound();
+      HandlePreviewTeleportEntry();
 
     ApplyCurrentPoseVisibilityToLayout();
 
@@ -15430,7 +15430,7 @@ private static void HandleGameViewPointerDown(
     }
 
     if (positionChanged && !TryPreviewPitFall() && !TryPreviewStairsTransition())
-      PlayPreviewTeleportEntrySound();
+      HandlePreviewTeleportEntry();
 
     // Initialize every entered pose through the normal authoritative wall/door renderer.
     ApplyCurrentPoseVisibilityToLayout();
@@ -15640,10 +15640,32 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private void PlayPreviewTeleportEntrySound()
+  private void HandlePreviewTeleportEntry()
   {
-    if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY)
-        || !previewMiniMap.GetTile(previewX, previewY).HasVisibleTeleportHaze)
+    if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY))
+      return;
+
+    DungeonTile tile = previewMiniMap.GetTile(previewX, previewY);
+    if (tile.SourceType != DungeonSourceTileType.Teleporter || (tile.Raw & 0x08) == 0)
+      return;
+
+    if (previewDungeonLevel == 2 && previewX == 2 && previewY == 11)
+    {
+      // The DOS return teleporter has relative rotation zero.
+      // Its destination level comes from the original teleporter record.
+      const int destinationLevel = 1;
+      var arrival = new Vector2Int(7, 7);
+      if (!TryLoadPreviewLevel(destinationLevel, arrival))
+        return;
+
+      previewX = arrival.x;
+      previewY = arrival.y;
+      previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
+      previewLevelJumpText = destinationLevel.ToString();
+      previewPartyFootsteps.Clear();
+      SaveSessionPrefs();
+    }
+    else if (!tile.HasVisibleTeleportHaze)
       return;
 
     PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzz.wav"));
@@ -16157,7 +16179,7 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  private bool TryLoadPreviewLevel(int level)
+  private bool TryLoadPreviewLevel(int level, Vector2Int? arrival = null)
   {
     if (level < 0 || level >= PreviewLevelMapPaths.Length)
       return false;
@@ -16177,7 +16199,14 @@ private static void HandleGameViewPointerDown(
     try
     {
       string json = File.ReadAllText(path);
-      previewMiniMap = DungeonMap.LoadFromJsonText(json);
+      DungeonMap loadedMap = DungeonMap.LoadFromJsonText(json);
+      if (arrival.HasValue && !loadedMap.CanEnter(arrival.Value.x, arrival.Value.y))
+      {
+        previewMiniMapLoadError = "Invalid arrival tile " + arrival.Value + " on level " + level + ".";
+        return false;
+      }
+
+      previewMiniMap = loadedMap;
       LoadPreviewDoorTilesFromMap(previewMiniMap);
       previewDungeonLevel = level;
       ResetDosMonsterPreview();
@@ -20989,7 +21018,12 @@ private static void HandleGameViewPointerDown(
   [System.Serializable] private sealed class DosFloorPreviewView
   { public int depth, lane, graphic, zone, mode, clip, x, y, width, height; public string path; public bool mirror; }
   private sealed class DosFloorPreviewRow
-  { public string caption, featureKey, offsetKey; public Vector2Int offset; public Texture2D inspectionSource; public bool inspectionMirror; }
+  {
+    public string caption, featureKey, offsetKey;
+    public Vector2Int offset, coordinateOrigin;
+    public Texture2D inspectionSource;
+    public bool inspectionMirror;
+  }
   private sealed class DosFloorPixelTrace
   {
     public string key, description;
@@ -21112,13 +21146,15 @@ private static void HandleGameViewPointerDown(
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       bool dirty = dosOrnamentOffsetDrafts.ContainsKey(row.offsetKey);
-      int dx = row.offset.x, dy = row.offset.y;
+      int dx = row.coordinateOrigin.x + row.offset.x, dy = row.coordinateOrigin.y + row.offset.y;
       DrawIntStepperInline("X", ref dx, 1, dirty, true, 19f, 34f);
       DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
       bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
       NoteContentRight(); EditorGUILayout.EndHorizontal();
       if (enabled != nextEnabled) { SetPreviewFeatureEnabled(row.featureKey, nextEnabled); refresh = true; }
-      var next = new Vector2Int(Mathf.Clamp(dx, -PreviewWidth, PreviewWidth), Mathf.Clamp(dy, -PreviewHeight, PreviewHeight));
+      var next = new Vector2Int(
+          Mathf.Clamp(dx - row.coordinateOrigin.x, -PreviewWidth, PreviewWidth),
+          Mathf.Clamp(dy - row.coordinateOrigin.y, -PreviewHeight, PreviewHeight));
       if (next != row.offset) { dosOrnamentOffsetDrafts[row.offsetKey] = next; refresh = true; }
       if (apply && SaveStrictDosOffset(row.offsetKey, next)) { dosOrnamentOffsetDrafts.Remove(row.offsetKey); refresh = true; }
     }
@@ -27100,16 +27136,44 @@ private static void HandleGameViewPointerDown(
         continue;
       }
 
-      int left = lane < 0 ? 0 : (lane == 0 ? (DungeonViewportWidth - width) / 2 : DungeonViewportWidth - width);
-      int bottom = DisplayYToUnityY(33 + top, height);
-      Color32[] art = texture.GetPixels32();
-      for (int y = 0; y < height; y++)
+      string projection = lane == 0 ? "F1" : lane < 0 ? "S1:Left" : "S1:Right";
+      string feature = MakePreviewFeatureKey("FloorPit:" + previewDungeonLevel + ":" + projection,
+          cell.MapX, cell.MapY, null);
+      string key = "FloorPitProjection:" + projection;
+      if (!dosOrnamentOffsetDrafts.TryGetValue(key, out Vector2Int offset)
+          && TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration))
       {
-        int row = (bottom + y) * PreviewWidth + left;
-        for (int x = 0; x < width; x++)
+        var entry = calibration.offsets.Find(item =>
+            item != null && string.Equals(item.key, key, System.StringComparison.OrdinalIgnoreCase));
+        if (entry != null)
+          offset = new Vector2Int(entry.dx, entry.dy);
+      }
+
+      int baseLeft = lane < 0 ? 0 : lane == 0 ? (DungeonViewportWidth - width) / 2 : DungeonViewportWidth - width;
+      renderedDosFloorRows.Add(new DosFloorPreviewRow
+      {
+        caption = "Floor Pit " + ShortProjectionLabel(projection) + " "
+            + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing),
+        featureKey = feature,
+        offsetKey = key,
+        offset = offset,
+        coordinateOrigin = new Vector2Int(baseLeft, top),
+        inspectionSource = texture,
+        inspectionMirror = lane > 0
+      });
+      if (!IsPreviewFeatureEnabled(feature)) continue;
+
+      int left = baseLeft + offset.x;
+      int destinationTop = top + offset.y;
+      Color32[] art = texture.GetPixels32();
+      for (int sy = Mathf.Max(0, -destinationTop); sy < Mathf.Min(height, DungeonViewportHeight - destinationTop); sy++)
+      {
+        int row = DisplayYToUnityY(33 + destinationTop + sy, 1) * PreviewWidth + left;
+        int sourceRow = (height - 1 - sy) * width;
+        for (int x = Mathf.Max(0, -left); x < Mathf.Min(width, DungeonViewportWidth - left); x++)
         {
           int sourceX = lane > 0 ? width - 1 - x : x;
-          Color32 pixel = art[y * width + sourceX];
+          Color32 pixel = art[sourceRow + sourceX];
           if (pixel.a != 0 && !IsWallPixelOccluding(paintedWallDepths[row + x], 2))
             pixels[row + x] = pixel;
         }
