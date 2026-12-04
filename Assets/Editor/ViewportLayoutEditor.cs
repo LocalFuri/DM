@@ -19163,6 +19163,7 @@ private static void HandleGameViewPointerDown(
     v17DrawnWalls.Clear();
     coveredOuterD2Walls.Clear();
     System.Array.Clear(paintedWallDepths, 0, paintedWallDepths.Length);
+    System.Array.Clear(paintedLateralDoorDepths, 0, paintedLateralDoorDepths.Length);
     EnsureEditModePreviewTexture();
     if (editModePreviewTexture == null)
       return;
@@ -20620,6 +20621,7 @@ private static void HandleGameViewPointerDown(
           pixel.a = 255;
           int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
           pixels[destination] = pixel;
+          if (lane != 0) RecordPaintedWallPixel(paintedLateralDoorDepths, destination, depth);
           if (depth == 1) f1MonsterHitPixels[destination] = null;
           if (depth <= wallSwitchHits[destination].depth) wallSwitchHits[destination] = default;
         }
@@ -21146,7 +21148,7 @@ private static void HandleGameViewPointerDown(
         Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(view.path);
         if (sprite == null || !sprite.isReadable || sprite.width != view.width || sprite.height != view.height)
         { ReportDosFloorPreview("missing or invalid readable native artwork " + view.path); continue; }
-        renderedDosFloorRows.Add(new DosFloorPreviewRow { caption = family.name + " " + ShortProjectionLabel(projection) + " " + x + "," + y + " " + ShortFacingLabel(previewFacing), featureKey = feature, offsetKey = key, offset = offset, inspectionSource = sprite, inspectionMirror = view.mirror });
+
         bool enabled = IsPreviewFeatureEnabled(feature);
         int left = view.x - (view.mode == 8 ? 0 : view.mode == 6 ? sprite.width - 1 : ((sprite.width + 1) >> 1)) + offset.x;
         int top = view.y - ((sprite.height + 1) >> 1) + offset.y;
@@ -21161,7 +21163,8 @@ private static void HandleGameViewPointerDown(
           + "; dest " + left + "," + top + " " + sprite.width + "x" + sprite.height
           + "; mirror " + view.mirror + "\nsource clipped X " + (view.mirror ? sprite.width - sx1 : sx0) + ".." + (view.mirror ? sprite.width - sx0 : sx1)
           + " Y " + sy0 + ".." + sy1 + " (end exclusive); opaque " + opaque + "; partial alpha " + partial + "; blue " + blue;
-        if (!enabled) continue;
+        bool hasOccludedPixel = false;
+        bool hasUncoveredPixel = false;
         for (int sy = 0; sy < sprite.height; sy++)
         {
           int dy = top + sy;
@@ -21173,10 +21176,33 @@ private static void HandleGameViewPointerDown(
             Color32 pixel = source[(sprite.height - 1 - sy) * sprite.width + (view.mirror ? sprite.width - 1 - sx : sx)];
             if (pixel.a != 255) continue;
             int dst = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
+            // DOS draws nearer geometry over floor decorations. The stored depth is
+            // depth + 1, so a cutoff of depth covers only strictly nearer surfaces.
+            if (IsWallPixelOccluding(paintedWallDepths[dst], depth)
+                || IsWallPixelOccluding(paintedLateralDoorDepths[dst], depth))
+            {
+              hasOccludedPixel = true;
+              continue;
+            }
+
+            hasUncoveredPixel = true;
+            if (!enabled) continue;
             pixels[dst] = pixel;
             trace.written[dst] = pixel;
           }
         }
+
+        if (hasUncoveredPixel || !hasOccludedPixel || dosOrnamentOffsetDrafts.ContainsKey(key))
+          renderedDosFloorRows.Add(new DosFloorPreviewRow
+          {
+            caption = family.name + " " + ShortProjectionLabel(projection)
+                + " " + x + "," + y + " " + ShortFacingLabel(previewFacing),
+            featureKey = feature,
+            offsetKey = key,
+            offset = offset,
+            inspectionSource = sprite,
+            inspectionMirror = view.mirror
+          });
       }
       }
     }
@@ -21644,6 +21670,7 @@ private static void HandleGameViewPointerDown(
 
   // Zero means no wall was painted; other values encode wall depth + 1.
   private readonly byte[] paintedWallDepths = new byte[PreviewWidth * PreviewHeight];
+  private readonly byte[] paintedLateralDoorDepths = new byte[PreviewWidth * PreviewHeight];
 
   private static void RecordPaintedWallPixel(byte[] depths, int index, int depth)
   {
