@@ -4706,7 +4706,10 @@ public class ViewportLayoutEditor : EditorWindow
       if (DrawWallCalibrationApply(!draft.Equals(appliedWallValues)))
       {
         if (piece.Name != "LeftS3")
+        {
           appliedWallCardValues[piece] = draft;
+          appliedWallsByPose[(CurrentCalibrationPose, piece)] = (draft.x, draft.y, draft.mirror, editUnityY);
+        }
         else if (SaveAcceptedOrnamentReference(
             GetLeftS3MirrorCalibrationKey(), draft.x, draft.y, draft.mirror))
         {
@@ -15314,8 +15317,55 @@ private static void HandleGameViewPointerDown(
     TryRefocusPreviewWindow();
   }
 
-  // Clears temporary ViewEdit settings when leaving a pose or changing levels.
-  // This does not modify the persistent wall, door, or item calibrations.
+  private (int level, int x, int y, DungeonFacing facing) CurrentCalibrationPose =>
+      (previewDungeonLevel, previewX, previewY, previewFacing);
+  private (int level, int x, int y, DungeonFacing facing)? calibrationPose;
+  private readonly Dictionary<((int level, int x, int y, DungeonFacing facing) pose, ViewportPiece piece),
+      (int x, int y, bool mirror, int bufferY)> appliedWallsByPose =
+      new Dictionary<((int, int, int, DungeonFacing), ViewportPiece), (int, int, bool, int)>();
+  private readonly Dictionary<((int level, int x, int y, DungeonFacing facing) pose, int side),
+      (int x, int y, bool mirror)> appliedOuterWallsByPose =
+      new Dictionary<((int, int, int, DungeonFacing), int), (int, int, bool)>();
+
+  private void SyncViewEditCalibrationToPose()
+  {
+    var pose = CurrentCalibrationPose;
+    if (calibrationPose.HasValue)
+    {
+      var previous = calibrationPose.Value;
+      if (previous.Equals(pose)) return;
+
+      ResetTemporaryViewEditPoseOverrides();
+      dosDoorFrameOffsetDrafts.Clear();
+      dosDoorTopMirrorDrafts.Clear();
+      if (previous.level != pose.level || previous.x != pose.x || previous.y != pose.y)
+      {
+        dosOrnamentOffsetDrafts.Clear();
+        dosMonsterOffsetDrafts.Clear();
+        floorProjectionDrafts.Clear();
+        dosAppleVanishingDraftInitialized = false;
+      }
+    }
+
+    calibrationPose = pose;
+    if (layout != null && layout.Pieces != null)
+      foreach (ViewportPiece piece in layout.Pieces)
+        if (piece != null && appliedWallsByPose.TryGetValue((pose, piece), out var applied))
+        {
+          appliedWallCardValues[piece] = (applied.x, applied.y, applied.mirror);
+          previewPositionOverrideByPiece[piece] = new Vector2Int(applied.x, applied.bufferY);
+          previewMirrorOverrideByPiece[piece] = applied.mirror;
+        }
+
+    for (int side = -1; side <= 1; side += 2)
+      if (appliedOuterWallsByPose.TryGetValue((pose, side), out var outer))
+      {
+        appliedOuterD2WallValues[side] = outer;
+        outerD2WallOverrides[side] = (true, outer.mirror, outer.x, outer.y);
+      }
+  }
+
+  // Restore the preview controls from their accepted baselines.
   private void ResetTemporaryViewEditPoseOverrides()
   {
     CancelDosDoorButtonPress(false);
@@ -15366,12 +15416,10 @@ private static void HandleGameViewPointerDown(
       return;
 
     if (positionChanged) previewPartyFootsteps.Clear();
-    ResetTemporaryViewEditPoseOverrides();
 
     previewX = newX;
     previewY = newY;
     previewFacing = newFacing;
-    DiscardFloorDraftsAfterTileChange();
     championSheetVisible = false;
 
 
@@ -15407,12 +15455,9 @@ private static void HandleGameViewPointerDown(
 
     bool positionChanged = newX != previewX || newY != previewY;
 
-    ResetTemporaryViewEditPoseOverrides();
-
     previewX = newX;
     previewY = newY;
     previewFacing = newFacing;
-    DiscardFloorDraftsAfterTileChange();
     championSheetVisible = false;
 
 
@@ -15595,7 +15640,6 @@ private static void HandleGameViewPointerDown(
     previewFacing = previewMiniMap.PlayerFacing;
     previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
 
-    ResetTemporaryViewEditPoseOverrides();
 
     previewLevelJumpText = previewDungeonLevel.ToString();
 
@@ -16575,6 +16619,7 @@ private static void HandleGameViewPointerDown(
 
   private void ApplyCurrentPoseVisibilityToLayout()
   {
+    SyncViewEditCalibrationToPose();
     if (layout == null)
       return;
 
@@ -19000,6 +19045,7 @@ private static void HandleGameViewPointerDown(
     if (DrawWallCalibrationApply(!draft.Equals(applied)))
     {
       appliedOuterD2WallValues[side] = draft;
+      appliedOuterWallsByPose[(CurrentCalibrationPose, side)] = draft;
       Repaint();
     }
     GUILayout.Label("W 8", GUILayout.Width(35f));
@@ -19096,14 +19142,7 @@ private static void HandleGameViewPointerDown(
 
   private void ComposeEditModePreview()
   {
-    // Unapplied door X/Y edits belong to the current preview pose only.
-    // Saved calibration is read again by the shared door renderer.
-    if (renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
-        || renderedDosY != previewY || renderedDosFacing != previewFacing)
-    {
-      dosDoorFrameOffsetDrafts.Clear();
-      dosDoorTopMirrorDrafts.Clear();
-    }
+    SyncViewEditCalibrationToPose();
     dosCurrentOrnamentFailures.Clear();
     dosCurrentOrnamentGeometry = "";
     renderedDosWallOrnaments.Clear();
@@ -20534,8 +20573,16 @@ private static void HandleGameViewPointerDown(
       int lanePitch = depth == 1 ? 128 : DungeonViewportWidth / 2;
       int lateralY = depth == 1 && lane != 0 ? 2 : 0;
       var reference = new Vector2Int(view.x + lane * lanePitch, view.y + lateralY);
+      string caption = view.caption.StartsWith("Door ", System.StringComparison.Ordinal)
+          ? view.caption.Substring(5) : view.caption;
+      if (IsPortcullisCalibrationCaption(caption))
+        caption = "Portcullis " + ShortProjectionLabel("F" + depth + laneSuffix)
+            + " " + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing);
+      else if (lane != 0)
+        caption += lane < 0 ? " L" : " R";
+
       var inspectionRow = new DosDoorFramePreviewRow
-      { caption = (view.caption.StartsWith("Door ", System.StringComparison.Ordinal) ? view.caption.Substring(5) : view.caption) + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionBottomClip = view.sourceBottomClipRows };
+      { caption = caption, featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionBottomClip = view.sourceBottomClipRows };
       renderedDosDoorFrameRows.Add(inspectionRow);
       Vector2Int dest = reference + offset;
       int lift = 0;
@@ -20898,7 +20945,7 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  private void DrawDosDoorFrameRows()
+  private void DrawDosDoorFrameRows(float pitAndPortcullisCaptionWidth)
   {
     if (championSheetVisible || editModePreviewTexture == null
         || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
@@ -20910,7 +20957,8 @@ private static void HandleGameViewPointerDown(
       var style = new GUIStyle(EditorStyles.boldLabel);
       style.normal.textColor = Color.magenta;
       DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror,
-          row.inspectionTopClip, row.inspectionBottomClip);
+          row.inspectionTopClip, row.inspectionBottomClip,
+          minimumWidth: IsPortcullisCalibrationCaption(row.caption) ? pitAndPortcullisCaptionWidth : 0f);
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       bool dirty = dosDoorFrameOffsetDrafts.ContainsKey(row.offsetKey) || dosDoorTopMirrorDrafts.ContainsKey(row.offsetKey);
@@ -21133,7 +21181,7 @@ private static void HandleGameViewPointerDown(
       }
     }
   }
-  private void DrawDosNativeFloorOrnamentRows()
+  private void DrawDosNativeFloorOrnamentRows(float pitAndPortcullisCaptionWidth)
   {
     if (championSheetVisible || editModePreviewTexture == null || renderedDosLevel != previewDungeonLevel
         || renderedDosX != previewX || renderedDosY != previewY || renderedDosFacing != previewFacing) return;
@@ -21142,7 +21190,9 @@ private static void HandleGameViewPointerDown(
     {
       EditorGUILayout.BeginHorizontal();
       var style = new GUIStyle(EditorStyles.boldLabel); style.normal.textColor = Color.magenta;
-      DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror, 0, 0, true);
+      DrawFeatureInspectionCaption(row.caption, style, row.inspectionSource, row.inspectionMirror,
+          opaqueOnly: true,
+          minimumWidth: IsFloorPitCalibrationCaption(row.caption) ? pitAndPortcullisCaptionWidth : 0f);
       bool enabled = IsPreviewFeatureEnabled(row.featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       bool dirty = dosOrnamentOffsetDrafts.ContainsKey(row.offsetKey);
@@ -26043,6 +26093,24 @@ private static void HandleGameViewPointerDown(
     Repaint();
   }
 
+  private static bool IsPortcullisCalibrationCaption(string caption) =>
+      caption.StartsWith("Portcullis ", System.StringComparison.Ordinal);
+
+  private static bool IsFloorPitCalibrationCaption(string caption) =>
+      caption.StartsWith("Floor Pit ", System.StringComparison.Ordinal);
+
+  private float GetPitAndPortcullisCaptionWidth()
+  {
+    float width = 0f;
+    foreach (var row in renderedDosFloorRows)
+      if (IsFloorPitCalibrationCaption(row.caption))
+        width = Mathf.Max(width, EditorStyles.boldLabel.CalcSize(new GUIContent(row.caption)).x + 3f);
+    foreach (var row in renderedDosDoorFrameRows)
+      if (IsPortcullisCalibrationCaption(row.caption))
+        width = Mathf.Max(width, EditorStyles.boldLabel.CalcSize(new GUIContent(row.caption)).x + 3f);
+    return width;
+  }
+
   private void DrawCurrentPoseFeatureRows()
   {
     EnsurePreviewMiniMapLoaded();
@@ -26061,8 +26129,9 @@ private static void HandleGameViewPointerDown(
 
 
 
-    DrawDosNativeFloorOrnamentRows();
-    DrawDosDoorFrameRows();
+    float pitAndPortcullisCaptionWidth = GetPitAndPortcullisCaptionWidth();
+    DrawDosNativeFloorOrnamentRows(pitAndPortcullisCaptionWidth);
+    DrawDosDoorFrameRows(pitAndPortcullisCaptionWidth);
 
     // Stairs use the renderer's exact projection geometry. The current
     // stairs renderer has an F1 front projection only: the stairs tile must
@@ -29949,33 +30018,11 @@ private static void HandleGameViewPointerDown(
       "Assets/Editor/FloorItemRenderingCalibration.json";
   private readonly Dictionary<string, FloorProjectionCalibrationEntry> floorProjectionDrafts =
       new Dictionary<string, FloorProjectionCalibrationEntry>(System.StringComparer.Ordinal);
-  // Unapplied calibration belongs to the current map tile only. Turning on
-  // that tile retains the draft; moving to another tile discards all drafts.
-  private bool floorDraftTileInitialized;
-  private int floorDraftLevel, floorDraftX, floorDraftY;
-  private void DiscardFloorDraftsAfterTileChange()
-  {
-    if (!floorDraftTileInitialized)
-    {
-      floorDraftTileInitialized = true;
-      floorDraftLevel = previewDungeonLevel;
-      floorDraftX = previewX;
-      floorDraftY = previewY;
-      return;
-    }
-    if (floorDraftLevel == previewDungeonLevel && floorDraftX == previewX
-        && floorDraftY == previewY) return;
-    floorProjectionDrafts.Clear();
-    floorDraftLevel = previewDungeonLevel;
-    floorDraftX = previewX;
-    floorDraftY = previewY;
-  }
   private static string FloorCalibrationKey(string type, string view, int corner)
   { return (type ?? "").Trim().ToUpperInvariant() + "|" + view + "|" + corner; }
   private FloorProjectionCalibrationEntry FindFloorProjectionCalibration(
       string type, string view, int corner)
   {
-    DiscardFloorDraftsAfterTileChange();
     string key = FloorCalibrationKey(type, view, corner);
     if (floorProjectionDrafts.TryGetValue(key, out FloorProjectionCalibrationEntry draft))
       return draft;
@@ -30246,9 +30293,10 @@ private static void HandleGameViewPointerDown(
   private Rect featureArtworkInspectionScreenRect;
   private bool featureArtworkInspectionRectValid;
   private void DrawFeatureInspectionCaption(string caption, GUIStyle style, Texture2D source,
-      bool mirror, int topClip = 0, int bottomClip = 0, bool opaqueOnly = false)
+      bool mirror, int topClip = 0, int bottomClip = 0, bool opaqueOnly = false, float minimumWidth = 0f)
   {
-    if (GUILayout.Button(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f)))
+    float width = Mathf.Max(minimumWidth, style.CalcSize(new GUIContent(caption)).x + 3f);
+    if (GUILayout.Button(caption, style, GUILayout.Width(width)))
     {
       if (source == null || !source.isReadable)
       { LogMissingArtworkCyan("ViewEdit inspection: missing or unreadable artwork " + caption); return; }

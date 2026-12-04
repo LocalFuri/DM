@@ -13426,5 +13426,11 @@
     },
     "approved_settings": "Mirrored DOS side mask (graphic 75) in viewport columns 192–223, using Teleport_Haze_32x32.png and the previously approved 255 ms cadence.",
     "scope": "Teleporter haze at this pose."
+  },
+  "viewedit_unapplied_coordinates_reset_approval_20261204": {
+    "date": "2026-12-04",
+    "status": "Owner confirmed the ViewEdit coordinate reset works.",
+    "behavior": "Moving to another tile discards unapplied X/Y adjustments and restores the last applied or default reference coordinates and normal font colors.",
+    "scope": "ViewEdit calibration rows, including walls, ornaments, doors, pits, stairs, monsters and floor items. Applied wall adjustments are pose-specific within the current editor session."
   }
 }

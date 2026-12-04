@@ -72,6 +72,12 @@
             "dx": 0,
             "dy": 0,
             "doorTopMirror": false
+        },
+        {
+            "key": "FloorPitProjection:S1:Right",
+            "dx": 7,
+            "dy": 3,
+            "doorTopMirror": false
         }
     ]
 }
