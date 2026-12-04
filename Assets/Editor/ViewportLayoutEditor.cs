@@ -26886,7 +26886,7 @@ private static void HandleGameViewPointerDown(
       }
 
       int left = lane < 0 ? 0 : (lane == 0 ? (DungeonViewportWidth - width) / 2 : DungeonViewportWidth - width);
-      int bottom = DungeonViewportHeight - top - height;
+      int bottom = DisplayYToUnityY(33 + top, height);
       Color32[] art = texture.GetPixels32();
       for (int y = 0; y < height; y++)
       {

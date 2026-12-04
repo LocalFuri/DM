@@ -13308,5 +13308,28 @@
       "Level 13 (18,5) West: Down"
     ],
     "live_verification": "Live DOS and Unity views were not tested."
+  },
+  "floor_pit_f1_pixel_exact_20261204": {
+    "date": "2026-12-04",
+    "status": "Owner confirmed the F1 floor pit is pixel exact against DOS.",
+    "pose": {
+      "level": 1,
+      "x": 7,
+      "y": 7,
+      "facing": "South"
+    },
+    "pit_tile": {
+      "x": 7,
+      "y": 8
+    },
+    "lever_state": "Up (default)",
+    "artwork": "Assets/Art/Walls/Pits/Floor_pit_F1_55_139x24.png",
+    "viewport_placement": {
+      "x": 42,
+      "y": 93,
+      "width": 139,
+      "height": 24
+    },
+    "scope": "F1 center open pit at this pose."
   }
 }
