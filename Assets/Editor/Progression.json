@@ -13403,5 +13403,11 @@
         "(12,14) -> Level 13 (12,12)"
       ]
     }
+  },
+  "teleporter_haze_csbwin_approval_20261204": {
+    "date": "2026-12-04",
+    "status": "Owner approved keeping the current ViewEdit teleporter haze implementation.",
+    "approved_settings": "F1 center haze uses Teleport_Haze_32x32.png with randomized 16-pixel block sampling, blue and cyan speckles, and a direct pattern change every 255 ms based on CSBwin Normal timing.",
+    "dos_reference": "The original DOS binary trace gives a nominal idle tick of 219.70 ms. This was not measured in a live DOSBox capture."
   }
 }

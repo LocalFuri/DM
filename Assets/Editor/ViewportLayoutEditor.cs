@@ -15380,8 +15380,8 @@ private static void HandleGameViewPointerDown(
     if (previewMiniMap != null)
       previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
 
-    if (positionChanged && !TryPreviewPitFall())
-      TryPreviewStairsTransition();
+    if (positionChanged && !TryPreviewPitFall() && !TryPreviewStairsTransition())
+      PlayPreviewTeleportEntrySound();
 
     ApplyCurrentPoseVisibilityToLayout();
 
@@ -15429,8 +15429,8 @@ private static void HandleGameViewPointerDown(
         PlayPressureSwitchSound();
     }
 
-    if (positionChanged && !TryPreviewPitFall())
-      TryPreviewStairsTransition();
+    if (positionChanged && !TryPreviewPitFall() && !TryPreviewStairsTransition())
+      PlayPreviewTeleportEntrySound();
 
     // Initialize every entered pose through the normal authoritative wall/door renderer.
     ApplyCurrentPoseVisibilityToLayout();
@@ -15638,6 +15638,15 @@ private static void HandleGameViewPointerDown(
       Repaint();
     }
     return true;
+  }
+
+  private void PlayPreviewTeleportEntrySound()
+  {
+    if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY)
+        || !previewMiniMap.GetTile(previewX, previewY).HasVisibleTeleportHaze)
+      return;
+
+    PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzz.wav"));
   }
 
   private static bool IsOpenFallThroughPit(DungeonTile tile)
