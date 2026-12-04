@@ -2294,6 +2294,8 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.update += UpdateDoorOpeningPreview;
     EditorApplication.update -= UpdateDosMonsterBehaviourPreview;
     EditorApplication.update += UpdateDosMonsterBehaviourPreview;
+    EditorApplication.update -= UpdateTeleportHazePreview;
+    EditorApplication.update += UpdateTeleportHazePreview;
     lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
     EditorApplication.update -= UpdateSuspendedThrowLandings;
     EditorApplication.update += UpdateSuspendedThrowLandings;
@@ -2348,6 +2350,8 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.update -= UpdateDoorOpeningPreview;
     ClearGeneratedDoorPanels();
     EditorApplication.update -= UpdateSuspendedThrowLandings;
+    EditorApplication.update -= UpdateTeleportHazePreview;
+    teleportHazeVisible = false;
     EditorApplication.update -= ExpirePickupStatus;
     pickupStatusText = null;
     EditorApplication.update -= UpdateChampionAutoHighlights;
@@ -19091,6 +19095,8 @@ private static void HandleGameViewPointerDown(
     for (int i = 0; i < pixels.Length; i++)
       pixels[i] = magenta;
 
+    teleportHazeVisible = false;
+
     // Character Sheet mode is a completely separate UI renderer.
     // Once a Champion Mirror click has selected a champion, do NOT compose
     // dungeon geometry, walls, doors, ornaments, Champion Mirrors, lighting,
@@ -19756,6 +19762,7 @@ private static void HandleGameViewPointerDown(
     floorTraceIndices = null;
     BlitPostMapFeaturesAndOrnamentsIntoPreview(pixels, side2OrnamentsDrawn);
     FinishFloorTrace(pixels);
+    BlitTeleportHazeF1(pixels);
     // Apply the selected original-DM light palette to the completed dungeon
     // scene before any HUD/debug redraws.  This is a pure in-place colour
     // remap of the already composed 224x136 dungeon viewport; it does not
@@ -26933,6 +26940,58 @@ private static void HandleGameViewPointerDown(
     int y = viewportY ? DungeonViewportHeight - topY - height
         : DisplayYToUnityY(topY, height);
     BlitPieceIntoPreview(pixels, texture, x, y, mirror);
+  }
+
+  private const string TeleportHazePath = "Assets/Art/Effects/Teleport_Haze_32x32.png";
+  private bool teleportHazeVisible;
+  private int drawnTeleportHazeFrame;
+
+  private void UpdateTeleportHazePreview()
+  {
+    if (!teleportHazeVisible || EditorApplication.isPlayingOrWillChangePlaymode)
+      return;
+    if ((int)(EditorApplication.timeSinceStartup * 8) == drawnTeleportHazeFrame)
+      return;
+
+    RefreshEditModePreview();
+    RepaintGameViews();
+  }
+
+  private void BlitTeleportHazeF1(Color32[] pixels)
+  {
+    Viewport17Cell cell = SampleViewport17Cell(0, 1);
+    if (!cell.IsInside) return;
+
+    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+    if (tile.SourceType != DungeonSourceTileType.Teleporter || (tile.Raw & 0x0C) != 0x0C)
+      return;
+
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TeleportHazePath);
+    if (texture == null || !texture.isReadable || texture.width != 32 || texture.height != 32)
+    {
+      LogMissingArtworkCyan("TELEPORT HAZE: missing or invalid artwork " + TeleportHazePath);
+      return;
+    }
+
+    teleportHazeVisible = true;
+    drawnTeleportHazeFrame = (int)(EditorApplication.timeSinceStartup * 8);
+    int offsetX = (drawnTeleportHazeFrame * 13) & 31;
+    int offsetY = (drawnTeleportHazeFrame * 7) & 31;
+    Color32[] art = texture.GetPixels32();
+
+    // Level 2 DOS capture, measured inside the dungeon viewport.
+    for (int y = 9; y <= 119; y++)
+    {
+      int row = DisplayYToUnityY(33 + y, 1) * PreviewWidth;
+      int sourceRow = ((31 - y + offsetY) & 31) * 32;
+      for (int x = 32; x <= 191; x++)
+      {
+        Color32 ink = art[sourceRow + ((x + offsetX) & 31)];
+        int index = row + x;
+        if (ink.a != 0 && !IsWallPixelOccluding(paintedWallDepths[index], 1))
+          pixels[index] = ink;
+      }
+    }
   }
 
   private void BlitNearFloorPits(Color32[] pixels)
