@@ -14986,21 +14986,8 @@ private static void HandleGameViewPointerDown(
 
     Event current = Event.current;
     Dictionary<Vector2Int, DungeonFacing> monsterFacings = null;
-    if (current.type == EventType.Repaint && TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot monsterData))
-    {
-      monsterFacings = new Dictionary<Vector2Int, DungeonFacing>();
-      foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(monsterData))
-      {
-        if (monster == null || monster.level != previewDungeonLevel || monster.count <= 0
-            || !System.Enum.TryParse<DungeonFacing>(monster.facing, true, out DungeonFacing facing)
-            || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
-          continue;
-
-        var position = new Vector2Int(monster.x, monster.y);
-        if (!monsterFacings.ContainsKey(position))
-          monsterFacings.Add(position, facing);
-      }
-    }
+    if (current.type == EventType.Repaint)
+      monsterFacings = GetPreviewMinimapMonsterFacings();
 
     for (int y = 0; y < previewMiniMap.Height; y++)
     {
@@ -15076,6 +15063,34 @@ private static void HandleGameViewPointerDown(
         }
       }
     }
+  }
+
+  private Dictionary<Vector2Int, DungeonFacing> GetPreviewMinimapMonsterFacings()
+  {
+    var facings = new Dictionary<Vector2Int, DungeonFacing>();
+    foreach (var placement in previewMiniMap.OriginalMonsterFacings)
+      facings.Add(placement.Key, placement.Value);
+
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data))
+      return facings;
+
+    // Live preview placements replace their authored markers when they move or die.
+    if (data.dungeonPlacements != null)
+      foreach (DosMonsterPlacementRow monster in data.dungeonPlacements)
+        if (monster != null && monster.level == previewDungeonLevel && monster.count > 0)
+          facings.Remove(monster.originalPosition);
+
+    foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
+    {
+      if (monster.level != previewDungeonLevel || monster.count <= 0
+          || !System.Enum.TryParse(monster.facing, true, out DungeonFacing facing)
+          || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
+        continue;
+
+      facings[new Vector2Int(monster.x, monster.y)] = facing;
+    }
+
+    return facings;
   }
 
   private static void DrawPreviewFacingTriangle(
@@ -21084,6 +21099,7 @@ private static void HandleGameViewPointerDown(
     [System.NonSerialized] public double nextMoveTime;
     [System.NonSerialized] public long lastFollowedFootstep;
     [System.NonSerialized] public bool defeated;
+    [System.NonSerialized] public Vector2Int originalPosition;
   }
   [System.Serializable]
   private sealed class DosMonsterDistancePaletteRow
@@ -21235,6 +21251,10 @@ private static void HandleGameViewPointerDown(
           ReportDosMonsterPreview("invalid original descriptor/geometry/placement data; not drawn (no fallback)");
           return false;
         }
+        if (parsed.dungeonPlacements != null)
+          foreach (DosMonsterPlacementRow monster in parsed.dungeonPlacements)
+            if (monster != null)
+              monster.originalPosition = new Vector2Int(monster.x, monster.y);
         dosMonsterPreviewData = parsed;
         dosMonsterPreviewWriteTime = stamp;
       }

@@ -175,6 +175,7 @@ namespace DM.Dungeon
     [Serializable] private sealed class DoorExportThing
     {
       public int Type, Vertical, Button, OrnamentOrdinal, MeleeDestructible, MagicDestructible;
+      public int Direction;
       public int Type_Data, LocalEffect, Value, Audible, RevertEffect, Effect, OnceOnly, TargetMapX, TargetMapY, TargetCell;
     }
 
@@ -364,6 +365,11 @@ namespace DM.Dungeon
       return changed;
     }
 
+    private readonly Dictionary<Vector2Int, DungeonFacing> _originalMonsterFacings =
+        new Dictionary<Vector2Int, DungeonFacing>();
+
+    public IReadOnlyDictionary<Vector2Int, DungeonFacing> OriginalMonsterFacings => _originalMonsterFacings;
+
     private void LoadOriginalDoorData(string json)
     {
       var root = JsonUtility.FromJson<DoorExportRoot>(json);
@@ -371,7 +377,11 @@ namespace DM.Dungeon
       _originalDungeonLevel = root.map_info.Level;
       foreach (var record in root.located_things)
       {
-        if (record == null || record.type != "Door") continue;
+        if (record == null) continue;
+        if (record.type == "Creature" && record.thing != null && IsInside(record.x, record.y))
+          _originalMonsterFacings[new Vector2Int(record.x, record.y)] =
+              (DungeonFacing)(record.thing.Direction & 3);
+        if (record.type != "Door") continue;
         if (record.thing == null || !IsInside(record.x, record.y))
           throw new InvalidOperationException("Invalid original door record.");
         var tile = GetTile(record.x, record.y);
