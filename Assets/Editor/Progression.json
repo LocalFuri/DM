@@ -13409,5 +13409,22 @@
     "status": "Owner approved keeping the current ViewEdit teleporter haze implementation.",
     "approved_settings": "F1 center haze uses Teleport_Haze_32x32.png with randomized 16-pixel block sampling, blue and cyan speckles, and a direct pattern change every 255 ms based on CSBwin Normal timing.",
     "dos_reference": "The original DOS binary trace gives a nominal idle tick of 219.70 ms. This was not measured in a live DOSBox capture."
+  },
+  "teleporter_haze_s0_right_approval_20261204": {
+    "date": "2026-12-04",
+    "status": "Owner approved the ViewEdit S0-right teleporter haze.",
+    "pose": {
+      "level": 2,
+      "x": 2,
+      "y": 12,
+      "facing": "West"
+    },
+    "teleporter": {
+      "x": 2,
+      "y": 11,
+      "projection": "S0 right"
+    },
+    "approved_settings": "Mirrored DOS side mask (graphic 75) in viewport columns 192–223, using Teleport_Haze_32x32.png and the previously approved 255 ms cadence.",
+    "scope": "Teleporter haze at this pose."
   }
 }

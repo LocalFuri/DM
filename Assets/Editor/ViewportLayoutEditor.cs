@@ -19777,7 +19777,7 @@ private static void HandleGameViewPointerDown(
     // resize, crop, move, or blit the framebuffer.
     CaptureDosFloorPixelTrace(pixels);
     ApplyDungeonViewportLightPalette(pixels, previewDungeonLightStage);
-    BlitTeleportHazeF1(pixels);
+    BlitVisibleTeleportHaze(pixels);
 
     // DIAGNOSTIC: redraw Champion Status Slot 4 once on top of the normal
     // composition, before pose/debug text. Slots 1–3 are not redrawn.
@@ -26957,7 +26957,7 @@ private static void HandleGameViewPointerDown(
   private bool teleportHazeVisible;
   private int drawnTeleportHazeTick = -1;
   private uint teleportHazeRandomState = 12345;
-  private int teleportHazeBlockCount;
+  private int teleportHazeWrapVariation;
   private int teleportHazeStartBlock;
 
   private static int GetTeleportHazeTick()
@@ -26982,13 +26982,31 @@ private static void HandleGameViewPointerDown(
     RepaintGameViews();
   }
 
-  private void BlitTeleportHazeF1(Color32[] pixels)
+  // Width of each opaque row in the DOS S0 side mask, Graphic 75.
+  private static readonly byte[] TeleportHazeSideMaskWidths =
   {
-    Viewport17Cell cell = SampleViewport17Cell(0, 1);
-    if (!cell.IsInside) return;
+    12, 14, 16, 19, 22, 24, 27, 30, 32, 33, 33, 33, 33, 33, 33, 33, 33,
+    33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
+    33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
+    33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
+    33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
+    33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
+    33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
+    32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16,
+  };
 
-    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
-    if (!tile.HasVisibleTeleportHaze)
+  private bool HasTeleportHazeAt(int lane, int depth)
+  {
+    Viewport17Cell cell = SampleViewport17Cell(lane, depth);
+    return cell.IsInside && previewMiniMap.GetTile(cell.MapX, cell.MapY).HasVisibleTeleportHaze;
+  }
+
+  private void BlitVisibleTeleportHaze(Color32[] pixels)
+  {
+    bool center = HasTeleportHazeAt(0, 1);
+    bool left = HasTeleportHazeAt(-1, 0);
+    bool right = HasTeleportHazeAt(1, 0);
+    if (!center && !left && !right)
       return;
 
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TeleportHazePath);
@@ -27003,15 +27021,25 @@ private static void HandleGameViewPointerDown(
     if (tick != drawnTeleportHazeTick)
     {
       drawnTeleportHazeTick = tick;
-      teleportHazeBlockCount = 62 + NextTeleportHazeRandom(2);
+      teleportHazeWrapVariation = NextTeleportHazeRandom(2);
       teleportHazeStartBlock = NextTeleportHazeRandom(32);
     }
 
     Color32[] art = texture.GetPixels32();
+    if (center)
+      BlitTeleportHaze(pixels, art, 32, 9, 160, 111, 62, 0);
+    if (left)
+      BlitTeleportHaze(pixels, art, 0, 0, 32, DungeonViewportHeight, 63, -1);
+    if (right)
+      BlitTeleportHaze(pixels, art, 192, 0, 32, DungeonViewportHeight, 63, 1);
+  }
+
+  private void BlitTeleportHaze(Color32[] pixels, Color32[] art, int left, int top,
+      int width, int height, int baseBlockCount, int side)
+  {
     var hazeBlue = new Color32(0, 0, 218, 255);
-    const int left = 32, top = 9, width = 160, height = 111;
-    // The original blitter streams 16-pixel blocks across scanlines.
-    // A 62-block wrap with a start at block 5 matches the Level 2 DOS capture.
+    var hazeCyan = new Color32(0, 218, 218, 255);
+    int blockCount = baseBlockCount + teleportHazeWrapVariation;
     int block = teleportHazeStartBlock;
     for (int y = top; y < top + height; y++)
     {
@@ -27022,13 +27050,26 @@ private static void HandleGameViewPointerDown(
         for (int pixel = 0; pixel < 16; pixel++)
         {
           Color32 ink = art[source + pixel];
-          int index = row + x + pixel;
-          if (ink.a == 0 || IsWallPixelOccluding(paintedWallDepths[index], 1))
-            continue;
+          if (ink.a == 0) continue;
 
-          pixels[index] = ink.r == 0 && ink.g == 0 && ink.b == 255 ? hazeBlue : ink;
+          int localX = x + pixel - left;
+          int index = row + x + pixel;
+          if (side == 0)
+          {
+            if (IsWallPixelOccluding(paintedWallDepths[index], 1)) continue;
+          }
+          else
+          {
+            int maskX = side < 0 ? localX : 32 - localX;
+            if (maskX >= TeleportHazeSideMaskWidths[y]) continue;
+          }
+
+          if (ink.r == 0 && ink.g == 0 && ink.b == 255)
+            pixels[index] = hazeBlue;
+          else
+            pixels[index] = side != 0 && ink.r == 0 && ink.g == 219 && ink.b == 219 ? hazeCyan : ink;
         }
-        block = (block + 1) % teleportHazeBlockCount;
+        block = (block + 1) % blockCount;
       }
     }
   }
