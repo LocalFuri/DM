@@ -2277,6 +2277,17 @@
       "attacking": false,
       "count": 1,
       "stationary": true
+    },
+    {
+      "name": "Screamer",
+      "type": 6,
+      "level": 1,
+      "x": 11,
+      "y": 5,
+      "facing": "North",
+      "attacking": false,
+      "count": 1,
+      "stationary": true
     }
   ],
   "distancePalettes": [
