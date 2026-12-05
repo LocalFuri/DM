@@ -20050,7 +20050,8 @@ private static void HandleGameViewPointerDown(
       doorMotionBlockedSoundPlayed = false;
     if (Application.isPlaying || previewMiniMap == null) return;
     if (lastDoorVisualSignature == null) lastDoorVisualSignature = GetDoorVisualSignature();
-    bool doorAnimationChanged = previewMiniMap.AdvanceDoorOpeningAnimations(elapsed, DoorStepMilliseconds, PlayDoorRattlePreview, DoorAnimationFrames > 4);
+    bool doorAnimationChanged = previewMiniMap.AdvanceDoorOpeningAnimations(elapsed, DoorStepMilliseconds,
+        PlayDoorRattlePreview, DoorAnimationFrames > 4, TryCrushPreviewMonster);
     if (!previewMiniMap.HasMovingDoors) doorMotionBlockedSoundPlayed = false;
     if (!doorAnimationChanged)
     {
@@ -21292,6 +21293,8 @@ private static void HandleGameViewPointerDown(
   private sealed class DosMonsterTypeRow
   {
     public int type, graphicDescriptor, graphicFlags, sizeClass;
+    public int doorCrushHeight;
+    public bool immuneToDoorCrush;
   }
   [System.Serializable]
   private sealed class DosMonsterArtworkRow
@@ -21306,6 +21309,7 @@ private static void HandleGameViewPointerDown(
     public int type, level, x, y, count;
     public bool attacking, stationary;
     [System.NonSerialized] public int cells = 255;
+    [System.NonSerialized] public int[] health;
     [System.NonSerialized] public Vector2Int? lastDetectedParty;
     [System.NonSerialized] public double nextMoveTime;
     [System.NonSerialized] public long lastFollowedFootstep;
@@ -21465,6 +21469,7 @@ private static void HandleGameViewPointerDown(
         facing = ((DungeonFacing)(thing.Direction & 3)).ToString(),
         count = thing.Count + 1,
         cells = thing.Cells,
+        health = thing.Health,
         originalLevel = entry.level,
         originalPosition = new Vector2Int(entry.localX, entry.localY)
       });
@@ -21624,6 +21629,33 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private bool TryCrushPreviewMonster(Vector2Int tile, DungeonMap.DoorData door)
+  {
+    DosMonsterPlacementRow monster = FindPreviewMonsterAt(tile.x, tile.y);
+    if (monster?.health == null || monster.health.Length < monster.count) return false;
+
+    DosMonsterTypeRow type = System.Array.Find(dosMonsterPreviewData.types, row => row != null && row.type == monster.type);
+    if (type == null || type.immuneToDoorCrush || door.CurrentState < Mathf.Max(1, type.doorCrushHeight))
+      return false;
+
+    const int doorDamage = 5;
+    int survivors = 0;
+    int survivorCells = 0;
+    for (int member = 0; member < monster.count; member++)
+    {
+      int remaining = monster.health[member] - doorDamage;
+      if (remaining <= 0) continue;
+      monster.health[survivors] = remaining;
+      survivorCells |= ((monster.cells >> (2 * member)) & 3) << (2 * survivors);
+      survivors++;
+    }
+    if (monster.cells != 255) monster.cells = survivorCells;
+    monster.count = survivors;
+    monster.defeated = survivors == 0;
+    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+    return true;
+  }
+
   private readonly Queue<DosMonsterPlacementRow> pendingStairPursuers = new Queue<DosMonsterPlacementRow>();
   private Vector2Int pendingPursuerStair;
 
@@ -21719,9 +21751,14 @@ private static void HandleGameViewPointerDown(
     // CSBwin IsItInThisDirection includes the immediately adjacent side tiles.
     bool inSightCone = distance <= sight
         && (see360 || (forward >= 0 && Mathf.Abs(lateral) <= forward + 1));
+    // Aggressive monsters can notice the party across a fully open doorway
+    // even when the party is beside their current facing.
+    bool acrossOpenDoor = adjacentAwareness && distance == 2 && (dx == 0 || dy == 0)
+        && previewMiniMap.TryGetDoorData(monster.x + dx / 2, monster.y + dy / 2, out DungeonMap.DoorData door)
+        && !door.IsMoving && door.CurrentState == 0;
     // Direct scent ignores facing and shares the clear-path check with sight.
     bool detectsParty = distance > 0
-        && (inSightCone || distance <= scentRange || (adjacentAwareness && distance == 1))
+        && (inSightCone || distance <= scentRange || (adjacentAwareness && distance == 1) || acrossOpenDoor)
         && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
 
     if (detectsParty)
@@ -21815,7 +21852,7 @@ private static void HandleGameViewPointerDown(
       UpdateMonsterMovementCueTimer(now, false);
       return;
     }
-    var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
+    var placements = new List<(int level, int x, int y, int type, DungeonFacing facing, bool canAttack)>();
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
       if (item == null || item.count <= 0 || item.level != previewDungeonLevel
@@ -21823,18 +21860,21 @@ private static void HandleGameViewPointerDown(
           || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
         continue;
 
-      if (UpdatePreviewMonsterPursuit(item, facing, now))
+      // An occupied doorway can close or reset around a monster. Until the
+      // panel opens again, the monster cannot pursue or strike from that tile.
+      bool tileOpen = IsMonsterSightTileOpen(item.x, item.y);
+      if (tileOpen && UpdatePreviewMonsterPursuit(item, facing, now))
       {
         moved = true;
         facing = (DungeonFacing)System.Enum.Parse(typeof(DungeonFacing), item.facing);
       }
-      placements.Add((item.level, item.x, item.y, item.type, facing));
+      placements.Add((item.level, item.x, item.y, item.type, facing, tileOpen));
     }
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
     bool changed = DosMonsterBehaviourPreview.Update(now,
         previewDungeonLevel, previewX, previewY, placements, 0,
-        partyCanBeAttacked: !IsPreviewPartyOnStairs());
+        partyCanBeAttacked: !IsPreviewPartyOnStairs() && IsMonsterSightTileOpen(previewX, previewY));
     UpdateMonsterMovementCueTimer(now, DosMonsterBehaviourPreview.PartyInCombat);
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
@@ -21879,8 +21919,14 @@ private static void HandleGameViewPointerDown(
     if (IsMonsterSightTileOpen(x, y)) return true;
     if (!PreviewTileIsOpen(x, y) || !previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door))
       return false;
-    // Center panels draw after monsters. Their opaque pixels mask the monster
-    // while the portcullis and Arched Grid gaps expose the corridor behind them.
+    // Let the later center-panel pass mask the monster as a vertical door
+    // lifts or closes. Use the same presentation state as the panel blit.
+    int state = GetDoorPresentationState(door);
+    if (door.OpensVertically && (state < 4 || (state == 4 && GetQuantizedDoorFraction(door) > 0))
+        && state >= 0)
+      return true;
+
+    // Fully closed grates also let monsters show through their transparent gaps.
     return (door.GraphicSet == 0 && door.OrnamentOrdinal == 0)
         || (previewDungeonLevel == 1 && door.GraphicSet == 1 && door.OrnamentOrdinal == 1);
   }

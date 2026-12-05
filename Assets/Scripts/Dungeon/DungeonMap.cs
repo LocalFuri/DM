@@ -368,7 +368,8 @@ namespace DM.Dungeon
 
     // Advance one visible state per update; do not skip intermediate frames.
     // The host supplies elapsed time and the preview tick duration.
-    public bool AdvanceDoorOpeningAnimations(double elapsedSeconds, int[] stepMilliseconds, Action onDoorStep = null, bool smoothVisual = false)
+    public bool AdvanceDoorOpeningAnimations(double elapsedSeconds, int[] stepMilliseconds,
+        Action onDoorStep = null, bool smoothVisual = false, Func<Vector2Int, DoorData, bool> tryCrushMonster = null)
     {
       if (elapsedSeconds <= 0 || stepMilliseconds == null || stepMilliseconds.Length != 4) return false;
       for (int i = 0; i < 4; i++)
@@ -394,6 +395,13 @@ namespace DM.Dungeon
           double secondsPerStep = stepMilliseconds[closing ? 3 - door.CurrentState : 4 - door.CurrentState] / 1000.0;
           if (door.OpeningElapsedSeconds < secondsPerStep) break;
           door.OpeningElapsedSeconds -= secondsPerStep;
+          if (closing && tryCrushMonster?.Invoke(entry.Key, door) == true)
+          {
+            door.CurrentState = Math.Max(0, door.CurrentState - 1);
+            door.OpeningElapsedSeconds = 0;
+            changed = true;
+            break;
+          }
           door.CurrentState += closing ? 1 : -1;
           changed = true;
           if (closing && door.CurrentState == 4) door.Closing = false;

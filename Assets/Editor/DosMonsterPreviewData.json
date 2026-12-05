@@ -1572,163 +1572,217 @@
       "type": 0,
       "graphicDescriptor": 0,
       "graphicFlags": 25149,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 1,
       "graphicDescriptor": 1,
       "graphicFlags": 42533,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 2,
       "graphicDescriptor": 2,
       "graphicFlags": 24984,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 2,
+      "immuneToDoorCrush": false
     },
     {
       "type": 3,
       "graphicDescriptor": 3,
       "graphicFlags": 45605,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 4,
       "graphicDescriptor": 4,
       "graphicFlags": 41912,
-      "sizeClass": 1
+      "sizeClass": 1,
+      "doorCrushHeight": 2,
+      "immuneToDoorCrush": false
     },
     {
       "type": 5,
       "graphicDescriptor": 5,
       "graphicFlags": 21405,
-      "sizeClass": 1
+      "sizeClass": 1,
+      "doorCrushHeight": 3,
+      "immuneToDoorCrush": false
     },
     {
       "type": 6,
       "graphicDescriptor": 6,
       "graphicFlags": 32,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 2,
+      "immuneToDoorCrush": false
     },
     {
       "type": 7,
       "graphicDescriptor": 7,
       "graphicFlags": 544,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 2,
+      "immuneToDoorCrush": false
     },
     {
       "type": 8,
       "graphicDescriptor": 8,
       "graphicFlags": 21029,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 0,
+      "immuneToDoorCrush": true
     },
     {
       "type": 9,
       "graphicDescriptor": 9,
       "graphicFlags": 29112,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 10,
       "graphicDescriptor": 10,
       "graphicFlags": 4536,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 11,
       "graphicDescriptor": 11,
       "graphicFlags": 549,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": true
     },
     {
       "type": 12,
       "graphicDescriptor": 12,
       "graphicFlags": 24632,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 13,
       "graphicDescriptor": 13,
       "graphicFlags": 45629,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 14,
       "graphicDescriptor": 14,
       "graphicFlags": 5688,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 3,
+      "immuneToDoorCrush": false
     },
     {
       "type": 15,
       "graphicDescriptor": 15,
       "graphicFlags": 21053,
-      "sizeClass": 1
+      "sizeClass": 1,
+      "doorCrushHeight": 3,
+      "immuneToDoorCrush": false
     },
     {
       "type": 16,
       "graphicDescriptor": 16,
       "graphicFlags": 41016,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 17,
       "graphicDescriptor": 17,
       "graphicFlags": 62013,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 18,
       "graphicDescriptor": 18,
       "graphicFlags": 41917,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 19,
       "graphicDescriptor": 19,
       "graphicFlags": 57917,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 0,
+      "immuneToDoorCrush": true
     },
     {
       "type": 20,
       "graphicDescriptor": 20,
       "graphicFlags": 549,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": true
     },
     {
       "type": 21,
       "graphicDescriptor": 21,
       "graphicFlags": 41917,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 22,
       "graphicDescriptor": 22,
       "graphicFlags": 21437,
-      "sizeClass": 0
+      "sizeClass": 0,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 23,
       "graphicDescriptor": 23,
       "graphicFlags": 56,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": true
     },
     {
       "type": 24,
       "graphicDescriptor": 24,
       "graphicFlags": 38845,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": false
     },
     {
       "type": 25,
       "graphicDescriptor": 25,
       "graphicFlags": 0,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": true
     },
     {
       "type": 26,
       "graphicDescriptor": 26,
       "graphicFlags": 0,
-      "sizeClass": 2
+      "sizeClass": 2,
+      "doorCrushHeight": 1,
+      "immuneToDoorCrush": true
     }
   ],
   "artwork": [
