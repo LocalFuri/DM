@@ -6500,11 +6500,14 @@ private static void HandleGameViewPointerDown(
       return;
     }
 
-    // UnityEditor.AudioUtil.PlayPreviewClip does not reliably play dynamically
-    // created AudioClips in Edit Mode. Play the imported source with an
-    // AudioSource, which has native volume control, instead of editing PCM.
-    // The helper component is ExecuteAlways so it can play in Edit Mode.
-    GameObject previewObject = new GameObject("ChampionExit_Pop04_EditPreview");
+    PlayEditorOneShotAtVolume(clip, volume);
+  }
+
+  private static void PlayEditorOneShotAtVolume(AudioClip clip, float volume)
+  {
+    // A separate source gives the imported clip its own volume and lets it
+    // play alongside the other preview sounds.
+    GameObject previewObject = new GameObject(clip.name + "_EditPreview");
     previewObject.hideFlags = HideFlags.HideAndDontSave;
     AudioSource previewSource = previewObject.AddComponent<AudioSource>();
     previewSource.playOnAwake = false;
@@ -6524,7 +6527,6 @@ private static void HandleGameViewPointerDown(
       if (previewObject != null) Object.DestroyImmediate(previewObject);
     };
     EditorApplication.update += cleanup;
-
   }
 
 
@@ -22230,6 +22232,7 @@ private static void HandleGameViewPointerDown(
     public DungeonFacing facing;
     public int level, depth, depthScale, strength;
     public double nextTick;
+    public bool soundPlayed;
   }
 
   private readonly F1MonsterHit[] f1MonsterHitPixels = new F1MonsterHit[PreviewWidth * PreviewHeight];
@@ -22258,6 +22261,18 @@ private static void HandleGameViewPointerDown(
     RepaintGameViews();
     Repaint();
     return true;
+  }
+
+  private void PlayMonsterDeathSound()
+  {
+    const string path = "Assets/Audio/Death.wav";
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+    if (clip == null)
+    {
+      ReportDosMonsterPreview("missing monster death sound " + path);
+      return;
+    }
+    PlayEditorPreviewClip(clip);
   }
 
   private void SpawnMonsterDeathCloud(MonsterCloudAnchor anchor)
@@ -22335,7 +22350,14 @@ private static void HandleGameViewPointerDown(
         Color32 pixel = art[sourceRow + DosSixBitSample(stepX, sampleX, texture.width)];
         int destination = targetRow + left + x;
         if (pixel.a != 0 && !IsFloorPixelOccluded(destination, cloud.depth + 1))
+        {
           pixels[destination] = pixel;
+          if (!cloud.soundPlayed)
+          {
+            cloud.soundPlayed = true;
+            PlayMonsterDeathSound();
+          }
+        }
       }
     }
   }
