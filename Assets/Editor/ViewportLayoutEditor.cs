@@ -16296,7 +16296,7 @@ private static void HandleGameViewPointerDown(
       LoadPreviewDoorTilesFromMap(previewMiniMap);
       previewDungeonLevel = level;
       previewPartyFootsteps.Clear();
-      activeMonsterDeathCloud = null;
+      monsterDeathClouds.Clear();
       DosMonsterBehaviourPreview.Reset();
 
       ReloadWallInscriptionsFromLevelJson();
@@ -19198,6 +19198,9 @@ private static void HandleGameViewPointerDown(
     renderedDosWallOrnaments.Clear();
     System.Array.Clear(wallSwitchHits, 0, wallSwitchHits.Length);
     renderedDosMonsterRows.Clear();
+    renderedMonsterCloudAnchors.Clear();
+    doorwayMonsterPixels.Clear();
+    System.Array.Clear(paintedMonsterDepths, 0, paintedMonsterDepths.Length);
     System.Array.Clear(f1MonsterHitPixels, 0, f1MonsterHitPixels.Length);
     renderedDosFloorRows.Clear();
     renderedDosDoorFrameRows.Clear();
@@ -19940,7 +19943,11 @@ private static void HandleGameViewPointerDown(
     BlitDosDoorButtonF3(pixels);
     BlitDosDoorButtonF2(pixels);
     BlitDosDoorButtonF1(pixels);
-    BlitDosDoorPanels(pixels, lateralDepth: 0);
+    for (int depth = 3; depth >= 1; depth--)
+    {
+      BlitDosDoorPanels(pixels, lateralDepth: 0, centerDepth: depth);
+      BlitClosingDoorOccupants(pixels, depth);
+    }
   }
 
 
@@ -20551,10 +20558,11 @@ private static void HandleGameViewPointerDown(
     return composite;
   }
 
-  private void BlitDosDoorPanels(Color32[] pixels, int lateralDepth)
+  private void BlitDosDoorPanels(Color32[] pixels, int lateralDepth, int centerDepth = 0)
   {
     if (pixels == null || previewMiniMap == null) return;
-    for (int depth = (lateralDepth != 0 ? lateralDepth : 3); depth >= (lateralDepth != 0 ? lateralDepth : 1); depth--)
+    int firstDepth = lateralDepth != 0 ? lateralDepth : centerDepth;
+    for (int depth = firstDepth != 0 ? firstDepth : 3; depth >= (firstDepth != 0 ? firstDepth : 1); depth--)
     for (int lane = (lateralDepth != 0 ? -1 : 0); lane <= (lateralDepth != 0 ? 1 : 0); lane++)
     {
       if (lateralDepth != 0 && lane == 0) continue;
@@ -21585,7 +21593,7 @@ private static void HandleGameViewPointerDown(
   {
     previewPartyFootsteps.Clear();
     pendingStairPursuers.Clear();
-    activeMonsterDeathCloud = null;
+    monsterDeathClouds.Clear();
     dosMonsterPreviewData = null;
     DosMonsterBehaviourPreview.Reset();
   }
@@ -21658,7 +21666,19 @@ private static void HandleGameViewPointerDown(
       int damage = baseDamage - spread + UnityEngine.Random.Range(0, spread * 2);
       int health = monster.health[member];
       int remaining = health == ushort.MaxValue ? health : health - damage;
-      if (remaining <= 0) continue;
+      if (remaining <= 0)
+      {
+        int position = monster.cells == 255 ? dosMonsterPreviewData.centerPosition
+            : (((monster.cells >> (2 * member)) & 3) - (int)previewFacing) & 3;
+        if (renderedDosLevel == previewDungeonLevel && renderedDosX == previewX
+            && renderedDosY == previewY && renderedDosFacing == previewFacing
+            && renderedMonsterCloudAnchors.TryGetValue((monster, position), out var anchor))
+        {
+          SpawnMonsterDeathCloud(anchor);
+          lastDoorVisualSignature = null;
+        }
+        continue;
+      }
       monster.health[survivors] = remaining;
       survivorCells |= ((monster.cells >> (2 * member)) & 3) << (2 * survivors);
       survivors++;
@@ -21972,6 +21992,22 @@ private static void HandleGameViewPointerDown(
         && previewMiniMap.GetTile(previewX, previewY).TryGetStairsDirection(out _);
   }
 
+  private readonly List<(int index, int depth, Color32 color, F1MonsterHit hit)> doorwayMonsterPixels =
+      new List<(int, int, Color32, F1MonsterHit)>();
+  private readonly byte[] paintedMonsterDepths = new byte[PreviewWidth * PreviewHeight];
+
+  private void BlitClosingDoorOccupants(Color32[] pixels, int depth)
+  {
+    foreach (var pixel in doorwayMonsterPixels)
+    {
+      if (pixel.depth != depth) continue;
+      int closerMonster = paintedMonsterDepths[pixel.index];
+      if (closerMonster != 0 && closerMonster < depth) continue;
+      pixels[pixel.index] = pixel.color;
+      if (pixel.hit != null) f1MonsterHitPixels[pixel.index] = pixel.hit;
+    }
+  }
+
   private void BlitDosNativeMonstersIntoPreview(Color32[] pixels)
   {
     if (pixels == null || previewMiniMap == null)
@@ -21995,6 +22031,9 @@ private static void HandleGameViewPointerDown(
       if (tileDeltaX * fx + tileDeltaY * fy != depth) continue;
       int lane = tileDeltaY * fx - tileDeltaX * fy;
       if (lane < -1 || lane > 1 || !IsMonsterPreviewLaneOpen(depth, lane, fx, fy)) continue;
+      bool inClosingDoorway = lane == 0
+          && previewMiniMap.TryGetDoorData(item.x, item.y, out DungeonMap.DoorData occupiedDoor)
+          && occupiedDoor.IsClosing;
       DosMonsterTypeRow type = System.Array.Find(data.types, row => row != null && row.type == item.type);
       DosMonsterDescriptorRow descriptor = type == null ? null : System.Array.Find(data.descriptors, row => row != null && row.index == type.graphicDescriptor);
       if (descriptor == null || descriptor.transparencyIndex < 0 || descriptor.transparencyIndex > 15)
@@ -22110,10 +22149,17 @@ private static void HandleGameViewPointerDown(
         int left = anchor.x - ((width + 1) >> 1) + offset.x;
         int top = anchor.y - height + 1 + offset.y;
         const int dungeonScreenTop = 33;
+        var cloudAnchor = new MonsterCloudAnchor
+        {
+          center = new Vector2Int(left + width / 2, top + height / 2),
+          depth = depth,
+          depthScale = scale,
+          strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
+        };
+        renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
         F1MonsterHit hit = depth == 1 && monsterEnabled && item.count == 1 ? new F1MonsterHit
         {
-          monster = item, center = new Vector2Int(left + width / 2, top + height / 2),
-          strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
+          monster = item, anchor = cloudAnchor
         } : null;
         for (int sy = 0; sy < height; sy++)
         {
@@ -22136,8 +22182,15 @@ private static void HandleGameViewPointerDown(
             // Keep the eligible row even when Set hides its pixels.
             if (monsterEnabled)
             {
-              pixels[destinationRow + dx] = pixel;
-              if (hit != null) f1MonsterHitPixels[destinationRow + dx] = hit;
+              int index = destinationRow + dx;
+              if (inClosingDoorway)
+                doorwayMonsterPixels.Add((index, depth, pixel, hit));
+              else
+              {
+                pixels[index] = pixel;
+                paintedMonsterDepths[index] = (byte)depth;
+                if (hit != null) f1MonsterHitPixels[index] = hit;
+              }
             }
             drawn = true;
           }
@@ -22157,25 +22210,32 @@ private static void HandleGameViewPointerDown(
   }
 
   private const string MonsterDeathCloudPath = "Assets/Art/Explosion/Death_Cloud_147x91.png";
-  private const double MonsterDeathCloudTickSeconds = 1.0 / 6.0;
+  private const double MonsterDeathCloudTickSeconds = 0.255;
 
   private sealed class F1MonsterHit
   {
     public DosMonsterPlacementRow monster;
+    public MonsterCloudAnchor anchor;
+  }
+
+  private struct MonsterCloudAnchor
+  {
     public Vector2Int center;
-    public int strength;
+    public int depth, depthScale, strength;
   }
 
   private sealed class MonsterDeathCloud
   {
     public Vector2Int center, playerTile;
     public DungeonFacing facing;
-    public int level, strength;
+    public int level, depth, depthScale, strength;
     public double nextTick;
   }
 
   private readonly F1MonsterHit[] f1MonsterHitPixels = new F1MonsterHit[PreviewWidth * PreviewHeight];
-  private MonsterDeathCloud activeMonsterDeathCloud;
+  private readonly Dictionary<(DosMonsterPlacementRow monster, int position), MonsterCloudAnchor>
+      renderedMonsterCloudAnchors = new Dictionary<(DosMonsterPlacementRow, int), MonsterCloudAnchor>();
+  private readonly List<MonsterDeathCloud> monsterDeathClouds = new List<MonsterDeathCloud>();
 
   private bool TryDefeatVisibleMonster(Vector2 logical)
   {
@@ -22193,44 +22253,52 @@ private static void HandleGameViewPointerDown(
     ResetMonsterMovementCueTimer(EditorApplication.timeSinceStartup);
     monster.defeated = true;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
-    activeMonsterDeathCloud = new MonsterDeathCloud
-    {
-      center = hit.center,
-      playerTile = new Vector2Int(previewX, previewY),
-      facing = previewFacing,
-      level = previewDungeonLevel,
-      strength = hit.strength,
-      nextTick = EditorApplication.timeSinceStartup + MonsterDeathCloudTickSeconds
-    };
+    SpawnMonsterDeathCloud(hit.anchor);
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
     return true;
   }
 
+  private void SpawnMonsterDeathCloud(MonsterCloudAnchor anchor)
+  {
+    monsterDeathClouds.Add(new MonsterDeathCloud
+    {
+      center = anchor.center,
+      playerTile = new Vector2Int(previewX, previewY),
+      facing = previewFacing,
+      level = previewDungeonLevel,
+      depth = anchor.depth,
+      depthScale = anchor.depthScale,
+      strength = anchor.strength,
+      nextTick = EditorApplication.timeSinceStartup + MonsterDeathCloudTickSeconds
+    });
+  }
+
   private bool AdvanceMonsterDeathCloud(double now)
   {
-    var cloud = activeMonsterDeathCloud;
-    if (cloud == null || now < cloud.nextTick) return false;
-    do
+    bool changed = false;
+    for (int i = monsterDeathClouds.Count - 1; i >= 0; i--)
     {
-      // The original death cloud timer removes the record at 55 or less.
-      if (cloud.strength <= 55)
+      MonsterDeathCloud cloud = monsterDeathClouds[i];
+      while (now >= cloud.nextTick)
       {
-        activeMonsterDeathCloud = null;
-        break;
+        changed = true;
+        if (cloud.strength <= 55)
+        {
+          monsterDeathClouds.RemoveAt(i);
+          break;
+        }
+        cloud.strength -= 40;
+        cloud.nextTick += MonsterDeathCloudTickSeconds;
       }
-      cloud.strength -= 40;
-      cloud.nextTick += MonsterDeathCloudTickSeconds;
-    } while (now >= cloud.nextTick);
-    return true;
+    }
+    return changed;
   }
 
   private void BlitMonsterDeathCloud(Color32[] pixels)
   {
-    var cloud = activeMonsterDeathCloud;
-    if (cloud == null || cloud.level != previewDungeonLevel || cloud.facing != previewFacing
-        || cloud.playerTile.x != previewX || cloud.playerTile.y != previewY) return;
+    if (monsterDeathClouds.Count == 0) return;
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(MonsterDeathCloudPath);
     if (texture == null || !texture.isReadable || texture.width != 147 || texture.height != 91)
     {
@@ -22238,23 +22306,35 @@ private static void HandleGameViewPointerDown(
       return;
     }
 
-    // ViewEdit anchors the original cloud sprite on the rendered F1 monster.
-    int scale = Mathf.Max(4, ((cloud.strength + 1) * 32 >> 8) & ~1);
+    Color32[] art = texture.GetPixels32();
+    foreach (MonsterDeathCloud cloud in monsterDeathClouds)
+      if (cloud.level == previewDungeonLevel && cloud.facing == previewFacing
+          && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY)
+        BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
+  }
+
+  private void BlitMonsterDeathCloudPixels(Color32[] pixels, MonsterDeathCloud cloud,
+      Texture2D texture, Color32[] art)
+  {
+    int scale = Mathf.Max(4, Mathf.Max(48, cloud.strength + 1) * cloud.depthScale >> 8) & ~1;
     int width = (texture.width * scale + (scale >> 1)) >> 5;
     int height = (texture.height * scale + (scale >> 1)) >> 5;
     int left = cloud.center.x - width / 2;
     int top = cloud.center.y - height / 2;
     int stepX = DosSixBitStep(texture.width, width), stepY = DosSixBitStep(texture.height, height);
-    Color32[] art = texture.GetPixels32();
+    bool mirror = UnityEngine.Random.Range(0, 2) == 1;
+    bool flipVertically = UnityEngine.Random.Range(0, 2) == 1;
     for (int y = Mathf.Max(0, -top); y < Mathf.Min(height, DungeonViewportHeight - top); y++)
     {
-      int sourceRow = (texture.height - 1 - DosSixBitSample(stepY, y, texture.height)) * texture.width;
+      int sampleY = flipVertically ? height - 1 - y : y;
+      int sourceRow = (texture.height - 1 - DosSixBitSample(stepY, sampleY, texture.height)) * texture.width;
       int targetRow = (PreviewHeight - 1 - 33 - top - y) * PreviewWidth;
       for (int x = Mathf.Max(0, -left); x < Mathf.Min(width, DungeonViewportWidth - left); x++)
       {
-        Color32 pixel = art[sourceRow + DosSixBitSample(stepX, x, texture.width)];
+        int sampleX = mirror ? width - 1 - x : x;
+        Color32 pixel = art[sourceRow + DosSixBitSample(stepX, sampleX, texture.width)];
         int destination = targetRow + left + x;
-        if (pixel.a != 0 && !IsWallPixelOccluding(paintedWallDepths[destination], 2))
+        if (pixel.a != 0 && !IsFloorPixelOccluded(destination, cloud.depth + 1))
           pixels[destination] = pixel;
       }
     }
