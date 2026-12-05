@@ -20148,6 +20148,7 @@ private static void HandleGameViewPointerDown(
   // D19F: DOS-reference F2 and F3 button calibration.
   private static readonly RectInt DosDoorButtonF2Rect = new RectInt(150, 42, 5, 6);
   private static readonly RectInt DosDoorButtonF3Rect = new RectInt(137, 41, 3, 4);
+  private static readonly RectInt DosDoorButtonF3RightRect = new RectInt(197, 39, 3, 4);
   // DOS screenshot-calibrated medium button index map. Unobserved indices
   // retain D19D medium values; not a verified general-purpose DOS palette.
   private static readonly int[] DosDoorButtonMediumPalette =
@@ -20171,14 +20172,21 @@ private static void HandleGameViewPointerDown(
       int[] depthPalette, out Vector2Int tile)
   {
     tile = default;
-    if (pixels == null || !TryGetFrontDoorCell(depth, out Viewport17Cell cell)
-        || !previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
-        || !door.HasButton || door.CurrentState < 0 || door.CurrentState > 4) return false;
+    if (pixels == null || !TryGetFrontDoorCell(depth, out Viewport17Cell cell)) return false;
     // Do not expose a distant button behind a nearer fully closed door.
     for (int nearerDepth = 1; nearerDepth < depth; nearerDepth++)
       if (TryGetFrontDoorCell(nearerDepth, out Viewport17Cell nearer)
           && previewMiniMap.TryGetDoorData(nearer.MapX, nearer.MapY, out DungeonMap.DoorData nearerDoor)
           && nearerDoor.CurrentState == 4) return false;
+    if (!BlitDosScaledDoorButton(pixels, cell, r, depthPalette)) return false;
+    tile = new Vector2Int(cell.MapX, cell.MapY);
+    return true;
+  }
+
+  private bool BlitDosScaledDoorButton(Color32[] pixels, Viewport17Cell cell, RectInt r, int[] depthPalette)
+  {
+    if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
+        || !door.HasButton || door.CurrentState < 0 || door.CurrentState > 4) return false;
     Texture2D texture = LoadDoorFrameTexture(DosDoorButtonF1Path,
         DosDoorButtonF1Rect.width, DosDoorButtonF1Rect.height);
     if (texture == null) return false;
@@ -20206,11 +20214,12 @@ private static void HandleGameViewPointerDown(
     for (int y = 0; y < r.height; y++)
       for (int x = 0; x < r.width; x++)
       {
+        int dx = r.x + x, dy = r.y + y;
+        if (dx < 0 || dx >= DungeonViewportWidth || dy < 0 || dy >= DungeonViewportHeight) continue;
         int sx = DosSixBitSample(stepX, x, texture.width);
         int sy = texture.height - 1 - DosSixBitSample(stepY, y, texture.height);
-        pixels[(PreviewHeight - 1 - 33 - r.y - y) * PreviewWidth + r.x + x] = mapped[sy * texture.width + sx];
+        pixels[(PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx] = mapped[sy * texture.width + sx];
       }
-    tile = new Vector2Int(cell.MapX, cell.MapY);
     return true;
   }
 
@@ -20929,8 +20938,31 @@ private static void HandleGameViewPointerDown(
         BlitDosDoorFrameProjection(pixels, source, source.GetPixels32(), calibration,
             key, feature, "Door " + ShortProjectionLabel(name) + " F" + depth + " Side",
             new Vector2Int(mirror ? view.rightX : view.leftX, view.y), mirror);
+        if (depth == 3 && side == 1 && view.lane == 1 && IsPreviewFeatureEnabled(feature))
+          BlitDosF3RightDoorButton(pixels, cell, calibration);
       }
     }
+  }
+
+  private void BlitDosF3RightDoorButton(Color32[] pixels, Viewport17Cell cell,
+      OrnamentCalibrationJsonStore calibration)
+  {
+    if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
+        || !door.HasButton || door.CurrentState < 0 || door.CurrentState > 4) return;
+
+    const string key = "DoorButtonProjection:F3:Right";
+    string feature = MakePreviewFeatureKey("DoorButton:F3:Right", cell.MapX, cell.MapY, null);
+    if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+    RectInt rect = DosDoorButtonF3RightRect;
+    renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+    {
+      caption = "Door Button F3 R " + cell.MapX + "," + cell.MapY,
+      featureKey = feature, offsetKey = key, reference = rect.position, offset = offset,
+      inspectionSource = AssetDatabase.LoadAssetAtPath<Texture2D>(DosDoorButtonF1Path)
+    });
+    if (!IsPreviewFeatureEnabled(feature)) return;
+    rect.position += offset;
+    BlitDosScaledDoorButton(pixels, cell, rect, DosFloorFarPalette);
   }
 
   // D7F: static native top frame, independent of the animated panel state.
