@@ -2346,6 +2346,7 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
     EditorApplication.update -= UpdateDosMonsterBehaviourPreview;
+    monsterMovementCueLastGameUpdate = -1;
     ResetDosMonsterPreview();
     EditorApplication.update -= UpdateDoorOpeningPreview;
     ClearGeneratedDoorPanels();
@@ -15484,6 +15485,13 @@ private static void HandleGameViewPointerDown(
       HandlePreviewTeleportEntry();
 
     // Initialize every entered pose through the normal authoritative wall/door renderer.
+    if (positionChanged && previewDungeonLevel == 1 && previewX == 3 && previewY == 0
+        && previewFacing == DungeonFacing.North)
+    {
+      PlayMonsterMovementCue();
+      monsterMovementCueStarted = true;
+      ResetMonsterMovementCueTimer(EditorApplication.timeSinceStartup);
+    }
     ApplyCurrentPoseVisibilityToLayout();
 
     ResetEditModeViewportLogCache();
@@ -21620,12 +21628,63 @@ private static void HandleGameViewPointerDown(
     return moved;
   }
 
+  private const double MonsterMovementCueIntervalSeconds = 10 * 60;
+  private const string MonsterMovementCuePath =
+      "Assets/Audio/Move_Mummy_-_Trolin_-_Stone_Golem_-_Giggler_-_Vexirk_-_Demon.wav";
+  private double monsterMovementCueRemainingSeconds;
+  private double monsterMovementCueLastGameUpdate = -1;
+  private bool monsterMovementCueStarted;
+  private bool monsterMovementCueWasInCombat;
+
+  private void PlayMonsterMovementCue()
+  {
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MonsterMovementCuePath);
+    if (clip == null)
+    {
+      ReportDosMonsterPreview("missing monster movement sound " + MonsterMovementCuePath);
+      return;
+    }
+    PlayEditorPreviewClip(clip);
+  }
+
+  private void ResetMonsterMovementCueTimer(double now)
+  {
+    if (!monsterMovementCueStarted) return;
+    monsterMovementCueRemainingSeconds = MonsterMovementCueIntervalSeconds;
+    monsterMovementCueLastGameUpdate = now;
+  }
+
+  private void UpdateMonsterMovementCueTimer(double now, bool inCombat)
+  {
+    if (!monsterMovementCueStarted) return;
+
+    if (inCombat || monsterMovementCueWasInCombat)
+      ResetMonsterMovementCueTimer(now);
+    else if (monsterMovementCueLastGameUpdate >= 0)
+      monsterMovementCueRemainingSeconds -= now - monsterMovementCueLastGameUpdate;
+
+    monsterMovementCueLastGameUpdate = now;
+    monsterMovementCueWasInCombat = inCombat;
+    if (monsterMovementCueRemainingSeconds > 0) return;
+
+    PlayMonsterMovementCue();
+    ResetMonsterMovementCueTimer(now);
+  }
+
   private void UpdateDosMonsterBehaviourPreview()
   {
-    if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null) return;
+    if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null)
+    {
+      monsterMovementCueLastGameUpdate = -1;
+      return;
+    }
     double now = EditorApplication.timeSinceStartup;
     bool cloudChanged = AdvanceMonsterDeathCloud(now);
-    if (!cloudChanged && !HasViewEditMonsterPlacements()) return;
+    if (!cloudChanged && !HasViewEditMonsterPlacements())
+    {
+      UpdateMonsterMovementCueTimer(now, false);
+      return;
+    }
     var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
     bool moved = false;
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
@@ -21646,6 +21705,7 @@ private static void HandleGameViewPointerDown(
     // Screamer the result is identical, since sight is clamped to at least 1.
     bool changed = DosMonsterBehaviourPreview.Update(now,
         previewDungeonLevel, previewX, previewY, placements, 0);
+    UpdateMonsterMovementCueTimer(now, DosMonsterBehaviourPreview.PartyInCombat);
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
     foreach (string soundPath in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
@@ -21917,6 +21977,7 @@ private static void HandleGameViewPointerDown(
     if (hit == null || hit.monster.defeated) return false;
 
     var monster = hit.monster;
+    ResetMonsterMovementCueTimer(EditorApplication.timeSinceStartup);
     monster.defeated = true;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
     activeMonsterDeathCloud = new MonsterDeathCloud

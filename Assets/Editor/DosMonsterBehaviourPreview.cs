@@ -64,6 +64,7 @@ public static class DosMonsterBehaviourPreview
   // rebuilt on every Update call.
   private static readonly List<string> pendingStrikeSounds = new List<string>();
   public static IReadOnlyList<string> StrikeSoundsThisUpdate => pendingStrikeSounds;
+  public static bool PartyInCombat { get; private set; }
 
   public static string Key(int level, int x, int y, int type)
   {
@@ -75,6 +76,7 @@ public static class DosMonsterBehaviourPreview
   {
     states.Clear();
     pendingStrikeSounds.Clear();
+    PartyInCombat = false;
     lastRealTime = -1;
     tickClock = 0;
   }
@@ -132,6 +134,7 @@ public static class DosMonsterBehaviourPreview
       IEnumerable<(int level, int x, int y, int type, DungeonFacing facing)> placements, int lightPaletteIndex)
   {
     pendingStrikeSounds.Clear();
+    PartyInCombat = false;
     if (!TryLoad()) return false;
     if (lastRealTime < 0) lastRealTime = realTimeSeconds;
     double elapsed = Math.Max(0, realTimeSeconds - lastRealTime);
@@ -147,15 +150,16 @@ public static class DosMonsterBehaviourPreview
       string key = Key(p.level, p.x, p.y, p.type);
       if (!states.TryGetValue(key, out State s)) states[key] = s = new State();
       bool was = s.attacking;
-      Step(s, t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
+      bool inReach = CanAttackParty(t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
+      PartyInCombat |= inReach;
+      Step(s, t, inReach);
       changed |= was != s.attacking;
     }
     return changed;
   }
 
-  private static void Step(State s, TypeRow t, int mx, int my, DungeonFacing facing, int px, int py, int light)
+  private static void Step(State s, TypeRow t, bool inReach)
   {
-    bool inReach = CanAttackParty(t, mx, my, facing, px, py, light);
     if (!inReach)
     {
       // Party left: drop back to the standing pose immediately.
