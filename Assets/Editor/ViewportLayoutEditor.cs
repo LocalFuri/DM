@@ -5920,8 +5920,9 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
-    // CSBwin: the throw is dispatched on button DOWN, before floor-drop areas.
-    if (hasLogical && window.TryThrowHeldItemFromViewport(logical.x, logical.y))
+    // The altar recess consumes its own click before the general wall-drop region.
+    if (hasLogical && (window.TryDropHeldAltarScroll(logical.x, logical.y)
+        || window.TryThrowHeldItemFromViewport(logical.x, logical.y)))
     {
       s_lastGameViewClickTime = now;
       if (imguiEvent != null) imguiEvent.Use();
@@ -29933,9 +29934,8 @@ private static void HandleGameViewPointerDown(
       return false;
     }
 
-    // The S3 side lanes are visible through the adjacent side opening,
-    // followed by open D1/D2 tiles in that lane. A front-center wall
-    // does not block the side corridor (e.g. Level 0, 5,11 North).
+    // The S3 lane can be reached through either near opening. The lane
+    // itself must stay open, and the wall mask clips pixels at the corner.
     bool sideS3 = forwardDistance == 2 && Mathf.Abs(lateralTileDistance) == 1;
     if (!sideS3 && (lateralTileDistance != 0 || forwardDistance < 0 || forwardDistance > 3))
       return false;
@@ -29943,7 +29943,8 @@ private static void HandleGameViewPointerDown(
     {
       int laneX = rightX * lateralTileDistance;
       int laneY = rightY * lateralTileDistance;
-      if (!PreviewTileIsOpen(previewX + laneX, previewY + laneY)
+      if ((!PreviewTileIsOpen(previewX + laneX, previewY + laneY)
+              && !PreviewTileIsOpen(previewX + forwardX, previewY + forwardY))
           || !PreviewTileIsOpen(previewX + forwardX + laneX, previewY + forwardY + laneY)
           || !PreviewTileIsOpen(previewX + forwardX * 2 + laneX,
               previewY + forwardY * 2 + laneY))
@@ -32451,6 +32452,25 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private bool TryDropHeldAltarScroll(float x, float y)
+  {
+    if (!previewFloorPickupCompleted || previewHeldFloorItem?.type != "Scroll" || championSheetVisible
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing)
+      return false;
+
+    foreach (RenderedDosWallOrnament altar in renderedDosWallOrnaments)
+    {
+      if (altar.view != 14 || altar.family != "ViAltar" || altar.screenBounds.width <= 0) continue;
+      // F1 native altar recess in the 96x56 sprite, in screen coordinates.
+      var opening = new Rect(altar.screenBounds.x + 21, altar.screenBounds.y + 16, 54, 40);
+      if (!opening.Contains(new Vector2(x, y))) continue;
+      return DropHeldWorldItemAt(altar.placement.x, altar.placement.y,
+          ShortFacingLabel(OppositePreviewFacing(previewFacing)), inWallRecess: true);
+    }
+    return false;
+  }
+
   private bool TryDropHeldFloorItem(float x, float y)
   {
     if (!previewFloorPickupCompleted || previewHeldFloorItem == null)
@@ -32470,6 +32490,11 @@ private static void HandleGameViewPointerDown(
       return false;
     }
 
+    return DropHeldWorldItemAt(dropX, dropY, dropCorner, inWallRecess: false);
+  }
+
+  private bool DropHeldWorldItemAt(int dropX, int dropY, string dropCorner, bool inWallRecess)
+  {
     // Validate the registered ground artwork before moving the item.
     Texture2D texture = GetFloorItemTexture(previewHeldFloorItem);
     if (texture == null)
@@ -32483,17 +32508,18 @@ private static void HandleGameViewPointerDown(
       Debug.LogError("FLOOR ITEM: duplicate instance " + previewHeldFloorItemId);
       return true;
     }
-    previewHeldFloorItem.level = previewDungeonLevel;
-    previewHeldFloorItem.x = dropX;
-    previewHeldFloorItem.y = dropY;
-    previewHeldFloorItem.cell = dropCorner;
-    previewHeldFloorItem.instanceId = previewHeldFloorItemId;
     if (!previewItemInstances.TryGetValue(previewHeldFloorItemId,
         out ItemInstance floorDropInstance))
     {
       Debug.LogError("ITEM INSTANCE: missing floor item " + previewHeldFloorItemId);
       return true;
     }
+    previewHeldFloorItem.level = previewDungeonLevel;
+    previewHeldFloorItem.x = dropX;
+    previewHeldFloorItem.y = dropY;
+    previewHeldFloorItem.cell = dropCorner;
+    previewHeldFloorItem.instanceId = previewHeldFloorItemId;
+    previewHeldFloorItem.inWallRecess = inWallRecess;
     previewMovedFloorItems.Add(previewHeldFloorItemId, previewHeldFloorItem);
     previewMovedFloorItemOrder.Add(previewHeldFloorItemId);
     MoveItemInstance(floorDropInstance, "Floor", level: previewDungeonLevel,

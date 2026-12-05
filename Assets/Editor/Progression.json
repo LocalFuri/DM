@@ -13488,5 +13488,12 @@
     "scroll": { "text": "New lives for old bones", "placement_id": "P00020", "tile_x": 4, "tile_y": 18 },
     "viewport_rect": { "x": 105, "y": 57, "width": 14, "height": 3 },
     "calibration": { "view": "DOS_NATIVE_OFFSET_500_2548", "x": -1, "y": -3 }
+  },
+  "corn_right_s3_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the Corn is pixel-exact at Level 0 (2,17) facing West.",
+    "pose": { "level": 0, "x": 2, "y": 17, "facing": "West" },
+    "corn": { "placement_id": "P00000", "tile_x": 0, "tile_y": 16, "dos_graphic": 527 },
+    "dos_reference": "Maps/2,17 west.png"
   }
 }
