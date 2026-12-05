@@ -131,7 +131,8 @@ public static class DosMonsterBehaviourPreview
   // placements: (level, x, y, type, facing) of single-creature placements.
   // lightPaletteIndex: DM CurrentPalette (0 = brightest); pass 0 when unknown.
   public static bool Update(double realTimeSeconds, int partyLevel, int partyX, int partyY,
-      IEnumerable<(int level, int x, int y, int type, DungeonFacing facing)> placements, int lightPaletteIndex)
+      IEnumerable<(int level, int x, int y, int type, DungeonFacing facing)> placements, int lightPaletteIndex,
+      bool partyCanBeAttacked)
   {
     pendingStrikeSounds.Clear();
     PartyInCombat = false;
@@ -150,7 +151,8 @@ public static class DosMonsterBehaviourPreview
       string key = Key(p.level, p.x, p.y, p.type);
       if (!states.TryGetValue(key, out State s)) states[key] = s = new State();
       bool was = s.attacking;
-      bool inReach = CanAttackParty(t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
+      bool inReach = partyCanBeAttacked
+          && CanAttackParty(t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
       PartyInCombat |= inReach;
       Step(s, t, inReach);
       changed |= was != s.attacking;

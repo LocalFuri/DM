@@ -15859,6 +15859,10 @@ private static void HandleGameViewPointerDown(
       return false;
     }
 
+    Vector2Int exit = GetPreviewStairExit(targetX, targetY, targetFacing);
+    if (FindPreviewMonsterAt(targetLevel, exit.x, exit.y) != null)
+      return false;
+
     // Validate the matching stair BEFORE changing preview level or map.
     if (!TryLoadPreviewLevel(targetLevel, new Vector2Int(targetX, targetY), followParty: true))
     {
@@ -21603,6 +21607,9 @@ private static void HandleGameViewPointerDown(
     if ((x == previewX && y == previewY) || !IsMonsterSightTileOpen(x, y)
         || FindPreviewMonsterAt(x, y) != null)
       return false;
+    if (previewMiniMap.TryResolveStairExitFacing(previewX, previewY, out DungeonFacing exitFacing)
+        && GetPreviewStairExit(previewX, previewY, exitFacing) == new Vector2Int(x, y))
+      return false;
     DungeonSourceTileType tileType = previewMiniMap.GetTile(x, y).SourceType;
     if (tileType != DungeonSourceTileType.Floor && tileType != DungeonSourceTileType.Door)
       return false;
@@ -21617,6 +21624,9 @@ private static void HandleGameViewPointerDown(
   private void MovePreviewPursuersBetweenLevels(int sourceLevel, Vector2Int departure, Vector2Int arrival)
   {
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
+    Vector2Int? stairExit = null;
+    if (previewMiniMap.TryResolveStairExitFacing(arrival.x, arrival.y, out DungeonFacing exitFacing))
+      stairExit = GetPreviewStairExit(arrival.x, arrival.y, exitFacing);
 
     foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
     {
@@ -21632,6 +21642,7 @@ private static void HandleGameViewPointerDown(
       {
         DungeonMap.GetForwardOffset((DungeonFacing)direction, out int dx, out int dy);
         int x = arrival.x + dx, y = arrival.y + dy;
+        if (stairExit.HasValue && stairExit.Value == new Vector2Int(x, y)) continue;
         if (!IsMonsterSightTileOpen(x, y)) continue;
         DungeonSourceTileType tileType = previewMiniMap.GetTile(x, y).SourceType;
         if ((tileType != DungeonSourceTileType.Floor && tileType != DungeonSourceTileType.Door)
@@ -21648,6 +21659,12 @@ private static void HandleGameViewPointerDown(
         break;
       }
     }
+  }
+
+  private static Vector2Int GetPreviewStairExit(int x, int y, DungeonFacing facing)
+  {
+    DungeonMap.GetForwardOffset(facing, out int dx, out int dy);
+    return new Vector2Int(x + dx, y + dy);
   }
 
   private static DungeonFacing GetMonsterStepFacing(int dx, int dy)
@@ -21786,7 +21803,8 @@ private static void HandleGameViewPointerDown(
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
     bool changed = DosMonsterBehaviourPreview.Update(now,
-        previewDungeonLevel, previewX, previewY, placements, 0);
+        previewDungeonLevel, previewX, previewY, placements, 0,
+        partyCanBeAttacked: !IsPreviewPartyOnStairs());
     UpdateMonsterMovementCueTimer(now, DosMonsterBehaviourPreview.PartyInCombat);
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
@@ -21858,6 +21876,12 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private bool IsPreviewPartyOnStairs()
+  {
+    return previewMiniMap != null && previewMiniMap.IsInside(previewX, previewY)
+        && previewMiniMap.GetTile(previewX, previewY).TryGetStairsDirection(out _);
+  }
+
   private void BlitDosNativeMonstersIntoPreview(Color32[] pixels)
   {
     if (pixels == null || previewMiniMap == null)
@@ -21865,8 +21889,7 @@ private static void HandleGameViewPointerDown(
       dosMonsterPreviewStatus = "M4: missing preview buffer or map"; return;
     }
     dosMonsterPreviewStatus = "M4: no F1/F2/F3 monster visible";
-    if (previewMiniMap.IsInside(previewX, previewY)
-        && previewMiniMap.GetTile(previewX, previewY).TryGetStairsDirection(out _))
+    if (IsPreviewPartyOnStairs())
       return;
 
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
