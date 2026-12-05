@@ -51280,14 +51280,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 15,
       "normalisedY": 0,
       "normalisedGlobalX": 15,
       "normalisedGlobalY": 14,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00083",
@@ -51301,14 +51306,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 15,
       "normalisedY": 1,
       "normalisedGlobalX": 15,
       "normalisedGlobalY": 15,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00084",
@@ -51322,14 +51332,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 15,
       "normalisedY": 2,
       "normalisedGlobalX": 15,
       "normalisedGlobalY": 16,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00085",
@@ -51551,14 +51566,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 16,
       "normalisedY": 0,
       "normalisedGlobalX": 16,
       "normalisedGlobalY": 14,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00094",
@@ -51572,14 +51592,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 16,
       "normalisedY": 1,
       "normalisedGlobalX": 16,
       "normalisedGlobalY": 15,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00095",
@@ -51593,14 +51618,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 16,
       "normalisedY": 2,
       "normalisedGlobalX": 16,
       "normalisedGlobalY": 16,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00096",
@@ -51614,14 +51644,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 17,
       "normalisedY": 0,
       "normalisedGlobalX": 17,
       "normalisedGlobalY": 14,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00097",
@@ -51635,14 +51670,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 17,
       "normalisedY": 1,
       "normalisedGlobalX": 17,
       "normalisedGlobalY": 15,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00098",
@@ -51656,14 +51696,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 17,
       "normalisedY": 2,
       "normalisedGlobalX": 17,
       "normalisedGlobalY": 16,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00099",
@@ -51755,14 +51800,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 19,
       "normalisedY": 17,
       "normalisedGlobalX": 19,
       "normalisedGlobalY": 31,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00103",
@@ -52010,14 +52060,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 25,
       "normalisedY": 1,
       "normalisedGlobalX": 25,
       "normalisedGlobalY": 15,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00113",
@@ -54920,14 +54975,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 14,
       "normalisedY": 6,
       "normalisedGlobalX": 19,
       "normalisedGlobalY": 16,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 2 floor table [1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00228",
@@ -56099,14 +56159,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 7,
       "normalisedY": 5,
       "normalisedGlobalX": 7,
       "normalisedGlobalY": 5,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 3 floor table [0,2,6,7,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00274",
@@ -56120,14 +56185,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 7,
       "normalisedY": 5,
       "normalisedGlobalX": 7,
       "normalisedGlobalY": 5,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 3 floor table [0,2,6,7,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00275",
@@ -56141,14 +56211,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 7,
       "normalisedY": 5,
       "normalisedGlobalX": 7,
       "normalisedGlobalY": 5,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 3 floor table [0,2,6,7,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00276",
@@ -56162,14 +56237,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 7,
       "normalisedY": 5,
       "normalisedGlobalX": 7,
       "normalisedGlobalY": 5,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 3 floor table [0,2,6,7,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00277",
@@ -56183,14 +56263,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 7,
       "normalisedY": 5,
       "normalisedGlobalX": 7,
       "normalisedGlobalY": 5,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 3 floor table [0,2,6,7,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00278",
@@ -56204,14 +56289,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 7,
       "normalisedY": 5,
       "normalisedGlobalX": 7,
       "normalisedGlobalY": 5,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 3 floor table [0,2,6,7,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00279",
@@ -59515,14 +59605,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 4,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 8,
       "normalisedY": 27,
       "normalisedGlobalX": 13,
       "normalisedGlobalY": 27,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 4; Level 4 floor table [2,8,6,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00411",
@@ -61745,14 +61840,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 10,
       "normalisedY": 10,
       "normalisedGlobalX": 15,
       "normalisedGlobalY": 15,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 5 floor table [1,4,7] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00499",
@@ -62130,14 +62230,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 15,
       "normalisedY": 26,
       "normalisedGlobalX": 20,
       "normalisedGlobalY": 31,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 5 floor table [1,4,7] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00514",
@@ -62151,14 +62256,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 15,
       "normalisedY": 26,
       "normalisedGlobalX": 20,
       "normalisedGlobalY": 31,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 5 floor table [1,4,7] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00515",
@@ -62172,14 +62282,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 15,
       "normalisedY": 28,
       "normalisedGlobalX": 20,
       "normalisedGlobalY": 33,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 5 floor table [1,4,7] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00516",
@@ -66441,14 +66556,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 2,
       "normalisedY": 26,
       "normalisedGlobalX": 22,
       "normalisedGlobalY": 37,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 7 floor table [3,2,8,4,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00684",
@@ -66748,14 +66868,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 5,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 12,
       "normalisedY": 15,
       "normalisedGlobalX": 32,
       "normalisedGlobalY": 26,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 5; Level 7 floor table [3,2,8,4,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00696",
@@ -70527,14 +70652,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 18,
       "normalisedY": 10,
       "normalisedGlobalX": 28,
       "normalisedGlobalY": 20,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 9 floor table [3,6,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00847",
@@ -70548,14 +70678,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 18,
       "normalisedY": 14,
       "normalisedGlobalX": 28,
       "normalisedGlobalY": 24,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 9 floor table [3,6,1] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O00848",
@@ -75244,14 +75379,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 12,
       "normalisedY": 25,
       "normalisedGlobalX": 32,
       "normalisedGlobalY": 45,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 11 floor table [1,4] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O01036",
@@ -75265,14 +75405,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 12,
       "normalisedY": 25,
       "normalisedGlobalX": 32,
       "normalisedGlobalY": 45,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 11 floor table [1,4] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O01037",
@@ -75286,14 +75431,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 12,
       "normalisedY": 25,
       "normalisedGlobalX": 32,
       "normalisedGlobalY": 45,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 11 floor table [1,4] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O01038",
@@ -75307,14 +75457,19 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 1,
-      "domain": null,
+      "domain": "Floor",
       "normalisedX": 12,
       "normalisedY": 25,
       "normalisedGlobalX": 32,
       "normalisedGlobalY": 45,
-      "normalisedFace": "N",
-      "classificationBasis": "unclassified",
-      "resolved": null
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 1; Level 11 floor table [1,4] -> source graphic ID 1",
+      "resolved": {
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
+      }
     },
     {
       "id": "O01039",
@@ -78387,7 +78542,7 @@
   "summary": {
     "explicitPlacementCount": 1839,
     "ornamentPlacementCount": 1163,
-    "resolvedOrnamentPlacementCount": 1082,
-    "unresolvedOrnamentPlacementCount": 81
+    "resolvedOrnamentPlacementCount": 1113,
+    "unresolvedOrnamentPlacementCount": 50
   }
 }
