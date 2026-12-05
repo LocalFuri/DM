@@ -118,15 +118,15 @@ internal sealed class DosOrnamentGeometryResolver
     }
     public Result ResolveFrontAlcoveItem(int graphic, int depth, int dx = 0, int dy = 0)
     {
-        if (depth < 1 || depth > 2) throw new ArgumentOutOfRangeException(nameof(depth));
-        int scaleX = depth == 1 ? 27 : 18;
-        int scaleY = depth == 1 ? 27 : 16;
+        if (depth < 1 || depth > 3) throw new ArgumentOutOfRangeException(nameof(depth));
+        int scaleX = depth == 1 ? 27 : depth == 2 ? 18 : 12;
+        int scaleY = depth == 1 ? 27 : depth == 2 ? 16 : 12;
         var result = new Result
         {
-            Graphic = graphic, Zone = depth == 1 ? 2554 : 2551,
+            Graphic = graphic, Zone = 2557 - 3 * depth,
             NativeWidth = widths[graphic], NativeHeight = heights[graphic],
             Width = Scaled(widths[graphic], scaleX), Height = Scaled(heights[graphic], scaleY),
-            ScaleX = scaleX, ScaleY = scaleY, PaletteGroup = depth == 1 ? "native" : "D2"
+            ScaleX = scaleX, ScaleY = scaleY, PaletteGroup = depth == 1 ? "native" : depth == 2 ? "D2" : "D3"
         };
         ResolveZone(result, 0, 0, dx, dy);
         return result;

@@ -29921,7 +29921,7 @@ private static void HandleGameViewPointerDown(
       depth = (FloorItemDepth)forwardDistance;
       DungeonFacing recessFacing = OppositePreviewFacing(previewFacing);
       string face = FacingName(recessFacing);
-      if (forwardDistance < 1 || forwardDistance > 2 || lateralTileDistance != 0
+      if (forwardDistance < 1 || forwardDistance > 3 || lateralTileDistance != 0
           || item.cell != ShortFacingLabel(recessFacing)
           || previewWallOrnaments == null)
         return false;
@@ -30381,7 +30381,7 @@ private static void HandleGameViewPointerDown(
     int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
     if (item.inWallRecess)
     {
-      if (depth < 1 || depth > 2 || lane != 0) return null;
+      if (depth < 1 || depth > 3 || lane != 0) return null;
       var recess = resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, depth);
       var adjustment = calibrated ? FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(recess), 0) : null;
       return adjustment == null ? recess : resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, depth, adjustment.x, adjustment.y);
