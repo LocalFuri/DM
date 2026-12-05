@@ -1185,7 +1185,7 @@ public class ViewportLayoutEditor : EditorWindow
   }
 
   // BEGIN APPLIED ORNAMENT REFERENCES
-  // REF Inscription:1548:F1|80|117|false|639294981993770953
+  // REF Inscription:1548:F1|80|118|false|639321047107952780
   // REF Inscription:85:F1|76|118|false|639294110666408029
   // END APPLIED ORNAMENT REFERENCES
 
@@ -19937,6 +19937,7 @@ private static void HandleGameViewPointerDown(
     BlitStrictDosWallOrnaments(pixels, skipSide2: side2OrnamentsDrawn);
     BlitDosNativeFloorOrnaments(pixels);
     BlitDroppedTorchesIntoPreview(pixels);
+    PatchAltarInscriptionMortarJoint(pixels);
     if (HasVisibleEnabledWallInscriptionAtPreviewPose())
       BlitWallInscriptionsIntoPreview(pixels);
     BlitFloorItemsIntoPreview(pixels);
@@ -26187,56 +26188,33 @@ private static void HandleGameViewPointerDown(
     return false;
   }
 
-  // Diagnostic patch, isolated by the authoritative visible inscription.
-  // X/Y are dungeon-viewport-local, measured from its top-left corner.
-  // Does NOT depend on the Set checkbox: the text can remain hidden.
+  // DOS wall-pixel calibration behind REBIRTH at the verified F1 pose.
+  // Dots preserve the wall. The other entries are grayscale palette indices.
+  private static readonly string[] AltarInscriptionMortarRows =
+  {
+    "2.22", "...D", "...D", "....", "...D", "...D", "D..D", "F..D", "...D",
+    "..D2", "..DD", ".DD2", ".DD.", ".DDD", "DDDD", ".DD2", "..D2", "..2D",
+    ".DDD", "DDDD", "DDDD", "F2D2", "22DD", ".DDD", "DDDD", "..22"
+  };
+
   private void PatchAltarInscriptionMortarJoint(Color32[] pixels)
   {
-    if (pixels == null || pixels.Length != PreviewWidth * PreviewHeight
-        || previewDungeonLevel != 0)
+    if (previewDungeonLevel != 0 || previewX != 4 || previewY != 17
+        || previewFacing != DungeonFacing.East || !WasV17WallBlittedOnScreen("FrontF1"))
       return;
-    if (previewWallInscriptions == null || previewWallInscriptions.Length == 0)
-      ReloadWallInscriptionsFromLevelJson();
-    if (previewWallInscriptions == null) return;
 
-    bool altarF1Visible = false;
-    foreach (WallInscriptionEntry entry in previewWallInscriptions)
+    const int left = 110;
+    const int screenTop = 33 + 65;
+    Color32[] palette = DungeonViewportLightPalettes[0];
+    for (int y = 0; y < AltarInscriptionMortarRows.Length; y++)
     {
-      if (string.IsNullOrEmpty(entry.Text)) continue;
-      string inscription = entry.Text.ToUpperInvariant()
-          .Replace("\r", " ").Replace("\n", " ");
-      if (!inscription.Contains("ALTAR OF") || !inscription.Contains("REBIRTH"))
-        continue;
-      if (TryGetInscriptionFrontProjection(entry, out int depth) && depth == 1)
+      int row = (PreviewHeight - 1 - screenTop - y) * PreviewWidth + left;
+      string correction = AltarInscriptionMortarRows[y];
+      for (int x = 0; x < correction.Length; x++)
       {
-        altarF1Visible = true;
-        break;
-      }
-    }
-    if (!altarF1Visible) return;
-
-    const int localX = 111;
-    const int localY = 65;
-    const int width = 3;
-    const int height = 26;
-    // The 224x136 dungeon viewport begins at screen Y=33.
-    const int viewportScreenTop = 33;
-    Color32 stone = new Color32(182, 182, 182, 255);
-    for (int dy = 0; dy < height; dy++)
-    {
-      int screenY = viewportScreenTop + localY + dy;
-      int bufferY = PreviewHeight - 1 - screenY;
-      if (bufferY < 0 || bufferY >= PreviewHeight) continue;
-      for (int dx = 0; dx < width; dx++)
-      {
-        int x = localX + dx;
-        if (x < 0 || x >= DungeonViewportWidth) continue;
-        int pixelIndex = bufferY * PreviewWidth + x;
-        Color32 color = pixels[pixelIndex];
-        bool white = color.r == 255 && color.g == 255 && color.b == 255;
-        bool dark = color.r == 109 && color.g == 109 && color.b == 109;
-        if (!white && !dark) continue;
-        pixels[pixelIndex] = stone;
+        char index = correction[x];
+        if (index != '.')
+          pixels[row + x] = palette[index <= '9' ? index - '0' : index - 'A' + 10];
       }
     }
   }

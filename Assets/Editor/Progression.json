@@ -13524,5 +13524,12 @@
     "preserved": "Approved F1 lateral track, centre top frames, panels, jambs, calibration keys, animation and occlusion order unchanged. No MenuItem changes.",
     "test": "Level 0 (2,12) South: the 3 px track should sit directly above the wooden panel (X161-223, Y20-22). Adjust via the Door Top Frame F2 R row if DOS differs. Also check Level 0 (7,10) West (portcullis F2 R) and any F2 Left door.",
     "limitations": "Right offset inferred from the panel calibration, which itself has no recorded pixel-exact approval. F2 Left has no calibration for panel or track."
+  },
+  "altar_inscription_rebirth_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the REBIRTH line is pixel-exact at Level 0 (4,17) facing East.",
+    "pose": { "level": 0, "x": 4, "y": 17, "facing": "East" },
+    "inscription": { "text_data_word_offset": 1548, "line": "REBIRTH", "projection": "F1", "reference_x": 80, "reference_y": 118 },
+    "mortar_correction": { "viewport_x": 110, "viewport_y": 65, "width": 4, "height": 26 }
   }
 }
