@@ -10152,7 +10152,7 @@
   "claude_download_path_rule_20261205": {
     "date": "2026-12-05",
     "download_directory": "C:\\Download",
-    "rule": "Save files downloaded by Claude to C:\\Download. Claude's access to C:\\Unity\\DM remains strictly read-only."
+    "rule": "Save files downloaded by Claude to C:\\Download. Updated 2026-12-05 22:06: the owner granted Claude write access to all files under C:\\Unity\\DM; Claude now applies changes directly there (re-reading each file first) instead of delivering them to C:\\Download."
   },
   "door_preview_toggle_D24B_20261129-191024": {
     "timestamp": "2026-11-29T19:10:24.269151+01:00",
@@ -13509,5 +13509,20 @@
     "status": "Owner confirmed the left S1 wall grate is pixel-exact at Level 0 (1,14) facing North.",
     "pose": { "level": 0, "x": 1, "y": 14, "facing": "North" },
     "grate": { "placement_id": "O00048", "tile_x": 0, "tile_y": 13, "face": "East" }
+  },
+  "door_top_frame_lateral_F2_restore_20261205": {
+    "date": "2026-12-05",
+    "status": "Applied directly by Claude; Unity compilation and DOS comparison pending.",
+    "reference": "Level 0 (2,12) South: closed Wooden Door (set 1) at (1,14) is the F2 Right lateral door. Owner screenshot showed the panel at X164 Y23 but no door track above it.",
+    "root_cause": "D23F added the F2 lateral top frame, but the D24Y1 rewrite limited the lateral track call to depth 1 and used the F1 128 px pitch for every depth, so F2 lateral doors lost their track.",
+    "dos_evidence": "CSBwin Viewport.cpp DrawCellF2R1/F2L1 (and the active script at line 1417): floor ornaments, back objects, F2 door track (DoorTrackTopRect[3] right / [5] left), door panel (DoorRectsF2R1), front objects. No jambs for side lanes.",
+    "changes": [
+      "ViewportLayoutEditor.cs BlitDosDoorPanels: lateral top frame drawn for depth 1 and 2, before the panel state check, so the track stays visible when the door is open.",
+      "ViewportLayoutEditor.cs BlitDosDoorTopFrameAtDepth: lateral pitch per depth, F1 128 px and Y+2 (unchanged), F2 112 px and Y+0, matching the F2 lateral panel.",
+      "OrnamentCalibration.json: added DoorTopFrameProjection:F2:Right dx -28 dy -1, the same offset as DoorPanelProjection:Set1:F2:Right, giving Door Top Frame F2 (graphic 92, 70x3) at X161 Y20 for the right lane."
+    ],
+    "preserved": "Approved F1 lateral track, centre top frames, panels, jambs, calibration keys, animation and occlusion order unchanged. No MenuItem changes.",
+    "test": "Level 0 (2,12) South: the 3 px track should sit directly above the wooden panel (X161-223, Y20-22). Adjust via the Door Top Frame F2 R row if DOS differs. Also check Level 0 (7,10) West (portcullis F2 R) and any F2 Left door.",
+    "limitations": "Right offset inferred from the panel calibration, which itself has no recorded pixel-exact approval. F2 Left has no calibration for panel or track."
   }
 }

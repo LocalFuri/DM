@@ -90,6 +90,12 @@
             "dx": 7,
             "dy": 3,
             "doorTopMirror": false
+        },
+        {
+            "key": "DoorTopFrameProjection:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
         }
     ]
 }

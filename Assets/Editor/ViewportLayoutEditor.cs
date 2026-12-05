@@ -20574,8 +20574,9 @@ private static void HandleGameViewPointerDown(
       if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door))
       { ReportDoorArtworkProblem("missing original door metadata at " + cell.MapX + "," + cell.MapY); continue; }
-      // The stationary F1 lateral track remains visible even when the panel is open.
-      if (depth == 1 && lane != 0)
+      // The stationary F1/F2 lateral track remains visible even when the panel is open.
+      // DOS F2R1/F2L1 draw the F2 door track before the panel (CSBwin DrawCellF2R1).
+      if (lane != 0 && (depth == 1 || depth == 2))
         BlitDosDoorTopFrameAtDepth(pixels, depth, cell, lane);
       int presentationState = GetDoorPresentationState(door);
       if (presentationState == 0) continue;
@@ -20974,8 +20975,11 @@ private static void HandleGameViewPointerDown(
       if (entry != null && string.Equals(entry.key, key, System.StringComparison.OrdinalIgnoreCase))
         mirror = entry.doorTopMirror;
     if (dosDoorTopMirrorDrafts.TryGetValue(key, out bool mirrorDraft)) mirror = mirrorDraft;
-    // Same F1 lateral displacement as the approved door panel; clip at viewport edges.
-    var reference = new Vector2Int(view.x + lane * 128, view.y + (lane == 0 ? 0 : 2));
+    // Same lateral displacement as the door panel at this depth: F1 128 px and Y+2,
+    // F2 112 px and Y+0 (BlitDosDoorPanels). Clip at viewport edges.
+    int topFrameLanePitch = depth == 1 ? 128 : 112;
+    int topFrameLateralY = depth == 1 && lane != 0 ? 2 : 0;
+    var reference = new Vector2Int(view.x + lane * topFrameLanePitch, view.y + topFrameLateralY);
     renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
     { caption = "Door Top Frame F" + depth + (lane == 0 ? "" : (lane < 0 ? " L" : " R")), featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionMirror = mirror, allowTopMirror = true });
     if (!IsPreviewFeatureEnabled(feature)) return;
