@@ -2970,12 +2970,18 @@ public class ViewportLayoutEditor : EditorWindow
     if (piece == null || piece.Name == null)
       return false;
 
+    // The native edge crop has its own controls. The normal FrontF3 card
+    // owns the center, lanes, and other FrontF3 strips drawn by V17.
+    if (piece.Name == "FrontF3" && showOnlyWallsNeededForCurrentPose
+        && showWallsActivFilter && IsViewport17WallAuthorityActive())
+    {
+      return !WasV17WallBlittedOnScreen("FrontF3", excludeFrontF3EdgeCrop: true)
+          && !HasPendingWallCardCalibration(piece)
+          && !IsWallCardStickyVisibleForCurrentPose(piece);
+    }
+
     // Permanent ViewEdit exclusions.
-    // The generic FrontF3 card is redundant with the dedicated native
-    // FrontF3 edge controls. Hide its UI only; keep the piece and V17
-    // compositor untouched so existing geometry calibrations remain intact.
-    if (piece.Name == "FrontF3"
-        || piece.Name == "Front Wall F1"
+    if (piece.Name == "Front Wall F1"
         || piece.Name == "Ceiling"
         || piece.Name == "Floor"
         || piece.Graphic == DungeonGraphicType.Ceiling
@@ -18962,7 +18968,7 @@ private static void HandleGameViewPointerDown(
   // Global V17 ViewEdit policy: a wall card in Active Walls mode must
   // correspond to an on-screen wall blit, not to a selection, checkbox,
   // saved override, or a blit entirely outside the dungeon viewport.
-  private bool WasV17WallBlittedOnScreen(string family)
+  private bool WasV17WallBlittedOnScreen(string family, bool excludeFrontF3EdgeCrop = false)
   {
     if (string.IsNullOrEmpty(family))
       return false;
@@ -18971,6 +18977,9 @@ private static void HandleGameViewPointerDown(
     {
       string entry = v17DrawnWalls[i];
       if (!entry.StartsWith(prefix, System.StringComparison.Ordinal))
+        continue;
+      if (excludeFrontF3EdgeCrop && entry.StartsWith("FrontF3 D3 edge crop  ",
+          System.StringComparison.Ordinal))
         continue;
       int xAt = entry.IndexOf(" X=", System.StringComparison.Ordinal);
       int yAt = entry.IndexOf(" Y=", System.StringComparison.Ordinal);
