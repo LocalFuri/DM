@@ -337,7 +337,7 @@ public class DungeonFeatureEditor : EditorWindow
   // Read-only floor-item map layer sourced from all 14 levels of the
   // placement database. Never turn wall-linked inventory into floor loot.
   [System.Serializable]
-  private sealed class FloorItemPlacementRecord
+  internal sealed class FloorItemPlacementRecord
   {
     public string id;
     public int level;
@@ -350,16 +350,18 @@ public class DungeonFeatureEditor : EditorWindow
   }
 
   [System.Serializable]
-  private sealed class FloorThingRecord
+  internal sealed class FloorThingRecord
   {
     public int Type;
     public int Next;
     public int Count;
+    public int Cells;
+    public int Direction;
     public int[] Health;
   }
 
   [System.Serializable]
-  private sealed class FloorItemPlacementDatabase
+  internal sealed class FloorItemPlacementDatabase
   {
     public FloorItemPlacementRecord[] placements;
   }
@@ -390,7 +392,7 @@ public class DungeonFeatureEditor : EditorWindow
     "Lord Order", "Grey Lord"
   };
 
-  private static string GetMonsterMapName(int type)
+  internal static string GetMonsterMapName(int type)
   {
     return type >= 0 && type < MonsterMapNames.Length ? MonsterMapNames[type] : "Monster " + type;
   }

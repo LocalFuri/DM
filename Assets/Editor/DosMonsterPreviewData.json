@@ -2266,30 +2266,6 @@
   "mediumScale": 21,
   "centerF3View": 0,
   "farScale": 14,
-  "dungeonPlacements": [
-    {
-      "name": "Screamer",
-      "type": 6,
-      "level": 1,
-      "x": 4,
-      "y": 13,
-      "facing": "North",
-      "attacking": false,
-      "count": 1,
-      "stationary": true
-    },
-    {
-      "name": "Screamer",
-      "type": 6,
-      "level": 1,
-      "x": 11,
-      "y": 5,
-      "facing": "North",
-      "attacking": false,
-      "count": 1,
-      "stationary": true
-    }
-  ],
   "distancePalettes": [
     {
       "level": 0,

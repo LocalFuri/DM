@@ -12566,9 +12566,17 @@ private static void HandleGameViewPointerDown(
       string mode = aggressiveMonsterAi ? "Aggressive" : "DOS Reference";
       var label = new GUIContent("Monster AI: " + mode,
           "Switch monster AI and reset the encounter at the current party position.");
-      if (GUILayout.Button(label, GUILayout.Width(188f)))
+      var aiStyle = new GUIStyle(GUI.skin.button);
+      Color aiColor = aggressiveMonsterAi ? new Color(1f, 165f / 255f, 0f) : Color.green;
+      aiStyle.normal.textColor = aiColor;
+      aiStyle.hover.textColor = aiColor;
+      aiStyle.active.textColor = aiColor;
+      aiStyle.focused.textColor = aiColor;
+      if (GUILayout.Button(label, aiStyle, GUILayout.Width(188f)))
       {
         aggressiveMonsterAi = !aggressiveMonsterAi;
+        string soundPath = aggressiveMonsterAi ? "Assets/Audio/War_Cry.wav" : "Assets/Audio/Pop04.wav";
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath));
         resetEncounter = true;
       }
 
@@ -21251,7 +21259,7 @@ private static void HandleGameViewPointerDown(
     public DosMonsterTypeRow[] types;
     public DosMonsterArtworkRow[] artwork;
     public DosMonsterPlacementRow[] placements;
-    public DosMonsterPlacementRow[] dungeonPlacements;
+    [System.NonSerialized] public DosMonsterPlacementRow[] dungeonPlacements;
     public DosMonsterDistancePaletteRow[] distancePalettes;
   }
   [System.Serializable]
@@ -21281,6 +21289,7 @@ private static void HandleGameViewPointerDown(
     public string name, facing;
     public int type, level, x, y, count;
     public bool attacking, stationary;
+    [System.NonSerialized] public int cells = 255;
     [System.NonSerialized] public Vector2Int? lastDetectedParty;
     [System.NonSerialized] public double nextMoveTime;
     [System.NonSerialized] public long lastFollowedFootstep;
@@ -21413,6 +21422,39 @@ private static void HandleGameViewPointerDown(
       LogMissingArtworkCyan("DOS MONSTER M4: " + message);
   }
 
+  private static DosMonsterPlacementRow[] LoadDungeonMonsterPlacements()
+  {
+    var database = JsonUtility.FromJson<DungeonFeatureEditor.FloorItemPlacementDatabase>(
+        File.ReadAllText(DungeonFeaturePlacementsPath));
+    if (database?.placements == null)
+      throw new InvalidDataException("missing dungeon creature placements");
+
+    var monsters = new List<DosMonsterPlacementRow>();
+    foreach (var entry in database.placements)
+    {
+      if (entry == null || entry.recordType != "Creature" || entry.level < 1
+          || entry.level >= PreviewLevelMapPaths.Length || entry.thing == null
+          || entry.thing.Count < 0 || entry.thing.Count > 3)
+        continue;
+
+      var thing = entry.thing;
+      monsters.Add(new DosMonsterPlacementRow
+      {
+        name = DungeonFeatureEditor.GetMonsterMapName(thing.Type),
+        level = entry.level,
+        x = entry.localX,
+        y = entry.localY,
+        type = thing.Type,
+        facing = ((DungeonFacing)(thing.Direction & 3)).ToString(),
+        count = thing.Count + 1,
+        cells = thing.Cells,
+        stationary = true,
+        originalPosition = new Vector2Int(entry.localX, entry.localY)
+      });
+    }
+    return monsters.ToArray();
+  }
+
   private bool TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
   {
     data = null;
@@ -21437,10 +21479,7 @@ private static void HandleGameViewPointerDown(
           ReportDosMonsterPreview("invalid original descriptor/geometry/placement data; not drawn (no fallback)");
           return false;
         }
-        if (parsed.dungeonPlacements != null)
-          foreach (DosMonsterPlacementRow monster in parsed.dungeonPlacements)
-            if (monster != null)
-              monster.originalPosition = new Vector2Int(monster.x, monster.y);
+        parsed.dungeonPlacements = LoadDungeonMonsterPlacements();
         dosMonsterPreviewData = parsed;
         dosMonsterPreviewWriteTime = stamp;
       }
@@ -21796,10 +21835,6 @@ private static void HandleGameViewPointerDown(
       if (tileDeltaX * fx + tileDeltaY * fy != depth) continue;
       int lane = tileDeltaY * fx - tileDeltaX * fy;
       if (lane < -1 || lane > 1 || !IsMonsterPreviewLaneOpen(depth, lane, fx, fy)) continue;
-      if (item.count != 1)
-      {
-        ReportDosMonsterPreview("unsupported group test placement " + item.name); continue;
-      }
       DosMonsterTypeRow type = System.Array.Find(data.types, row => row != null && row.type == item.type);
       DosMonsterDescriptorRow descriptor = type == null ? null : System.Array.Find(data.descriptors, row => row != null && row.index == type.graphicDescriptor);
       if (descriptor == null || descriptor.transparencyIndex < 0 || descriptor.transparencyIndex > 15)
@@ -21845,13 +21880,8 @@ private static void HandleGameViewPointerDown(
       {
         ReportDosMonsterPreview("invalid original geometry view " + view); continue;
       }
-      int zone = data.zoneBase + descriptor.geometryGroup * data.groupStride
-          + view * data.viewStride + data.centerPosition;
-      DosMonsterGeometryRow anchor = System.Array.Find(data.geometry, row => row != null && row.zone == zone);
-      if (anchor == null || anchor.mode != 7 || anchor.clip != 4)
-      {
-        ReportDosMonsterPreview("missing or unsupported original geometry zone " + zone); continue;
-      }
+      int firstZone = data.zoneBase + descriptor.geometryGroup * data.groupStride
+          + view * data.viewStride;
       Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(art.path);
       if (sprite == null)
       {
@@ -21890,44 +21920,67 @@ private static void HandleGameViewPointerDown(
       string laneSuffix = lane < 0 ? "L" : lane > 0 ? "R" : string.Empty;
       string offsetKey = "MonsterProjection:" + item.type + ":F" + depth + laneSuffix;
       if (!TryGetDosMonsterOffset(offsetKey, out Vector2Int offset)) continue;
-      int left = anchor.x - ((width + 1) >> 1) + offset.x;
-      int top = anchor.y - height + 1 + offset.y;
-      const int dungeonScreenTop = 33;
       bool drawn = false;
-      F1MonsterHit hit = depth == 1 && monsterEnabled ? new F1MonsterHit
-      {
-        monster = item, center = new Vector2Int(left + width / 2, top + height / 2),
-        strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
-      } : null;
       int stepX = DosSixBitStep(sprite.width, width), stepY = DosSixBitStep(sprite.height, height);
       // M4: palette remap before point sampling is equivalent to remap during
       // point sampling. F1 retains native RGBA, and the sampler is unchanged.
       if (depth > 1 && !TryRemapDosMonsterDistance(data, descriptor, depth, art, source)) continue;
-      for (int sy = 0; sy < height; sy++)
-      {
-        int dy = top + sy;
-        if (dy < 0 || dy >= DungeonViewportHeight) continue;
-        int destinationRow = (PreviewHeight - 1 - dungeonScreenTop - dy) * PreviewWidth;
-        int sourceY = depth == 1 ? sy : DosSixBitSample(stepY, sy, sprite.height);
-        int sourceRow = (sprite.height - 1 - sourceY) * sprite.width;
-        for (int sx = 0; sx < width; sx++)
+      int positionMask = 0;
+      if (item.cells == 255)
+        positionMask = 1 << data.centerPosition;
+      else if (type.sizeClass < 2)
+        for (int member = 0; member < item.count; member++)
         {
-          int dx = left + sx;
-          if (dx < 0 || dx >= DungeonViewportWidth) continue;
-          int sampleX = mirrorSide ? width - 1 - sx : sx;
-          int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
-          Color32 pixel = source[sourceRow + sourceX];
-          if (pixel.a == 0) continue;
-          byte wallDepth = paintedWallDepths[destinationRow + dx];
-          if (lane != 0 && wallDepth != 0 && wallDepth <= depth + 1)
-            continue;
-          // Keep the eligible row even when Set hides its pixels.
-          if (monsterEnabled)
+          int corner = (item.cells >> (2 * member)) & 3;
+          positionMask |= 1 << ((corner - (int)previewFacing) & 3);
+        }
+
+      // Native position indices are far-left, far-right, near-right,
+      // near-left, then center. Paint the far corners first.
+      for (int position = 0; position < data.viewStride; position++)
+      {
+        if ((positionMask & (1 << position)) == 0) continue;
+        int zone = firstZone + position;
+        DosMonsterGeometryRow anchor = System.Array.Find(data.geometry, row => row != null && row.zone == zone);
+        if (anchor == null || anchor.mode != 7 || anchor.clip != 4)
+        {
+          ReportDosMonsterPreview("missing or unsupported original geometry zone " + zone);
+          continue;
+        }
+        int left = anchor.x - ((width + 1) >> 1) + offset.x;
+        int top = anchor.y - height + 1 + offset.y;
+        const int dungeonScreenTop = 33;
+        F1MonsterHit hit = depth == 1 && monsterEnabled && item.count == 1 ? new F1MonsterHit
+        {
+          monster = item, center = new Vector2Int(left + width / 2, top + height / 2),
+          strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
+        } : null;
+        for (int sy = 0; sy < height; sy++)
+        {
+          int dy = top + sy;
+          if (dy < 0 || dy >= DungeonViewportHeight) continue;
+          int destinationRow = (PreviewHeight - 1 - dungeonScreenTop - dy) * PreviewWidth;
+          int sourceY = depth == 1 ? sy : DosSixBitSample(stepY, sy, sprite.height);
+          int sourceRow = (sprite.height - 1 - sourceY) * sprite.width;
+          for (int sx = 0; sx < width; sx++)
           {
-            pixels[destinationRow + dx] = pixel;
-            if (hit != null) f1MonsterHitPixels[destinationRow + dx] = hit;
+            int dx = left + sx;
+            if (dx < 0 || dx >= DungeonViewportWidth) continue;
+            int sampleX = mirrorSide ? width - 1 - sx : sx;
+            int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
+            Color32 pixel = source[sourceRow + sourceX];
+            if (pixel.a == 0) continue;
+            byte wallDepth = paintedWallDepths[destinationRow + dx];
+            if (lane != 0 && wallDepth != 0 && wallDepth <= depth + 1)
+              continue;
+            // Keep the eligible row even when Set hides its pixels.
+            if (monsterEnabled)
+            {
+              pixels[destinationRow + dx] = pixel;
+              if (hit != null) f1MonsterHitPixels[destinationRow + dx] = hit;
+            }
+            drawn = true;
           }
-          drawn = true;
         }
       }
       if (drawn)
