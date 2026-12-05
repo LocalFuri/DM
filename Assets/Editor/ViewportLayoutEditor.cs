@@ -958,7 +958,7 @@ public class ViewportLayoutEditor : EditorWindow
   // Graphic 558's inclusive bottom rows for one, two, and three F2 front lines.
   private static readonly int[] DosFrontInscriptionF2BottomRows = { 46, 53, 63 };
   private static readonly int[] DosFrontInscriptionF3BottomRows = { 43, 49, 56 };
-  private const int DosTwoLineInscriptionS2Height = 12;
+  private const int DosInscriptionS2Height = 12;
 
   private sealed class ChampionMirrorMapRoot
   {
@@ -26043,7 +26043,9 @@ private static void HandleGameViewPointerDown(
         return PreviewTileIsOpen(wallX - fx, wallY - fy)
             && IsV17DrawnWallFeatureFace(wallX, wallY, physicalFace, true);
       }
-      if (depth > 2 || Mathf.Abs(lane) != 1 || inscription.Text.Split('\n').Length != 2)
+      int lineCount = inscription.Text.Split('\n').Length;
+      if (depth > 2 || Mathf.Abs(lane) != 1
+          || (lineCount != 2 && lineCount != 3))
         return false;
       string inward = FacingName(lane < 0 ? TurnPreviewFacingRight(previewFacing)
           : TurnPreviewFacingLeft(previewFacing));
@@ -26138,8 +26140,8 @@ private static void HandleGameViewPointerDown(
     }
     else
     {
-      // Side projections currently accept two-line inscriptions only.
-      visibleHeight = layout.ScaleY == 32 ? 21 : DosTwoLineInscriptionS2Height;
+      // The DOS side slice uses the same crop for two- and three-line inscriptions.
+      visibleHeight = layout.ScaleY == 32 ? 21 : DosInscriptionS2Height;
     }
     layout.ClippedHeight = Mathf.Min(layout.ClippedHeight, visibleHeight - layout.SourceY.Value);
     if (layout.ClippedHeight <= 0) return;
