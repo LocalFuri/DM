@@ -13459,5 +13459,10 @@
     "status": "Owner confirmed the view is pixel-perfect at Level 0 (4,13) facing South, with the Scroll in F2.",
     "pose": { "level": 0, "x": 4, "y": 13, "facing": "South" },
     "scroll_tile": { "x": 4, "y": 15 }
+  },
+  "level_0_4_11_south_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the view is pixel-perfect at Level 0 (4,11) facing South.",
+    "pose": { "level": 0, "x": 4, "y": 11, "facing": "South" }
   }
 }
