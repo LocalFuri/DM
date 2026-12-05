@@ -16304,6 +16304,7 @@ private static void HandleGameViewPointerDown(
 
       lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;
+      pendingStairPursuers.Clear();
       if (aggressiveMonsterAi && followParty && arrival.HasValue && previousLevel != level)
         MovePreviewPursuersBetweenLevels(previousLevel, new Vector2Int(previewX, previewY), arrival.Value);
       return true;
@@ -21496,6 +21497,7 @@ private static void HandleGameViewPointerDown(
           return false;
         }
         parsed.dungeonPlacements = LoadDungeonMonsterPlacements();
+        pendingStairPursuers.Clear();
         dosMonsterPreviewData = parsed;
         dosMonsterPreviewWriteTime = stamp;
       }
@@ -21568,6 +21570,7 @@ private static void HandleGameViewPointerDown(
   private void ResetDosMonsterPreview()
   {
     previewPartyFootsteps.Clear();
+    pendingStairPursuers.Clear();
     activeMonsterDeathCloud = null;
     dosMonsterPreviewData = null;
     DosMonsterBehaviourPreview.Reset();
@@ -21621,12 +21624,13 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private readonly Queue<DosMonsterPlacementRow> pendingStairPursuers = new Queue<DosMonsterPlacementRow>();
+  private Vector2Int pendingPursuerStair;
+
   private void MovePreviewPursuersBetweenLevels(int sourceLevel, Vector2Int departure, Vector2Int arrival)
   {
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
-    Vector2Int? stairExit = null;
-    if (previewMiniMap.TryResolveStairExitFacing(arrival.x, arrival.y, out DungeonFacing exitFacing))
-      stairExit = GetPreviewStairExit(arrival.x, arrival.y, exitFacing);
+    bool arrivesOnStairs = previewMiniMap.GetTile(arrival.x, arrival.y).TryGetStairsDirection(out _);
 
     foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
     {
@@ -21638,27 +21642,53 @@ private static void HandleGameViewPointerDown(
       if (Mathf.Abs(lastSeen.x - departure.x) + Mathf.Abs(lastSeen.y - departure.y) > 1)
         continue;
 
+      if (arrivesOnStairs)
+      {
+        pendingPursuerStair = arrival;
+        pendingStairPursuers.Enqueue(monster);
+        continue;
+      }
+
       for (int direction = 0; direction < 4; direction++)
       {
         DungeonMap.GetForwardOffset((DungeonFacing)direction, out int dx, out int dy);
         int x = arrival.x + dx, y = arrival.y + dy;
-        if (stairExit.HasValue && stairExit.Value == new Vector2Int(x, y)) continue;
         if (!IsMonsterSightTileOpen(x, y)) continue;
         DungeonSourceTileType tileType = previewMiniMap.GetTile(x, y).SourceType;
         if ((tileType != DungeonSourceTileType.Floor && tileType != DungeonSourceTileType.Door)
             || FindPreviewMonsterAt(previewDungeonLevel, x, y) != null)
           continue;
 
-        monster.level = previewDungeonLevel;
-        monster.x = x;
-        monster.y = y;
-        monster.facing = GetMonsterStepFacing(-dx, -dy).ToString();
-        monster.lastDetectedParty = arrival;
-        monster.lastFollowedFootstep = 0;
-        monster.nextMoveTime = 0;
+        PlacePreviewPursuerOnCurrentLevel(monster, new Vector2Int(x, y), arrival);
         break;
       }
     }
+  }
+
+  private bool TryReleasePreviewStairPursuer()
+  {
+    if (pendingStairPursuers.Count == 0 || IsPreviewPartyOnStairs() || dosMonsterPreviewData == null)
+      return false;
+
+    foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(dosMonsterPreviewData))
+      if (monster.level == previewDungeonLevel && monster.count > 0
+          && monster.x == pendingPursuerStair.x && monster.y == pendingPursuerStair.y)
+        return false;
+
+    PlacePreviewPursuerOnCurrentLevel(pendingStairPursuers.Dequeue(), pendingPursuerStair,
+        new Vector2Int(previewX, previewY));
+    return true;
+  }
+
+  private void PlacePreviewPursuerOnCurrentLevel(DosMonsterPlacementRow monster, Vector2Int tile, Vector2Int party)
+  {
+    monster.level = previewDungeonLevel;
+    monster.x = tile.x;
+    monster.y = tile.y;
+    monster.facing = GetMonsterStepFacing(party.x - tile.x, party.y - tile.y).ToString();
+    monster.lastDetectedParty = party;
+    monster.lastFollowedFootstep = 0;
+    monster.nextMoveTime = 0;
   }
 
   private static Vector2Int GetPreviewStairExit(int x, int y, DungeonFacing facing)
@@ -21779,13 +21809,13 @@ private static void HandleGameViewPointerDown(
     }
     double now = EditorApplication.timeSinceStartup;
     bool cloudChanged = AdvanceMonsterDeathCloud(now);
-    if (!cloudChanged && !HasViewEditMonsterPlacements())
+    bool moved = TryReleasePreviewStairPursuer();
+    if (!cloudChanged && !moved && !HasViewEditMonsterPlacements())
     {
       UpdateMonsterMovementCueTimer(now, false);
       return;
     }
     var placements = new List<(int level, int x, int y, int type, DungeonFacing facing)>();
-    bool moved = false;
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
       if (item == null || item.count <= 0 || item.level != previewDungeonLevel
