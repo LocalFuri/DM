@@ -10,6 +10,17 @@
       "height": 7,
       "mirror": false,
       "verified": true
+    },
+    {
+      "itemType": "Scroll",
+      "view": "DOS_NATIVE_OFFSET_500_2551",
+      "corner": 0,
+      "x": -3,
+      "y": -2,
+      "width": 22,
+      "height": 4,
+      "mirror": false,
+      "verified": true
     }
   ]
 }

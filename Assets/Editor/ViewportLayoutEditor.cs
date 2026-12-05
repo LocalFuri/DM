@@ -29916,10 +29916,10 @@ private static void HandleGameViewPointerDown(
 
     if (item.inWallRecess)
     {
-      depth = FloorItemDepth.OneAhead;
+      depth = (FloorItemDepth)forwardDistance;
       DungeonFacing recessFacing = OppositePreviewFacing(previewFacing);
       string face = FacingName(recessFacing);
-      if (forwardDistance != 1 || lateralTileDistance != 0
+      if (forwardDistance < 1 || forwardDistance > 2 || lateralTileDistance != 0
           || item.cell != ShortFacingLabel(recessFacing)
           || previewWallOrnaments == null)
         return false;
@@ -30374,15 +30374,16 @@ private static void HandleGameViewPointerDown(
   {
     var a = GetRegisteredGroundArtwork(GetFloorItemArtworkType(item));
     if (a == null || a.dosNativeGraphic <= 0 || !TryGetStrictDosGeometry(out var resolver)) return null;
-    if (item.inWallRecess)
-    {
-      var recess = resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic);
-      var adjustment = calibrated ? FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(recess), 0) : null;
-      return adjustment == null ? recess : resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, adjustment.x, adjustment.y);
-    }
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     int dx = item.x-previewX, dy = item.y-previewY;
     int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
+    if (item.inWallRecess)
+    {
+      if (depth < 1 || depth > 2 || lane != 0) return null;
+      var recess = resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, depth);
+      var adjustment = calibrated ? FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(recess), 0) : null;
+      return adjustment == null ? recess : resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, depth, adjustment.x, adjustment.y);
+    }
     int cell = GetFloorScreenCorner(item), absoluteCell = DosFloorAbsoluteCorner(item.cell);
     var result = resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight);
     if (!calibrated || result == null) return result;
@@ -30752,12 +30753,12 @@ private static void HandleGameViewPointerDown(
 
   private string GetViewEditFloorItemDistance(FloorItemPlacement item)
   {
-    if (item.inWallRecess) return "F1";
     GetFloorItemViewBasis(previewFacing,
         out int forwardX, out int forwardY,
         out int rightX, out int rightY);
     int tilesAhead = (item.x - previewX) * forwardX
         + (item.y - previewY) * forwardY;
+    if (item.inWallRecess) return "F" + tilesAhead;
     if (!TryGetFloorItemSubSquareOffset(item.cell,
         out int cornerX, out int cornerY))
     {
