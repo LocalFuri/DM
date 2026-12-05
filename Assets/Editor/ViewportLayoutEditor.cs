@@ -12563,8 +12563,8 @@ private static void HandleGameViewPointerDown(
       if (resetEncounter)
         monsterTestEnabled = !monsterTestEnabled;
 
-      string mode = aggressiveMonsterAi ? "Aggressive" : "DOS Reference";
-      var label = new GUIContent("Monster AI: " + mode,
+      string mode = aggressiveMonsterAi ? "Aggressive" : "DOSReference";
+      var label = new GUIContent("MonsterAI:" + mode,
           "Switch monster AI and reset the encounter at the current party position.");
       var aiStyle = new GUIStyle(GUI.skin.button);
       Color aiColor = aggressiveMonsterAi ? new Color(1f, 165f / 255f, 0f) : Color.green;
@@ -12572,13 +12572,22 @@ private static void HandleGameViewPointerDown(
       aiStyle.hover.textColor = aiColor;
       aiStyle.active.textColor = aiColor;
       aiStyle.focused.textColor = aiColor;
-      if (GUILayout.Button(label, aiStyle, GUILayout.Width(188f)))
+      if (GUILayout.Button(label, aiStyle, GUILayout.Width(148f)))
       {
         aggressiveMonsterAi = !aggressiveMonsterAi;
         string soundPath = aggressiveMonsterAi ? "Assets/Audio/War_Cry.wav" : "Assets/Audio/Pop04.wav";
         PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath));
         resetEncounter = true;
       }
+
+      var resetStyle = new GUIStyle(GUI.skin.button);
+      resetStyle.normal.textColor = Color.green;
+      resetStyle.hover.textColor = Color.green;
+      resetStyle.active.textColor = Color.green;
+      resetStyle.focused.textColor = Color.green;
+      var resetLabel = new GUIContent("Monster Reset", "Restore monsters to their starting state.");
+      if (GUILayout.Button(resetLabel, resetStyle, GUILayout.Width(105f)))
+        resetEncounter = true;
 
       if (resetEncounter)
       {
