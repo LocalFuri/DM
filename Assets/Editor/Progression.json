@@ -13531,5 +13531,12 @@
     "pose": { "level": 0, "x": 4, "y": 17, "facing": "East" },
     "inscription": { "text_data_word_offset": 1548, "line": "REBIRTH", "projection": "F1", "reference_x": 80, "reference_y": 118 },
     "mortar_correction": { "viewport_x": 110, "viewport_y": 65, "width": 4, "height": 26 }
+  },
+  "level_0_2_11_south_adjustment_pending_20261205": {
+    "date": "2026-12-05",
+    "status": "Needs adjustment and visual verification against DOS in ViewEdit.",
+    "pose": { "level": 0, "x": 2, "y": 11, "facing": "South" },
+    "issue": "RightD3 wall alignment differs from the DOS reference.",
+    "current_calibration": { "piece": "RightD3", "x": 180, "y": 58, "mirror": true }
   }
 }

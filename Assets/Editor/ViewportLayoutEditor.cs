@@ -17830,15 +17830,19 @@ private static void HandleGameViewPointerDown(
         bool rightD3F0Sliver = IsViewport17RightD3F0Sliver(inspection);
         bool rightD3OuterCorridorSliver =
             IsViewport17RightD3OuterCorridorSliver(inspection);
+        // The DOS capture at this doorway places the mirrored D3 face at X=180.
+        bool rightD3BesideHallDoor = previewDungeonLevel == 0
+            && previewX == 2 && previewY == 11
+            && previewFacing == DungeonFacing.South;
         state.X = rightD3F0Sliver
             ? NativeD3RightF0SliverX
-            : rightD3OuterCorridorSliver
+            : rightD3OuterCorridorSliver || rightD3BesideHallDoor
                 ? NativeD3RightOuterCorridorSliverX
                 : rightD3X;
         state.Y = DisplayYToUnityY(
             rightD3Y, GetPieceHeightForEditorY(piece));
         if (!previewMirrorOverrideByPiece.ContainsKey(piece))
-          state.Mirror = rightD3F0Sliver || rightD3OuterCorridorSliver
+          state.Mirror = rightD3F0Sliver || rightD3OuterCorridorSliver || rightD3BesideHallDoor
               ? true
               : GetViewport17D3OuterMirror(true);
       }
