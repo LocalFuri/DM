@@ -13464,5 +13464,13 @@
     "date": "2026-12-05",
     "status": "Owner confirmed the view is pixel-perfect at Level 0 (4,11) facing South.",
     "pose": { "level": 0, "x": 4, "y": 11, "facing": "South" }
+  },
+  "altar_of_vi_scroll_f1_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the Altar of Vi view is pixel-exact at Level 0 (4,17) facing South.",
+    "pose": { "level": 0, "x": 4, "y": 17, "facing": "South" },
+    "scroll": { "text": "New lives for old bones", "placement_id": "P00020", "tile_x": 4, "tile_y": 18 },
+    "viewport_rect": { "x": 94, "y": 81, "width": 33, "height": 7 },
+    "dos_reference": "Maps/4,17 south altar of vi.png"
   }
 }
