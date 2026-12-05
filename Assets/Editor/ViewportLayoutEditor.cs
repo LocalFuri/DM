@@ -22263,13 +22263,26 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
+  private const string MonsterDeathSoundPath = "Assets/Audio/Death.wav";
+
+#if UNITY_EDITOR_WIN
+  [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool PlayWindowsWaveFile(string path, System.IntPtr module, uint flags);
+#endif
+
   private void PlayMonsterDeathSound()
   {
-    const string path = "Assets/Audio/Death.wav";
-    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+#if UNITY_EDITOR_WIN
+    // Keep the death cue on a separate playback channel from Unity's door previews.
+    const uint asyncFileWithNoFallback = 0x00020003;
+    if (PlayWindowsWaveFile(Path.GetFullPath(MonsterDeathSoundPath), System.IntPtr.Zero, asyncFileWithNoFallback))
+      return;
+#endif
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MonsterDeathSoundPath);
     if (clip == null)
     {
-      ReportDosMonsterPreview("missing monster death sound " + path);
+      ReportDosMonsterPreview("missing monster death sound " + MonsterDeathSoundPath);
       return;
     }
     PlayEditorPreviewClip(clip);
