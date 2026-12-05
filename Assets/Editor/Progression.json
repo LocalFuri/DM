@@ -13453,5 +13453,11 @@
     "scroll_tile": { "x": 4, "y": 15 },
     "artwork": "Assets/Scroll_F1_39x8.png",
     "dos_graphic": 500
+  },
+  "scroll_f2_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the view is pixel-perfect at Level 0 (4,13) facing South, with the Scroll in F2.",
+    "pose": { "level": 0, "x": 4, "y": 13, "facing": "South" },
+    "scroll_tile": { "x": 4, "y": 15 }
   }
 }
