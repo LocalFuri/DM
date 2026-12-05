@@ -8,6 +8,12 @@
             "doorTopMirror": false
         },
         {
+            "key": "OrnamentProjection:Grate:S2:Left",
+            "dx": 0,
+            "dy": 0,
+            "doorTopMirror": false
+        },
+        {
             "key": "OrnamentProjection:Grate:S3",
             "dx": 0,
             "dy": 2,

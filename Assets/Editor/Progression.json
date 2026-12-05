@@ -13495,5 +13495,19 @@
     "pose": { "level": 0, "x": 2, "y": 17, "facing": "West" },
     "corn": { "placement_id": "P00000", "tile_x": 0, "tile_y": 16, "dos_graphic": 527 },
     "dos_reference": "Maps/2,17 west.png"
+  },
+  "wall_grate_s2_left_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the left S2 wall grate is pixel-exact at Level 0 (1,15) facing North.",
+    "pose": { "level": 0, "x": 1, "y": 15, "facing": "North" },
+    "grate": { "placement_id": "O00048", "tile_x": 0, "tile_y": 13, "face": "East" },
+    "viewport_rect": { "x": 66, "y": 72, "width": 10, "height": 12 },
+    "calibration": { "key": "OrnamentProjection:Grate:S2:Left", "dx": 0, "dy": 0 }
+  },
+  "wall_grate_s1_left_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the left S1 wall grate is pixel-exact at Level 0 (1,14) facing North.",
+    "pose": { "level": 0, "x": 1, "y": 14, "facing": "North" },
+    "grate": { "placement_id": "O00048", "tile_x": 0, "tile_y": 13, "face": "East" }
   }
 }
