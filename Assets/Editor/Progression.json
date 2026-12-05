@@ -13432,5 +13432,13 @@
     "status": "Owner confirmed the ViewEdit coordinate reset works.",
     "behavior": "Moving to another tile discards unapplied X/Y adjustments and restores the last applied or default reference coordinates and normal font colors.",
     "scope": "ViewEdit calibration rows, including walls, ornaments, doors, pits, stairs, monsters and floor items. Applied wall adjustments are pose-specific within the current editor session."
+  },
+  "viewedit_floor_content_wall_occlusion_20261204": {
+    "date": "2026-12-04",
+    "status": "Implemented in ViewEdit. Source and sprite bounds checked. Live Unity validation pending.",
+    "draw_order": "Structural walls, including the occupied-door jamb, are composed before floor artwork. Pressure-pad projections now run in the floor pass.",
+    "occlusion": "Loose items, dropped torches, puddles, moss, pressure pads and pits respect wall and opaque lateral-door coverage pixel by pixel. Loose-item click checks use the same wall and lateral-door depth masks. Uncovered edge pixels and transparent door gaps can remain visible.",
+    "reference_case": "Level 1 (17,2) East. The S3-left puddle at (20,1), placement O00126, is genuine. The D1 front wall covers all 26 opaque puddle pixels at the default projection. The fully occluded calibration row is hidden unless an offset draft needs to remain editable.",
+    "remaining_check": "Center door panels use their separate layering pass. Verify floor content and pickup behavior live in Unity."
   }
 }
