@@ -20574,7 +20574,7 @@ private static void HandleGameViewPointerDown(
       if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door))
       { ReportDoorArtworkProblem("missing original door metadata at " + cell.MapX + "," + cell.MapY); continue; }
-      // D24Y1: the stationary F1 lateral track remains visible even when the panel is open.
+      // The stationary F1 lateral track remains visible even when the panel is open.
       if (depth == 1 && lane != 0)
         BlitDosDoorTopFrameAtDepth(pixels, depth, cell, lane);
       int presentationState = GetDoorPresentationState(door);

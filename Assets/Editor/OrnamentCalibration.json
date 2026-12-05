@@ -2,6 +2,12 @@
     "version": 2,
     "offsets": [
         {
+            "key": "DoorPanelProjection:Set1:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
             "key": "OrnamentProjection:Grate:S2",
             "dx": -2,
             "dy": 0,
