@@ -506,7 +506,7 @@
         },
         {
             "itemType": "Scroll",
-            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0500_39x8.png",
+            "groundF1Path": "Assets/Scroll_F1_39x8.png",
             "width": 39,
             "height": 8,
             "dosNativeGraphic": 500,
