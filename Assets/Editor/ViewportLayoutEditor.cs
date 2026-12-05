@@ -15608,7 +15608,7 @@ private static void HandleGameViewPointerDown(
     if (bumpedMonster != null)
     {
       // Reference bump reaction: turn toward the party, while blocking the step silently.
-      if (bumpedMonster.count == 1)
+      if (bumpedMonster.count > 0)
       {
         string facing = GetMonsterStepFacing(previewX - nextX, previewY - nextY).ToString();
         if (bumpedMonster.facing != facing)
@@ -15628,9 +15628,14 @@ private static void HandleGameViewPointerDown(
 
   private DosMonsterPlacementRow FindPreviewMonsterAt(int x, int y)
   {
+    return FindPreviewMonsterAt(previewDungeonLevel, x, y);
+  }
+
+  private DosMonsterPlacementRow FindPreviewMonsterAt(int level, int x, int y)
+  {
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return null;
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(data))
-      if (item != null && item.count > 0 && item.level == previewDungeonLevel
+      if (item != null && item.count > 0 && item.level == level
           && item.x == x && item.y == y)
         return item;
     return null;
@@ -15721,6 +15726,8 @@ private static void HandleGameViewPointerDown(
       // Its destination level comes from the original teleporter record.
       const int destinationLevel = 1;
       var arrival = new Vector2Int(7, 7);
+      if (FindPreviewMonsterAt(destinationLevel, arrival.x, arrival.y) != null)
+        return;
       if (!TryLoadPreviewLevel(destinationLevel, arrival))
         return;
 
@@ -16275,7 +16282,9 @@ private static void HandleGameViewPointerDown(
       previewMiniMap = loadedMap;
       LoadPreviewDoorTilesFromMap(previewMiniMap);
       previewDungeonLevel = level;
-      ResetDosMonsterPreview();
+      previewPartyFootsteps.Clear();
+      activeMonsterDeathCloud = null;
+      DosMonsterBehaviourPreview.Reset();
 
       ReloadWallInscriptionsFromLevelJson();
 
@@ -21448,7 +21457,6 @@ private static void HandleGameViewPointerDown(
         facing = ((DungeonFacing)(thing.Direction & 3)).ToString(),
         count = thing.Count + 1,
         cells = thing.Cells,
-        stationary = true,
         originalPosition = new Vector2Int(entry.localX, entry.localY)
       });
     }
@@ -21483,8 +21491,6 @@ private static void HandleGameViewPointerDown(
         dosMonsterPreviewData = parsed;
         dosMonsterPreviewWriteTime = stamp;
       }
-      if (!HasViewEditMonsterPlacements())
-        return false;
       data = dosMonsterPreviewData;
       return true;
     }
@@ -21527,9 +21533,6 @@ private static void HandleGameViewPointerDown(
 
   private void RecordPreviewPartyFootstep(int nextX, int nextY)
   {
-    if (!monsterTestEnabled)
-      return;
-
     if (previewPartyFootsteps.Count == MaxPreviewPartyFootsteps)
       previewPartyFootsteps.RemoveAt(0);
     previewPartyFootsteps.Add((new Vector2Int(previewX, previewY), new Vector2Int(nextX, nextY),
@@ -21728,7 +21731,7 @@ private static void HandleGameViewPointerDown(
     bool moved = false;
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
-      if (item == null || item.count != 1 || item.level != previewDungeonLevel
+      if (item == null || item.count <= 0 || item.level != previewDungeonLevel
           || !System.Enum.TryParse<DungeonFacing>(item.facing, true, out DungeonFacing facing)
           || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
         continue;

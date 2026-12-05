@@ -5,6 +5,8 @@
     {
       "type": 6,
       "name": "Screamer",
+      "moveTicks": 120,
+      "smell": 1,
       "sightDistance": 1,
       "see360": true,
       "canSeeInDark": false,
@@ -325,6 +327,51 @@
       "moveToAttackDelay": 3,
       "attackToMoveDelay": 3,
       "attackSoundPath": "Assets/Audio/Combat_Attack.wav"
+    },
+    {
+      "type": 3,
+      "name": "Wizard Eye",
+      "moveTicks": 10,
+      "aggressiveAdjacentAwareness": true,
+      "smell": 2,
+      "sightDistance": 10,
+      "see360": true,
+      "canSeeInDark": false,
+      "attackRange": 3,
+      "attackTicks": 21,
+      "moveToAttackDelay": 1,
+      "attackToMoveDelay": 1,
+      "attackSoundPath": "Assets/Audio/Spell.wav"
+    },
+    {
+      "type": 14,
+      "name": "Vexirk",
+      "moveTicks": 10,
+      "aggressiveAdjacentAwareness": true,
+      "smell": 3,
+      "sightDistance": 5,
+      "see360": false,
+      "canSeeInDark": false,
+      "attackRange": 4,
+      "attackTicks": 20,
+      "moveToAttackDelay": 6,
+      "attackToMoveDelay": 6,
+      "attackSoundPath": "Assets/Audio/Spell.wav"
+    },
+    {
+      "type": 20,
+      "name": "Water Elemental",
+      "moveTicks": 25,
+      "aggressiveAdjacentAwareness": true,
+      "smell": 3,
+      "sightDistance": 1,
+      "see360": true,
+      "canSeeInDark": true,
+      "attackRange": 1,
+      "attackTicks": 25,
+      "moveToAttackDelay": 4,
+      "attackToMoveDelay": 3,
+      "attackSoundPath": "Assets/Audio/Attack_Water_Elemental.wav"
     }
   ]
 }
