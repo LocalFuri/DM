@@ -10149,6 +10149,11 @@
   "claude_folder_access_rule_20261201": {
     "rule": "At the start of each Claude research session, Claude requests read access to C:\\Unity\\DM via the folder-access prompt. The user approves it per session. Access is used strictly read-only, per research_partner_claude_20261129."
   },
+  "claude_download_path_rule_20261205": {
+    "date": "2026-12-05",
+    "download_directory": "C:\\Download",
+    "rule": "Save files downloaded by Claude to C:\\Download. Claude's access to C:\\Unity\\DM remains strictly read-only."
+  },
   "door_preview_toggle_D24B_20261129-191024": {
     "timestamp": "2026-11-29T19:10:24.269151+01:00",
     "status": "Implemented; Unity compilation and live verification pending",
