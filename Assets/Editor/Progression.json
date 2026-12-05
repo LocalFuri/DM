@@ -13480,5 +13480,13 @@
     "scroll": { "text": "New lives for old bones", "placement_id": "P00020", "tile_x": 4, "tile_y": 18 },
     "viewport_rect": { "x": 101, "y": 69, "width": 22, "height": 4 },
     "dos_reference": "Maps/4,16 south Altar_of_Vi_F2.png"
+  },
+  "altar_of_vi_scroll_f3_pixel_exact_20261205": {
+    "date": "2026-12-05",
+    "status": "Owner confirmed the Altar of Vi Scroll is pixel-exact in F3 at Level 0 (4,15) facing South.",
+    "pose": { "level": 0, "x": 4, "y": 15, "facing": "South" },
+    "scroll": { "text": "New lives for old bones", "placement_id": "P00020", "tile_x": 4, "tile_y": 18 },
+    "viewport_rect": { "x": 105, "y": 57, "width": 14, "height": 3 },
+    "calibration": { "view": "DOS_NATIVE_OFFSET_500_2548", "x": -1, "y": -3 }
   }
 }
