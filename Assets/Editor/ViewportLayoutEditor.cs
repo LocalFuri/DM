@@ -26031,6 +26031,16 @@ private static void HandleGameViewPointerDown(
     }
     else
     {
+      if (depth == 2 && Mathf.Abs(lane) == 1
+          && string.Equals(physicalFace, OppositeFacingName(previewFacing),
+              System.StringComparison.OrdinalIgnoreCase))
+      {
+        sideView = lane < 0 ? 9 : 11;
+        // A solid F1 center can still leave this lateral lane open.
+        // Check the approach to this face and the actual supporting wall draw.
+        return PreviewTileIsOpen(wallX - fx, wallY - fy)
+            && IsV17DrawnWallFeatureFace(wallX, wallY, physicalFace, true);
+      }
       if (depth > 2 || Mathf.Abs(lane) != 1 || inscription.Text.Split('\n').Length != 2)
         return false;
       string inward = FacingName(lane < 0 ? TurnPreviewFacingRight(previewFacing)
@@ -26044,6 +26054,8 @@ private static void HandleGameViewPointerDown(
 
   private static string InscriptionRenderKey(WallInscriptionEntry entry, int depth, int sideView)
   {
+    if (sideView == 9 || sideView == 11)
+      return InscriptionProjectionKey(entry, depth) + (sideView == 9 ? ":Left" : ":Right");
     return sideView < 0 ? InscriptionProjectionKey(entry, depth)
         : "Inscription:" + entry.TextDataWordOffset + ":S" + depth
           + (sideView == 12 || sideView == 7 ? "L" : "R");
@@ -26104,7 +26116,8 @@ private static void HandleGameViewPointerDown(
   {
     if (!TryGetStrictDosGeometry(out var resolver)) return;
     var layout = resolver.Resolve(0, view, dx, dy);
-    bool front = view == 10 || view == 5;
+    bool lateralFront = view == 9 || view == 11;
+    bool front = lateralFront || view == 10 || view == 5;
     string path = front ? DosInscriptionFrontPath : DosInscriptionSidePath;
     Texture2D source = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     if (source == null || !source.isReadable || source.width != layout.NativeWidth
@@ -26117,7 +26130,7 @@ private static void HandleGameViewPointerDown(
     int visibleHeight = layout.Height;
     if (front)
     {
-      int[] bottomRows = view == 10 ? DosFrontInscriptionF2BottomRows : DosFrontInscriptionF3BottomRows;
+      int[] bottomRows = view == 5 ? DosFrontInscriptionF3BottomRows : DosFrontInscriptionF2BottomRows;
       if (lineCount <= bottomRows.Length)
         visibleHeight = bottomRows[lineCount - 1] + 1 - (layout.Y - dy);
     }
@@ -26128,12 +26141,24 @@ private static void HandleGameViewPointerDown(
     }
     layout.ClippedHeight = Mathf.Min(layout.ClippedHeight, visibleHeight - layout.SourceY.Value);
     if (layout.ClippedHeight <= 0) return;
+    if (lateralFront)
+    {
+      if (!layout.ClippedX.HasValue || !layout.SourceX.HasValue) return;
+      const int edgeWidth = 32;
+      int edgeLeft = view == 9 ? 0 : DungeonViewportWidth - edgeWidth;
+      int left = Mathf.Max(edgeLeft, layout.ClippedX.Value);
+      int right = Mathf.Min(edgeLeft + edgeWidth, layout.ClippedX.Value + layout.ClippedWidth);
+      if (right <= left) return;
+      layout.SourceX += left - layout.ClippedX.Value;
+      layout.ClippedX = left;
+      layout.ClippedWidth = right - left;
+    }
     Texture2D scaled = GenerateDmScaledWallDecoration(source, layout.Width, layout.Height,
         layout.ScaleY == 32 ? DosNativeOrnamentColorMap
             : view == 5 ? WallOrnamentFarColorMap : WallOrnamentMediumColorMap,
         "DOS inscription view " + view);
     if (scaled == null) return;
-    try { BlitStrictDosOrnamentRect(pixels, scaled, layout, out _); }
+    try { BlitStrictDosOrnamentRect(pixels, scaled, layout, out _, paintedWallDepths, lateralFront ? 2 : 0); }
     finally { UnityEngine.Object.DestroyImmediate(scaled); }
   }
 
@@ -26327,7 +26352,8 @@ private static void HandleGameViewPointerDown(
       string title = entry.Text.Replace('\n', ' ');
       if (title.Length > 27) title = title.Substring(0, 27) + "...";
       string caption = title + " " + entry.x + "," + entry.y + " "
-          + entry.dir + (sideView < 0 ? " F" : " S") + depth;
+          + entry.dir + (sideView < 0 || sideView == 9 || sideView == 11 ? " F" : " S") + depth
+          + (sideView == 9 ? " L" : sideView == 11 ? " R" : "");
       // Fit the label to its actual text instead of reserving a fixed 375 px.
       float captionWidth = green.CalcSize(new GUIContent(caption)).x + 3f;
       GUILayout.Label(caption, green, GUILayout.Width(captionWidth));
