@@ -116,6 +116,19 @@ internal sealed class DosOrnamentGeometryResolver
         ResolveZone(r,shifts[set,pairs[pile,0]],shifts[set,pairs[pile,1]],dx,dy);
         return r;
     }
+    public Result ResolveFrontAlcoveItem(int graphic, int dx = 0, int dy = 0)
+    {
+        const int scale = 27;
+        var result = new Result
+        {
+            Graphic = graphic, Zone = 2554, NativeWidth = widths[graphic], NativeHeight = heights[graphic],
+            Width = Scaled(widths[graphic], scale), Height = Scaled(heights[graphic], scale),
+            ScaleX = scale, ScaleY = scale, PaletteGroup = "native"
+        };
+        ResolveZone(result, 0, 0, dx, dy);
+        return result;
+    }
+
     private void ResolveZone(Result r,int shiftX,int shiftY,int dx,int dy)
     {
         Record child=records[r.Zone]; int kind=child.Kind;

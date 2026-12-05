@@ -1041,6 +1041,7 @@ public class ViewportLayoutEditor : EditorWindow
     public int y;
     public string cell;
     public string instanceId;
+    public bool inWallRecess;
   }
 
   // Original map items are loaded from the same authoritative JSON used by Dungeon Features.
@@ -1075,7 +1076,8 @@ public class ViewportLayoutEditor : EditorWindow
         result.Add(new FloorItemPlacement
         {
           level = record.level, type = name, x = record.localX,
-          y = record.localY, cell = record.direction, instanceId = record.id
+          y = record.localY, cell = record.direction, instanceId = record.id,
+          inWallRecess = record.tileClass == "Wall"
         });
       }
       cachedSourceFloorRecords = source;
@@ -29912,6 +29914,23 @@ private static void HandleGameViewPointerDown(
     int forwardDistance = dx * forwardX + dy * forwardY;
     int lateralTileDistance = dx * rightX + dy * rightY;
 
+    if (item.inWallRecess)
+    {
+      depth = FloorItemDepth.OneAhead;
+      DungeonFacing recessFacing = OppositePreviewFacing(previewFacing);
+      string face = FacingName(recessFacing);
+      if (forwardDistance != 1 || lateralTileDistance != 0
+          || item.cell != ShortFacingLabel(recessFacing)
+          || previewWallOrnaments == null)
+        return false;
+      foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
+        if (ornament != null && ornament.x == item.x && ornament.y == item.y
+            && ornament.wall == face && ornament.type == "ViAltar"
+            && IsSharedWallFeatureVisible(item.x, item.y, face, true))
+          return true;
+      return false;
+    }
+
     // The S3 side lanes are visible through the adjacent side opening,
     // followed by open D1/D2 tiles in that lane. A front-center wall
     // does not block the side corridor (e.g. Level 0, 5,11 North).
@@ -30355,6 +30374,12 @@ private static void HandleGameViewPointerDown(
   {
     var a = GetRegisteredGroundArtwork(GetFloorItemArtworkType(item));
     if (a == null || a.dosNativeGraphic <= 0 || !TryGetStrictDosGeometry(out var resolver)) return null;
+    if (item.inWallRecess)
+    {
+      var recess = resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic);
+      var adjustment = calibrated ? FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(recess), 0) : null;
+      return adjustment == null ? recess : resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, adjustment.x, adjustment.y);
+    }
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     int dx = item.x-previewX, dy = item.y-previewY;
     int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
@@ -30420,7 +30445,7 @@ private static void HandleGameViewPointerDown(
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
     // Compare map tile depths. The F1/F2/F3 artwork band can span two tiles.
     int tileDepth = (item.x - previewX) * forwardX + (item.y - previewY) * forwardY;
-    return tileDepth + 1;
+    return item.inWallRecess ? tileDepth : tileDepth + 1;
   }
 
   private bool IsFloorItemClickOccluded(FloorItemPlacement item, float x, float y)
@@ -30727,6 +30752,7 @@ private static void HandleGameViewPointerDown(
 
   private string GetViewEditFloorItemDistance(FloorItemPlacement item)
   {
+    if (item.inWallRecess) return "F1";
     GetFloorItemViewBasis(previewFacing,
         out int forwardX, out int forwardY,
         out int rightX, out int rightY);

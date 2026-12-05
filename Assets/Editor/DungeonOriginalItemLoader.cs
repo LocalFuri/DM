@@ -35,7 +35,8 @@ internal static class DungeonOriginalItemLoader
       var ids = new HashSet<string>(StringComparer.Ordinal);
       foreach (Record r in db.placements)
       {
-        if (r == null || r.tileClass != "Floor" || !IsPickable(r.recordType)) continue;
+        if (r == null || !IsPickable(r.recordType)
+            || (r.tileClass != "Floor" && !(r.tileClass == "Wall" && r.recordType == "Scroll"))) continue;
         if (r.thing == null || string.IsNullOrEmpty(r.id) || !ids.Add(r.id))
           throw new InvalidDataException("Missing thing/ID or duplicated floor record ID: " + (r == null ? "null" : r.id));
         result.Add(r);
