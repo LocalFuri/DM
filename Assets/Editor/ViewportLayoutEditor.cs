@@ -15099,7 +15099,7 @@ private static void HandleGameViewPointerDown(
     // Live preview placements replace their authored markers when they move or die.
     if (data.dungeonPlacements != null)
       foreach (DosMonsterPlacementRow monster in data.dungeonPlacements)
-        if (monster != null && monster.level == previewDungeonLevel && monster.count > 0)
+        if (monster != null && monster.originalLevel == previewDungeonLevel)
           facings.Remove(monster.originalPosition);
 
     foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
@@ -15728,7 +15728,7 @@ private static void HandleGameViewPointerDown(
       var arrival = new Vector2Int(7, 7);
       if (FindPreviewMonsterAt(destinationLevel, arrival.x, arrival.y) != null)
         return;
-      if (!TryLoadPreviewLevel(destinationLevel, arrival))
+      if (!TryLoadPreviewLevel(destinationLevel, arrival, followParty: true))
         return;
 
       previewX = arrival.x;
@@ -15777,7 +15777,7 @@ private static void HandleGameViewPointerDown(
           throw new System.InvalidOperationException("Invalid landing tile on level " + level + ".");
         if (IsOpenFallThroughPit(destination.GetTile(x, y)))
           continue;
-        if (!TryLoadPreviewLevel(level))
+        if (!TryLoadPreviewLevel(level, new Vector2Int(x, y), followParty: true))
           throw new System.InvalidOperationException("Could not load landing level " + level + ".");
 
         previewX = x;
@@ -15860,7 +15860,7 @@ private static void HandleGameViewPointerDown(
     }
 
     // Validate the matching stair BEFORE changing preview level or map.
-    if (!TryLoadPreviewLevel(targetLevel))
+    if (!TryLoadPreviewLevel(targetLevel, new Vector2Int(targetX, targetY), followParty: true))
     {
       Debug.LogError("ViewEdit: Could not load level " + targetLevel + " for stair transition.");
       return false;
@@ -16252,7 +16252,7 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  private bool TryLoadPreviewLevel(int level, Vector2Int? arrival = null)
+  private bool TryLoadPreviewLevel(int level, Vector2Int? arrival = null, bool followParty = false)
   {
     if (level < 0 || level >= PreviewLevelMapPaths.Length)
       return false;
@@ -16300,6 +16300,8 @@ private static void HandleGameViewPointerDown(
 
       lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;
+      if (aggressiveMonsterAi && followParty && arrival.HasValue && previousLevel != level)
+        MovePreviewPursuersBetweenLevels(previousLevel, new Vector2Int(previewX, previewY), arrival.Value);
       return true;
     }
     catch (System.Exception ex)
@@ -21303,6 +21305,7 @@ private static void HandleGameViewPointerDown(
     [System.NonSerialized] public double nextMoveTime;
     [System.NonSerialized] public long lastFollowedFootstep;
     [System.NonSerialized] public bool defeated;
+    [System.NonSerialized] public int originalLevel;
     [System.NonSerialized] public Vector2Int originalPosition;
   }
   [System.Serializable]
@@ -21457,6 +21460,7 @@ private static void HandleGameViewPointerDown(
         facing = ((DungeonFacing)(thing.Direction & 3)).ToString(),
         count = thing.Count + 1,
         cells = thing.Cells,
+        originalLevel = entry.level,
         originalPosition = new Vector2Int(entry.localX, entry.localY)
       });
     }
@@ -21608,6 +21612,42 @@ private static void HandleGameViewPointerDown(
     monster.y = y;
     monster.facing = GetMonsterStepFacing(dx, dy).ToString();
     return true;
+  }
+
+  private void MovePreviewPursuersBetweenLevels(int sourceLevel, Vector2Int departure, Vector2Int arrival)
+  {
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
+
+    foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
+    {
+      if (monster.level != sourceLevel || !monster.lastDetectedParty.HasValue
+          || Mathf.Abs(monster.x - departure.x) + Mathf.Abs(monster.y - departure.y) > 2)
+        continue;
+
+      Vector2Int lastSeen = monster.lastDetectedParty.Value;
+      if (Mathf.Abs(lastSeen.x - departure.x) + Mathf.Abs(lastSeen.y - departure.y) > 1)
+        continue;
+
+      for (int direction = 0; direction < 4; direction++)
+      {
+        DungeonMap.GetForwardOffset((DungeonFacing)direction, out int dx, out int dy);
+        int x = arrival.x + dx, y = arrival.y + dy;
+        if (!IsMonsterSightTileOpen(x, y)) continue;
+        DungeonSourceTileType tileType = previewMiniMap.GetTile(x, y).SourceType;
+        if ((tileType != DungeonSourceTileType.Floor && tileType != DungeonSourceTileType.Door)
+            || FindPreviewMonsterAt(previewDungeonLevel, x, y) != null)
+          continue;
+
+        monster.level = previewDungeonLevel;
+        monster.x = x;
+        monster.y = y;
+        monster.facing = GetMonsterStepFacing(-dx, -dy).ToString();
+        monster.lastDetectedParty = arrival;
+        monster.lastFollowedFootstep = 0;
+        monster.nextMoveTime = 0;
+        break;
+      }
+    }
   }
 
   private static DungeonFacing GetMonsterStepFacing(int dx, int dy)
@@ -21824,9 +21864,13 @@ private static void HandleGameViewPointerDown(
     {
       dosMonsterPreviewStatus = "M4: missing preview buffer or map"; return;
     }
+    dosMonsterPreviewStatus = "M4: no F1/F2/F3 monster visible";
+    if (previewMiniMap.IsInside(previewX, previewY)
+        && previewMiniMap.GetTile(previewX, previewY).TryGetStairsDirection(out _))
+      return;
+
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
     DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    dosMonsterPreviewStatus = "M4: no F1/F2/F3 monster visible";
     // Farther creatures first, including the two adjacent viewport lanes.
     for (int depth = 3; depth >= 1; depth--)
     {
