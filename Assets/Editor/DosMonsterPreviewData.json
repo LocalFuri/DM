@@ -1574,7 +1574,8 @@
       "graphicFlags": 25149,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 1,
@@ -1582,7 +1583,8 @@
       "graphicFlags": 42533,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 2,
@@ -1590,7 +1592,8 @@
       "graphicFlags": 24984,
       "sizeClass": 0,
       "doorCrushHeight": 2,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 3,
@@ -1598,7 +1601,8 @@
       "graphicFlags": 45605,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 4,
@@ -1606,7 +1610,8 @@
       "graphicFlags": 41912,
       "sizeClass": 1,
       "doorCrushHeight": 2,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 5,
@@ -1614,7 +1619,8 @@
       "graphicFlags": 21405,
       "sizeClass": 1,
       "doorCrushHeight": 3,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 6,
@@ -1622,7 +1628,8 @@
       "graphicFlags": 32,
       "sizeClass": 0,
       "doorCrushHeight": 2,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 7,
@@ -1630,7 +1637,8 @@
       "graphicFlags": 544,
       "sizeClass": 0,
       "doorCrushHeight": 2,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 8,
@@ -1638,7 +1646,8 @@
       "graphicFlags": 21029,
       "sizeClass": 0,
       "doorCrushHeight": 0,
-      "immuneToDoorCrush": true
+      "nonMaterial": true,
+      "invincible": false
     },
     {
       "type": 9,
@@ -1646,7 +1655,8 @@
       "graphicFlags": 29112,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 10,
@@ -1654,7 +1664,8 @@
       "graphicFlags": 4536,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 11,
@@ -1662,7 +1673,8 @@
       "graphicFlags": 549,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": true
+      "nonMaterial": true,
+      "invincible": false
     },
     {
       "type": 12,
@@ -1670,7 +1682,8 @@
       "graphicFlags": 24632,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 13,
@@ -1678,7 +1691,8 @@
       "graphicFlags": 45629,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 14,
@@ -1686,7 +1700,8 @@
       "graphicFlags": 5688,
       "sizeClass": 0,
       "doorCrushHeight": 3,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 15,
@@ -1694,7 +1709,8 @@
       "graphicFlags": 21053,
       "sizeClass": 1,
       "doorCrushHeight": 3,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 16,
@@ -1702,7 +1718,8 @@
       "graphicFlags": 41016,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 17,
@@ -1710,7 +1727,8 @@
       "graphicFlags": 62013,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 18,
@@ -1718,7 +1736,8 @@
       "graphicFlags": 41917,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 19,
@@ -1726,7 +1745,8 @@
       "graphicFlags": 57917,
       "sizeClass": 0,
       "doorCrushHeight": 0,
-      "immuneToDoorCrush": true
+      "nonMaterial": true,
+      "invincible": false
     },
     {
       "type": 20,
@@ -1734,7 +1754,8 @@
       "graphicFlags": 549,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": true
+      "nonMaterial": true,
+      "invincible": false
     },
     {
       "type": 21,
@@ -1742,7 +1763,8 @@
       "graphicFlags": 41917,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 22,
@@ -1750,7 +1772,8 @@
       "graphicFlags": 21437,
       "sizeClass": 0,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 23,
@@ -1758,7 +1781,8 @@
       "graphicFlags": 56,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": true
+      "nonMaterial": false,
+      "invincible": true
     },
     {
       "type": 24,
@@ -1766,7 +1790,8 @@
       "graphicFlags": 38845,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": false
+      "nonMaterial": false,
+      "invincible": false
     },
     {
       "type": 25,
@@ -1774,7 +1799,8 @@
       "graphicFlags": 0,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": true
+      "nonMaterial": false,
+      "invincible": true
     },
     {
       "type": 26,
@@ -1782,7 +1808,8 @@
       "graphicFlags": 0,
       "sizeClass": 2,
       "doorCrushHeight": 1,
-      "immuneToDoorCrush": true
+      "nonMaterial": false,
+      "invincible": true
     }
   ],
   "artwork": [

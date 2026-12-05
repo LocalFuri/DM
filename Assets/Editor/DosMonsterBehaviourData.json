@@ -20,6 +20,7 @@
       "type": 10,
       "name": "Mummy",
       "moveTicks": 17,
+      "aggressiveMoveSpeedMultiplier": 2,
       "aggressiveAdjacentAwareness": true,
       "smell": 2,
       "sightDistance": 4,

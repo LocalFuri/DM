@@ -21303,7 +21303,7 @@ private static void HandleGameViewPointerDown(
   {
     public int type, graphicDescriptor, graphicFlags, sizeClass;
     public int doorCrushHeight;
-    public bool immuneToDoorCrush;
+    public bool nonMaterial, invincible;
   }
   [System.Serializable]
   private sealed class DosMonsterArtworkRow
@@ -21644,15 +21644,20 @@ private static void HandleGameViewPointerDown(
     if (monster?.health == null || monster.health.Length < monster.count) return false;
 
     DosMonsterTypeRow type = System.Array.Find(dosMonsterPreviewData.types, row => row != null && row.type == monster.type);
-    if (type == null || type.immuneToDoorCrush || door.CurrentState < Mathf.Max(1, type.doorCrushHeight))
+    if (type == null || type.nonMaterial || door.CurrentState < (door.OpensVertically ? type.doorCrushHeight : 1))
       return false;
+    PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Wooden_Thud.wav"));
+    if (type.invincible) return true;
 
-    const int doorDamage = 5;
+    const int baseDamage = 5;
+    const int spread = baseDamage / 8 + 1;
     int survivors = 0;
     int survivorCells = 0;
     for (int member = 0; member < monster.count; member++)
     {
-      int remaining = monster.health[member] - doorDamage;
+      int damage = baseDamage - spread + UnityEngine.Random.Range(0, spread * 2);
+      int health = monster.health[member];
+      int remaining = health == ushort.MaxValue ? health : health - damage;
       if (remaining <= 0) continue;
       monster.health[survivors] = remaining;
       survivorCells |= ((monster.cells >> (2 * member)) & 3) << (2 * survivors);

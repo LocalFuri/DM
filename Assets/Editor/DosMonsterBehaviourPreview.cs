@@ -28,6 +28,7 @@ public static class DosMonsterBehaviourPreview
     public int sightDistance;      // MONSTERDESC "see"
     public int smell;              // MONSTERDESC scent strength
     public int aggressiveScentBonus; // Extra tiles when Aggressive is selected.
+    public float aggressiveMoveSpeedMultiplier;
     public bool aggressiveAdjacentAwareness;
     public bool see360;            // flag "360"
     public bool canSeeInDark;
@@ -110,7 +111,8 @@ public static class DosMonsterBehaviourPreview
       sightDistance++;
       adjacentAwareness = row.aggressiveAdjacentAwareness;
       if (scentRange > 0) scentRange += Mathf.Clamp(row.aggressiveScentBonus, 0, 3);
-      moveDelay = Math.Max(data.secondsPerTick, moveDelay * 0.8);
+      double speedMultiplier = row.aggressiveMoveSpeedMultiplier > 0 ? row.aggressiveMoveSpeedMultiplier : 1;
+      moveDelay = Math.Max(data.secondsPerTick, moveDelay * 0.8 / speedMultiplier);
     }
     return true;
   }
