@@ -19312,8 +19312,7 @@ private static void HandleGameViewPointerDown(
         if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn
             && IsNormalWallPiece(piece) && GetNormalWallRenderDepth(piece) < 3)
         {
-          BlitDosDoorLateralFramesAtDepth(pixels, 3);
-          BlitDosDoorPanels(pixels, lateralDepth: 3);
+          BlitDosF3LateralDoors(pixels);
           viewport17D3LateralFramesDrawn = true;
         }
 
@@ -19365,8 +19364,6 @@ private static void HandleGameViewPointerDown(
           viewport17NativeD3Drawn = true;
           BlitViewport17NativeD3Walls(
               pixels, viewport17Inspection, viewport17FinalWallCommands);
-
-          BlitDosDoorFramesAtDepth(pixels, 3);
         }
 
         if (viewport17WallAuthorityActive
@@ -19398,7 +19395,8 @@ private static void HandleGameViewPointerDown(
           // Use the ordinary DOS ornament renderer, never a family-specific overlay.
           BlitStrictDosWallOrnaments(pixels, side2Only: true);
           side2OrnamentsDrawn = true;
-          BlitDosDoorFramesAtDepth(pixels, 2);
+          if (TryGetFrontDoorCell(2, out Viewport17Cell f2Door))
+            BlitDosDoorTopFrameAtDepth(pixels, 2, f2Door);
         }
 
         if (viewport17WallAuthorityActive
@@ -19423,7 +19421,8 @@ private static void HandleGameViewPointerDown(
           viewport17NativeD1Drawn = true;
           BlitViewport17NativeD1Walls(
               pixels, viewport17Inspection, viewport17FinalWallCommands);
-          BlitDosDoorFramesAtDepth(pixels, 1);
+          if (TryGetFrontDoorCell(1, out Viewport17Cell f1Door))
+            BlitDosDoorTopFrameAtDepth(pixels, 1, f1Door);
         }
 
         if (viewport17WallAuthorityActive
@@ -19846,10 +19845,7 @@ private static void HandleGameViewPointerDown(
 
       // Complete the D3 layer even if no nearer wall cards exist.
       if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn)
-      {
-        BlitDosDoorLateralFramesAtDepth(pixels, 3);
-        BlitDosDoorPanels(pixels, lateralDepth: 3);
-      }
+        BlitDosF3LateralDoors(pixels);
 
       // If the layout has no nearer wall cards, complete the F2 layer here.
       if (!f2LateralDoorPanelsDrawn)
@@ -19951,16 +19947,20 @@ private static void HandleGameViewPointerDown(
     BlitFloorItemsIntoPreview(pixels);
     BlitDosNativeMonstersIntoPreview(pixels);
     BlitMonsterDeathCloud(pixels);
-    // Preserve the approved D16A center panel order. F2 lateral panels
-    // are drawn only in the depth-ordered wall pass above.
+    // At each depth, draw the center jambs, panel, then button.
+    // Lateral doors are drawn in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
-    BlitDosDoorButtonF3(pixels);
-    BlitDosDoorButtonF2(pixels);
-    BlitDosDoorButtonF1(pixels);
     for (int depth = 3; depth >= 1; depth--)
     {
+      BlitDosDoorJambsAtDepth(pixels, depth);
       BlitDosDoorPanels(pixels, lateralDepth: 0, centerDepth: depth);
       BlitClosingDoorOccupants(pixels, depth);
+      switch (depth)
+      {
+        case 3: BlitDosDoorButtonF3(pixels); break;
+        case 2: BlitDosDoorButtonF2(pixels); break;
+        case 1: BlitDosDoorButtonF1(pixels); break;
+      }
     }
   }
 
@@ -20825,15 +20825,13 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private void BlitDosDoorFramesAtDepth(Color32[] pixels, int depth)
+  private void BlitDosDoorJambsAtDepth(Color32[] pixels, int depth)
   {
     if (pixels == null || !TryGetFrontDoorCell(depth, out Viewport17Cell cell)
         || !TryGetDosDoorFrameView(depth, out DosDoorFramePreviewView view)) return;
     Texture2D source = LoadDoorFrameTexture(view.path, view.width, view.height);
     if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
     Color32[] art = source.GetPixels32();
-    // Draw the lintel first so the side pillars can naturally occlude its edges.
-    BlitDosDoorTopFrameAtDepth(pixels, depth, cell);
     for (int side = 0; side < 2; side++)
     {
       bool mirror = side == 1;
@@ -20915,6 +20913,15 @@ private static void HandleGameViewPointerDown(
   [System.Serializable] private sealed class DosDoorLateralFrameView
   { public int depth, lane, leftX, rightX, y, width, height; public string path; }
 
+  private void BlitDosF3LateralDoors(Color32[] pixels)
+  {
+    BlitDosDoorLateralFramesAtDepth(pixels, 3);
+    BlitDosDoorPanels(pixels, lateralDepth: 3);
+    if (TryGetDoorPanelCell(3, 1, out Viewport17Cell cell)
+        && TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration))
+      BlitDosF3RightDoorButton(pixels, cell, calibration);
+  }
+
   private void BlitDosDoorLateralFramesAtDepth(Color32[] pixels, int depth)
   {
     if (pixels == null || previewMiniMap == null) return;
@@ -20953,7 +20960,7 @@ private static void HandleGameViewPointerDown(
         BlitDosDoorFrameProjection(pixels, source, art, calibration,
             key, feature, "Door " + ShortProjectionLabel(name) + " F" + depth + " Side",
             new Vector2Int(mirror ? view.rightX : view.leftX, view.y), mirror);
-        if (depth == 3 && side == 1 && view.lane == 1 && IsPreviewFeatureEnabled(feature))
+        if (depth == 3 && side == 1 && view.lane == 1)
         {
           // A solid center cell leaves four columns of the inner jamb exposed.
           // DOS graphic 90 at (141,27), with visible columns 6 through 9.
@@ -20961,7 +20968,6 @@ private static void HandleGameViewPointerDown(
             BlitDosDoorFrameProjection(pixels, source, art, calibration, key + ":Inner",
                 feature + ":Inner", "Door Inner Jamb F3 R", new Vector2Int(141, 27),
                 false, firstColumn: 6, endColumn: 10);
-          BlitDosF3RightDoorButton(pixels, cell, calibration);
         }
       }
     }

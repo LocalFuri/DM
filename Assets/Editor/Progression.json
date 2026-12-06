@@ -9126,6 +9126,10 @@
   "wooden_door_front_approval_20261128-180700": {
     "timestamp": "2026-11-28T18:07:00+01:00",
     "status": "User verified all three Wooden Door front projections pixel-exact against DOS PC; approved and frozen.",
+    "render_order_approval_20261206": {
+      "status": "Owner approved the Wooden Door at F1, F2 and F3 after the ViewEdit draw order change.",
+      "draw_order": ["Pillars and jambs", "Door panel", "Door button"]
+    },
     "reference": {
       "level": 1,
       "doorTile": [
