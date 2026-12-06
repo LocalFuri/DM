@@ -34,7 +34,7 @@
         },
         {
             "itemType": "Samurai Sword",
-            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
+            "groundF1Path": "Assets/Art/Weapons/Sword_72x8.png",
             "width": 72,
             "height": 8,
             "dosNativeGraphic": 511,
@@ -434,7 +434,7 @@
         },
         {
             "itemType": "Sword",
-            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0511_72x8.png",
+            "groundF1Path": "Assets/Art/Weapons/Sword_72x8.png",
             "width": 72,
             "height": 8,
             "dosNativeGraphic": 511,
@@ -442,7 +442,7 @@
         },
         {
             "itemType": "Falchion",
-            "groundF1Path": "Assets/Art/Weapons/Blade_72x8.png",
+            "groundF1Path": "Assets/Art/Weapons/Sword_72x8.png",
             "width": 72,
             "height": 8,
             "dosNativeGraphic": 511,

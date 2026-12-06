@@ -5929,8 +5929,8 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
-    // The altar recess consumes its own click before the general wall-drop region.
-    if (hasLogical && (window.TryDropHeldAltarScroll(logical.x, logical.y)
+    // Recesses consume their own click before the general wall-drop region.
+    if (hasLogical && (window.TryDropHeldItemInRecess(logical.x, logical.y)
         || window.TryThrowHeldItemFromViewport(logical.x, logical.y)))
     {
       s_lastGameViewClickTime = now;
@@ -32598,6 +32598,11 @@ private static void HandleGameViewPointerDown(
           + " No item state changed.");
       return false;
     }
+    return DropHeldChampionItemAt(dropX, dropY, dropCorner, inWallRecess: false);
+  }
+
+  private bool DropHeldChampionItemAt(int dropX, int dropY, string dropCorner, bool inWallRecess)
+  {
     if (previewHeldChampionItemIndex < 0
         || string.IsNullOrEmpty(previewHeldChampionName))
     {
@@ -32630,7 +32635,8 @@ private static void HandleGameViewPointerDown(
       type = itemName,
       x = dropX,
       y = dropY,
-      cell = dropCorner
+      cell = dropCorner,
+      inWallRecess = inWallRecess
     };
     ItemInstance droppedInstance = EnsureChampionItemInstance(
         previewHeldChampionName, previewHeldChampionItemIndex,
@@ -32665,21 +32671,28 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private bool TryDropHeldAltarScroll(float x, float y)
+  private bool TryDropHeldItemInRecess(float x, float y)
   {
-    if (!previewFloorPickupCompleted || previewHeldFloorItem?.type != "Scroll" || championSheetVisible
+    if (!HasAnyItemOnCursor() || championSheetVisible
         || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
         || renderedDosY != previewY || renderedDosFacing != previewFacing)
       return false;
 
-    foreach (RenderedDosWallOrnament altar in renderedDosWallOrnaments)
+    foreach (RenderedDosWallOrnament recess in renderedDosWallOrnaments)
     {
-      if (altar.view != 14 || altar.family != "ViAltar" || altar.screenBounds.width <= 0) continue;
-      // F1 native altar recess in the 96x56 sprite, in screen coordinates.
-      var opening = new Rect(altar.screenBounds.x + 21, altar.screenBounds.y + 16, 54, 40);
+      if (recess.view != 14 || recess.screenBounds.width <= 0) continue;
+      Rect opening;
+      if (recess.family == "SquareAlcove")
+        opening = new Rect(recess.screenBounds.x + 16, recess.screenBounds.y + 5, 58, 45);
+      else if (recess.family == "ViAltar" && previewFloorPickupCompleted && previewHeldFloorItem?.type == "Scroll")
+        opening = new Rect(recess.screenBounds.x + 21, recess.screenBounds.y + 16, 54, 40);
+      else
+        continue;
       if (!opening.Contains(new Vector2(x, y))) continue;
-      return DropHeldWorldItemAt(altar.placement.x, altar.placement.y,
-          ShortFacingLabel(OppositePreviewFacing(previewFacing)), inWallRecess: true);
+      string face = ShortFacingLabel(OppositePreviewFacing(previewFacing));
+      if (previewHeldChampionCursor != null)
+        return DropHeldChampionItemAt(recess.placement.x, recess.placement.y, face, inWallRecess: true);
+      return DropHeldWorldItemAt(recess.placement.x, recess.placement.y, face, inWallRecess: true);
     }
     return false;
   }
@@ -32708,39 +32721,50 @@ private static void HandleGameViewPointerDown(
 
   private bool DropHeldWorldItemAt(int dropX, int dropY, string dropCorner, bool inWallRecess)
   {
+    bool heldTorch = inWallRecess && HasPickedUpTorchOnCursor();
+    string heldId = heldTorch ? previewHeldTorchId : previewHeldFloorItemId;
+    FloorItemPlacement heldItem = heldTorch
+        ? new FloorItemPlacement { type = "Torch", instanceId = heldId }
+        : previewHeldFloorItem;
+    if (heldItem == null || string.IsNullOrEmpty(heldId)) return false;
     // Validate the registered ground artwork before moving the item.
-    Texture2D texture = GetFloorItemTexture(previewHeldFloorItem);
+    Texture2D texture = GetFloorItemTexture(heldItem);
     if (texture == null)
     {
       LogMissingArtworkCyan("F1 FLOOR DROP: missing world artwork for '"
-          + previewHeldFloorItem.type + "'; item remains on cursor.");
+          + heldItem.type + "'; item remains on cursor.");
       return true;
     }
-    if (previewMovedFloorItems.ContainsKey(previewHeldFloorItemId))
+    if (previewMovedFloorItems.ContainsKey(heldId))
     {
-      Debug.LogError("FLOOR ITEM: duplicate instance " + previewHeldFloorItemId);
+      Debug.LogError("FLOOR ITEM: duplicate instance " + heldId);
       return true;
     }
-    if (!previewItemInstances.TryGetValue(previewHeldFloorItemId,
+    if (!previewItemInstances.TryGetValue(heldId,
         out ItemInstance floorDropInstance))
     {
-      Debug.LogError("ITEM INSTANCE: missing floor item " + previewHeldFloorItemId);
+      Debug.LogError("ITEM INSTANCE: missing floor item " + heldId);
       return true;
     }
-    previewHeldFloorItem.level = previewDungeonLevel;
-    previewHeldFloorItem.x = dropX;
-    previewHeldFloorItem.y = dropY;
-    previewHeldFloorItem.cell = dropCorner;
-    previewHeldFloorItem.instanceId = previewHeldFloorItemId;
-    previewHeldFloorItem.inWallRecess = inWallRecess;
-    previewMovedFloorItems.Add(previewHeldFloorItemId, previewHeldFloorItem);
-    previewMovedFloorItemOrder.Add(previewHeldFloorItemId);
+    heldItem.level = previewDungeonLevel;
+    heldItem.x = dropX;
+    heldItem.y = dropY;
+    heldItem.cell = dropCorner;
+    heldItem.instanceId = heldId;
+    heldItem.inWallRecess = inWallRecess;
+    previewMovedFloorItems.Add(heldId, heldItem);
+    previewMovedFloorItemOrder.Add(heldId);
     MoveItemInstance(floorDropInstance, "Floor", level: previewDungeonLevel,
         tileX: dropX, tileY: dropY, corner: dropCorner);
     previewHeldFloorItemId = null;
     previewHeldFloorItem = null;
     previewHeldFloorItemCursor = null;
     previewFloorPickupCompleted = false;
+    if (heldTorch)
+    {
+      previewHeldTorchId = null;
+      previewHeldTorchCursor = null;
+    }
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     HideHeldItemPointerOverlay();
     RefreshEditModePreview();
