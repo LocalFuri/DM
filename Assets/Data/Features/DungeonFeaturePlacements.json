@@ -50734,18 +50734,18 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": "Wall",
+      "domain": "Floor",
       "normalisedX": 2,
-      "normalisedY": 14,
+      "normalisedY": 15,
       "normalisedGlobalX": 2,
-      "normalisedGlobalY": 28,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
+      "normalisedGlobalY": 29,
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
       "resolved": {
-        "sourceId": 35,
-        "type": "Fountain",
-        "sourceName": "Fountain",
-        "category": "WallOrnament"
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
       }
     },
     {
@@ -50812,18 +50812,18 @@
       "direction": "N",
       "recordType": "Sensor",
       "ornamentOrdinal": 3,
-      "domain": "Wall",
+      "domain": "Floor",
       "normalisedX": 3,
-      "normalisedY": 14,
+      "normalisedY": 15,
       "normalisedGlobalX": 3,
-      "normalisedGlobalY": 28,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
+      "normalisedGlobalY": 29,
+      "normalisedFace": null,
+      "classificationBasis": "Explicit floor sensor ordinal 3; Level 1 floor table [2,8,1] -> source graphic ID 1",
       "resolved": {
-        "sourceId": 35,
-        "type": "Fountain",
-        "sourceName": "Fountain",
-        "category": "WallOrnament"
+        "sourceId": 1,
+        "type": "SquarePressurePad",
+        "sourceName": "Square Pressure Pad",
+        "category": "FloorOrnament"
       }
     },
     {

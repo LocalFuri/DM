@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "database": "DungeonFeaturePlacements.json",
   "note": "Convenience index grouped by resolved feature type. interactiveMap coordinates include each level's OffsetMapX/OffsetMapY. playerTestPose is supplied for wall ornaments.",
-  "featureTypeCount": 72,
+  "featureTypeCount": 73,
   "types": [
     {
       "type": "AmalgamEncasedGem",
@@ -5701,66 +5701,8 @@
     },
     {
       "type": "Fountain",
-      "count": 33,
+      "count": 31,
       "occurrences": [
-        {
-          "placementId": "O00061",
-          "level": 1,
-          "category": "WallOrnament",
-          "sourceId": 35,
-          "sourceName": "Fountain",
-          "source": "explicitRecord",
-          "ornamentOrdinal": 3,
-          "local": {
-            "x": 2,
-            "y": 14,
-            "face": "S"
-          },
-          "interactiveMap": {
-            "x": 2,
-            "y": 28,
-            "face": "S"
-          },
-          "playerTestPoseLocal": {
-            "x": 2,
-            "y": 15,
-            "facing": "N"
-          },
-          "playerTestPoseInteractiveMap": {
-            "x": 2,
-            "y": 29,
-            "facing": "N"
-          }
-        },
-        {
-          "placementId": "O00064",
-          "level": 1,
-          "category": "WallOrnament",
-          "sourceId": 35,
-          "sourceName": "Fountain",
-          "source": "explicitRecord",
-          "ornamentOrdinal": 3,
-          "local": {
-            "x": 3,
-            "y": 14,
-            "face": "S"
-          },
-          "interactiveMap": {
-            "x": 3,
-            "y": 28,
-            "face": "S"
-          },
-          "playerTestPoseLocal": {
-            "x": 3,
-            "y": 15,
-            "facing": "N"
-          },
-          "playerTestPoseInteractiveMap": {
-            "x": 3,
-            "y": 29,
-            "facing": "N"
-          }
-        },
         {
           "placementId": "O00076",
           "level": 1,
@@ -22810,6 +22752,50 @@
             "x": 48,
             "y": 41,
             "facing": "N"
+          }
+        }
+      ]
+    },
+    {
+      "type": "SquarePressurePad",
+      "count": 2,
+      "occurrences": [
+        {
+          "placementId": "O00061",
+          "level": 1,
+          "category": "FloorOrnament",
+          "sourceId": 1,
+          "sourceName": "Square Pressure Pad",
+          "source": "explicitRecord",
+          "ornamentOrdinal": 3,
+          "local": {
+            "x": 2,
+            "y": 15,
+            "face": null
+          },
+          "interactiveMap": {
+            "x": 2,
+            "y": 29,
+            "face": null
+          }
+        },
+        {
+          "placementId": "O00064",
+          "level": 1,
+          "category": "FloorOrnament",
+          "sourceId": 1,
+          "sourceName": "Square Pressure Pad",
+          "source": "explicitRecord",
+          "ornamentOrdinal": 3,
+          "local": {
+            "x": 3,
+            "y": 15,
+            "face": null
+          },
+          "interactiveMap": {
+            "x": 3,
+            "y": 29,
+            "face": null
           }
         }
       ]

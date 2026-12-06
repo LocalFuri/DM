@@ -955,7 +955,7 @@ public class ViewportLayoutEditor : EditorWindow
   // Inscription source ownership is the original DAT TextString wall tile.
   // User-verified adjacent corridor coordinates remain the public ViewEdit label.
   private WallInscriptionEntry[] previewWallInscriptions = new WallInscriptionEntry[0];
-  private const string InscriptionFontPath = "Assets/Art/Fonts/Inscription_Font_288x8.png";
+  private const string InscriptionFontPath = "Assets/Art/Interface/Font/Inscription_Font_288x8.png";
   private const string DosInscriptionFrontPath = "Assets/Art/Interface/Wall_Inscription_Front_90x56.png";
   private const string DosInscriptionSidePath = "Assets/Art/Interface/Wall_Inscription_Side_10x42.png";
   // Graphic 558's inclusive bottom rows for one, two, and three F2 front lines.
@@ -12543,6 +12543,8 @@ private static void HandleGameViewPointerDown(
         DosMonsterBehaviourPreview.ReloadData();
         ReloadViewEditArtworkForExplicitRefresh();
         ReloadWallInscriptionsFromLevelJson();
+        if (previewMiniMap != null)
+          LoadPreviewFeaturesFromDatabase();
         RefreshEditModePreview();
         RepaintGameViews();
         Repaint();
