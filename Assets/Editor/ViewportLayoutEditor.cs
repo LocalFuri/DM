@@ -21469,7 +21469,6 @@ private static void HandleGameViewPointerDown(
     [System.NonSerialized] public int cells = 255;
     [System.NonSerialized] public int[] health;
     [System.NonSerialized] public Vector2Int? lastDetectedParty;
-    [System.NonSerialized] public DungeonFacing? previewSpriteFacing;
     [System.NonSerialized] public double nextRestlessPoseTime;
     [System.NonSerialized] public double nextTurnTime;
     [System.NonSerialized] public double nextMoveTime;
@@ -21726,7 +21725,7 @@ private static void HandleGameViewPointerDown(
       if (step.sequence <= monster.lastFollowedFootstep || now - step.time > lifetime)
         break;
       if (step.from != position) continue;
-      MonsterStepResult result = TryStepPreviewMonster(monster, step.to.x - monster.x, step.to.y - monster.y);
+      MonsterStepResult result = TryStepPreviewMonster(monster, step.to.x - monster.x, step.to.y - monster.y, now);
       if (result == MonsterStepResult.Moved) monster.lastFollowedFootstep = step.sequence;
       return result;
     }
@@ -21792,7 +21791,7 @@ private static void HandleGameViewPointerDown(
 
   private enum MonsterStepResult { Blocked, Turned, Moved }
 
-  private MonsterStepResult TryStepPreviewMonster(DosMonsterPlacementRow monster, int dx, int dy)
+  private MonsterStepResult TryStepPreviewMonster(DosMonsterPlacementRow monster, int dx, int dy, double now)
   {
     if (monster.level != previewDungeonLevel || Mathf.Abs(dx) + Mathf.Abs(dy) != 1)
       return MonsterStepResult.Blocked;
@@ -21800,21 +21799,16 @@ private static void HandleGameViewPointerDown(
     if (!CanPreviewMonsterEnter(x, y)
         || !System.Enum.TryParse(monster.facing, true, out DungeonFacing facing))
       return MonsterStepResult.Blocked;
-    facing = monster.previewSpriteFacing ?? facing;
     DungeonFacing stepFacing = GetMonsterStepFacing(dx, dy);
-    if ((((int)stepFacing - (int)facing) & 1) != 0)
-    {
-      monster.facing = RandomMonsterQuarterTurn(facing).ToString();
-      monster.previewSpriteFacing = null;
-      return MonsterStepResult.Turned;
-    }
+    if (facing != stepFacing)
+      return TryTurnPreviewMonster(monster, facing, stepFacing, now)
+          ? MonsterStepResult.Turned : MonsterStepResult.Blocked;
 
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
     monster.x = x;
     monster.y = y;
     monster.facing = facing.ToString();
     monster.nextTurnTime = 0;
-    monster.previewSpriteFacing = null;
     PlayMonsterMovementCue(monster);
     return MonsterStepResult.Moved;
   }
@@ -21867,7 +21861,7 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private MonsterStepResult TryRetreatFromPreviewDoor(DosMonsterPlacementRow monster)
+  private MonsterStepResult TryRetreatFromPreviewDoor(DosMonsterPlacementRow monster, double now)
   {
     Vector2Int escape = Vector2Int.zero;
     int farthest = -1;
@@ -21882,7 +21876,7 @@ private static void HandleGameViewPointerDown(
       escape = new Vector2Int(dx, dy);
     }
 
-    MonsterStepResult step = TryStepPreviewMonster(monster, escape.x, escape.y);
+    MonsterStepResult step = TryStepPreviewMonster(monster, escape.x, escape.y, now);
     monster.retreatFromDoor = step == MonsterStepResult.Turned;
     return step;
   }
@@ -21952,7 +21946,6 @@ private static void HandleGameViewPointerDown(
     monster.x = tile.x;
     monster.y = tile.y;
     monster.facing = GetMonsterStepFacing(party.x - tile.x, party.y - tile.y).ToString();
-    monster.previewSpriteFacing = null;
     monster.nextRestlessPoseTime = 0;
     monster.nextTurnTime = 0;
     monster.lastDetectedParty = party;
@@ -22028,15 +22021,7 @@ private static void HandleGameViewPointerDown(
       {
         monster.nextMoveTime = now + delay;
         DungeonFacing towardParty = GetMonsterStepFacing(dx, dy);
-        DungeonFacing visibleFacing = monster.previewSpriteFacing ?? facing;
-        if (now < monster.nextTurnTime || (facing == towardParty && visibleFacing == towardParty))
-          return false;
-        int turn = ((int)towardParty - (int)visibleFacing) & 3;
-        DungeonFacing nextFacing = turn == 2 ? RandomMonsterQuarterTurn(visibleFacing) : towardParty;
-        monster.facing = nextFacing.ToString();
-        monster.previewSpriteFacing = null;
-        monster.nextTurnTime = now + delay / 2;
-        return true;
+        return TryTurnPreviewMonster(monster, facing, towardParty, now);
       }
     }
 
@@ -22046,7 +22031,7 @@ private static void HandleGameViewPointerDown(
       if (scentRange <= 0) return false;
       MonsterStepResult footstep = TryFollowPreviewPartyFootstep(monster, now);
       if (footstep == MonsterStepResult.Blocked) return false;
-      monster.nextMoveTime = now + (footstep == MonsterStepResult.Turned ? delay / 2 : delay);
+      monster.nextMoveTime = footstep == MonsterStepResult.Turned ? now : now + delay;
       return true;
     }
 
@@ -22056,16 +22041,16 @@ private static void HandleGameViewPointerDown(
     monster.nextMoveTime = now + delay;
     bool horizontalFirst = Mathf.Abs(targetX) >= Mathf.Abs(targetY);
     MonsterStepResult step = horizontalFirst
-        ? TryStepPreviewMonster(monster, stepX, 0)
-        : TryStepPreviewMonster(monster, 0, stepY);
+        ? TryStepPreviewMonster(monster, stepX, 0, now)
+        : TryStepPreviewMonster(monster, 0, stepY, now);
     if (step == MonsterStepResult.Blocked)
-      step = horizontalFirst ? TryStepPreviewMonster(monster, 0, stepY) : TryStepPreviewMonster(monster, stepX, 0);
+      step = horizontalFirst ? TryStepPreviewMonster(monster, 0, stepY, now) : TryStepPreviewMonster(monster, stepX, 0, now);
     if (step == MonsterStepResult.Blocked && (stepX == 0 || stepY == 0) && target.x == previewX && target.y == previewY
         && previewMiniMap.TryGetDoorData(monster.x + stepX, monster.y + stepY, out DungeonMap.DoorData portcullis)
         && portcullis.GraphicSet == 0 && portcullis.CurrentState == 4 && !portcullis.IsMoving
         && HasMonsterLineOfSight(monster.x, monster.y, targetX, targetY))
-      step = TryStepPreviewMonster(monster, -stepX, -stepY);
-    if (step == MonsterStepResult.Turned) monster.nextMoveTime = now + delay / 2;
+      step = TryStepPreviewMonster(monster, -stepX, -stepY, now);
+    if (step == MonsterStepResult.Turned) monster.nextMoveTime = now;
     if (step == MonsterStepResult.Blocked || (monster.x == target.x && monster.y == target.y))
       monster.lastDetectedParty = null;
     return step != MonsterStepResult.Blocked;
@@ -22077,16 +22062,15 @@ private static void HandleGameViewPointerDown(
     double NextPatrolDelay() => secondsPerTick * (2 * UnityEngine.Random.Range(6, 18));
 
     var tile = new Vector2Int(monster.x, monster.y);
-    DungeonFacing previousSpriteFacing = monster.previewSpriteFacing ?? facing;
     if (now >= monster.nextMoveTime)
     {
       if (monster.nextMoveTime > 0 && (tile == monster.originalPosition || tile == otherTile))
       {
         Vector2Int target = tile == otherTile ? monster.originalPosition : otherTile;
-        MonsterStepResult step = TryStepPreviewMonster(monster, target.x - tile.x, target.y - tile.y);
+        MonsterStepResult step = TryStepPreviewMonster(monster, target.x - tile.x, target.y - tile.y, now);
         if (step != MonsterStepResult.Blocked)
         {
-          monster.nextMoveTime = now + (step == MonsterStepResult.Turned ? 2 * secondsPerTick : NextPatrolDelay());
+          monster.nextMoveTime = step == MonsterStepResult.Turned ? now : now + NextPatrolDelay();
           monster.nextRestlessPoseTime = now + NextPatrolDelay();
           return true;
         }
@@ -22094,8 +22078,18 @@ private static void HandleGameViewPointerDown(
       monster.nextMoveTime = now + NextPatrolDelay();
     }
     if (now < monster.nextRestlessPoseTime) return false;
-    monster.previewSpriteFacing = RandomMonsterQuarterTurn(previousSpriteFacing);
     monster.nextRestlessPoseTime = now + NextPatrolDelay();
+    return TryTurnPreviewMonster(monster, facing, RandomMonsterQuarterTurn(facing), now);
+  }
+
+  private static bool TryTurnPreviewMonster(DosMonsterPlacementRow monster, DungeonFacing facing,
+      DungeonFacing targetFacing, double now)
+  {
+    if (facing == targetFacing || !DosMonsterBehaviourPreview.TryGetTurnDelay(out double delay))
+      return false;
+    int difference = ((int)targetFacing - (int)facing) & 3;
+    monster.facing = (difference == 2 ? RandomMonsterQuarterTurn(facing) : targetFacing).ToString();
+    monster.nextTurnTime = now + delay;
     return true;
   }
 
@@ -22194,13 +22188,15 @@ private static void HandleGameViewPointerDown(
       // panel opens again, the monster cannot pursue or strike from that tile.
       bool tileOpen = IsMonsterSightTileOpen(item.x, item.y);
       bool retreating = item.retreatFromDoor;
-      if (retreating ? TryRetreatFromPreviewDoor(item) != MonsterStepResult.Blocked
-          : tileOpen && UpdatePreviewMonsterPursuit(item, facing, now))
+      if (now >= item.nextTurnTime
+          && (retreating ? TryRetreatFromPreviewDoor(item, now) != MonsterStepResult.Blocked
+              : tileOpen && UpdatePreviewMonsterPursuit(item, facing, now)))
       {
         moved = true;
         facing = (DungeonFacing)System.Enum.Parse(typeof(DungeonFacing), item.facing);
       }
-      placements.Add((item.level, item.x, item.y, item.type, facing, tileOpen && !retreating));
+      placements.Add((item.level, item.x, item.y, item.type, facing,
+          tileOpen && !retreating && now >= item.nextTurnTime));
     }
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
@@ -22339,8 +22335,7 @@ private static void HandleGameViewPointerDown(
         ReportDosMonsterPreview("invalid placement facing for " + item.name); continue;
       }
       bool attackInProgress = DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking);
-      DungeonFacing spriteFacing = attackInProgress ? facing : item.previewSpriteFacing ?? facing;
-      int relative = ((int)previewFacing - (int)spriteFacing) & 3;
+      int relative = ((int)previewFacing - (int)facing) & 3;
       int flags = type.graphicFlags;
       bool hasSide = (flags & 8) != 0;
       bool hasBack = (flags & 16) != 0;

@@ -131,6 +131,14 @@ public static class DosMonsterBehaviourPreview
     states.Remove(Key(level, x, y, type));
   }
 
+  public static bool TryGetTurnDelay(out double delay)
+  {
+    delay = 0;
+    if (!TryLoad()) return false;
+    delay = UnityEngine.Random.Range(2, 6) * (double)data.secondsPerTick;
+    return true;
+  }
+
   public static string GetMoveSoundPath(int type)
   {
     return TryLoad() ? Array.Find(data.types, row => row != null && row.type == type)?.moveSoundPath : null;
