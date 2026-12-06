@@ -102,6 +102,12 @@
             "dx": 0,
             "dy": 1,
             "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:F3:Right",
+            "dx": -2,
+            "dy": -1,
+            "doorTopMirror": false
         }
     ]
 }
