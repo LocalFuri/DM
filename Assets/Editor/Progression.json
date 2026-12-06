@@ -5,6 +5,7 @@
     "latest_checkpoint_key": "checkpoint_20261206_current_handoff",
     "startup": "Read this file and the rules file. Search the archive when older entries are relevant."
   },
+  "champion_slot_debug_numbers_20261206": "Slot debug numbers hidden behind showChampionSlotNumbers toggle (default false); set true to show again.",
   "square_alcove_reveal_20261206": {
     "date": "2026-12-06",
     "pose": { "level": 1, "x": 6, "y": 3, "facing": "South" },

@@ -826,6 +826,7 @@ public class ViewportLayoutEditor : EditorWindow
   private int previewY;
   private DungeonFacing previewFacing = DungeonFacing.South;
   private bool championSheetVisible;
+  private bool showChampionSlotNumbers = false;
   private string championSheetName;
   private bool championEyeMoved;
   private bool championHeldItemOverEye;
@@ -8370,8 +8371,11 @@ private static void HandleGameViewPointerDown(
     PaintChampionMiddleEyeOverlay(pixels);
     PaintChampionEatingAnimation(pixels);
     // Diagnostic numbers are painted after the mouth sprite so slot 32 stays visible.
-    PaintChampionAllPurposeSlotNumbers(pixels);
-    PaintChampionRemainingSlotNumbers(pixels);
+    if (showChampionSlotNumbers)
+    {
+      PaintChampionAllPurposeSlotNumbers(pixels);
+      PaintChampionRemainingSlotNumbers(pixels);
+    }
 
     // Eye-hold detail panel temporarily replaces the recruitment artwork.
     // On mouse release the panel disappears and the 116x73 recruitment PNG
