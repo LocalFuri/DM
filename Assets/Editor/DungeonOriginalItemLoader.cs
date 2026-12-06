@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DM.Dungeon;
 using UnityEngine;
 
 // Read-only original floor-item records. Inventory/world rendering remains in its owning editor.
@@ -19,7 +20,11 @@ internal static class DungeonOriginalItemLoader
     public Thing thing;
   }
   [Serializable] internal sealed class Thing { public int Type; }
-  [Serializable] private sealed class Database { public Record[] placements; }
+  [Serializable] private sealed class Database
+  {
+    public Record[] placements;
+    public DungeonOrnamentPlacement[] ornamentPlacements;
+  }
   private static Record[] cached;
   private static DateTime lastWriteUtc;
   internal static Record[] Load()
@@ -33,10 +38,18 @@ internal static class DungeonOriginalItemLoader
       if (db == null || db.placements == null) throw new InvalidDataException("Missing placements array");
       var result = new List<Record>();
       var ids = new HashSet<string>(StringComparer.Ordinal);
+      var squareAlcoveFaces = new HashSet<(int level, int x, int y, string face)>();
+      if (db.ornamentPlacements != null)
+        foreach (DungeonOrnamentPlacement ornament in db.ornamentPlacements)
+          if (ornament?.resolved?.type == "SquareAlcove" && ornament.domain == "Wall")
+            squareAlcoveFaces.Add((ornament.level, ornament.normalisedX, ornament.normalisedY, ornament.normalisedFace));
+
       foreach (Record r in db.placements)
       {
-        if (r == null || !IsPickable(r.recordType)
-            || (r.tileClass != "Floor" && !(r.tileClass == "Wall" && r.recordType == "Scroll"))) continue;
+        if (r == null || !IsPickable(r.recordType)) continue;
+        bool wallItem = r.tileClass == "Wall" && (r.recordType == "Scroll"
+            || squareAlcoveFaces.Contains((r.level, r.localX, r.localY, r.direction)));
+        if (r.tileClass != "Floor" && !wallItem) continue;
         if (r.thing == null || string.IsNullOrEmpty(r.id) || !ids.Add(r.id))
           throw new InvalidDataException("Missing thing/ID or duplicated floor record ID: " + (r == null ? "null" : r.id));
         result.Add(r);
