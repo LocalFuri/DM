@@ -845,6 +845,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DM.Rendering.DungeonBitmapFont
   alphabetGrid: {fileID: 2800000, guid: cfec4701a28e29f4e9624c2bd12a24ee, type: 3}
+  runeGrid: {fileID: 2800000, guid: 518ccd76d48934d4e9a0dd4a220ca708, type: 3}
 --- !u!4 &974487482
 Transform:
   m_ObjectHideFlags: 0

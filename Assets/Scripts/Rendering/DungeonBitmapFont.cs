@@ -23,7 +23,41 @@ namespace DM.Rendering
     [SerializeField]
     private Texture2D alphabetGrid;
 
+    [SerializeField]
+    private Texture2D runeGrid;
+
     public Texture2D AlphabetGrid => alphabetGrid;
+
+    // Rune indices are ordered left to right, then top to bottom in the atlas.
+    // Destination coordinates use the same bottom-left origin as DrawText.
+    public void DrawRune(Color32[] destination, int destinationWidth, int destinationHeight,
+        int runeIndex, int destinationX, int destinationY, Color32 colour)
+    {
+      const int runeSize = 6;
+      const int columns = 6;
+      const int rows = 4;
+      if (destination == null || destinationWidth <= 0 || destinationHeight <= 0
+          || destination.Length < (long)destinationWidth * destinationHeight
+          || runeGrid == null || !runeGrid.isReadable
+          || runeGrid.width != columns * runeSize || runeGrid.height != rows * runeSize
+          || runeIndex < 0 || runeIndex >= columns * rows)
+        return;
+
+      int sourceX = (runeIndex % columns) * runeSize;
+      int sourceY = (rows - 1 - runeIndex / columns) * runeSize;
+      for (int y = 0; y < runeSize; y++)
+      {
+        int targetY = destinationY + y;
+        if (targetY < 0 || targetY >= destinationHeight) continue;
+        for (int x = 0; x < runeSize; x++)
+        {
+          int targetX = destinationX + x;
+          if (targetX < 0 || targetX >= destinationWidth) continue;
+          if (runeGrid.GetPixel(sourceX + x, sourceY + y).a > 0f)
+            destination[targetY * destinationWidth + targetX] = colour;
+        }
+      }
+    }
 
     public void DrawText(
         Texture2D destination,

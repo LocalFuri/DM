@@ -736,6 +736,8 @@ public class ViewportLayoutEditor : EditorWindow
   // IsPreviewChampionTaken() is the single hook to replace/extend.
   private readonly HashSet<string> previewTakenChampionKeys =
       new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+  private readonly HashSet<string> resurrectedChampionNames =
+      new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   // DOS RESURRECT: index into recruitedChampionNames, -1 = no leader.
   // F0282 sets the leader to champion 0 when the party has one champion.
   private int partyLeaderIndex = -1;
@@ -2763,7 +2765,7 @@ public class ViewportLayoutEditor : EditorWindow
       if (TryGetCurrentD1FrontChampion(out currentFrontChampion))
       {
         string currentChampionKey = NormalizeChampionAssetKey(currentFrontChampion);
-        bool taken = previewTakenChampionKeys.Contains(currentChampionKey);
+        bool taken = IsPreviewChampionTaken(currentFrontChampion);
 
         EditorGUILayout.BeginHorizontal();
         GUILayout.Space(4f);
@@ -2773,7 +2775,7 @@ public class ViewportLayoutEditor : EditorWindow
             currentFrontChampion + " Taken",
             EditorStyles.miniButton,
             GUILayout.Width(130f));
-        if (newTaken != taken)
+        if (newTaken != taken && !resurrectedChampionNames.Contains(currentChampionKey))
         {
           if (newTaken)
             previewTakenChampionKeys.Add(currentChampionKey);
@@ -6236,11 +6238,9 @@ private static void HandleGameViewPointerDown(
     if (string.IsNullOrEmpty(championName))
       return;
 
-    PlayChampionResurrectSound();
-
     // Disable the mirror. IsPreviewChampionTaken() makes the F1 renderer draw
     // the empty frame and TryGetClickedChampionMirror() reject the click.
-    previewTakenChampionKeys.Add(NormalizeChampionAssetKey(championName));
+    resurrectedChampionNames.Add(NormalizeChampionAssetKey(championName));
 
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);
@@ -8143,7 +8143,6 @@ private static void HandleGameViewPointerDown(
 
       // Resurrect_Reincarnate_116x73.png is drawn at screen X=103, Y=85.
       // Confirmed RESURRECT hitbox: X=103..159, Y=85..143 (57x59).
-      // This test only plays ResurrectSnd.wav; it does not change champion state yet.
       const float resurrectX = 103f;
       const float resurrectY = 85f;
       const float resurrectWidth = 57f;
@@ -8155,7 +8154,8 @@ private static void HandleGameViewPointerDown(
 
       if (clickedResurrect)
       {
-        if (previewHeldChampionCursor != null)
+        PlayChampionResurrectSound();
+        if (HasAnyItemOnCursor())
           Debug.LogWarning("CHAMPION PICKUP: Return the held item to its original "
               + "slot before resurrecting (drop/throw next stage).");
         else
@@ -8194,16 +8194,10 @@ private static void HandleGameViewPointerDown(
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);
 
-    // In Edit Mode this is a calibration/inspection selection, not a real
-    // gameplay recruitment. Keep exactly one current test Champion in party
-    // slot 1 so we can freely inspect every mirror without ever filling the
-    // four-Champion party. Future Play Mode keeps the real four-member cap.
+    // Replace the previous unconfirmed preview candidate, keeping resurrected party members.
     if (!EditorApplication.isPlaying)
-    {
-      recruitedChampionNames.Clear();
-      recruitedChampionNames.Add(championName);
-    }
-    else
+      recruitedChampionNames.RemoveAll(name => !resurrectedChampionNames.Contains(NormalizeChampionAssetKey(name)));
+
     {
       // Recruit first, then open Character Sheet mode. This guarantees that the
       // first frame of the Character Sheet can always resolve party slot 1.
@@ -8269,7 +8263,7 @@ private static void HandleGameViewPointerDown(
         championSheetName ?? string.Empty);
     EditorPrefs.SetString(
         PrefsResurrectedChampionsKey,
-        string.Join("\n", previewTakenChampionKeys));
+        string.Join("\n", resurrectedChampionNames));
     EditorPrefs.SetInt(PrefsPartyLeaderIndexKey, partyLeaderIndex);
 
     if (recruitedChampionNames == null || recruitedChampionNames.Count == 0)
@@ -8291,13 +8285,13 @@ private static void HandleGameViewPointerDown(
 
     if (EditorPrefs.HasKey(PrefsResurrectedChampionsKey))
     {
-      previewTakenChampionKeys.Clear();
+      resurrectedChampionNames.Clear();
       string savedTaken = EditorPrefs.GetString(
           PrefsResurrectedChampionsKey, string.Empty);
       foreach (string key in savedTaken.Split('\n'))
       {
         if (!string.IsNullOrEmpty(key))
-          previewTakenChampionKeys.Add(key);
+          resurrectedChampionNames.Add(key);
       }
     }
     partyLeaderIndex = EditorPrefs.GetInt(PrefsPartyLeaderIndexKey, -1);
@@ -25036,7 +25030,7 @@ private static void HandleGameViewPointerDown(
       return false;
 
     string key = NormalizeChampionAssetKey(championName);
-    return previewTakenChampionKeys.Contains(key);
+    return resurrectedChampionNames.Contains(key) || previewTakenChampionKeys.Contains(key);
   }
 
   private bool PreviewTileIsOpen(int x, int y)
@@ -30353,6 +30347,7 @@ private static void HandleGameViewPointerDown(
       string id = GetFloorItemInstanceId(source);
       if (source.level == previewDungeonLevel
           && !previewPickedFloorItemIds.Contains(id)
+          && !IsResurrectedChampionMirrorItem(source)
           && !(previewFloorPickupCompleted && id == previewHeldFloorItemId))
         items.Add(source);
     }
@@ -30368,6 +30363,16 @@ private static void HandleGameViewPointerDown(
         items.Add(moved);
     }
     return items.ToArray();
+  }
+
+  private bool IsResurrectedChampionMirrorItem(FloorItemPlacement item)
+  {
+    if (!item.inWallRecess || resurrectedChampionNames.Count == 0 || previewChampionMirrors == null)
+      return false;
+    string face = NormaliseFeatureFaceName(item.cell);
+    return System.Array.Exists(previewChampionMirrors, mirror => mirror != null
+        && mirror.x == item.x && mirror.y == item.y && mirror.wall == face
+        && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(mirror.champion)));
   }
 
   private bool TryProjectFloorItem(
