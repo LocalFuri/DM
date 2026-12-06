@@ -13534,9 +13534,28 @@
   },
   "level_0_2_11_south_adjustment_pending_20261205": {
     "date": "2026-12-05",
-    "status": "Needs adjustment and visual verification against DOS in ViewEdit.",
+    "status": "Closed by owner approval of the view on 2026-12-06. See door_lateral_inner_jamb_F3_D25A_20261206 for the jamb fix.",
     "pose": { "level": 0, "x": 2, "y": 11, "facing": "South" },
     "issue": "RightD3 wall alignment differs from the DOS reference.",
     "current_calibration": { "piece": "RightD3", "x": 180, "y": 58, "mirror": true }
+  },
+  "door_lateral_inner_jamb_F3_D25A_20261206": {
+    "date": "2026-12-06",
+    "status": "Owner approved the Level 0 (2,11) South view on 2026-12-06 after the inner jamb fix in ViewportLayoutEditor.cs. The editor project built with zero errors.",
+    "reference": "Level 0 (2,11) South. Door at (1,14) is the F3 Right lateral door (right lane, depth 3). Owner DOS screenshot shows the door's inner (left) jamb as a 4 px strip at viewport X147-150, Y27-69; Unity drew black there.",
+    "root_cause": "BlitDosDoorLateralFramesAtDepth drew only the outer D3 lateral jamb per side (registry X16 / X192). The inner jamb, facing the centre lane, was never drawn.",
+    "dos_evidence": "Exhaustive placement search: Door_Lateral_Frame_F3_16x43.png (graphic 90), unmirrored, at X141 Y27 matches all 172 DOS pixels in X147-150. DOS shows only source columns 6-9. ScummVM DM drawSquareD3R also draws the DoorFrameLeftD3L bitmap twice: once as the inner jamb, once flipped as doorFrameRightD3R.",
+    "implementation_on_disk": [
+      "BlitDosDoorFrameProjection gets optional firstColumn/endColumn. Defaults keep every existing caller unchanged.",
+      "BlitDosDoorLateralFramesAtDepth: for D3 Lane 1 Right, when the outer feature is enabled and the centre D3 cell is solid, draw graphic 90 unmirrored at (141,27), columns 6-9. Key DoorLateralFrameProjection:D3:Lane1:Right:Inner, row 'Door Inner Jamb F3 R'."
+    ],
+    "simulation": "Inner jamb composited onto the owner's Unity screenshot: zero differences from DOS in X141-156. Only remaining differences are at X191-207, the approved one-pixel offset of the Right F3 Side outer jamb (door_lateral_right_F3_live_approval_20261127; do not investigate).",
+    "claude_change_withdrawn": "Claude prepared an equivalent registry-driven version (D25A) in parallel. It was not applied to ViewportLayoutEditor.cs. Its temporary inner* fields in DosDoorLateralFramePreviewData.json were reverted to the original content; file content is unchanged but its modification time is now 2026-12-06.",
+    "preserved": "Approved outer F3 lateral jambs and their calibration, F3 door button, render order, front door hierarchy. No MenuItem changes. No OrnamentCalibration.json changes.",
+    "test": "Level 0 (2,11) South: strip at X147-150, Y27-69 should match DOS.",
+    "open_points": [
+      "Left-lane F3 inner jamb (mirror: X67, visible X73-76) is not drawn; needs a DOS reference with a left-lane F3 door.",
+      "Inner jamb is drawn only when the centre D3 cell is solid. Behaviour with an open centre lane is unverified against DOS."
+    ]
   }
 }

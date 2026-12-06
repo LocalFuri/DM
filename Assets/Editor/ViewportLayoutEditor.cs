@@ -19308,11 +19308,12 @@ private static void HandleGameViewPointerDown(
           piece = orderedNormalWalls[nextNormalWall++];
 
         // Finish the far wall layer after its outer side faces (LeftD3/RightD3),
-        // before any nearer wall or floor plate can occlude the lateral frame.
+        // before any nearer wall or floor plate can occlude the lateral door.
         if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn
             && IsNormalWallPiece(piece) && GetNormalWallRenderDepth(piece) < 3)
         {
           BlitDosDoorLateralFramesAtDepth(pixels, 3);
+          BlitDosDoorPanels(pixels, lateralDepth: 3);
           viewport17D3LateralFramesDrawn = true;
         }
 
@@ -19845,7 +19846,10 @@ private static void HandleGameViewPointerDown(
 
       // Complete the D3 layer even if no nearer wall cards exist.
       if (viewport17NativeD3Drawn && !viewport17D3LateralFramesDrawn)
+      {
         BlitDosDoorLateralFramesAtDepth(pixels, 3);
+        BlitDosDoorPanels(pixels, lateralDepth: 3);
+      }
 
       // If the layout has no nearer wall cards, complete the F2 layer here.
       if (!f2LateralDoorPanelsDrawn)
@@ -20026,7 +20030,7 @@ private static void HandleGameViewPointerDown(
   {
     var signature = new System.Text.StringBuilder();
     for (int depth = 1; depth <= 3; depth++)
-    for (int lane = (depth <= 2 ? -1 : 0); lane <= (depth <= 2 ? 1 : 0); lane++)
+    for (int lane = -1; lane <= 1; lane++)
     {
       if (!TryGetDoorPanelCell(depth, lane, out Viewport17Cell cell)) continue;
       if (!previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)) continue;
@@ -20636,7 +20640,12 @@ private static void HandleGameViewPointerDown(
       // Center and previously calibrated F2 lanes remain unchanged.
       int lanePitch = depth == 1 ? 128 : DungeonViewportWidth / 2;
       int lateralY = depth == 1 && lane != 0 ? 2 : 0;
-      var reference = new Vector2Int(view.x + lane * lanePitch, view.y + lateralY);
+      // F3 side rectangles start at DOS X24 and X150 versus X88 for center.
+      // Keep the registered artwork's inset relative to the center rectangle.
+      int lateralX = depth == 3 && lane != 0
+          ? (lane < 0 ? -64 : 62)
+          : lane * lanePitch;
+      var reference = new Vector2Int(view.x + lateralX, view.y + lateralY);
       string caption = view.caption.StartsWith("Door ", System.StringComparison.Ordinal)
           ? view.caption.Substring(5) : view.caption;
       if (IsPortcullisCalibrationCaption(caption))
@@ -20728,7 +20737,7 @@ private static void HandleGameViewPointerDown(
   {
     if (lane == 0) return TryGetFrontDoorCell(depth, out cell);
     cell = default;
-    if (previewMiniMap == null || (depth != 1 && depth != 2) || (lane != -1 && lane != 1)) return false;
+    if (previewMiniMap == null || depth < 1 || depth > 3 || (lane != -1 && lane != 1)) return false;
     if (IsViewport17Solid(SampleViewport17Cell(lane, depth - 1))) return false;
     cell = SampleViewport17Cell(lane, depth);
     if (!cell.IsInside) return false;
@@ -20840,7 +20849,8 @@ private static void HandleGameViewPointerDown(
 
   private void BlitDosDoorFrameProjection(Color32[] pixels, Texture2D source,
       Color32[] art, OrnamentCalibrationJsonStore calibration, string key,
-      string feature, string caption, Vector2Int reference, bool mirror, int wallDepth = -1)
+      string feature, string caption, Vector2Int reference, bool mirror, int wallDepth = -1,
+      int firstColumn = 0, int endColumn = int.MaxValue)
   {
       if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
       renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
@@ -20859,7 +20869,7 @@ private static void HandleGameViewPointerDown(
       {
         int dy = dest.y + y;
         if (dy < 0 || dy >= DungeonViewportHeight) continue;
-        for (int x = 0; x < source.width; x++)
+        for (int x = firstColumn; x < Mathf.Min(source.width, endColumn); x++)
         {
           int dx = dest.x + x;
           if (dx < 0 || dx >= DungeonViewportWidth) continue;
@@ -20939,11 +20949,20 @@ private static void HandleGameViewPointerDown(
         string key = "DoorLateralFrameProjection:" + slot;
         string feature = MakePreviewFeatureKey("DoorLateralFrame:" + previewDungeonLevel + ":" + slot,
             cell.MapX, cell.MapY, null);
-        BlitDosDoorFrameProjection(pixels, source, source.GetPixels32(), calibration,
+        Color32[] art = source.GetPixels32();
+        BlitDosDoorFrameProjection(pixels, source, art, calibration,
             key, feature, "Door " + ShortProjectionLabel(name) + " F" + depth + " Side",
             new Vector2Int(mirror ? view.rightX : view.leftX, view.y), mirror);
         if (depth == 3 && side == 1 && view.lane == 1 && IsPreviewFeatureEnabled(feature))
+        {
+          // A solid center cell leaves four columns of the inner jamb exposed.
+          // DOS graphic 90 at (141,27), with visible columns 6 through 9.
+          if (IsViewport17Solid(SampleViewport17Cell(0, depth)))
+            BlitDosDoorFrameProjection(pixels, source, art, calibration, key + ":Inner",
+                feature + ":Inner", "Door Inner Jamb F3 R", new Vector2Int(141, 27),
+                false, firstColumn: 6, endColumn: 10);
           BlitDosF3RightDoorButton(pixels, cell, calibration);
+        }
       }
     }
   }
