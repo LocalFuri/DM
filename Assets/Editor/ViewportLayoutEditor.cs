@@ -8267,9 +8267,15 @@ private static void HandleGameViewPointerDown(
 
   private void PaintResurrectedChampionStatus(Color32[] pixels)
   {
+    HeroDefinition caster = GetResurrectedPartyChampion(partyLeaderIndex) ?? GetResurrectedPartyChampion(0);
+    if (caster == null) return;
+
     var glyphs = BuildChampionSheetStatusGlyphs();
     Color32 panel = DungeonViewportLightPalettes[0][12];
     Color32 border = DungeonViewportLightPalettes[0][2];
+    Color32 black = DungeonViewportLightPalettes[0][0];
+    FillChampionSheetRect(pixels, 0, 0, PreviewWidth, 33, black);
+    FillChampionSheetRect(pixels, 224, 33, 96, 91, black);
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
@@ -8279,13 +8285,15 @@ private static void HandleGameViewPointerDown(
       Color32 ink = GetDosChampionColor(slot);
       FillChampionSheetRect(pixels, left, 0, PartyStatusWidth, PartyStatusHeight, panel);
       DrawChampionSheetTextWithInk(pixels, glyphs, left, 0, hero.Name,
-          slot == partyLeaderIndex ? ink : DungeonViewportLightPalettes[0][11]);
+          slot == partyLeaderIndex ? DungeonViewportLightPalettes[0][11] : ink);
       PaintPartyStatusHand(pixels, hero, left + 3, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
       PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
       if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, 24, ink);
       if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, 24, ink);
       if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, 24, ink);
+      PaintPartyActionIcon(pixels, hero, 233 + slot * 22);
     }
+    PaintPartySpellRunes(pixels, caster, glyphs);
   }
 
   private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
@@ -8293,6 +8301,12 @@ private static void HandleGameViewPointerDown(
   {
     FillChampionSheetRect(pixels, left, 8, 18, 19, border);
     FillChampionSheetRect(pixels, left + 1, 9, 16, 17, DungeonViewportLightPalettes[0][12]);
+    Texture2D icon = GetPartyHandIcon(hero, slotX, slotY);
+    BlitPartyHudTexture(pixels, icon, left + 1, 9);
+  }
+
+  private Texture2D GetPartyHandIcon(HeroDefinition hero, int slotX, int slotY)
+  {
     string artwork = null;
     if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
       artwork = GetFloorItemArtworkType(weapon.originalFloor);
@@ -8321,15 +8335,50 @@ private static void HandleGameViewPointerDown(
       }
     }
 
-    if (string.IsNullOrEmpty(artwork)) return;
-    Texture2D icon = GetChampionInventoryItemTexture(artwork, suppressSpriteErrors: true);
-    if (icon == null || !icon.isReadable || icon.width != 16 || icon.height != 16) return;
-    Color32[] art = icon.GetPixels32();
-    for (int y = 0; y < 16; y++)
-      for (int x = 0; x < 16; x++)
+    if (!string.IsNullOrEmpty(artwork))
+      return GetChampionInventoryItemTexture(artwork, suppressSpriteErrors: true);
+    return AssetDatabase.LoadAssetAtPath<Texture2D>(slotX == ChampionSheetLeftHandX
+        ? "Assets/Art/Interface/Hand_left_16x16.png"
+        : "Assets/Art/Interface/Hand_right_16x16.png");
+  }
+
+  private void PaintPartyActionIcon(Color32[] pixels, HeroDefinition hero, int left)
+  {
+    FillChampionSheetRect(pixels, left, 86, 20, 35, DungeonViewportLightPalettes[0][4]);
+    BlitPartyHudTexture(pixels, GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY),
+        left + 2, 96, DungeonViewportLightPalettes[0][0]);
+  }
+
+  private void PaintPartySpellRunes(Color32[] pixels, HeroDefinition caster,
+      Dictionary<char, Color32[]> glyphs)
+  {
+    const int left = 233;
+    const int top = 50;
+    Texture2D panel = AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Interface/Spell_rune_selection_panel_87x25.png");
+    if (panel == null || panel.width != 87 || panel.height != 25 || !panel.isReadable) return;
+    BlitPartyHudTexture(pixels, panel, left, top);
+    Color32 cyan = DungeonViewportLightPalettes[0][4];
+    FillChampionSheetRect(pixels, left, top - 8, 45, 8, cyan);
+    DrawChampionSheetTextWithInk(pixels, glyphs, left + 1, top - 7, caster.Name,
+        DungeonViewportLightPalettes[0][0]);
+    DungeonBitmapFont font = FindEditModeBitmapFont();
+    if (font == null) return;
+    for (int rune = 0; rune < 6; rune++)
+      font.DrawRune(pixels, PreviewWidth, PreviewHeight, rune, left + 5 + rune * 14,
+          PreviewHeight - (top + 3) - 6, cyan);
+  }
+
+  private void BlitPartyHudTexture(Color32[] pixels, Texture2D texture, int left, int top,
+      Color32? ink = null)
+  {
+    if (texture == null || !texture.isReadable) return;
+    Color32[] art = texture.GetPixels32();
+    for (int y = 0; y < texture.height; y++)
+      for (int x = 0; x < texture.width; x++)
       {
-        Color32 pixel = art[(15 - y) * 16 + x];
-        if (pixel.a != 0) SetChampionSheetPixel(pixels, left + 1 + x, 9 + y, pixel);
+        Color32 pixel = art[(texture.height - 1 - y) * texture.width + x];
+        if (pixel.a != 0) SetChampionSheetPixel(pixels, left + x, top + y, ink ?? pixel);
       }
   }
 
