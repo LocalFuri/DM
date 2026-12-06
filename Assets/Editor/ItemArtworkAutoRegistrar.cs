@@ -30,6 +30,9 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
         public int height;
         public int dosNativeGraphic;
         public bool dosFlipOnRight;
+        public int dosCoordinateSet = -1;
+        public bool dosHasAlcoveImage;
+        public string dosAlcoveImagePath;
     }
 
     [MenuItem("Tools/Register Item Ground Artwork", false, 160)]

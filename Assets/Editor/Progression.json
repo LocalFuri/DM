@@ -10,7 +10,8 @@
     "pose": { "level": 1, "x": 6, "y": 3, "facing": "South" },
     "wall": { "x": 6, "y": 4, "face": "North" },
     "status": "Owner confirmed the alcove displays correctly after clicking the square button.",
-    "falchion": "The map item is P00205. Its visual placement has not been separately confirmed."
+    "falchion": "The map item is P00205. The F1 resolver places it at viewport X80, Y81, matching the owner's DOS reference.",
+    "stacked_items_milestone": "Owner confirmed that Unity renders the stacked items in this alcove exactly like DOS Dungeon Master PC 3.4 in the side-by-side screenshots."
   },
   "checkpoint_20261206_current_handoff": {
     "date": "2026-12-06",

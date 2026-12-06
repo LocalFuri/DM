@@ -93,6 +93,10 @@ internal sealed class DosOrnamentGeometryResolver
         return r;
     }
     // FIRES G2030/G2028/G0217/G0223; native floor objects use resource 696.
+    private static readonly int[] ObjectScales = {27,21,18,14,12};
+    private static readonly int[,] ObjectPilePairs = {{2,5},{0,6},{5,7},{3,0},{7,1},{1,2},{6,3},{3,3},{5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}};
+    private static readonly int[,] ObjectShifts = {{0,1,2,3,0,-3,-2,-1},{0,1,1,2,0,-2,-1,-1},{0,1,1,1,0,-1,-1,-1}};
+
     public Result ResolveFloor(int graphic,int depth,int lane,int cell,int absoluteCell,int pileOrder,bool flipOnRight,int dx=0,int dy=0)
     {
         if(graphic<0 || graphic>=widths.Length || cell<0 || cell>3 || absoluteCell<0 || absoluteCell>3 || pileOrder<0)
@@ -103,32 +107,45 @@ internal sealed class DosOrnamentGeometryResolver
         else if(depth==2 && lane>=-1 && lane<=1) square=lane==0?5:lane<0?6:7;
         else if(depth==3 && cell>=2 && lane>=-2 && lane<=2) square=lane==0?0:lane==-1?1:lane==1?2:lane==-2?3:4;
         if(square<0) return null;
-        int[] scales={27,21,18,14,12};
         int idx=depth==0?-1:depth*2-1-(cell>>1), set=(idx+1)>>1;
-        int scale=idx<0?32:scales[idx];
-        int[,] pairs={{2,5},{0,6},{5,7},{3,0},{7,1},{1,2},{6,3},{3,3},{5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}};
-        int[,] shifts={{0,1,2,3,0,-3,-2,-1},{0,1,1,2,0,-2,-1,-1},{0,1,1,1,0,-1,-1,-1}};
+        int scale=idx<0?32:ObjectScales[idx];
         int pile=(((absoluteCell&1)<<3)+pileOrder)&15;
         var r=new Result{Graphic=graphic,Zone=2500+4*square+cell,NativeWidth=widths[graphic],NativeHeight=heights[graphic],ScaleX=scale,ScaleY=scale,PaletteGroup=set==0?"native":set==1?"D2":"D3",Mirrored=flipOnRight&&(lane>=1||(lane==0&&(cell==1||cell==2)))};
         r.Width=idx<0?r.NativeWidth:Scaled(r.NativeWidth,scale);
         r.Height=idx<0?r.NativeHeight:Scaled(r.NativeHeight,scale);
         if(r.Width<=0 || r.Height<=0) throw new InvalidDataException("Invalid floor bitmap dimensions");
-        ResolveZone(r,shifts[set,pairs[pile,0]],shifts[set,pairs[pile,1]],dx,dy);
+        ResolveZone(r,ObjectShifts[set,ObjectPilePairs[pile,0]],ObjectShifts[set,ObjectPilePairs[pile,1]],dx,dy);
         return r;
     }
-    public Result ResolveFrontAlcoveItem(int graphic, int depth, int dx = 0, int dy = 0)
+    public static bool IsAlcoveItemView(int depth, int lane)
     {
-        if (depth < 1 || depth > 3) throw new ArgumentOutOfRangeException(nameof(depth));
-        int scaleX = depth == 1 ? 27 : depth == 2 ? 18 : 12;
-        int scaleY = depth == 1 ? 27 : depth == 2 ? 16 : 12;
+        return (depth == 1 && lane == 0) || (depth >= 2 && depth <= 3 && lane >= -1 && lane <= 1);
+    }
+
+    public Result ResolveAlcoveItem(int graphic, int coordinateSet, bool hasAlcoveImage, bool flipOnRight,
+        int depth, int lane, int absoluteCell, int pileOrder)
+    {
+        if (!IsAlcoveItemView(depth, lane)) return null;
+        if (coordinateSet < 0 || coordinateSet > 2 || absoluteCell < 0 || absoluteCell > 3 || pileOrder < 0)
+            throw new ArgumentOutOfRangeException("alcove object arguments");
+        // G2029: D3 C/L/R = 0/1/2, D2 C/L/R = 3/4/5, D1 C = 6.
+        int view = 3 * (3 - depth) + (lane == 0 ? 0 : lane < 0 ? 1 : 2);
+        int scaleIndex = depth * 2 - 2;
+        int scale = ObjectScales[scaleIndex];
+        int set = (scaleIndex + 1) >> 1;
+        bool useAlcoveImage = lane == 0 && hasAlcoveImage;
+        if (useAlcoveImage) graphic++;
+        int pile = 2 + ((((absoluteCell & 1) << 3) + pileOrder % 12) % 12);
         var result = new Result
         {
-            Graphic = graphic, Zone = 2557 - 3 * depth,
+            Graphic = graphic, CoordinateSet = coordinateSet, View = view, Zone = 2548 + 7 * coordinateSet + view,
             NativeWidth = widths[graphic], NativeHeight = heights[graphic],
-            Width = Scaled(widths[graphic], scaleX), Height = Scaled(heights[graphic], scaleY),
-            ScaleX = scaleX, ScaleY = scaleY, PaletteGroup = depth == 1 ? "native" : depth == 2 ? "D2" : "D3"
+            Width = Scaled(widths[graphic], scale), Height = Scaled(heights[graphic], scale),
+            ScaleX = scale, ScaleY = scale, PaletteGroup = set == 0 ? "native" : set == 1 ? "D2" : "D3",
+            Mirrored = flipOnRight && !useAlcoveImage && lane > 0
         };
-        ResolveZone(result, 0, 0, dx, dy);
+        ResolveZone(result, ObjectShifts[set, ObjectPilePairs[pile, 0]],
+            ObjectShifts[set, ObjectPilePairs[pile, 1]], 0, 0);
         return result;
     }
 

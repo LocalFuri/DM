@@ -11960,6 +11960,19 @@ private static void HandleGameViewPointerDown(
     window.Repaint();
   }
 
+  [UnityEditor.ShortcutManagement.Shortcut(
+      "Dungeon Master/ViewEdit Kill Monster",
+      KeyCode.K, UnityEditor.ShortcutManagement.ShortcutModifiers.Alt)]
+  private static void ViewEditKillMonsterShortcut()
+  {
+    if (Application.isPlaying)
+      return;
+
+    ViewportLayoutEditor window = focusedWindow as ViewportLayoutEditor ?? FindOpenViewEditWindow();
+    if (window != null && window.layout != null)
+      window.DefeatNearbyPreviewMonsters();
+  }
+
   private static ViewportLayoutEditor FindOpenViewEditWindow()
   {
     ViewportLayoutEditor[] windows =
@@ -12600,6 +12613,17 @@ private static void HandleGameViewPointerDown(
       var resetLabel = new GUIContent("Monster Reset", "Restore monsters to their starting state.");
       if (GUILayout.Button(resetLabel, resetStyle, GUILayout.Width(105f)))
         resetEncounter = true;
+
+      var killStyle = new GUIStyle(GUI.skin.button);
+      Color killColor = new Color(1f, 165f / 255f, 0f);
+      killStyle.normal.textColor = killColor;
+      killStyle.hover.textColor = killColor;
+      killStyle.active.textColor = killColor;
+      killStyle.focused.textColor = killColor;
+      var killLabel = new GUIContent("Kill Monster",
+          "Alt+K. Defeat all monsters in the 3×3 tiles centered on the party on this level.");
+      if (GUILayout.Button(killLabel, killStyle, GUILayout.Width(105f)))
+        DefeatNearbyPreviewMonsters();
 
       if (resetEncounter)
       {
@@ -21906,6 +21930,8 @@ private static void HandleGameViewPointerDown(
 
   private bool TryReleasePreviewStairPursuer()
   {
+    while (pendingStairPursuers.Count > 0 && pendingStairPursuers.Peek().defeated)
+      pendingStairPursuers.Dequeue();
     if (pendingStairPursuers.Count == 0 || IsPreviewPartyOnStairs() || dosMonsterPreviewData == null)
       return false;
 
@@ -22520,14 +22546,44 @@ private static void HandleGameViewPointerDown(
     F1MonsterHit hit = f1MonsterHitPixels[index];
     if (hit == null || hit.monster.defeated) return false;
 
-    var monster = hit.monster;
-    monster.defeated = true;
-    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+    DefeatPreviewMonster(hit.monster);
     SpawnMonsterDeathCloud(hit.anchor);
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
     return true;
+  }
+
+  private void DefeatNearbyPreviewMonsters()
+  {
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)) return;
+    bool changed = false;
+    bool currentRender = renderedDosLevel == previewDungeonLevel && renderedDosX == previewX
+        && renderedDosY == previewY && renderedDosFacing == previewFacing;
+    foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
+    {
+      if (monster.level != previewDungeonLevel || monster.count <= 0
+          || Mathf.Abs(monster.x - previewX) > 1 || Mathf.Abs(monster.y - previewY) > 1)
+        continue;
+
+      DefeatPreviewMonster(monster);
+      changed = true;
+      if (currentRender)
+        foreach (var cloud in renderedMonsterCloudAnchors)
+          if (cloud.Key.Item1 == monster)
+            SpawnMonsterDeathCloud(cloud.Value);
+    }
+
+    if (!changed) return;
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+  }
+
+  private static void DefeatPreviewMonster(DosMonsterPlacementRow monster)
+  {
+    monster.defeated = true;
+    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
   }
 
   private const string MonsterDeathSoundPath = "Assets/Audio/Death.wav";
@@ -30165,10 +30221,11 @@ private static void HandleGameViewPointerDown(
       depth = (FloorItemDepth)forwardDistance;
       DungeonFacing recessFacing = OppositePreviewFacing(previewFacing);
       string face = FacingName(recessFacing);
-      if (forwardDistance < 1 || forwardDistance > 3 || lateralTileDistance != 0
+      if (!DosOrnamentGeometryResolver.IsAlcoveItemView(forwardDistance, lateralTileDistance)
           || item.cell != ShortFacingLabel(recessFacing)
           || previewWallOrnaments == null)
         return false;
+      isRight = lateralTileDistance > 0;
       foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
         if (ornament != null && ornament.x == item.x && ornament.y == item.y
             && ornament.wall == face && IsVisibleItemRecess(ornament)
@@ -30405,6 +30462,9 @@ private static void HandleGameViewPointerDown(
     public int height;
     public int dosNativeGraphic;
     public bool dosFlipOnRight;
+    public int dosCoordinateSet = -1;
+    public bool dosHasAlcoveImage;
+    public string dosAlcoveImagePath;
   }
 
   private GroundArtworkRegistry ReadGroundArtworkRegistry()
@@ -30625,10 +30685,8 @@ private static void HandleGameViewPointerDown(
     int depth = dx*fx+dy*fy, lane = dx*rx+dy*ry;
     if (item.inWallRecess)
     {
-      if (depth < 1 || depth > 3 || lane != 0) return null;
-      var recess = resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, depth);
-      var adjustment = calibrated ? FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(recess), 0) : null;
-      return adjustment == null ? recess : resolver.ResolveFrontAlcoveItem(a.dosNativeGraphic, depth, adjustment.x, adjustment.y);
+      return resolver.ResolveAlcoveItem(a.dosNativeGraphic, a.dosCoordinateSet, a.dosHasAlcoveImage,
+          a.dosFlipOnRight, depth, lane, DosFloorAbsoluteCorner(item.cell), pileOrder);
     }
     int cell = GetFloorScreenCorner(item), absoluteCell = DosFloorAbsoluteCorner(item.cell);
     var result = resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight);
@@ -30645,6 +30703,7 @@ private static void HandleGameViewPointerDown(
 
   private void DrawNativeDosFloorCalibration(FloorItemPlacement item, int pile = -1)
   {
+    if (item.inWallRecess) return;
     var r = ResolveNativeDosFloorItem(item, pile < 0 ? GetNativeDosInspectionPile(item) : pile, false);
     if (r == null) return;
     string view = NativeDosFloorCalibrationView(r);
@@ -30711,13 +30770,18 @@ private static void HandleGameViewPointerDown(
     {
       var r = ResolveNativeDosFloorItem(item, pileOrder);
       if (r == null) return;
+      var artwork = item.inWallRecess ? GetRegisteredGroundArtwork(GetFloorItemArtworkType(item)) : null;
+      if (artwork != null && r.Graphic != artwork.dosNativeGraphic)
+        texture = string.IsNullOrEmpty(artwork.dosAlcoveImagePath) ? null
+            : AssetDatabase.LoadAssetAtPath<Texture2D>(artwork.dosAlcoveImagePath);
       if (texture == null || !texture.isReadable || texture.width != r.NativeWidth || texture.height != r.NativeHeight)
       {
         ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, "DOS native graphic dimensions mismatch: " + r.NativeWidth + "x" + r.NativeHeight);
         return;
       }
       byte[] map = new byte[16];
-      int[] active = r.PaletteGroup == "native" ? null : GetFloorDepthPalette(r.PaletteGroup == "D3");
+      int[] active = r.PaletteGroup == "native" ? null
+          : GetFloorDepthPalette(r.PaletteGroup == "D3", allowCustom: !item.inWallRecess);
       if (active == null && r.PaletteGroup != "native") throw new InvalidDataException("Missing floor palette");
       for (int i=0;i<16;i++) map[i]=(byte)(active==null?i:active[i]);
       // Reject unexpected opaque RGB instead of nearest-colour guessing.
@@ -30990,9 +31054,9 @@ private static void HandleGameViewPointerDown(
     EditorGUILayout.EndVertical();
   }
 
-  private int[] GetFloorDepthPalette(bool far)
+  private int[] GetFloorDepthPalette(bool far, bool allowCustom = true)
   {
-    if (useCustomFloorDepthPalette)
+    if (allowCustom && useCustomFloorDepthPalette)
       return far ? customFloorDepthPalette.F3 : customFloorDepthPalette.F2;
     return far ? DosFloorFarPalette : DosFloorMediumPalette;
   }
@@ -31388,11 +31452,14 @@ private static void HandleGameViewPointerDown(
       bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
       if (enabledAfter && IsNativeDosFloorItem(item))
       {
-        try
+        if (!item.inWallRecess)
         {
-          DrawNativeDosFloorCalibration(item);
+          try
+          {
+            DrawNativeDosFloorCalibration(item);
+          }
+          catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
         }
-        catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
       }
       else if (enabledAfter) GUILayout.Label("Missing verified DOS registration", EditorStyles.miniLabel);
       EditorGUILayout.EndHorizontal();
