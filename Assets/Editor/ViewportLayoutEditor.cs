@@ -8148,7 +8148,8 @@ private static void HandleGameViewPointerDown(
       const float resurrectWidth = 57f;
       const float resurrectHeight = 59f;
 
-      bool clickedResurrect =
+      bool recruitmentSheet = !resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName));
+      bool clickedResurrect = recruitmentSheet &&
           logicalX >= resurrectX && logicalX < resurrectX + resurrectWidth
           && logicalY >= resurrectY && logicalY < resurrectY + resurrectHeight;
 
@@ -8172,7 +8173,7 @@ private static void HandleGameViewPointerDown(
       const float cancelWidth = 116f;
       const float cancelHeight = 13f;
 
-      bool clickedCancel =
+      bool clickedCancel = recruitmentSheet &&
           logicalX >= cancelX && logicalX < cancelX + cancelWidth
           && logicalY >= cancelY && logicalY < cancelY + cancelHeight;
 
@@ -8187,6 +8188,9 @@ private static void HandleGameViewPointerDown(
 
       return true;
     }
+
+    if (TryOpenResurrectedChampionSheet(logicalX, logicalY))
+      return true;
 
     if (!TryGetClickedChampionMirror(logicalX, logicalY, out string championName))
       return false;
@@ -8231,6 +8235,102 @@ private static void HandleGameViewPointerDown(
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
+  }
+
+  private const int PartyStatusWidth = 67;
+  private const int PartyStatusPitch = 69;
+  private const int PartyStatusHeight = 29;
+
+  private HeroDefinition GetResurrectedPartyChampion(int slot)
+  {
+    if (recruitedChampionNames == null || slot < 0 || slot >= recruitedChampionNames.Count)
+      return null;
+    string name = recruitedChampionNames[slot];
+    return resurrectedChampionNames.Contains(NormalizeChampionAssetKey(name))
+        ? HeroDatabase.GetByName(name) : null;
+  }
+
+  private bool TryOpenResurrectedChampionSheet(float x, float y)
+  {
+    if (y >= PartyStatusHeight || x >= 4 * PartyStatusPitch || x % PartyStatusPitch >= PartyStatusWidth)
+      return false;
+    HeroDefinition hero = GetResurrectedPartyChampion((int)x / PartyStatusPitch);
+    if (hero == null) return false;
+
+    championSheetName = hero.Name;
+    championSheetVisible = true;
+    SaveSessionPrefs();
+    PresentEditModePreviewToGameView();
+    Repaint();
+    return true;
+  }
+
+  private void PaintResurrectedChampionStatus(Color32[] pixels)
+  {
+    var glyphs = BuildChampionSheetStatusGlyphs();
+    Color32 panel = DungeonViewportLightPalettes[0][12];
+    Color32 border = DungeonViewportLightPalettes[0][2];
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero == null) continue;
+
+      int left = slot * PartyStatusPitch;
+      Color32 ink = GetDosChampionColor(slot);
+      FillChampionSheetRect(pixels, left, 0, PartyStatusWidth, PartyStatusHeight, panel);
+      DrawChampionSheetTextWithInk(pixels, glyphs, left, 0, hero.Name,
+          slot == partyLeaderIndex ? ink : DungeonViewportLightPalettes[0][11]);
+      PaintPartyStatusHand(pixels, hero, left + 3, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
+      PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
+      if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, 24, ink);
+      if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, 24, ink);
+      if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, 24, ink);
+    }
+  }
+
+  private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
+      int slotX, int slotY, Color32 border)
+  {
+    FillChampionSheetRect(pixels, left, 8, 18, 19, border);
+    FillChampionSheetRect(pixels, left + 1, 9, 16, 17, DungeonViewportLightPalettes[0][12]);
+    string artwork = null;
+    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
+      artwork = GetFloorItemArtworkType(weapon.originalFloor);
+    else if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    {
+      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+      if (origin?.StartingItems != null && received.sourceIndex >= 0
+          && received.sourceIndex < origin.StartingItems.Count)
+        artwork = GetChampionItemArtworkType(origin.Name, received.sourceIndex,
+            GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]));
+    }
+    else if (hero.StartingItems != null)
+    {
+      bool handUsed = false, quiverUsed = false;
+      int arrowIndex = 0;
+      for (int i = 0; i < hero.StartingItems.Count; i++)
+      {
+        string name = GetChampionStartingItemName(hero.StartingItems[i]);
+        if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
+                ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
+          continue;
+        if (GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
+          continue;
+        artwork = GetChampionItemArtworkType(hero.Name, i, name);
+        break;
+      }
+    }
+
+    if (string.IsNullOrEmpty(artwork)) return;
+    Texture2D icon = GetChampionInventoryItemTexture(artwork, suppressSpriteErrors: true);
+    if (icon == null || !icon.isReadable || icon.width != 16 || icon.height != 16) return;
+    Color32[] art = icon.GetPixels32();
+    for (int y = 0; y < 16; y++)
+      for (int x = 0; x < 16; x++)
+      {
+        Color32 pixel = art[(15 - y) * 16 + x];
+        if (pixel.a != 0) SetChampionSheetPixel(pixels, left + 1 + x, 9 + y, pixel);
+      }
   }
 
   // Identify the champion from the actual rendered F1 mirror, not a second
@@ -8530,7 +8630,7 @@ private static void HandleGameViewPointerDown(
       PaintChampionEyeStatsPanel(pixels);
     else if (championMouthPressed)
       PaintChampionFoodWaterPanel(pixels);
-    else
+    else if (!resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
       PaintResurrectReincarnateOverlay(pixels);
   }
 
@@ -20094,6 +20194,7 @@ private static void HandleGameViewPointerDown(
     // Pose/debug line uses the same fixed 5x5 pixel font as the Champion
     // status values. Preserve the established top-down position X=4, Y=174
     // and text format while avoiding DungeonBitmapFont scaling/bearings.
+    PaintResurrectedChampionStatus(pixels);
     DrawPreviewPosePixelText(pixels);
     DrawDosMessageArea(pixels);
     editModePreviewTexture.SetPixels32(pixels);
