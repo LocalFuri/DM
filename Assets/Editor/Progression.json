@@ -6,6 +6,30 @@
     "startup": "Read this file and the rules file. Search the archive when older entries are relevant."
   },
   "champion_slot_debug_numbers_20261206": "Slot debug numbers hidden behind showChampionSlotNumbers toggle (default false); set true to show again.",
+  "champion_resurrect_dos_20261206": {
+    "timestamp": "2026-12-06T21:35:00+01:00",
+    "author": "Claude, under claude_fallback_write_rule_20261206 (temporary write permission granted by the owner for this task, after a git commit)",
+    "source": "ReDMCSB REVIVE.C F0282_CHAMPION_ProcessCommands160To162 (command C160), TEXT.C message area, DATA.C G0046 champion colours; DOS screenshot after RESURRECT",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs",
+    "implemented": [
+      "RESURRECT click (X 103..159, Y 85..143) calls ResurrectChampionFromSheet(); refused with the existing warning while an item is held on the cursor.",
+      "ResurrectSnd.wav plays (PlayChampionResurrectSound), then the sheet closes via new CloseChampionSheet(false) without pop04.wav. CloseChampionSheetByPlayer() now calls CloseChampionSheet(true); CANCEL/Escape unchanged.",
+      "Champion stays in the party unchanged, with his items.",
+      "Mirror disabled: champion key added to previewTakenChampionKeys, so the F1 mirror renders the empty frame and TryGetClickedChampionMirror() rejects it. Persisted in EditorPrefs ViewportLayoutEditor.ResurrectedChampions (the ViewEdit 'Taken' toggle can still undo it).",
+      "Leader: new partyLeaderIndex = 0 when the party has one champion (F0282). Persisted in EditorPrefs ViewportLayoutEditor.PartyLeaderIndex.",
+      "Message area: '<NAME> RESURRECTED.' drawn on the bottom DOS row (black row Y 193..199, glyph ink X=0, Y=194, 5x5 sheet font, advance 6) in the champion colour (palette indices 7/11/8/14 = green/yellow/red/blue). Expires after 70 ticks x 0.255 s; checked on redraw."
+    ],
+    "verified_against_dos": "Message text position measured from the DOS screenshot: ink rows 194..198 starting at X=0, colour (0,219,0).",
+    "todo": [
+      "Champion status box (top-left: name, two hand slots, three bars).",
+      "Action/spell panel on the right.",
+      "REINCARNATE (rename, clear all skills, +12 random stat points).",
+      "CANCEL should remove the candidate from the party, as DOS does; Unity keeps him.",
+      "Message area: 4-row scrolling and timed expiry without a redraw.",
+      "DOS '.' glyph in the message is 2 pixels tall (rows 4-5, middle column); the shared 5x5 sheet font has a 1-pixel dot. Not changed, because the font is shared with the sheet."
+    ],
+    "verification": "Owner to press Play/refresh, check the console for compile errors, and compare with the DOS screenshot."
+  },
   "square_alcove_reveal_20261206": {
     "date": "2026-12-06",
     "pose": { "level": 1, "x": 6, "y": 3, "facing": "South" },

@@ -17,12 +17,12 @@
       "Every file in a delivered ZIP must be at the ZIP root (no subfolders or folder prefixes); verify archive entry paths before delivery.",
       "Do not silently override approved algorithms, rules, or data; explain conflicting instructions before changing protected work.",
       "MANDATORY: For each delivered file, explicitly state its full Windows destination path unless its destination directory is C:\\Unity\\DM\\Assets\\Editor\\, which is the default. For ZIPs with mixed destinations, identify the destination of each non-default file individually. Never leave the user to guess a destination.",
-      "MANDATORY: External research is strictly read-only; it may audit and recommend changes but must not modify, create, delete, rename or revert project files or Progression.json. ChatGPT prepares changes for the user to install.",
+      "MANDATORY: External research is read-only by default; it may audit and recommend changes but must not modify, create, delete, rename or revert project files or Progression.json. ChatGPT/Codex prepares changes for the user to install. Sole exception: claude_fallback_write_rule_20261206.",
       "Before each delivery audit all available Editor C# MenuItem declarations for nested Tools paths and duplicate menu commands; report audit scope and correct violations without altering tool functionality.",
       "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only.",
       "MANDATORY: For collectible floor-item migration use only verified original DOS native artwork; delete superseded CSBwin images and duplicates, remove obsolete registry references and calibration for migrated items, never retain fallback artwork. Inventory images are outside this floor-artwork rule.",
       "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification.",
-      "Codex may read and write files only within C:/Unity/DM. Claude has separate, read-only project access. The temporary write exception of December 5 is historical."
+      "Codex may read and write files only within C:/Unity/DM and remains the primary coder. Claude has separate project access, read-only by default; Claude may write only under claude_fallback_write_rule_20261206. The temporary write exception of December 5 is historical."
     ],
     "limitation": "If neither startup file has been supplied or identified, use the session-start message below.",
     "recommended_new_session_message": "Dungeon Master: read Assets/Editor/Progression_Rules.json and Assets/Editor/Progression.json. Search Progression_Archive.json only when the task needs older entries.",
@@ -228,7 +228,7 @@
     "status": "ACTIVE — user confirmed Claude replaces Cursor permanently unless explicitly changed by user",
     "supersedes": "All prior Cursor-specific research assignments and Ask-mode policies as active workflow; historical records retained.",
     "roles": {
-      "Claude": "Strictly read-only independent research, DOS reverse engineering and code examination; Manual permissions where available; no modifications to project files or Progression.json.",
+      "Claude": "Independent research, DOS reverse engineering and code examination; read-only by default. Fallback coder only under claude_fallback_write_rule_20261206.",
       "ChatGPT": "Architecture, implementation of approved changes and maintenance of Progression.json.",
       "User": "Project direction, installation, testing and final approval."
     },
@@ -236,13 +236,32 @@
     "baseline": "D24A delivered archive; user confirmed cosmetic change works. No C# changes in this delivery."
   },
   "claude_folder_access_rule_20261201": {
-    "rule": "At the start of each Claude research session, Claude requests read access to C:\\Unity\\DM via the folder-access prompt. The user approves it per session. Access is used strictly read-only, per research_partner_claude_20261129."
+    "rule": "At the start of each Claude research session, Claude requests read access to C:\\Unity\\DM via the folder-access prompt. The user approves it per session. Access is read-only by default, per research_partner_claude_20261129; writes only under claude_fallback_write_rule_20261206."
   },
   "claude_download_path_rule_20261205": {
     "date": "2026-12-05",
     "download_directory": "C:\\Download",
-    "rule": "Save files downloaded by Claude to C:\\Download. Claude has read-only access to C:\\Unity\\DM, approved per research session.",
+    "rule": "Save files downloaded by Claude to C:\\Download. Claude has read-only access to C:\\Unity\\DM by default, approved per research session; writes only under claude_fallback_write_rule_20261206.",
     "temporary_exception": "On 2026-12-05 at 22:06, the owner temporarily allowed Claude to write project files because the ChatGPT account limit had been reached. The owner confirmed on 2026-12-06 that Claude has read-only project access."
+  },
+  "claude_fallback_write_rule_20261206": {
+    "timestamp": "2026-12-06T21:20:00+01:00",
+    "status": "ACTIVE — approved by the owner on 2026-12-06",
+    "supersedes": "The strict read-only wording for Claude in constraints, research_partner_claude_20261129, claude_folder_access_rule_20261201, claude_download_path_rule_20261205 and the external_research_rule; those entries now reference this rule.",
+    "roles": {
+      "Codex/ChatGPT": "Primary coder; implements changes and maintains Progression.json.",
+      "Claude": "Research copilot (DOS reverse engineering, ReDMCSB, code examination, prompts for Codex). Read-only on C:\\Unity\\DM by default; fallback coder under this rule.",
+      "User": "Project direction, git commits, installation, testing in Unity and final approval."
+    },
+    "rule": [
+      "Claude is read-only on C:\\Unity\\DM by default.",
+      "Claude may write project files (including Progression.json) only when the user explicitly grants 'temporary write permission' for a specific task in chat, typically when Codex/ChatGPT is blocked by its usage limit.",
+      "Before writing, the user makes a git commit so the change can be reverted in one step.",
+      "Claude changes only what that task requires, with minimal additive edits; no refactoring or reformatting of unrelated code.",
+      "Claude reports every changed file and line, and records the change in Progression.json.",
+      "Claude cannot compile or run Unity; the user verifies by pressing Play and checking the console.",
+      "After the task, Claude returns to read-only without needing a reminder. Each permission covers one task only."
+    ]
   },
   "standing_rules_from_checkpoints": {
     "player_relative_directions_v17_verified_20261030": {
@@ -354,7 +373,7 @@
     "mandatory_file_destination_and_external_research_rule_20261124": {
       "default_destination": "C:\\Unity\\DM\\Assets\\Editor\\",
       "delivery_rule": "Explicitly state the full Windows destination path of every delivered file outside the default directory, including individual ZIP members. The default directory is the only exception.",
-      "external_research_rule": "Claude is the designated independent research and code examination partner. Cursor is retired; do not assign it tasks. Claude performs strictly read-only audits, DOS reverse engineering and recommendations only; use Manual permissions where available and never authorize project writes. ChatGPT reviews recommendations and implements approved changes; user installs and verifies. External research must never change project files or Progression.json."
+      "external_research_rule": "Claude is the designated independent research and code examination partner. Cursor is retired; do not assign it tasks. Claude performs read-only audits, DOS reverse engineering and recommendations by default; project writes only under claude_fallback_write_rule_20261206. ChatGPT/Codex reviews recommendations and implements approved changes; user installs and verifies."
     },
     "session_start_map_loading_rule_20261102": {
       "mandatory_workflow": [

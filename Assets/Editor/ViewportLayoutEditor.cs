@@ -142,6 +142,11 @@ public class ViewportLayoutEditor : EditorWindow
       "ViewportLayoutEditor.ChampionSheetName";
   private const string PrefsRecruitedChampionsKey =
       "ViewportLayoutEditor.RecruitedChampions";
+  // DOS RESURRECT (REVIVE.C F0282): disabled champion mirrors and party leader.
+  private const string PrefsResurrectedChampionsKey =
+      "ViewportLayoutEditor.ResurrectedChampions";
+  private const string PrefsPartyLeaderIndexKey =
+      "ViewportLayoutEditor.PartyLeaderIndex";
   private const string SearchPiecesControlName =
       "ViewportLayoutEditor.SearchPieces";
   private const string PreviewLevelJumpControlName =
@@ -731,6 +736,19 @@ public class ViewportLayoutEditor : EditorWindow
   // IsPreviewChampionTaken() is the single hook to replace/extend.
   private readonly HashSet<string> previewTakenChampionKeys =
       new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+  // DOS RESURRECT: index into recruitedChampionNames, -1 = no leader.
+  // F0282 sets the leader to champion 0 when the party has one champion.
+  private int partyLeaderIndex = -1;
+  // DOS message area (TEXT.C): one bottom row, zone top 172, line height 7,
+  // last row cell top 193, glyph ink starts at Y=194, X=0. A row expires
+  // 70 game ticks after printing (G0360 = GameTime + 70).
+  private const int DosMessageAreaLastRowTop = 193;
+  private const int DosMessageAreaRowHeight = 7;
+  private const int DosMessageAreaRowExpiryTicks = 70;
+  private const double DosMessageAreaSecondsPerTick = 0.255; // same as DosMonsterBehaviourData.secondsPerTick
+  private string dosMessageAreaText;
+  private Color32 dosMessageAreaInk;
+  private double dosMessageAreaExpiresAt;
   // Legacy Stage 6P calibration constants. V17 production rendering no longer
   // uses the old 32px crop from the 141x49 FrontF3 composite.
   private const int Viewport17D3SideLockedSourceX = 64;
@@ -6179,6 +6197,15 @@ private static void HandleGameViewPointerDown(
   /// </summary>
   private void CloseChampionSheetByPlayer()
   {
+    CloseChampionSheet(true);
+  }
+
+  /// <summary>
+  /// Shared close path for CANCEL/Escape (exit sound) and RESURRECT
+  /// (no exit sound; ResurrectSnd.wav has already been played).
+  /// </summary>
+  private void CloseChampionSheet(bool playExitSound)
+  {
     if (!championSheetVisible)
       return;
 
@@ -6189,10 +6216,112 @@ private static void HandleGameViewPointerDown(
     championEyeMiddle = false;
     championEyePressed = false;
     championMouthPressed = false;
-    PlayChampionExitSound();
+    if (playExitSound)
+      PlayChampionExitSound();
     SaveSessionPrefs();
     PresentEditModePreviewToGameView();
     Repaint();
+  }
+
+  /// <summary>
+  /// DOS PC 3.4 RESURRECT (ReDMCSB REVIVE.C F0282, command C160).
+  /// The candidate is already in the party with his items; he stays unchanged.
+  /// The mirror is disabled (renders frame only and is no longer clickable),
+  /// the first champion becomes leader, "NAME RESURRECTED." is printed in
+  /// the champion colour and the inventory closes.
+  /// </summary>
+  private void ResurrectChampionFromSheet()
+  {
+    string championName = championSheetName;
+    if (string.IsNullOrEmpty(championName))
+      return;
+
+    PlayChampionResurrectSound();
+
+    // Disable the mirror. IsPreviewChampionTaken() makes the F1 renderer draw
+    // the empty frame and TryGetClickedChampionMirror() reject the click.
+    previewTakenChampionKeys.Add(NormalizeChampionAssetKey(championName));
+
+    if (recruitedChampionNames == null)
+      recruitedChampionNames = new List<string>(4);
+    int championIndex = recruitedChampionNames.FindIndex(
+        name => string.Equals(
+            name, championName, System.StringComparison.OrdinalIgnoreCase));
+    if (championIndex < 0)
+    {
+      recruitedChampionNames.Add(championName);
+      championIndex = recruitedChampionNames.Count - 1;
+    }
+
+    // F0282: if (G0305_ui_PartyChampionCount == 1) leader = champion 0.
+    if (recruitedChampionNames.Count == 1)
+      partyLeaderIndex = 0;
+
+    ShowDosMessageAreaLine(
+        championName.ToUpperInvariant() + " RESURRECTED.",
+        GetDosChampionColor(championIndex));
+
+    CloseChampionSheet(false);
+  }
+
+  // G0046_auc_Graphic562_ChampionColor = { 7, 11, 8, 14 } (DATA.C),
+  // resolved through the full-light DOS palette: green, yellow, red, blue.
+  private static Color32 GetDosChampionColor(int championIndex)
+  {
+    int[] championColorIndices = { 7, 11, 8, 14 };
+    int i = Mathf.Clamp(championIndex, 0, championColorIndices.Length - 1);
+    return DungeonViewportLightPalettes[0][championColorIndices[i]];
+  }
+
+  private void ShowDosMessageAreaLine(string text, Color32 ink)
+  {
+    dosMessageAreaText = text;
+    dosMessageAreaInk = ink;
+    dosMessageAreaExpiresAt = EditorApplication.timeSinceStartup
+        + DosMessageAreaRowExpiryTicks * DosMessageAreaSecondsPerTick;
+  }
+
+  // Draws the bottom DOS message row: black row, glyph ink at X=0, Y=194.
+  // TODO: multi-row scrolling (4 rows) for further messages.
+  private void DrawDosMessageArea(Color32[] pixels)
+  {
+    if (pixels == null || string.IsNullOrEmpty(dosMessageAreaText))
+      return;
+    if (EditorApplication.timeSinceStartup >= dosMessageAreaExpiresAt)
+    {
+      dosMessageAreaText = null;
+      return;
+    }
+
+    FillChampionSheetRect(pixels, 0, DosMessageAreaLastRowTop,
+        PreviewWidth, DosMessageAreaRowHeight, new Color32(0, 0, 0, 255));
+
+    Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
+    Color32 generatedInk = new Color32(182, 182, 182, 255);
+    int glyphTop = DosMessageAreaLastRowTop + 1;
+    int cursor = 0;
+    for (int i = 0; i < dosMessageAreaText.Length; i++)
+    {
+      char character = char.ToUpperInvariant(dosMessageAreaText[i]);
+      if (character != ' ' && glyphs.TryGetValue(character, out Color32[] glyph))
+      {
+        for (int row = 0; row < ChampionSheetGlyphHeight; row++)
+          for (int column = 0; column < ChampionSheetGlyphWidth; column++)
+          {
+            Color32 source = glyph[row * ChampionSheetGlyphWidth + column];
+            if (source.r == generatedInk.r && source.g == generatedInk.g
+                && source.b == generatedInk.b)
+              SetChampionSheetPixel(pixels, cursor + column, glyphTop + row,
+                  dosMessageAreaInk);
+          }
+      }
+      else if (character != ' ' && ChampionSheetUnknownGlyphErrors.Add(character))
+      {
+        Debug.LogError("[ViewportLayoutEditor] ERROR: Unsupported message area font character '"
+            + character + "' in text: " + dosMessageAreaText);
+      }
+      cursor += ChampionSheetGlyphAdvance;
+    }
   }
 
   private DungeonAudioSettings GetDungeonAudioSettings()
@@ -8026,7 +8155,11 @@ private static void HandleGameViewPointerDown(
 
       if (clickedResurrect)
       {
-        PlayChampionResurrectSound();
+        if (previewHeldChampionCursor != null)
+          Debug.LogWarning("CHAMPION PICKUP: Return the held item to its original "
+              + "slot before resurrecting (drop/throw next stage).");
+        else
+          ResurrectChampionFromSheet();
         return true;
       }
 
@@ -8134,6 +8267,10 @@ private static void HandleGameViewPointerDown(
     EditorPrefs.SetString(
         PrefsChampionSheetNameKey,
         championSheetName ?? string.Empty);
+    EditorPrefs.SetString(
+        PrefsResurrectedChampionsKey,
+        string.Join("\n", previewTakenChampionKeys));
+    EditorPrefs.SetInt(PrefsPartyLeaderIndexKey, partyLeaderIndex);
 
     if (recruitedChampionNames == null || recruitedChampionNames.Count == 0)
     {
@@ -8151,6 +8288,19 @@ private static void HandleGameViewPointerDown(
   {
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);
+
+    if (EditorPrefs.HasKey(PrefsResurrectedChampionsKey))
+    {
+      previewTakenChampionKeys.Clear();
+      string savedTaken = EditorPrefs.GetString(
+          PrefsResurrectedChampionsKey, string.Empty);
+      foreach (string key in savedTaken.Split('\n'))
+      {
+        if (!string.IsNullOrEmpty(key))
+          previewTakenChampionKeys.Add(key);
+      }
+    }
+    partyLeaderIndex = EditorPrefs.GetInt(PrefsPartyLeaderIndexKey, -1);
 
     if (EditorPrefs.HasKey(PrefsRecruitedChampionsKey))
     {
@@ -19951,6 +20101,7 @@ private static void HandleGameViewPointerDown(
     // status values. Preserve the established top-down position X=4, Y=174
     // and text format while avoiding DungeonBitmapFont scaling/bearings.
     DrawPreviewPosePixelText(pixels);
+    DrawDosMessageArea(pixels);
     editModePreviewTexture.SetPixels32(pixels);
     editModePreviewTexture.Apply(false);
   }
