@@ -21451,6 +21451,7 @@ private static void HandleGameViewPointerDown(
     [System.NonSerialized] public double nextMoveTime;
     [System.NonSerialized] public long lastFollowedFootstep;
     [System.NonSerialized] public bool defeated;
+    [System.NonSerialized] public bool retreatFromDoor;
     [System.NonSerialized] public int originalLevel;
     [System.NonSerialized] public Vector2Int originalPosition;
   }
@@ -21809,11 +21810,13 @@ private static void HandleGameViewPointerDown(
     const int spread = baseDamage / 8 + 1;
     int survivors = 0;
     int survivorCells = 0;
+    bool tookDamage = false;
     for (int member = 0; member < monster.count; member++)
     {
       int damage = baseDamage - spread + UnityEngine.Random.Range(0, spread * 2);
       int health = monster.health[member];
       int remaining = health == ushort.MaxValue ? health : health - damage;
+      tookDamage |= remaining < health;
       if (remaining <= 0)
       {
         int position = monster.cells == 255 ? dosMonsterPreviewData.centerPosition
@@ -21834,8 +21837,30 @@ private static void HandleGameViewPointerDown(
     if (monster.cells != 255) monster.cells = survivorCells;
     monster.count = survivors;
     monster.defeated = survivors == 0;
+    monster.retreatFromDoor = survivors > 0 && (tookDamage || monster.retreatFromDoor);
+    if (monster.retreatFromDoor) monster.lastDetectedParty = null;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
     return true;
+  }
+
+  private MonsterStepResult TryRetreatFromPreviewDoor(DosMonsterPlacementRow monster)
+  {
+    Vector2Int escape = Vector2Int.zero;
+    int farthest = -1;
+    for (int direction = 0; direction < 4; direction++)
+    {
+      DungeonMap.GetForwardOffset((DungeonFacing)direction, out int dx, out int dy);
+      int x = monster.x + dx, y = monster.y + dy;
+      if (!CanPreviewMonsterEnter(x, y)) continue;
+      int distance = Mathf.Abs(x - previewX) + Mathf.Abs(y - previewY);
+      if (distance <= farthest) continue;
+      farthest = distance;
+      escape = new Vector2Int(dx, dy);
+    }
+
+    MonsterStepResult step = TryStepPreviewMonster(monster, escape.x, escape.y);
+    monster.retreatFromDoor = step == MonsterStepResult.Turned;
+    return step;
   }
 
   private readonly Queue<DosMonsterPlacementRow> pendingStairPursuers = new Queue<DosMonsterPlacementRow>();
@@ -22142,12 +22167,14 @@ private static void HandleGameViewPointerDown(
       // An occupied doorway can close or reset around a monster. Until the
       // panel opens again, the monster cannot pursue or strike from that tile.
       bool tileOpen = IsMonsterSightTileOpen(item.x, item.y);
-      if (tileOpen && UpdatePreviewMonsterPursuit(item, facing, now))
+      bool retreating = item.retreatFromDoor;
+      if (retreating ? TryRetreatFromPreviewDoor(item) != MonsterStepResult.Blocked
+          : tileOpen && UpdatePreviewMonsterPursuit(item, facing, now))
       {
         moved = true;
         facing = (DungeonFacing)System.Enum.Parse(typeof(DungeonFacing), item.facing);
       }
-      placements.Add((item.level, item.x, item.y, item.type, facing, tileOpen));
+      placements.Add((item.level, item.x, item.y, item.type, facing, tileOpen && !retreating));
     }
     // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
     // Screamer the result is identical, since sight is clamped to at least 1.
