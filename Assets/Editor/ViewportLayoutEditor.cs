@@ -31935,7 +31935,9 @@ private static void HandleGameViewPointerDown(
       }
       // Inventory art is always the explicitly named 16x16 sprite, never
       // the differently sized floor sprite. Do not search globally or fall back.
-      Texture2D cursor = GetChampionInventoryItemTexture(GetFloorItemArtworkType(item));
+      bool recessTorch = item.inWallRecess && item.type == "Torch";
+      Texture2D cursor = recessTorch ? FindExactTorchTexture("Torch_Unlit_16x16.png", 16, 16)
+          : GetChampionInventoryItemTexture(GetFloorItemArtworkType(item));
       if (cursor == null || cursor.width != 16 || cursor.height != 16
           || !cursor.isReadable)
       {
@@ -31953,6 +31955,15 @@ private static void HandleGameViewPointerDown(
         previewMovedFloorItemOrder.Remove(id);
       }
       else previewPickedFloorItemIds.Add(id);
+      if (recessTorch)
+      {
+        previewHeldTorchId = id;
+        previewHeldTorchCursor = cursor;
+        ShowPickupNotification(floorInstance.ItemType, fromFloor: true);
+        Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+        RefreshEditModePreview();
+        return true;
+      }
       previewHeldFloorItemId = id;
       // Never mutate the immutable source map placement on subsequent drops.
       previewHeldFloorItem = new FloorItemPlacement
