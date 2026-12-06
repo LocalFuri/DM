@@ -9,6 +9,9 @@ public class DungeonAudioSettings : ScriptableObject
     [Tooltip("Use original Amiga left/right gains for monster sounds in ViewEdit. Off uses DOS-style mono.")]
     public bool amigaStereoMonsterSound;
 
+    [Tooltip("With Amiga stereo enabled, strengthen left/right separation and muffle monster sounds behind the party.")]
+    public bool enhancedDirectionalMonsterSound;
+
     [Header("Champion Mirror")]
     [Tooltip("Sound played when the Champion sheet is cancelled/closed.")]
     public AudioClip championExitSound;

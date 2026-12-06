@@ -22066,8 +22066,11 @@ private static void HandleGameViewPointerDown(
   private void PlayMonsterPreviewSound(string soundPath, int level, int x, int y, bool movement)
   {
     if (level != previewDungeonLevel || string.IsNullOrEmpty(soundPath)) return;
-    bool stereo = GetDungeonAudioSettings()?.amigaStereoMonsterSound == true;
-    if (!DosMonsterSound.TryGetGains(soundPath, x - previewX, y - previewY, previewFacing, stereo, out Vector2 gains))
+    DungeonAudioSettings settings = GetDungeonAudioSettings();
+    bool stereo = settings?.amigaStereoMonsterSound == true;
+    bool enhanced = settings?.enhancedDirectionalMonsterSound == true;
+    if (!DosMonsterSound.TryGetGains(soundPath, x - previewX, y - previewY, previewFacing,
+        stereo, enhanced, out Vector2 gains, out bool muffleBehind))
     {
       ReportDosMonsterPreview("missing monster sound distance data " + soundPath);
       return;
@@ -22079,7 +22082,7 @@ private static void HandleGameViewPointerDown(
       ReportDosMonsterPreview("missing monster sound " + soundPath);
       return;
     }
-    AudioClip generated = stereo ? DosMonsterSound.CreateStereoClip(clip, gains) : null;
+    AudioClip generated = stereo ? DosMonsterSound.CreateStereoClip(clip, gains, muffleBehind) : null;
     if (stereo && generated == null)
     {
       ReportDosMonsterPreview("unable to read mono samples for monster stereo sound " + soundPath);
