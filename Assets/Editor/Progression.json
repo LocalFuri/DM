@@ -2,8 +2,20 @@
   "progression_files": {
     "rules": "Assets/Editor/Progression_Rules.json",
     "archive": "Assets/Editor/Progression_Archive.json",
-    "latest_checkpoint_key": "checkpoint_20261206_current_handoff",
+    "latest_checkpoint_key": "checkpoint_20261206_end_of_session",
     "startup": "Read this file and the rules file. Search the archive when older entries are relevant."
+  },
+  "checkpoint_20261206_end_of_session": {
+    "timestamp": "2026-12-06T23:00:43+01:00",
+    "resume_pose": { "level": 0, "x": 14, "y": 6, "facing": "South" },
+    "view": "Dungeon view with the champion sheet closed. An empty mirror is directly ahead.",
+    "party_in_slot_order": ["IAIDO", "ZED", "HALK", "TIGGY"],
+    "leader": "IAIDO",
+    "active_caster_shown": "IAIDO",
+    "hud": "Black background, four champion status boxes, formation icons and action icons, and the IAIDO caster tab above the six power runes.",
+    "source": "Owner's end-of-session Unity screenshot. ViewEdit saves the pose, party, used mirrors and leader in EditorPrefs.",
+    "code_baseline": "6ac622d (2026-12-06 v 38)",
+    "resume": "Reopen ViewEdit in Edit Mode and resume from this saved pose and party. Use checkpoint_20261206_current_handoff for earlier open work."
   },
   "champion_slot_debug_numbers_20261206": "Slot debug numbers hidden behind showChampionSlotNumbers toggle (default false); set true to show again.",
   "champion_resurrect_dos_20261206": {
