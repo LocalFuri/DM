@@ -19,6 +19,12 @@ public static class DosMonsterBehaviourPreview
     public int schemaVersion;
     public float secondsPerTick;
     public TypeRow[] types;
+    public RestlessPatrolRow[] restlessPatrols;
+  }
+
+  [Serializable] private sealed class RestlessPatrolRow
+  {
+    public int type, level, x, y, otherX, otherY;
   }
 
   [Serializable] private sealed class TypeRow
@@ -129,6 +135,23 @@ public static class DosMonsterBehaviourPreview
   public static string GetMoveSoundPath(int type)
   {
     return TryLoad() ? Array.Find(data.types, row => row != null && row.type == type)?.moveSoundPath : null;
+  }
+
+  public static bool TryGetRestlessPatrol(int type, int level, Vector2Int origin,
+      out Vector2Int otherTile, out double secondsPerTick)
+  {
+    otherTile = default;
+    secondsPerTick = 0;
+    if (!TryLoad() || data.restlessPatrols == null) return false;
+    foreach (RestlessPatrolRow row in data.restlessPatrols)
+    {
+      if (row == null || row.type != type || row.level != level || row.x != origin.x || row.y != origin.y)
+        continue;
+      otherTile = new Vector2Int(row.otherX, row.otherY);
+      secondsPerTick = data.secondsPerTick;
+      return Math.Abs(otherTile.x - origin.x) + Math.Abs(otherTile.y - origin.y) == 1;
+    }
+    return false;
   }
 
   // Pose to draw. Placements without behaviour data keep their authored flag.
