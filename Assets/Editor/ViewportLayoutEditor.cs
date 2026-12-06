@@ -2765,10 +2765,10 @@ public class ViewportLayoutEditor : EditorWindow
       }
 
       EditorGUILayout.BeginHorizontal();
-      EditorGUILayout.PrefixLabel(
-          "Search Pieces",
-          EditorStyles.popup,
-          GetSearchPiecesLabelStyle());
+      var searchLabel = new GUIContent("Search Pieces");
+      GUIStyle searchLabelStyle = GetSearchPiecesLabelStyle();
+      GUILayout.Label(searchLabel, searchLabelStyle,
+          GUILayout.Width(Mathf.Ceil(searchLabelStyle.CalcSize(searchLabel).x)));
 
       GUIStyle searchPoseStyle = new GUIStyle(EditorStyles.boldLabel);
       Color brightBlue = new Color(0.2f, 0.7f, 1.0f);
@@ -2776,14 +2776,13 @@ public class ViewportLayoutEditor : EditorWindow
       searchPoseStyle.hover.textColor = brightBlue;
       searchPoseStyle.focused.textColor = brightBlue;
       searchPoseStyle.active.textColor = brightBlue;
-      GUILayout.Label(
-          previewX + "/" + previewY + " " + previewFacing,
-          searchPoseStyle,
-          GUILayout.Width(78f));
+      var searchPose = new GUIContent(previewX + "/" + previewY + " " + previewFacing);
+      GUILayout.Label(searchPose, searchPoseStyle,
+          GUILayout.Width(Mathf.Ceil(searchPoseStyle.CalcSize(searchPose).x)));
 
       bool guiChangedBeforeSearch = GUI.changed;
       Rect searchPiecesPopupRect = EditorGUILayout.GetControlRect(
-          GUILayout.Width(135f),
+          GUILayout.Width(67.5f),
           GUILayout.ExpandWidth(false));
       Event searchEvent = Event.current;
       if (searchEvent.type == EventType.MouseDown
@@ -2813,6 +2812,12 @@ public class ViewportLayoutEditor : EditorWindow
         ShowSearchPiecesFamilyMenu(searchPiecesPopupRect);
         GUI.enabled = previousEnabled;
       }
+
+      Rect doorMenuRect = EditorGUILayout.GetControlRect(GUILayout.Width(138f), GUILayout.ExpandWidth(false));
+      string doorMenuLabel = comparisonDoor == null || comparisonLevel != previewDungeonLevel
+          ? "Compare Door" : DoorComparisonLabel(comparisonDoor);
+      if (EditorGUI.DropdownButton(doorMenuRect, new GUIContent(doorMenuLabel), FocusType.Keyboard))
+        ShowDoorComparisonMenu(doorMenuRect);
 
       EditorGUILayout.EndHorizontal();
 
@@ -12531,8 +12536,6 @@ private static void HandleGameViewPointerDown(
       if (GUILayout.Button("Toggle Doors", GUILayout.Width(90f)))
       {
         previewMiniMap.ToggleDoorsForPreview();
-        doorPreviewMeasuring = false;
-        doorPreviewUpdateCount = 0;
         lastDoorVisualSignature = GetDoorVisualSignature();
         lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
         RefreshEditModePreview();
@@ -12604,7 +12607,6 @@ private static void HandleGameViewPointerDown(
     }
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
-    DrawDoorAnimationMeasurement();
   }
 
   private bool TryGetViewportRawImage(out RawImage viewportImage)
@@ -20008,21 +20010,11 @@ private static void HandleGameViewPointerDown(
       if (index >= 0 && index < DoorFrameOptions.Length && DoorFrameOptions[index] != previous)
       {
         EditorPrefs.SetInt(DoorFramePreference, DoorFrameOptions[index]);
-        doorPreviewUpdateCount = 0;
-        doorPreviewMeasuring = false;
         lastDoorVisualSignature = null;
         PresentEditModePreviewToGameView();
         Repaint();
       }
     }
-  }
-
-  private void DrawDoorAnimationMeasurement()
-  {
-    if (doorPreviewUpdateCount > 0)
-      EditorGUILayout.LabelField("Last door preview", string.Format("{0}/{1} target steps presented / {2:F0} ms ({3:F1} updates/s)",
-          doorPreviewUpdateCount, DoorAnimationFrames, doorPreviewMeasuredSeconds * 1000.0,
-          doorPreviewMeasuredSeconds > 0 ? doorPreviewUpdateCount / doorPreviewMeasuredSeconds : 0));
   }
 
   private string lastDoorVisualSignature;
@@ -20041,10 +20033,6 @@ private static void HandleGameViewPointerDown(
     return signature.ToString();
   }
   private double lastDoorOpeningPreviewTime;
-  private bool doorPreviewMeasuring;
-  private int doorPreviewUpdateCount;
-  private double doorPreviewMeasureStart;
-  private double doorPreviewMeasuredSeconds;
 
   // D7D: request the native rattle at each actual door-state transition.
   // Use the existing editor audio playback path; no separate sound timer.
@@ -20085,24 +20073,14 @@ private static void HandleGameViewPointerDown(
     if (!previewMiniMap.HasMovingDoors) doorMotionBlockedSoundPlayed = false;
     if (!doorAnimationChanged)
     {
-      doorPreviewMeasuring = false;
       lastDoorVisualSignature = null;
       return;
     }
-    if (!doorPreviewMeasuring)
-    {
-      doorPreviewMeasuring = true;
-      doorPreviewUpdateCount = 0;
-      doorPreviewMeasureStart = now - elapsed;
-    }
     // Do not recompose identical quantized door positions on every editor tick.
     string signature = GetDoorVisualSignature();
-    doorPreviewMeasuredSeconds = now - doorPreviewMeasureStart;
     if (signature == lastDoorVisualSignature) return;
     lastDoorVisualSignature = signature;
     PresentEditModePreviewToGameView();
-    doorPreviewUpdateCount++;
-    doorPreviewMeasuredSeconds = EditorApplication.timeSinceStartup - doorPreviewMeasureStart;
     Repaint();
   }
 
@@ -20581,6 +20559,72 @@ private static void HandleGameViewPointerDown(
     return composite;
   }
 
+  private DosDoorPanelView comparisonDoor;
+  private Vector2Int comparisonDoorTile;
+  private int comparisonLevel;
+
+  private static string DoorComparisonLabel(DosDoorPanelView view)
+  {
+    string label = view.caption.Replace(" F" + view.depth, "");
+    return label.StartsWith("Door ", System.StringComparison.Ordinal) ? label.Substring(5) : label;
+  }
+
+  private void ShowDoorComparisonMenu(Rect anchor)
+  {
+    var menu = new GenericMenu();
+    menu.AddItem(new GUIContent("Map Door"), comparisonDoor == null, () =>
+    {
+      comparisonDoor = null;
+      RefreshEditModePreview();
+      Repaint();
+    });
+
+    // Choose the closest door, preferring the center at the same depth.
+    for (int depth = 1; depth <= 3; depth++)
+    {
+      if (!TryGetDoorPanelCell(depth, 0, out Viewport17Cell cell)
+          && !TryGetDoorPanelCell(depth, -1, out cell)
+          && !TryGetDoorPanelCell(depth, 1, out cell)) continue;
+      var tile = new Vector2Int(cell.MapX, cell.MapY);
+      int level = previewDungeonLevel;
+      try
+      {
+        foreach (DosDoorPanelView view in ReadDosDoorPanelRegistry().views)
+        {
+          if (view == null || view.depth != depth || string.IsNullOrEmpty(view.caption)) continue;
+          bool selected = comparisonDoor != null && comparisonLevel == level && comparisonDoorTile == tile
+              && comparisonDoor.graphicSet == view.graphicSet
+              && comparisonDoor.ornamentOrdinal == view.ornamentOrdinal && comparisonDoor.level == view.level;
+          menu.AddItem(new GUIContent(DoorComparisonLabel(view)), selected, () =>
+          {
+            comparisonDoor = view;
+            comparisonDoorTile = tile;
+            comparisonLevel = level;
+            RefreshEditModePreview();
+            Repaint();
+          });
+        }
+      }
+      catch (System.Exception ex)
+      {
+        ReportDoorArtworkProblem("door comparison menu: " + ex.Message);
+        menu.AddDisabledItem(new GUIContent("Door artwork unavailable"));
+      }
+      menu.DropDown(anchor);
+      return;
+    }
+    menu.AddDisabledItem(new GUIContent("No door in view"));
+    menu.DropDown(anchor);
+  }
+
+  private static DosDoorPanelRoot ReadDosDoorPanelRegistry()
+  {
+    var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+    if (root == null || root.schemaVersion != 2 || root.views == null)
+      throw new InvalidDataException("invalid door panel registry");
+    return root;
+  }
+
   private void BlitDosDoorPanels(Color32[] pixels, int lateralDepth, int centerDepth = 0)
   {
     if (pixels == null || previewMiniMap == null) return;
@@ -20603,22 +20647,25 @@ private static void HandleGameViewPointerDown(
       { ReportDoorArtworkProblem("unsupported door state for current preview projection"); continue; }
       DosDoorPanelView view = null;
       Texture2D source = null;
+      bool compare = comparisonDoor != null && comparisonLevel == previewDungeonLevel
+          && comparisonDoorTile == new Vector2Int(cell.MapX, cell.MapY);
+      int graphicSet = compare ? comparisonDoor.graphicSet : door.GraphicSet;
+      int ornament = compare ? comparisonDoor.ornamentOrdinal : door.OrnamentOrdinal;
+      int artworkLevel = compare ? comparisonDoor.level : previewDungeonLevel;
       try
       {
-        var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
-        if (root == null || root.schemaVersion != 2 || root.views == null)
-          throw new System.IO.InvalidDataException("invalid door panel registry");
+        DosDoorPanelRoot root = ReadDosDoorPanelRegistry();
         foreach (var entry in root.views)
         {
-          if (entry == null || entry.graphicSet != door.GraphicSet || entry.depth != depth
-              || entry.ornamentOrdinal != door.OrnamentOrdinal
-              || (entry.ornamentOrdinal != 0 && entry.level != previewDungeonLevel)) continue;
+          if (entry == null || entry.graphicSet != graphicSet || entry.depth != depth
+              || entry.ornamentOrdinal != ornament
+              || (ornament != 0 && entry.level != artworkLevel)) continue;
           if (view != null) throw new System.IO.InvalidDataException("duplicate door panel view");
           view = entry;
         }
         if (view == null)
-        { ReportDoorArtworkProblem("no panel registered for level " + previewDungeonLevel
-            + " set " + door.GraphicSet + " ornament ordinal " + door.OrnamentOrdinal + " F" + depth); continue; }
+        { ReportDoorArtworkProblem("no panel registered for level " + artworkLevel
+            + " set " + graphicSet + " ornament ordinal " + ornament + " F" + depth); continue; }
         if (view.width <= 0 || view.height <= 0 || view.x < 0 || view.y < 0
             || view.sourceBottomClipRows < 0 || view.sourceBottomClipRows >= view.height
             || view.x + view.width > DungeonViewportWidth || view.y + view.height > DungeonViewportHeight)
@@ -20628,8 +20675,8 @@ private static void HandleGameViewPointerDown(
       catch (System.Exception ex)
       { ReportDoorArtworkProblem("door panel registry/artwork rules: " + ex.Message); continue; }
       if (source == null || !TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) continue;
-      string key = "DoorPanelProjection:Set" + door.GraphicSet
-          + (door.OrnamentOrdinal == 0 ? "" : ":L" + previewDungeonLevel + ":O" + door.OrnamentOrdinal)
+      string key = "DoorPanelProjection:Set" + graphicSet
+          + (ornament == 0 ? "" : ":L" + artworkLevel + ":O" + ornament)
           + ":F" + depth;
       string laneSuffix = lane == 0 ? "" : (lane < 0 ? ":Left" : ":Right");
       key += laneSuffix;

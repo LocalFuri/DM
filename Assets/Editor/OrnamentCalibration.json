@@ -108,6 +108,30 @@
             "dx": -2,
             "dy": -1,
             "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set0:F3:Right",
+            "dx": -2,
+            "dy": 0,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set0:L0:O1:F3:Right",
+            "dx": -2,
+            "dy": 0,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L1:O1:F3:Right",
+            "dx": -2,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L1:O3:F3:Right",
+            "dx": -2,
+            "dy": -1,
+            "doorTopMirror": false
         }
     ]
 }
