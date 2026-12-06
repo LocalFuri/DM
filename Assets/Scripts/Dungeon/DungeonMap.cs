@@ -188,6 +188,7 @@ namespace DM.Dungeon
       _openingKeySensors.Clear();
       _lastOpenedDoor = null;
       _lastOpeningKeySensor = null;
+      _lastPortcullisPlate = null;
       foreach (var door in _doors.Values)
       {
         door.CurrentState = door.InitialState;
@@ -216,10 +217,11 @@ namespace DM.Dungeon
       public int Type_Data, LocalEffect, Value, Audible, RevertEffect, Effect, OnceOnly, TargetMapX, TargetMapY, TargetCell;
     }
 
-    // D7A: limited original party-entry sensor -> door open effect.
+    // Immediate party-entry door effects. SET opens, CLEAR closes, and TOGGLE reverses.
     // Other sensor modes, release effects and delayed events are not implemented.
-    private readonly Dictionary<Vector2Int, List<DoorExportThing>> _partyEntrySensors =
-        new Dictionary<Vector2Int, List<DoorExportThing>>();
+    private readonly Dictionary<Vector2Int, List<(DoorExportThing sensor, bool alternate)>> _partyEntrySensors =
+        new Dictionary<Vector2Int, List<(DoorExportThing sensor, bool alternate)>>();
+    private Vector2Int? _lastPortcullisPlate;
 
     // D24P: consuming wall-object sensors (type 4), limited to keys and
     // immediate non-reverting door-open effects. Match the exact wall face,
@@ -355,13 +357,35 @@ namespace DM.Dungeon
     public bool ActivatePartyEntrySensors(int x, int y)
     {
       bool audible = false;
-      if (!_partyEntrySensors.TryGetValue(new Vector2Int(x, y), out var sensors)) return false;
-      foreach (var sensor in sensors)
+      var plate = new Vector2Int(x, y);
+      if (!_partyEntrySensors.TryGetValue(plate, out var sensors)) return false;
+      foreach (var (sensor, alternate) in sensors)
       {
         if (!TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out var door)) continue;
-        if (door.CurrentState >= 1 && door.CurrentState <= 4 && (!door.OpensVertically || !door.IsMoving))
-          BeginDoorOpening(new Vector2Int(sensor.TargetMapX, sensor.TargetMapY), door);
+        var target = new Vector2Int(sensor.TargetMapX, sensor.TargetMapY);
         audible |= sensor.Audible != 0;
+        if (alternate)
+        {
+          if (_lastPortcullisPlate != plate && TryToggleVerticalDoor(target, door))
+            _lastPortcullisPlate = plate;
+          continue;
+        }
+        if (!door.IsMoving && door.CurrentState >= 0 && door.CurrentState <= 4)
+        {
+          bool open = sensor.Effect == 0 || (sensor.Effect == 2 && door.CurrentState != 0);
+          if (open && door.CurrentState != 0)
+            BeginDoorOpening(target, door);
+          else if (!open && door.CurrentState < 4)
+          {
+            if (door.OpensVertically)
+            {
+              door.Closing = true;
+              door.OpeningElapsedSeconds = 0;
+            }
+            else
+              door.CurrentState = 4;
+          }
+        }
       }
       return audible;
     }
@@ -504,15 +528,18 @@ namespace DM.Dungeon
             _keyDoorSensors.Add(wallKey, keySensors = new List<DoorExportLocation>());
           keySensors.Add(record);
         }
-        // Only the verified non-reverting party-entry open effect is supported here.
+        // Load immediate, reusable party-entry door effects.
         if (GetTile(record.x, record.y).SourceType != DungeonSourceTileType.Floor
             || sensor.Type_Data != 3 || sensor.Value != 1 || sensor.LocalEffect != 0
-            || sensor.RevertEffect != 0 || sensor.Effect != 0 || sensor.OnceOnly != 0
+            || sensor.RevertEffect != 0 || sensor.Effect < 0 || sensor.Effect > 2 || sensor.OnceOnly != 0
             || !TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out _)) continue;
         var key = new Vector2Int(record.x, record.y);
         if (!_partyEntrySensors.TryGetValue(key, out var list))
-          _partyEntrySensors.Add(key, list = new List<DoorExportThing>());
-        list.Add(sensor);
+          _partyEntrySensors.Add(key, list = new List<(DoorExportThing sensor, bool alternate)>());
+        // Only the two Level 1 plates for this portcullis must alternate.
+        bool alternate = _originalDungeonLevel == 1 && record.y == 15
+            && (record.x == 2 || record.x == 3) && sensor.TargetMapX == 5 && sensor.TargetMapY == 15;
+        list.Add((sensor, alternate));
       }
     }
 
