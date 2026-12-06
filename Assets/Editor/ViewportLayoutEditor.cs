@@ -2388,6 +2388,7 @@ public class ViewportLayoutEditor : EditorWindow
     if (state == PlayModeStateChange.ExitingEditMode
         || state == PlayModeStateChange.EnteredPlayMode)
     {
+      StopMonsterMovementCue();
       ResetDosMonsterPreview();
       // Hand the RawImage back to the scene RenderTexture before Play runs.
       HideHeldItemPointerOverlay();
@@ -6305,7 +6306,6 @@ private static void HandleGameViewPointerDown(
     if (clip == null)
       return;
 
-    monsterMovementCueEndsAt = 0;
     System.Type audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
     if (audioUtil == null)
       return;
@@ -21765,7 +21765,7 @@ private static void HandleGameViewPointerDown(
 
   private bool TryStepPreviewMonster(DosMonsterPlacementRow monster, int dx, int dy)
   {
-    if (dx == 0 && dy == 0) return false;
+    if (monster.level != previewDungeonLevel || (dx == 0 && dy == 0)) return false;
     int x = monster.x + dx, y = monster.y + dy;
     if (!CanPreviewMonsterEnter(x, y)) return false;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
@@ -22012,6 +22012,8 @@ private static void HandleGameViewPointerDown(
     monster.previewSpriteFacing = (DungeonFacing)(((int)previewFacing + relative) & 3);
   }
 
+  private AudioSource monsterMovementCueSource;
+  private int monsterMovementCueLevel;
   private double monsterMovementCueEndsAt;
 
   private void PlayMonsterMovementCue(DosMonsterPlacementRow monster)
@@ -22025,25 +22027,36 @@ private static void HandleGameViewPointerDown(
       ReportDosMonsterPreview("missing monster movement sound " + soundPath);
       return;
     }
-    PlayEditorPreviewClip(clip);
+    StopMonsterMovementCue();
+    var soundObject = new GameObject("MonsterMovement_EditPreview");
+    soundObject.hideFlags = HideFlags.HideAndDontSave;
+    monsterMovementCueSource = soundObject.AddComponent<AudioSource>();
+    monsterMovementCueSource.playOnAwake = false;
+    monsterMovementCueSource.loop = false;
+    monsterMovementCueSource.spatialBlend = 0f;
+    monsterMovementCueSource.clip = clip;
+    monsterMovementCueLevel = monster.level;
     monsterMovementCueEndsAt = EditorApplication.timeSinceStartup + clip.length;
+    monsterMovementCueSource.Play();
+    Debug.Log($"Monster audio: movement '{clip.name}', type {monster.type}, level {monster.level}, tile ({monster.x},{monster.y}), party level {previewDungeonLevel}");
   }
 
   private void StopMonsterMovementCue()
   {
-    if (EditorApplication.timeSinceStartup >= monsterMovementCueEndsAt) return;
-    monsterMovementCueEndsAt = 0;
-    System.Type audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
-    audioUtil?.GetMethod("StopAllPreviewClips",
-        BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
-        null, System.Type.EmptyTypes, null)?.Invoke(null, null);
+    if (monsterMovementCueSource == null) return;
+    monsterMovementCueSource.Stop();
+    Object.DestroyImmediate(monsterMovementCueSource.gameObject);
+    monsterMovementCueSource = null;
   }
 
   private void UpdateDosMonsterBehaviourPreview()
   {
+    double now = EditorApplication.timeSinceStartup;
+    if (monsterMovementCueSource != null
+        && (monsterMovementCueLevel != previewDungeonLevel || now >= monsterMovementCueEndsAt))
+      StopMonsterMovementCue();
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null)
       return;
-    double now = EditorApplication.timeSinceStartup;
     bool cloudChanged = AdvanceMonsterDeathCloud(now);
     bool moved = TryReleasePreviewStairPursuer();
     if (!cloudChanged && !moved && !HasViewEditMonsterPlacements())
@@ -22073,11 +22086,12 @@ private static void HandleGameViewPointerDown(
         partyCanBeAttacked: !IsPreviewPartyOnStairs() && IsMonsterSightTileOpen(previewX, previewY));
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
-    foreach (string soundPath in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
+    foreach (var strike in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
     {
-      AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
-      if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + soundPath); continue; }
+      AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(strike.path);
+      if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + strike.path); continue; }
       PlayEditorPreviewClip(clip);
+      Debug.Log($"Monster audio: attack '{clip.name}', type {strike.type}, level {strike.level}, tile ({strike.x},{strike.y}), party level {previewDungeonLevel}");
     }
     if (moved || changed || cloudChanged)
     {
