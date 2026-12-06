@@ -21987,6 +21987,8 @@ private static void HandleGameViewPointerDown(
   private bool UpdateRestlessMonsterPatrol(DosMonsterPlacementRow monster, Vector2Int otherTile,
       double secondsPerTick, double now)
   {
+    double NextPatrolDelay() => secondsPerTick * (2 * UnityEngine.Random.Range(6, 18));
+
     var tile = new Vector2Int(monster.x, monster.y);
     bool moved = false;
     if (now >= monster.nextMoveTime)
@@ -21996,11 +21998,11 @@ private static void HandleGameViewPointerDown(
         Vector2Int target = tile == otherTile ? monster.originalPosition : otherTile;
         moved = TryStepPreviewMonster(monster, target.x - tile.x, target.y - tile.y);
       }
-      monster.nextMoveTime = now + secondsPerTick * (2 * UnityEngine.Random.Range(6, 18));
+      monster.nextMoveTime = now + NextPatrolDelay();
     }
     if (!moved && now < monster.nextRestlessPoseTime) return false;
     ChooseMonsterPreviewFacing(monster);
-    monster.nextRestlessPoseTime = now + secondsPerTick * UnityEngine.Random.Range(2, 6);
+    monster.nextRestlessPoseTime = now + NextPatrolDelay();
     return true;
   }
 
@@ -22121,7 +22123,7 @@ private static void HandleGameViewPointerDown(
         || IsWallPixelOccluding(paintedLateralDoorDepths[index], depthCode);
   }
 
-  private bool IsMonsterCenterDrawTileOpen(int x, int y)
+  private bool IsMonsterDrawTileOpen(int x, int y)
   {
     if (IsMonsterSightTileOpen(x, y)) return true;
     if (!PreviewTileIsOpen(x, y) || !previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door))
@@ -22143,7 +22145,7 @@ private static void HandleGameViewPointerDown(
     if (lane == 0)
     {
       for (int step = 1; step <= depth; step++)
-        if (!IsMonsterCenterDrawTileOpen(previewX + fx * step, previewY + fy * step)) return false;
+        if (!IsMonsterDrawTileOpen(previewX + fx * step, previewY + fy * step)) return false;
       return true;
     }
 
@@ -22154,7 +22156,7 @@ private static void HandleGameViewPointerDown(
         && !IsMonsterSightTileOpen(previewX + fx, previewY + fy))
       return false;
     for (int step = 1; step <= depth; step++)
-      if (!IsMonsterSightTileOpen(previewX + fx * step + sideX, previewY + fy * step + sideY))
+      if (!IsMonsterDrawTileOpen(previewX + fx * step + sideX, previewY + fy * step + sideY))
         return false;
     return true;
   }
@@ -22352,13 +22354,13 @@ private static void HandleGameViewPointerDown(
             int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
             Color32 pixel = source[sourceRow + sourceX];
             if (pixel.a == 0) continue;
-            byte wallDepth = paintedWallDepths[destinationRow + dx];
-            if (lane != 0 && wallDepth != 0 && wallDepth <= depth + 1)
+            int index = destinationRow + dx;
+            if (lane != 0 && (IsWallPixelOccluding(paintedWallDepths[index], depth + 1)
+                || IsWallPixelOccluding(paintedLateralDoorDepths[index], depth)))
               continue;
             // Keep the eligible row even when Set hides its pixels.
             if (monsterEnabled)
             {
-              int index = destinationRow + dx;
               if (inClosingDoorway)
                 doorwayMonsterPixels.Add((index, depth, pixel, hit));
               else

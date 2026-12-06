@@ -367,6 +367,31 @@
         "Use the latest confirmed instruction when checkpoints conflict; keep older historical entries intact.",
         "When a new viewpoint is confirmed, update the current active map viewpoint in Progression.json rather than leaving the former viewpoint as default."
       ]
+    },
+    "door_movement_collision_D20_20261128-193908": {
+      "rule": "All gameplay movement into door tiles uses live door state; block states 1–4, active movement in either direction, missing records and unknown states. Permit stationary state 0 (open) or 5 (destroyed)."
+    },
+    "door_motion_party_lock_D21_20261128-194445": {
+      "rule": "Block all party navigation (forward/back/strafe and turns) while any door on current map is moving, including pressure-plate activated doors; manual editor posing unchanged. Resume immediately after actual scheduler completes. D20 stationary closed-door collision retained."
+    },
+    "wall_collision_sound_D22_20261128-194936": {
+      "rule": "Play existing Party_Damaged.wav when relative movement is rejected by a wall or map boundary, in all four directions. No actual damage. Closed stationary doors retain D20 behavior."
+    },
+    "door_top_frame_F3_D22A_20261128-200804": {
+      "rule": "F3 intentionally has no separate top frame, as confirmed by user. Skip top-frame routine at F3 without warning. F1/F2 validation and artwork remain unchanged."
+    },
+    "dos_graphics_opaque_20261128-172725": {
+      "rule": "Never replace palette colors with transparency during graphics extraction. Preserve all decoded indices. Apply transparency only in runtime renderer according to verified rules."
+    },
+    "food_native_path_migration_D24I_20261130-114405": {
+      "rule": "For newly imported food floor graphics use Name_WidthxHeight.png. Do not globally remove F1/F2/F3 suffixes or rename/delete unrelated artwork. Preserve groundF1Path schema, DOS IDs, dimensions, flips, generic renderer and depth palettes."
+    },
+    "strict_dos_calibration_stage4i_20261124": {
+      "rule": "Read existing OrnamentCalibration.json offsets array; add dx/dy to DOS top-down placement before original layout clipping. No entry means dx=dy=0. Shared side entry applies to both sides unless explicit side entry replaces it. No absolute entries, REF records, artworkSignature or mirror overrides in this path. Missing/invalid required JSON reports cyan and fails closed. Duplicate matching keys report cyan through renderer exception handling."
+    },
+    "research_20261121_f0791_mirrored_clipping_audit": {
+      "rule": "On horizontal flip, source_x = bitmap_width - clipped_width - F0635_source_x; vertical analogue",
+      "verification_status": "F0791 source offset correction verified offline; not pixel renderer or DOS screenshot approved"
     }
   },
   "history_lookup": "Search by feature, pose, or original key before changing previously approved work. Older entries can contain task-specific constraints. Newer owner instructions and approved implementations take precedence."
