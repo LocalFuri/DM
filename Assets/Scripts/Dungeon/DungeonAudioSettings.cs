@@ -5,6 +5,10 @@ using UnityEngine;
     menuName = "Audio Settings")]
 public class DungeonAudioSettings : ScriptableObject
 {
+    [Header("Monster Sounds")]
+    [Tooltip("Use original Amiga left/right gains for monster sounds in ViewEdit. Off uses DOS-style mono.")]
+    public bool amigaStereoMonsterSound;
+
     [Header("Champion Mirror")]
     [Tooltip("Sound played when the Champion sheet is cancelled/closed.")]
     public AudioClip championExitSound;

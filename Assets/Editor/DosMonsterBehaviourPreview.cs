@@ -73,8 +73,9 @@ public static class DosMonsterBehaviourPreview
   // Sound assets for strikes that happened during the last Update call.
   // The caller plays them (it owns the editor audio helper). The list is
   // rebuilt on every Update call.
-  private static readonly List<string> pendingStrikeSounds = new List<string>();
-  public static IReadOnlyList<string> StrikeSoundsThisUpdate => pendingStrikeSounds;
+  private static readonly List<(string path, int level, int x, int y)> pendingStrikeSounds =
+      new List<(string path, int level, int x, int y)>();
+  public static IReadOnlyList<(string path, int level, int x, int y)> StrikeSoundsThisUpdate => pendingStrikeSounds;
 
   public static string Key(int level, int x, int y, int type)
   {
@@ -192,6 +193,8 @@ public static class DosMonsterBehaviourPreview
       bool inReach = partyCanBeAttacked && p.canAttack
           && CanAttackParty(t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
       Step(s, t, inReach);
+      if (!was && s.attacking && !string.IsNullOrEmpty(t.attackSoundPath))
+        pendingStrikeSounds.Add((t.attackSoundPath, p.level, p.x, p.y));
       changed |= was != s.attacking;
       if (s.attacking)
       {
@@ -245,7 +248,6 @@ public static class DosMonsterBehaviourPreview
         }
         s.attacking = true;
         s.phase = Phase.ShowingAttack;
-        if (!string.IsNullOrEmpty(t.attackSoundPath)) pendingStrikeSounds.Add(t.attackSoundPath);
         s.nextTick = tickClock + Math.Max(1, t.attackToMoveDelay + random.Next(2));
         break;
       case Phase.ShowingAttack:
