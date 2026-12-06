@@ -10152,7 +10152,8 @@
   "claude_download_path_rule_20261205": {
     "date": "2026-12-05",
     "download_directory": "C:\\Download",
-    "rule": "Save files downloaded by Claude to C:\\Download. Updated 2026-12-05 22:06: the owner granted Claude write access to all files under C:\\Unity\\DM; Claude now applies changes directly there (re-reading each file first) instead of delivering them to C:\\Download."
+    "rule": "Save files downloaded by Claude to C:\\Download. Claude has read-only access to C:\\Unity\\DM, approved per research session.",
+    "temporary_exception": "On 2026-12-05 at 22:06, the owner temporarily allowed Claude to write project files because the ChatGPT account limit had been reached. The owner confirmed on 2026-12-06 that Claude has read-only project access."
   },
   "door_preview_toggle_D24B_20261129-191024": {
     "timestamp": "2026-11-29T19:10:24.269151+01:00",
