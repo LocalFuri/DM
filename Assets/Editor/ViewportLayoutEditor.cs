@@ -8267,7 +8267,8 @@ private static void HandleGameViewPointerDown(
 
   private void PaintResurrectedChampionStatus(Color32[] pixels)
   {
-    HeroDefinition caster = GetResurrectedPartyChampion(partyLeaderIndex) ?? GetResurrectedPartyChampion(0);
+    int casterSlot = GetResurrectedPartyChampion(partyLeaderIndex) != null ? partyLeaderIndex : 0;
+    HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
     if (caster == null) return;
 
     var glyphs = BuildChampionSheetStatusGlyphs();
@@ -8292,8 +8293,31 @@ private static void HandleGameViewPointerDown(
       if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, 24, ink);
       if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, 24, ink);
       PaintPartyActionIcon(pixels, hero, 233 + slot * 22);
+      PaintPartyFormationIcon(pixels, slot, ink);
     }
-    PaintPartySpellRunes(pixels, caster, glyphs);
+    PaintPartySpellRunes(pixels, caster, casterSlot, glyphs);
+  }
+
+  private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
+  {
+    // DOS graphic 28 contains four facings. Use the forward frame for
+    // champions aligned with the party, in the default formation order.
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Interface/Champion_Formation_76x14.png");
+    const int width = 19;
+    const int height = 14;
+    if (texture == null || !texture.isReadable || texture.width != 4 * width || texture.height != height)
+      return;
+    int left = slot == 1 || slot == 2 ? 301 : 281;
+    int top = slot >= 2 ? 15 : 0;
+    Color32 key = DungeonViewportLightPalettes[0][12];
+    Color32[] art = texture.GetPixels32();
+    for (int y = 0; y < height; y++)
+      for (int x = 0; x < width; x++)
+      {
+        Color32 pixel = art[(height - 1 - y) * texture.width + x];
+        SetChampionSheetPixel(pixels, left + x, top + y, pixel.Equals(key) ? colour : pixel);
+      }
   }
 
   private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
@@ -8349,7 +8373,7 @@ private static void HandleGameViewPointerDown(
         left + 2, 96, DungeonViewportLightPalettes[0][0]);
   }
 
-  private void PaintPartySpellRunes(Color32[] pixels, HeroDefinition caster,
+  private void PaintPartySpellRunes(Color32[] pixels, HeroDefinition caster, int casterSlot,
       Dictionary<char, Color32[]> glyphs)
   {
     const int left = 233;
@@ -8359,8 +8383,16 @@ private static void HandleGameViewPointerDown(
     if (panel == null || panel.width != 87 || panel.height != 25 || !panel.isReadable) return;
     BlitPartyHudTexture(pixels, panel, left, top);
     Color32 cyan = DungeonViewportLightPalettes[0][4];
-    FillChampionSheetRect(pixels, left, top - 8, 45, 8, cyan);
-    DrawChampionSheetTextWithInk(pixels, glyphs, left + 1, top - 7, caster.Name,
+    // DOS caster zones devote 45x8 to the active name and 12x7 to other champions.
+    for (int slot = 0; slot < 4; slot++)
+    {
+      if (slot != casterSlot && GetResurrectedPartyChampion(slot) != null)
+        FillChampionSheetRect(pixels, left + slot * 14 + (slot > casterSlot ? 33 : 0),
+            top - 8, 12, 7, cyan);
+    }
+    int tabLeft = left + casterSlot * 14;
+    FillChampionSheetRect(pixels, tabLeft, top - 8, 45, 8, cyan);
+    DrawChampionSheetTextWithInk(pixels, glyphs, tabLeft + 2, top - 6, caster.Name,
         DungeonViewportLightPalettes[0][0]);
     DungeonBitmapFont font = FindEditModeBitmapFont();
     if (font == null) return;
