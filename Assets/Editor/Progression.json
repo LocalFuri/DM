@@ -5,6 +5,13 @@
     "latest_checkpoint_key": "checkpoint_20261206_current_handoff",
     "startup": "Read this file and the rules file. Search the archive when older entries are relevant."
   },
+  "square_alcove_reveal_20261206": {
+    "date": "2026-12-06",
+    "pose": { "level": 1, "x": 6, "y": 3, "facing": "South" },
+    "wall": { "x": 6, "y": 4, "face": "North" },
+    "status": "Owner confirmed the alcove displays correctly after clicking the square button.",
+    "falchion": "The map item is P00205. Its visual placement has not been separately confirmed."
+  },
   "checkpoint_20261206_current_handoff": {
     "date": "2026-12-06",
     "last_discussed_positions": [

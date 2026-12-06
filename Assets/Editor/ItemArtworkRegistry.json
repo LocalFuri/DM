@@ -441,6 +441,14 @@
             "dosFlipOnRight": false
         },
         {
+            "itemType": "Falchion",
+            "groundF1Path": "Assets/Art/Weapons/Blade_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false
+        },
+        {
             "itemType": "Corn",
             "groundF1Path": "Assets/Art/Food/Corn_27x10.png",
             "width": 27,

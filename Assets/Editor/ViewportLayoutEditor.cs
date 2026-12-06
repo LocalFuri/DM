@@ -293,6 +293,9 @@ public class ViewportLayoutEditor : EditorWindow
         { "ViAltar", new DosWallOrnamentRegistration(2,
             "Assets/Art/Ornaments/Altar_of_Vi_96,56.png",
             "Assets/Art/Ornaments/Altar_of_Vi_S1_20x48.png") },
+        { "SquareAlcove", new DosWallOrnamentRegistration(1,
+            "Assets/Art/Ornaments/Square_Alcove_Front_90x56.png",
+            "Assets/Art/Ornaments/Square_Alcove_Side_16x48.png") },
         { "ChampionMirror", new DosWallOrnamentRegistration(43,
             "Assets/Art/Champions/Champion_Mirror_F1_48x43.png",
             "Assets/Art/Champions/Champion_Mirror_S1_16x35.png") }
@@ -25221,6 +25224,7 @@ private static void HandleGameViewPointerDown(
         return false;
       }
       ResolveLeverStates(wallOrnaments);
+      ResolveSquareAlcoveSwitches(wallOrnaments);
       previewWallOrnaments = wallOrnaments.ToArray();
       if (previewDungeonLevel == 0 && previewPressurePadFloors.Count == 0)
         LogMissingArtworkCyan("PRESSURE PAD F1: no SquarePressurePad floor ornament in Level 0 feature database");
@@ -26694,7 +26698,8 @@ private static void HandleGameViewPointerDown(
       DrawIntStepperInline("Y", ref dy, 1, dirty, true, 19f, 34f);
       if (row.family != "ChampionMirror")
         GUILayout.Label(row.width + "x" + row.height, GUILayout.Width(48f));
-      if (row.placement.alternateSwitchState != null && row.view >= 12)
+      if (row.placement.alternateSwitchState != null
+          && row.placement.alternateSwitchState.type != "SquareAlcove" && row.view >= 12)
       {
         using (new EditorGUI.DisabledScope(!enabled || row.placement.switchSpent))
         {
@@ -30136,7 +30141,7 @@ private static void HandleGameViewPointerDown(
         return false;
       foreach (WallOrnamentPlacement ornament in previewWallOrnaments)
         if (ornament != null && ornament.x == item.x && ornament.y == item.y
-            && ornament.wall == face && ornament.type == "ViAltar"
+            && ornament.wall == face && IsVisibleItemRecess(ornament)
             && IsSharedWallFeatureVisible(item.x, item.y, face, true))
           return true;
       return false;
@@ -33089,6 +33094,13 @@ private static void HandleGameViewPointerDown(
     return family;
   }
 
+  private bool IsVisibleItemRecess(WallOrnamentPlacement ornament)
+  {
+    string family = GetCurrentDosWallOrnamentFamily(ornament);
+    return family == "ViAltar" || (family == "SquareAlcove"
+        && IsPreviewFeatureEnabled(GetStrictDosWallFeatureKey(ornament, family)));
+  }
+
   // Generic hit-test: use the last composed frame, not a second projection.
   // Original reach rule: only the central front F1 wall is interactive.
   private readonly struct WallSwitchHit
@@ -33152,6 +33164,29 @@ private static void HandleGameViewPointerDown(
         || family == "LeverUp" || family == "LeverDown";
   }
 
+  private void ResolveSquareAlcoveSwitches(List<WallOrnamentPlacement> ornaments)
+  {
+    if (previewMiniMap == null) return;
+    for (int i = ornaments.Count - 1; i > 0; i--)
+    {
+      WallOrnamentPlacement button = ornaments[i];
+      if (button.type != "BigSwitchOut"
+          || !System.Enum.TryParse(button.wall, out DungeonFacing face)
+          || !previewMiniMap.TryGetWallSwitchPressRule(button.x, button.y, face,
+              button.ornamentOrdinal, out bool onceOnly) || !onceOnly)
+        continue;
+
+      // The visible one-shot button follows the dormant alcove on the same face.
+      int alcoveIndex = ornaments.FindLastIndex(i - 1, i, candidate => candidate.type == "SquareAlcove"
+          && candidate.x == button.x && candidate.y == button.y && candidate.wall == button.wall);
+      if (alcoveIndex < 0) continue;
+      button.alternateSwitchState = ornaments[alcoveIndex];
+      button.switchOneShot = true;
+      ornaments.RemoveAt(alcoveIndex);
+      i--;
+    }
+  }
+
   private bool TryPlayWallSwitchClick(Vector2 logical)
   {
     if (championSheetVisible || editModePreviewTexture == null
@@ -33203,6 +33238,7 @@ private static void HandleGameViewPointerDown(
 
   private bool TryApplyLeverTarget(WallOrnamentPlacement control)
   {
+    if (control.alternateSwitchState?.type == "SquareAlcove") return true;
     if (IsLevelOnePortcullisLever(control))
     {
       if (previewMiniMap == null || !previewMiniMap.TryToggleDoorFromWallSwitch(
