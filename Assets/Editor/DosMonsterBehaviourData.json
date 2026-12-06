@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "secondsPerTick": 0.255,
   "restlessPatrols": [
-    { "type": 10, "level": 1, "x": 6, "y": 2, "otherX": 6, "otherY": 3 }
+    { "type": 10, "level": 1, "x": 6, "y": 2, "otherX": 6, "otherY": 3, "gateX": 6, "gateY": 1 }
   ],
   "types": [
     {

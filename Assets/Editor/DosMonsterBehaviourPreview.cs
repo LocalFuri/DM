@@ -24,7 +24,7 @@ public static class DosMonsterBehaviourPreview
 
   [Serializable] private sealed class RestlessPatrolRow
   {
-    public int type, level, x, y, otherX, otherY;
+    public int type, level, x, y, otherX, otherY, gateX, gateY;
   }
 
   [Serializable] private sealed class TypeRow
@@ -136,9 +136,10 @@ public static class DosMonsterBehaviourPreview
   }
 
   public static bool TryGetRestlessPatrol(int type, int level, Vector2Int origin,
-      out Vector2Int otherTile, out double secondsPerTick)
+      out Vector2Int otherTile, out Vector2Int gate, out double secondsPerTick)
   {
     otherTile = default;
+    gate = default;
     secondsPerTick = 0;
     if (!TryLoad() || data.restlessPatrols == null) return false;
     foreach (RestlessPatrolRow row in data.restlessPatrols)
@@ -146,6 +147,7 @@ public static class DosMonsterBehaviourPreview
       if (row == null || row.type != type || row.level != level || row.x != origin.x || row.y != origin.y)
         continue;
       otherTile = new Vector2Int(row.otherX, row.otherY);
+      gate = new Vector2Int(row.gateX, row.gateY);
       secondsPerTick = data.secondsPerTick;
       return Math.Abs(otherTile.x - origin.x) + Math.Abs(otherTile.y - origin.y) == 1;
     }

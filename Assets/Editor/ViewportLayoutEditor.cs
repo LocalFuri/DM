@@ -21922,10 +21922,20 @@ private static void HandleGameViewPointerDown(
 
   private bool UpdatePreviewMonsterPursuit(DosMonsterPlacementRow monster, DungeonFacing facing, double now)
   {
+    Vector2Int? openPatrolGate = null;
+    var monsterTile = new Vector2Int(monster.x, monster.y);
     if (monster.level == monster.originalLevel
         && DosMonsterBehaviourPreview.TryGetRestlessPatrol(monster.type, monster.level, monster.originalPosition,
-            out Vector2Int otherTile, out double secondsPerTick))
-      return UpdateRestlessMonsterPatrol(monster, facing, otherTile, secondsPerTick, now);
+            out Vector2Int otherTile, out Vector2Int gate, out double secondsPerTick)
+        && (monsterTile == monster.originalPosition || monsterTile == otherTile))
+    {
+      if (!IsMonsterSightTileOpen(gate.x, gate.y))
+      {
+        monster.lastDetectedParty = null;
+        return UpdateRestlessMonsterPatrol(monster, facing, otherTile, secondsPerTick, now);
+      }
+      openPatrolGate = gate;
+    }
 
     if (monster.stationary
         || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, aggressiveMonsterAi,
@@ -21946,9 +21956,14 @@ private static void HandleGameViewPointerDown(
     bool acrossOpenDoor = adjacentAwareness && distance == 2 && (dx == 0 || dy == 0)
         && previewMiniMap.TryGetDoorData(monster.x + dx / 2, monster.y + dy / 2, out DungeonMap.DoorData door)
         && !door.IsMoving && door.CurrentState == 0;
+    // The restless patrol watches its gate. Once open, it can notice the party
+    // down that corridor regardless of the pose shown during the patrol.
+    bool acrossPatrolGate = openPatrolGate.HasValue && distance <= sight && (dx == 0 || dy == 0)
+        && Mathf.Abs(openPatrolGate.Value.x - monster.x) + Mathf.Abs(openPatrolGate.Value.y - monster.y)
+            + Mathf.Abs(previewX - openPatrolGate.Value.x) + Mathf.Abs(previewY - openPatrolGate.Value.y) == distance;
     // Direct scent ignores facing and shares the clear-path check with sight.
     bool detectsParty = distance > 0
-        && (inSightCone || distance <= scentRange || (adjacentAwareness && distance == 1) || acrossOpenDoor)
+        && (inSightCone || distance <= scentRange || (adjacentAwareness && distance == 1) || acrossOpenDoor || acrossPatrolGate)
         && HasMonsterLineOfSight(monster.x, monster.y, dx, dy);
 
     if (detectsParty)
