@@ -1,0 +1,373 @@
+{
+  "session_start_protocol": {
+    "mandatory": true,
+    "priority": "highest",
+    "effective_from": "2026-11-20 17:45:11 CET",
+    "instructions": [
+      "At the start of each Dungeon Master session read Assets/Editor/Progression_Rules.json and Assets/Editor/Progression.json before technical work. Ask for the missing startup file if unavailable.",
+      "Use the current checkpoint, open work, and approvals in Progression.json. For relevant older rules, approvals, or technical history, search Assets/Editor/Progression_Archive.json and load only matching entries. A topic absent from the current file may still have an archived approval or open issue.",
+      "These two files are the project handoff. This reading procedure supersedes older full-file startup instructions retained in dated entries.",
+      "Standing rule from 2026-12-02: Whenever the user writes approved, record the approval in Assets/Editor/Progression.json before replying. Identify the approved item or change and save any relevant values or settings shown in the message or screenshot. Update the existing checkpoint when it covers the approved item, or add a dated approval entry.",
+      "Standing rule from 2026-12-03: When the user sends a Dungeon Master request, stop any Unity preview audio currently playing before starting the requested work.",
+      "Check Unity Editor MenuItem paths before any new tool implementation: every tool must appear immediately under Tools (Tools/<name>), with no nested menu folders. Review the permanent 2026-11-08 and 2026-11-22 tool-menu rules each new session.",
+      "Summarize or confirm the mandatory project rules before modifying code or generating deliverables.",
+      "Resume from the latest saved checkpoint, preserving all approved implementations and regression checkpoints.",
+      "All newly created or modified deliverable files must have actual filesystem modification timestamps set to the correct Europe/Berlin local date and time; ensure relevant ZIP entry timestamps agree.",
+      "Preserve timestamps for unchanged files; timestamp ZIP filenames and verify timestamps before delivery.",
+      "Every file in a delivered ZIP must be at the ZIP root (no subfolders or folder prefixes); verify archive entry paths before delivery.",
+      "Do not silently override approved algorithms, rules, or data; explain conflicting instructions before changing protected work.",
+      "MANDATORY: For each delivered file, explicitly state its full Windows destination path unless its destination directory is C:\\Unity\\DM\\Assets\\Editor\\, which is the default. For ZIPs with mixed destinations, identify the destination of each non-default file individually. Never leave the user to guess a destination.",
+      "MANDATORY: External research is strictly read-only; it may audit and recommend changes but must not modify, create, delete, rename or revert project files or Progression.json. ChatGPT prepares changes for the user to install.",
+      "Before each delivery audit all available Editor C# MenuItem declarations for nested Tools paths and duplicate menu commands; report audit scope and correct violations without altering tool functionality.",
+      "Cursor has terminated and has been unavailable since 2026-11-28 19:00 CET, as reported by the user. Do not assign new research tasks to Cursor or assume it can execute them until the user explicitly confirms it is available again. Continue research using available files and tools; external research remains read-only.",
+      "MANDATORY: For collectible floor-item migration use only verified original DOS native artwork; delete superseded CSBwin images and duplicates, remove obsolete registry references and calibration for migrated items, never retain fallback artwork. Inventory images are outside this floor-artwork rule.",
+      "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification.",
+      "Codex may read and write files only within C:/Unity/DM. Claude has separate, read-only project access. The temporary write exception of December 5 is historical."
+    ],
+    "limitation": "If neither startup file has been supplied or identified, use the session-start message below.",
+    "recommended_new_session_message": "Dungeon Master: read Assets/Editor/Progression_Rules.json and Assets/Editor/Progression.json. Search Progression_Archive.json only when the task needs older entries.",
+    "last_updated": "2026-12-06"
+  },
+  "inventory_slot_convention": "Left and right always mean monitor/screen perspective",
+  "constraints": [
+    "No fallback for missing artwork or data; report Unity Console errors",
+    "Keep original item IDs and independent instance state",
+    "Source deliverables ZIP root only, no subdirectories",
+    "Do not alter accepted placement or verified equipment without explicit request",
+    "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification."
+  ],
+  "project_operating_rules_v20261024": {
+    "priority": "Progress over repeated minor pixel calibration. Never alter accepted systems without explicit request. A fix to floor geometry must be generic, not hardcoded by item name.",
+    "delivery": {
+      "source_archive": "ZIP with all modified files at root, never folders",
+      "exact_filenames": "Preserve ViewportLayoutEditor.cs and Progression.json, do not rename inside ZIP",
+      "timestamps": "Set honest ZIP entry modified timestamps and timestamp ZIP filename; preserve timestamps of truly unmodified files; specify files and Unity destination paths in reply",
+      "text_files": "Do not include extra CHANGES.txt unless asked; change history is stored in Progression.json",
+      "source_of_truth": "Use latest user-uploaded C# as baseline; do not assume a previously delivered patch was installed",
+      "compile": "Do not claim Unity compilation/visual check unless user confirms"
+    },
+    "workflow": {
+      "screenshot_guidance": "Give one UI instruction at a time; on user screenshot annotate exact click location with red circle when directing a click",
+      "missing_data": "Explicit Console errors; never substitute fake artwork, default metadata, guessed graphic class or fallback positions",
+      "git": "Prefer tested checkpoint commits before substantial changes; do not force GitHub/CSBwin diagnostic build workflow after user abandoned it"
+    },
+    "rendering": {
+      "screen": "320x200 top-left origin, X right and Y down; viewport 224x136; screen HUD area remaining 96 px",
+      "wall_reference": "Original Dungeon Master wall rendering is accepted; NEVER change wall textures/geometry as part of item tests",
+      "floor_scaling_reference": "CSBwin source ShrinkBLT, preserve fixed-point pixel sampling and correct top-down CSBwin versus bottom-up Unity GetPixels32 row index handling",
+      "f2_scaling_status": "ACCEPTED. Bread and Apple GIMP visible pixel shapes match; Cheese matches; Club 64x10 to 40x6 accepted, Bow 80x17 F2 supported. No further pixel chasing without request. Cropped flattened screenshots do not establish full alpha-mask identity.",
+      "graphic_source_sizes": "Keep original padded F1 sprite widths 32/48/64/80 when present; 16px source width alignment is layout, not a requirement to rescale artwork",
+      "positioning": "Keep F1 verified alignment; F2 generic CSBwin X positioning with current floor calibration bypass experiment; generic F2 Y offset +3 px in latest user code as of 2026-10-24; no per-item offsets for future work. Ground-contact must look natural, not glued to front wall. Do not treat the mortar joint as universal centre for left/right floor cells; verify actual cell and perspective first.",
+      "future": "F3 and S1/S2/S3 only after stable F2 baseline; per depth and floor cell generic ground contact when needed",
+      "item_identity": "Floor image determined by item type/registered art/verified CSBwin subtype, not champion item instance ID; preserve unique identity; explicit errors for missing mappings"
+    },
+    "preservation": [
+      "Do not modify F2 CSBwin fixed-step row-order algorithm",
+      "Do not modify accepted F1 placements, wall renderer, inventory UI or item IDs",
+      "Do not resume graphic 0542 extraction unless user asks",
+      "Leave 1-4px tolerated differences unless user flags visibly unnatural contact"
+    ]
+  },
+  "zip_delivery_file_timestamp_rule_20261028": {
+    "rule": "Every changed file must receive an updated meaningful file modification timestamp at the moment it is changed, including when delivered inside a ZIP. Preserve the actual file modification times in the ZIP entry timestamps. Unchanged files retain their original meaningful timestamps.",
+    "applies_to": "All Dungeon Master Unity file deliveries and future ZIP packages",
+    "effective_date": "2026-10-28",
+    "changelog_files": "Do not include changelog/change-record files in ZIP deliverables.",
+    "mandatory_changed_files_only": "Every delivered update ZIP must contain ONLY the files actually modified for that specific update. Do not include unchanged C# files or other unnecessary files.",
+    "mandatory_modified_file_timestamps": "Every modified file must have its filesystem modification time updated to the actual time of modification (Europe/Berlin local time), not an older source timestamp or an arbitrary ZIP creation time. The ZIP entry timestamp must match the modified file timestamp, in the local time shown by Windows archive viewers.",
+    "unchanged_files": "Omit unchanged files from the return ZIP entirely; do not package them merely to preserve timestamps.",
+    "package_structure": "Include only required modified files at ZIP root with original filenames; no subfolders and no changelogs.",
+    "verification_before_delivery": "Inspect ZIP member list and entry timestamps before delivery. Confirm every included file is changed and has a correct modification timestamp.",
+    "timezone": "Europe/Berlin (Germany); automatically use CET (UTC+01:00) in winter and CEST (UTC+02:00) in summer.",
+    "zip_entry_timestamp": "Store the modified file’s German local modification date/time in the ZIP entry metadata; verify that the filesystem and ZIP entry timestamps match. Preserve original meaningful timestamps for unchanged files.",
+    "format": "DD.MM.YYYY HH:MM:SS, 24-hour clock, German local time (Europe/Berlin)."
+  },
+  "german_file_timestamp_rule_20261029": {
+    "status": "confirmed permanent ZIP delivery rule",
+    "timezone": "Europe/Berlin",
+    "daylight_saving": "CET (UTC+1) in winter, CEST (UTC+2) in summer; apply automatically",
+    "modified_files": "Set filesystem modification timestamp to actual modification time in German local time and preserve corresponding local date/time in ZIP entry metadata",
+    "unchanged_files": "Do not alter original modification timestamps",
+    "display_format": "DD.MM.YYYY HH:MM:SS (24-hour)",
+    "zip_metadata_note": "ZIP DOS timestamps have no timezone field; explicitly encode German wall-clock time, while retaining matching local display time for modified files."
+  },
+  "instruction_conflict_rule_20261029": {
+    "status": "confirmed permanent project rule",
+    "rule": "A — Newest confirmed instruction wins",
+    "application": "If two or more project instructions concern the same subject and conflict, use the newest confirmed instruction; it supersedes the earlier instruction only where they conflict.",
+    "unrelated_rules": "Continue applying all unrelated valid instructions.",
+    "project_ownership": "The user maintains the overall project overview and direction.",
+    "workflow": "Apply this precedence automatically when reading Progression.json at the start of each session; no additional rule-management system is required.",
+    "scope": "Project instructions remain subject to newer user requests and higher-priority instructions."
+  },
+  "viewedit_compact_single_row_layout_rule_20261029": {
+    "status": "confirmed permanent ViewEdit UI rule",
+    "instruction": "For all ViewEdit item and champion-mirror rows, keep the entire descriptive label (name, distance, map X/Y and facing direction where applicable), Set checkbox, X/Y controls, Mirror checkbox and Apply button as close together as possible on the same horizontal line.",
+    "alignment": "Avoid large blank gaps, unnecessary minimum label widths, and wrapping; use compact spacing and keep controls immediately after the label where possible. Keep text readable and controls usable.",
+    "scope": "All applicable ViewEdit rows, including champion mirrors F1/F2/F3 and S1/S2/S3 and floor-item rows; no champion-specific placement or display exceptions.",
+    "precedence": "Newest confirmed instruction wins if older layout rules differ.",
+    "code_checkpoint": "Latest Champion_Mirror_Compact_Inline_20261029.zip triggers Unity CS1022 at ViewportLayoutEditor.cs(39642,1). Do not treat that build as verified; correct compilation before further layout work."
+  },
+  "unity_editor_tools_no_subfolders_rule_20261029": {
+    "status": "active_permanent_rule",
+    "instruction": "Never create subfolders for new Unity Editor tools. Deliver each new tool as an individual .cs file at the ZIP root; the user installs it directly into Assets/Editor, without any new tool-specific directories.",
+    "scope": "All future Dungeon Master Unity Editor tools and their ZIP deliveries.",
+    "precedence": "Newest confirmed instruction wins on conflicts, preserving unrelated rules."
+  },
+  "dungeon_features_current_player_tile_cyan_rule_20261030": {
+    "status": "confirmed_requirement_not_implemented_or_verified",
+    "scope": "Dungeon Features editor map (DungeonFeatureEditor.cs), separate from V17 Combination Explorer",
+    "trigger": "When Dungeon Features is opened, highlight the map tile occupied by the player immediately.",
+    "color": {
+      "name": "cyan",
+      "rgb": [
+        0,
+        255,
+        255
+      ]
+    },
+    "coordinates": "Use the current live player level and map X/Y position; highlight the actual standing tile, not the forward-facing tile.",
+    "updates": "On player movement or a new Dungeon Features opening, reflect the current position; facing must not shift the highlighted tile.",
+    "priority": "Current player cyan highlight should remain distinguishable from existing champion/feature color markers, without changing their underlying data.",
+    "implementation_target": "DungeonFeatureEditor.cs (existing Editor script; no new folder)",
+    "verification": "Test different player positions and facing directions in Unity before marking implemented."
+  },
+  "simple_grid_only_mandatory_rule_20261030": {
+    "status": "mandatory, user-confirmed 2026-10-30",
+    "scope": "All requested dungeon tile/map visibility grids, player-view orientation tests, and comparisons in this project.",
+    "reference": "User-supplied screenshot image(20261030-202203).png: 13,12 facing WEST minimalist 5x5 square grid.",
+    "required_format": [
+      "Only draw a simple, flat square-cell map grid, like the reference image. No decorative graphics, wall textures, perspective renders, portraits, maps of the entire level, or editor UI mockups.",
+      "Use a concise header with player X,Y and facing; a small grid of squares with actual tile coordinates where visible.",
+      "Player cell cyan with a small direction arrow.",
+      "Visible wall cells gray with short labels such as F1, L0, R0 when confirmed by map geometry; visible open cells white.",
+      "Tiles geometrically outside the forward view or occluded by walls must be black with no coordinate text or other labels.",
+      "Align the grid to the direction the player faces, matching the reference screenshot.",
+      "No legend, detailed text panel, extra widgets, ornamental imagery, or perspective wall rendering unless the user expressly requests it.",
+      "Read actual DungeonMaster_LevelXX.json and apply confirmed V17 visibility/occlusion; do not invent walls or ornaments from relative tile positions."
+    ],
+    "precedence": "Newest confirmed instruction wins over previous grid/image presentation guidance."
+  },
+  "viewedit_grate_short_label_naming_20261101": {
+    "purpose": "Compact clear ViewEdit labels for front-facing Grate rows.",
+    "rule": "Use format 'Grate F1 13,5 W', 'Grate F2 14,5 W', 'Grate F3 x,y D' for front-facing Grate rows.",
+    "notes": [
+      "Use object name + front perspective + player X,Y + facing abbreviation.",
+      "Do not use brackets, slashes, or redundant words like Front in the compact front Grate label.",
+      "Direction abbreviations remain N, E, S, W."
+    ]
+  },
+  "unity_editor_top_level_tools_menu_rule_20261108": {
+    "status": "active_permanent_rule",
+    "confirmedDate": "2026-11-08",
+    "instruction": "All Unity Editor tools must appear directly in the top-level Tools menu. Never nest tools in submenus such as Tools/Dungeon Master or other menu subfolders.",
+    "exampleCorrect": "Tools/Apple Video Comparison",
+    "exampleIncorrect": "Tools/Dungeon Master/Apple Video Comparison",
+    "implementation": "Use a top-level Unity MenuItem path for each Editor tool. Do not change unrelated tool code or menus.",
+    "scope": "All existing tools when modified and all future Dungeon Master Unity Editor tools."
+  },
+  "windows_pc_local_timestamp_rule_20261109": {
+    "status": "active permanent rule",
+    "confirmedDate": "2026-11-09",
+    "instruction": "Always timestamp every changed or newly generated Dungeon Master Unity file, including Progression.json and ZIP entries, with the actual local date and time as displayed by the user's Windows PC. Use Europe/Berlin CET/CEST automatically, not UTC, and do not reuse an older source-file timestamp.",
+    "implementation": "For each modified output, set the file modification time to the actual current instant and encode its Europe/Berlin wall-clock date/time in the ZIP entry. ZIP timestamps have no timezone; verify Windows Explorer shows the expected German local time. Unchanged files retain their original modification timestamps.",
+    "format": "DD.MM.YYYY HH:MM:SS (24-hour PC local time)",
+    "relatedRules": [
+      "zip_delivery_file_timestamp_rule_20261028",
+      "german_file_timestamp_rule_20261029"
+    ]
+  },
+  "unity_extra_tools_seven_day_progression_rule_20261117": {
+    "category": "Permanent project operating rule — Unity Editor extra tools retention",
+    "date": "2026-11-17",
+    "recordedAtLocal": "2026-11-17T19:08:02+01:00",
+    "status": "ACTIVE — user explicitly requested 2026-11-17",
+    "instruction": "Every newly introduced extra Unity Editor tool / diagnostic command must be recorded in Assets/Editor/Progression.json with its exact Tools menu path, purpose, implementation date (when verified), and retention deadline; keep it presented in daily Progression summaries for AT LEAST 7 calendar days after implementation, including when focus shifts. Do not silently omit or prune an item sooner. Keep tools in top-level Tools menu per existing 2026-11-08 rule.",
+    "unknownDatePolicy": "If actual implementation date is not independently verified, mark it unknown; use first observed/recorded date as conservative retention start and never invent an implementation date.",
+    "dailySummaryRequirement": "Include an Extra Unity Editor Tools section listing tracked tools until their notBefore date has passed. Expiration of seven days does not imply automatic tool deletion."
+  },
+  "zip_delivery_flat_root_rule_20261120": {
+    "mandatory": true,
+    "priority": "highest",
+    "effective_from": "2026-11-20 17:48:48 CET",
+    "rule": "Every delivered ZIP archive must store every contained file directly at the ZIP archive root. Never include directory entries or folder prefixes in ZIP entry names; never nest files in folders inside a ZIP.",
+    "examples": {
+      "correct": [
+        "Progression.json",
+        "ViewportLayoutEditor.cs",
+        "Manacles_F1.png"
+      ],
+      "incorrect": [
+        "Assets/Editor/Progression.json",
+        "Assets/Art/Ornaments/Manacles_F1.png"
+      ]
+    },
+    "scope": "All future Dungeon Master project ZIP deliverables, including Progression.json, code, image assets and research outputs. The intended project destination paths may be described separately outside the ZIP.",
+    "verification": "Before delivery inspect the ZIP entry names and confirm none contain / or \\."
+  },
+  "zip_recursive_timestamp_rule_20261121": {
+    "status": "implemented and mandatory",
+    "recorded_at": "2026-11-21 20:41:52 CET",
+    "rule": "Every newly generated or changed file must receive the actual Europe/Berlin modification timestamp, including every file recursively inside any delivered ZIP subfolder.",
+    "coverage": "All file entries, at every nesting depth; filesystem mtime and ZIP entry date/time must correspond (ZIP DOS time has 2-second resolution).",
+    "new_or_modified_files": "Stamp at actual creation/modification time; never reuse old template date or ZIP date as a substitute.",
+    "unchanged_files": "Preserve their original meaningful modification times and avoid re-shipping unchanged files where possible.",
+    "zip_layout_precedence": "The mandatory 2026-11-20 flat ZIP root rule remains the default. If a future explicitly requested package requires nested folders, recursively timestamp and audit those entries too.",
+    "delivery_validation": "Enumerate and check every ZIP entry recursively; verify no duplicate filenames, valid timestamps, CRC and expected structure. Compare to source mtimes during package creation.",
+    "timezone": "Europe/Berlin CET/CEST; local wall-clock timestamps are recorded in ZIP metadata because ZIP has no timezone field.",
+    "tool": "DOS_ZIP_Timestamp_Tool_20261121.py",
+    "acceptance_test": "Nested test archive passed 3 levels; flat ZIP test passed; unchanged source mtime preserved.",
+    "next_task": "Resume the generic DOS 6-bit indexed batch from dos_generic_6bit_indexed_batch_20261121, then verify Hook F2 and Manacles F3 against DOS references; no Unity edits yet."
+  },
+  "zip_documentation_rule_20261122": {
+    "date": "2026-11-22",
+    "rule": "Include updated Progression.json in deliverable ZIPs to document changes, instead of standalone explanatory .txt files; ZIP root entries and recursive Europe/Berlin timestamps."
+  },
+  "research_partner_claude_20261129": {
+    "timestamp": "2026-11-29T18:53:43.654040+01:00",
+    "status": "ACTIVE — user confirmed Claude replaces Cursor permanently unless explicitly changed by user",
+    "supersedes": "All prior Cursor-specific research assignments and Ask-mode policies as active workflow; historical records retained.",
+    "roles": {
+      "Claude": "Strictly read-only independent research, DOS reverse engineering and code examination; Manual permissions where available; no modifications to project files or Progression.json.",
+      "ChatGPT": "Architecture, implementation of approved changes and maintenance of Progression.json.",
+      "User": "Project direction, installation, testing and final approval."
+    },
+    "next_research": "Generic DOS floor-item scaling, sampling, bitmap dimensions and anchoring; Bread F2 at Level 0 (4,11) East, seven-pixel initial X discrepancy. Preserve approved Gold Key F1/F2/F3 and current renderer until evidence and authorization. Palette research postponed.",
+    "baseline": "D24A delivered archive; user confirmed cosmetic change works. No C# changes in this delivery."
+  },
+  "claude_folder_access_rule_20261201": {
+    "rule": "At the start of each Claude research session, Claude requests read access to C:\\Unity\\DM via the folder-access prompt. The user approves it per session. Access is used strictly read-only, per research_partner_claude_20261129."
+  },
+  "claude_download_path_rule_20261205": {
+    "date": "2026-12-05",
+    "download_directory": "C:\\Download",
+    "rule": "Save files downloaded by Claude to C:\\Download. Claude has read-only access to C:\\Unity\\DM, approved per research session.",
+    "temporary_exception": "On 2026-12-05 at 22:06, the owner temporarily allowed Claude to write project files because the ChatGPT account limit had been reached. The owner confirmed on 2026-12-06 that Claude has read-only project access."
+  },
+  "standing_rules_from_checkpoints": {
+    "player_relative_directions_v17_verified_20261030": {
+      "mandatory_rule": "Always evaluate left/right relative to current player facing (not absolute map West/East); use this same convention in V17 wall/object visibility and simple grid presentation."
+    },
+    "v17_verified_milestones_20261103": {
+      "permanent_rules": [
+        "Derive map and rotated relative geometry from DungeonMaster_LevelXX.json (indexed Y then X); use exact tile verification table to cross-check ViewEdit and Dungeon Features.",
+        "Keep existing generic V17 geometry, visibility, clipping and occlusion authoritative. Add only verified missing wall components using rotation-independent wall/floor/dont-care supplemental fingerprints; never coordinate-specific overrides.",
+        "Normal ViewEdit Active Walls shows only wall images with actual on-screen V17 compositor draw records, not selection, Set checkboxes, sticky or manual overrides; explicit All Walls mode is distinct.",
+        "LeftS3 Apply must persist X, Y and Mirror; Refresh verifies persistence. Preserve confirmed settings on code replacement.",
+        "Recovery of Extended Left/Right F3 calibration uses both ExtendedLaneF3:Left and ExtendedLaneF3:Right keys; project-file persistence is a possible future improvement.",
+        "Orange console diagnostics identify extended V17 mirror cases without altering renderer decisions.",
+        "Do not repeat the six approved checkpoints absent a new discrepancy."
+      ]
+    },
+    "checkpoint_20261116_endofday_hook_f3_y_alignment": {
+      "rules": [
+        "Do not change any approved ornament calibration without the user explicitly requesting it.",
+        "User handles Git add/commit/push after each change; avoid unnecessary instructions.",
+        "Only one actor may modify a given file at a time; current Hook F3 work is ChatGPT only, no parallel External research inspection of ViewportLayoutEditor.cs.",
+        "No fallback asset guessing; missing assets produce explicit errors.",
+        "All new/changed delivery timestamps use Windows local Europe/Berlin time.",
+        "Research must stay in Git-backed Research_Results; CSBwin_Extractions is volatile."
+      ]
+    },
+    "end_of_day_20261119_hook_approved_manacles_f2_resume_20261120": {
+      "operatingRules": {
+        "doNotAskForAlreadyProvided": "Original DOS GRAPHICS.DAT, Manacles F1 extracted PNG, screenshots, and earlier Unity source were supplied. Request newer current Unity .cs only if preparing a patch requiring fresh baseline after further edits.",
+        "avoidManualTweaks": "User wants algorithmic rule, no manual coordinate nudges/hand-tuned artifact pixels.",
+        "noFallback": "Missing artwork/data -> explicit errors.",
+        "delivery": "ZIP file(s) at root, no README; preserve exact paths and use Europe/Berlin filesystem timestamps for edited files.",
+        "approvedCheckpoints": "Do not re-test accepted Hook F2/F3 or accepted Manacles side views unless actual discrepancy."
+      }
+    },
+    "ornament_mirror_code_owned_phase6_20261122": {
+      "policy": "No manual Mirror checkbox for wall ornament F1/F2/F3/S1/S2/S3. Mirror comes from renderer code; X/Y remain editable and globally calibrated."
+    },
+    "ornament_cleanup_phase7_champion_mirror_code_owned_20261122": {
+      "policy": "Champion Mirror left=unmirrored, right=mirrored; direct front faces=unmirrored. No manual mirror overrides. Future generic ornament integration postponed."
+    },
+    "phase8_top_level_tools_menu_fix_20261122": {
+      "permanentRule": "Top-level Tools only; loaded at each session startup via session_start_protocol."
+    },
+    "ornament_cleanup_phase11_hook_s2_s3_registry_20261122": {
+      "permanentRules": [
+        "Only top-level Tools menu items",
+        "ZIP entries at archive root",
+        "Include Progression.json, no explanatory TXT",
+        "Apply Europe/Berlin timestamp"
+      ]
+    },
+    "daily_checkpoint_20261122_end_of_session": {
+      "mandatoryProjectRules": [
+        "All new Unity Editor menu commands must appear directly under top-level Tools; never Tools/DM or any submenu.",
+        "Update Assets/Editor/Progression.json for every code/tool change; include tool purpose, menu name and implementation date; keep newly introduced tools in progress summaries at least 7 days.",
+        "Deliverable ZIP files contain updated C# and Progression.json at ZIP root; no separate explanatory .txt reports.",
+        "All deliverables, including every ZIP member, must carry Europe/Berlin filesystem and ZIP entry timestamps.",
+        "Do not introduce legacy or position-specific ornament scaling/visibility exceptions; use the shared DOS 6-bit algorithm and data-driven placement, with global X/Y offsets.",
+        "No silent fallback or fabricated artwork; missing assets get a short one-time cyan informational Console message.",
+        "User performs Git commits; do not overwrite verified unrelated rendering paths."
+      ]
+    },
+    "github_external_project_rebuild_guidance_20261107": {
+      "scope": "Applies to external projects such as CSBwin, GitHub repositories, GitHub Actions, Visual Studio, local Windows builds, diagnostic binaries, and source restoration. Does not replace the separate Unity editing/delivery workflow.",
+      "user_experience": "User rarely works with Visual Studio and finds GitHub navigation confusing. Give detailed, exact click-by-click instructions, ONE action per message. Wait for screenshot or confirmation of the result before the next step. Never assume familiarity with Git branches, commits, workflow artifacts, MSBuild output, or Explorer paths.",
+      "mandatory_guidance": [
+        "Start by stating the exact objective and whether the goal is to download source, download a compiled EXE, restore an older modification, patch source, run a local Visual Studio rebuild, or trigger a GitHub Actions build. These are different operations; do not mix them.",
+        "Before instructing a rebuild, determine which exact repository, branch, commit SHA, project/solution, and source folder produced the user’s CURRENT WORKING binary. A matching executable filename is not enough. Establish current working features (e.g. CSBwin Level/X/Y overlay) and preserve them.",
+        "Never overwrite a known-good working executable or its game folder during experiments. Create a separate clearly named test directory/executable; back up original EXE, required data files and configuration before testing. Preserve installed programs and user modifications.",
+        "Distinguish GitHub repository Code page from Actions run page: Code -> green Code -> Download ZIP exports SOURCE at the selected branch/commit; Actions -> run -> Artifacts -> down-arrow downloads COMPILED BUILD OUTPUT, generally not source. Explain exactly which option to select and why.",
+        "For exact historical source, visit the intended commit (or tree/<full SHA>), choose Browse files, then green Code -> Download ZIP. Verify the selected SHA/branch visually before downloading. Do not assume main includes changes from another branch. A GitHub Actions run has the originating commit SHA and may provide artifacts independently.",
+        "When navigating GitHub, provide positional UI clues taken from the user’s latest screenshot; avoid generic menu descriptions and do not direct user to download an Actions artifact when source is needed. One click at a time; request screenshot only after the current action.",
+        "A successful GitHub Actions build does not prove a local Visual Studio solution will reproduce the same behavior. Match the actual source revision and build configuration first; local source may differ from GitHub, and local uncommitted changes may be absent.",
+        "Before patching C++ source, inspect the exact file from the exact working version, keep backups and verify inserted patch location/count. If a script reports 0 matches or refuses to patch, treat it as a safe failure, DO NOT guess or force edits. Check the source and adapt carefully.",
+        "Explain Visual Studio steps precisely when needed: File -> Open -> Project/Solution (.sln), select Debug/x64 as intended, Build -> Rebuild Solution, View -> Output -> Build, verify succeeded/failed and compiler errors; locate EXE using build output or project Output Directory, not by guessing a filename/path.",
+        "For GitHub Actions workflow modifications, inspect .github/workflows/*.yml build steps, configuration and artifacts; distinguish workflow-run success from program correctness; download and validate generated binary before changing the working install.",
+        "For CSBwin diagnostic experiments, preserve the old coordinate/status display while adding new diagnostics (such as Waterskin F2 bitmap capture). Keep diagnostic branch/output distinct from the user’s reference game. Ensure no Unity files are edited.",
+        "When giving a Windows command, state the directory in which to run it, explain placeholders and why it is needed, and ask for console output before advancing. Avoid combining a long series of unverified operations.",
+        "When producing files, provide only final actionable project files or one necessary diagnostic script; do not overload the user with internal research ZIPs. State clearly where to put each file, whether to overwrite something (default no), and how to undo the change.",
+        "At completion, record exact repo/branch/SHA, build configuration, verification outcome, binary location, backups and rollback steps. Explicitly distinguish confirmed working features from unverified diagnostics.",
+        "MANDATORY for every copy, move, extract, overwrite, replacement, or executable deployment instruction: ALWAYS show the COMPLETE ABSOLUTE WINDOWS SOURCE FILE PATH and COMPLETE ABSOLUTE WINDOWS DESTINATION FILE PATH, separately labeled FROM and TO (including drive, all folder names, and filename). Never say only “the game folder”, “there”, or provide a filename without its destination. Determine the user’s real destination directory first if it is not known; NEVER invent or assume it. Show clearly which executable is being replaced and which backup is protected. Give just ONE action per message and wait for confirmation."
+      ],
+      "copy_instruction_format": "FROM: C:\\!!!Stick\\Coder\\DM\\CSBWin-master\\Game\\CSBWin_Debug_X64.exe\nTO: <USER-CONFIRMED COMPLETE GAME DIRECTORY>\\CSBWin_Debug_X64.exe\nIf TO is not known, first ask only for that absolute folder path; do not issue a copy instruction until it is known.",
+      "updated_20261107": "User explicitly requested mandatory full FROM and TO absolute Windows paths on every future external project copy/rebuild instruction."
+    },
+    "unity_extra_tools_retention_register_20261117": {
+      "note": "Initial snapshot from observed Tools menu and actual MenuItem annotations. Some entries are established project tools, not necessarily newly implemented. The precise original implementation dates were not validated.",
+      "retentionNotBefore": "2026-11-24"
+    },
+    "mandatory_dos_only_floor_items_20261129-210846": {
+      "rule": "MANDATORY: All collectible floor-item rendering must use verified original DOS PC native artwork and one generic DOS renderer only. Completely delete obsolete CSBwin floor artwork, rendering code, tables, hardcoded corrections, legacy branches and fallbacks; do not retain them as reserves. This supersedes older floor-item migration and CSBwin rendering instructions. Historical research and non-floor systems are outside this cleanup scope. Missing or unverified assets/data produce cyan diagnostics, never fallback rendering. Retain X/Y calibration controls, default zero, and record explicit owner-approved exceptions only after native artwork and algorithm verification.",
+      "renderer": {
+        "scales": [
+          32,
+          27,
+          21,
+          18,
+          14,
+          12
+        ],
+        "sampling": "shared DOS 6-bit",
+        "positioning": "resource 696 zones and original pile shifts",
+        "viewport_screen_y": 33,
+        "palettes": "verified original DOS distance palettes; preserve existing Reference/Custom controls"
+      },
+      "regressions": "Preserve Bread F1/F2/F3 approved pixel-exact, F2 confirmed zero offsets; preserve Gold Key approvals as comparison baselines, not as permission to keep legacy code."
+    },
+    "mandatory_file_destination_and_external_research_rule_20261124": {
+      "default_destination": "C:\\Unity\\DM\\Assets\\Editor\\",
+      "delivery_rule": "Explicitly state the full Windows destination path of every delivered file outside the default directory, including individual ZIP members. The default directory is the only exception.",
+      "external_research_rule": "Claude is the designated independent research and code examination partner. Cursor is retired; do not assign it tasks. Claude performs strictly read-only audits, DOS reverse engineering and recommendations only; use Manual permissions where available and never authorize project writes. ChatGPT reviews recommendations and implements approved changes; user installs and verifies. External research must never change project files or Progression.json."
+    },
+    "session_start_map_loading_rule_20261102": {
+      "mandatory_workflow": [
+        "Identify the latest dated, confirmed working checkpoint, active level, last player X/Y, and facing; do not use an older baseline when newer confirmed information exists.",
+        "Read the corresponding DungeonMaster_LevelXX.json for that active level before reporting any map geometry, reachable direction, V17 wall geometry, or ornament visibility.",
+        "Verify tile_grid indexing: tile_grid[Y][X], X increases right, Y increases down, and normalize facing N/E/S/W correctly.",
+        "Explicitly distinguish JSON-confirmed floor/wall geometry from any inferred or unverified feature/visibility.",
+        "If the necessary level JSON is not available, locate the exact file in available user files, otherwise request it; never guess tile accessibility.",
+        "In the session-start summary, display the active level, last checkpoint viewpoint, last confirmed task, and next actions.",
+        "Use the latest confirmed instruction when checkpoints conflict; keep older historical entries intact.",
+        "When a new viewpoint is confirmed, update the current active map viewpoint in Progression.json rather than leaving the former viewpoint as default."
+      ]
+    }
+  },
+  "history_lookup": "Search by feature, pose, or original key before changing previously approved work. Older entries can contain task-specific constraints. Newer owner instructions and approved implementations take precedence."
+}

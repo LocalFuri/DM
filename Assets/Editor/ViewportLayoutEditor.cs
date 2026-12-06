@@ -22038,7 +22038,6 @@ private static void HandleGameViewPointerDown(
     monsterMovementCueLevel = monster.level;
     monsterMovementCueEndsAt = EditorApplication.timeSinceStartup + clip.length;
     monsterMovementCueSource.Play();
-    Debug.Log($"Monster audio: movement '{clip.name}', type {monster.type}, level {monster.level}, tile ({monster.x},{monster.y}), party level {previewDungeonLevel}");
   }
 
   private void StopMonsterMovementCue()
@@ -22086,12 +22085,11 @@ private static void HandleGameViewPointerDown(
         partyCanBeAttacked: !IsPreviewPartyOnStairs() && IsMonsterSightTileOpen(previewX, previewY));
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
-    foreach (var strike in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
+    foreach (string soundPath in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
     {
-      AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(strike.path);
-      if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + strike.path); continue; }
+      AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
+      if (clip == null) { ReportDosMonsterPreview("missing monster attack sound " + soundPath); continue; }
       PlayEditorPreviewClip(clip);
-      Debug.Log($"Monster audio: attack '{clip.name}', type {strike.type}, level {strike.level}, tile ({strike.x},{strike.y}), party level {previewDungeonLevel}");
     }
     if (moved || changed || cloudChanged)
     {
