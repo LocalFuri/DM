@@ -92,12 +92,11 @@ internal static class DosMonsterSound
         return true;
     }
 
-    public static AudioClip CreateStereoClip(AudioClip source, Vector2 gains, bool muffleBehind)
+    public static AudioClip CreateStereoClip(AudioClip source, Vector2 gains)
     {
         if (source.channels != 1) return null;
         var mono = new float[source.samples];
         if (!source.GetData(mono, 0)) return null;
-        if (muffleBehind) ApplyRearLowPass(mono, source.frequency);
 
         var stereo = new float[mono.Length * 2];
         for (int i = 0; i < mono.Length; i++)
@@ -113,26 +112,4 @@ internal static class DosMonsterSound
         return null;
     }
 
-    private static void ApplyRearLowPass(float[] samples, int sampleRate)
-    {
-        // Two-pole Butterworth low-pass at 1.5 kHz for a distinct rear cue.
-        float cutoff = Mathf.Min(1500f, sampleRate * 0.45f);
-        float angle = 2f * Mathf.PI * cutoff / sampleRate;
-        float cos = Mathf.Cos(angle);
-        float alpha = Mathf.Sin(angle) / Mathf.Sqrt(2f);
-        float b0 = (1f - cos) / (2f * (1f + alpha));
-        float a1 = -2f * cos / (1f + alpha);
-        float a2 = (1f - alpha) / (1f + alpha);
-        float x1 = 0f, x2 = 0f, y1 = 0f, y2 = 0f;
-        for (int i = 0; i < samples.Length; i++)
-        {
-            float input = samples[i];
-            float output = b0 * (input + 2f * x1 + x2) - a1 * y1 - a2 * y2;
-            samples[i] = output;
-            x2 = x1;
-            x1 = input;
-            y2 = y1;
-            y1 = output;
-        }
-    }
 }

@@ -22099,8 +22099,9 @@ private static void HandleGameViewPointerDown(
     return (DungeonFacing)(((int)facing + step) & 3);
   }
 
-  private readonly List<(AudioSource source, AudioClip generatedClip, int level, double endsAt, bool movement)>
-      monsterPreviewSounds = new List<(AudioSource, AudioClip, int, double, bool)>();
+  private readonly List<(AudioSource source, AudioClip generatedClip, int level, double endsAt, bool movement,
+      string path, int x, int y, AudioLowPassFilter rearFilter)> monsterPreviewSounds =
+      new List<(AudioSource, AudioClip, int, double, bool, string, int, int, AudioLowPassFilter)>();
 
   private void PlayMonsterMovementCue(DosMonsterPlacementRow monster)
   {
@@ -22113,7 +22114,7 @@ private static void HandleGameViewPointerDown(
     if (level != previewDungeonLevel || string.IsNullOrEmpty(soundPath)) return;
     DungeonAudioSettings settings = GetDungeonAudioSettings();
     bool stereo = settings?.amigaStereoMonsterSound == true;
-    bool enhanced = settings?.enhancedDirectionalMonsterSound == true;
+    bool enhanced = stereo && settings.enhancedDirectionalMonsterSound;
     if (!DosMonsterSound.TryGetGains(soundPath, x - previewX, y - previewY, previewFacing,
         stereo, enhanced, out Vector2 gains, out bool muffleBehind))
     {
@@ -22127,8 +22128,8 @@ private static void HandleGameViewPointerDown(
       ReportDosMonsterPreview("missing monster sound " + soundPath);
       return;
     }
-    AudioClip generated = stereo ? DosMonsterSound.CreateStereoClip(clip, gains, muffleBehind) : null;
-    if (stereo && generated == null)
+    AudioClip generated = stereo && !enhanced ? DosMonsterSound.CreateStereoClip(clip, gains) : null;
+    if (stereo && !enhanced && generated == null)
     {
       ReportDosMonsterPreview("unable to read mono samples for monster stereo sound " + soundPath);
       return;
@@ -22142,8 +22143,25 @@ private static void HandleGameViewPointerDown(
     source.spatialBlend = 0f;
     source.clip = generated != null ? generated : clip;
     source.volume = stereo ? 1f : gains.x;
-    monsterPreviewSounds.Add((source, generated, level, EditorApplication.timeSinceStartup + clip.length, movement));
+    AudioLowPassFilter rearFilter = null;
+    if (enhanced)
+    {
+      rearFilter = soundObject.AddComponent<AudioLowPassFilter>();
+      rearFilter.cutoffFrequency = 1500f;
+      ApplyLiveMonsterSoundDirection(source, rearFilter, gains, muffleBehind);
+    }
+    monsterPreviewSounds.Add((source, generated, level, EditorApplication.timeSinceStartup + clip.length,
+        movement, soundPath, x, y, rearFilter));
     source.Play();
+  }
+
+  private static void ApplyLiveMonsterSoundDirection(AudioSource source, AudioLowPassFilter rearFilter,
+      Vector2 gains, bool muffleBehind)
+  {
+    float total = gains.x + gains.y;
+    source.panStereo = total > 0f ? (gains.y - gains.x) / total : 0f;
+    source.volume = Mathf.Max(gains.x, gains.y);
+    rearFilter.enabled = muffleBehind;
   }
 
   private void StopMonsterPreviewSounds(bool movementOnly = false)
@@ -22168,8 +22186,14 @@ private static void HandleGameViewPointerDown(
   {
     double now = EditorApplication.timeSinceStartup;
     for (int i = monsterPreviewSounds.Count - 1; i >= 0; i--)
-      if (monsterPreviewSounds[i].level != previewDungeonLevel || now >= monsterPreviewSounds[i].endsAt)
+    {
+      var sound = monsterPreviewSounds[i];
+      if (sound.level != previewDungeonLevel || now >= sound.endsAt || sound.source == null)
         ReleaseMonsterPreviewSound(i);
+      else if (sound.rearFilter != null && DosMonsterSound.TryGetGains(sound.path, sound.x - previewX,
+          sound.y - previewY, previewFacing, true, true, out Vector2 gains, out bool muffleBehind))
+        ApplyLiveMonsterSoundDirection(sound.source, sound.rearFilter, gains, muffleBehind);
+    }
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null)
       return;
     bool cloudChanged = AdvanceMonsterDeathCloud(now);
