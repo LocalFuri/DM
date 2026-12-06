@@ -21761,6 +21761,7 @@ private static void HandleGameViewPointerDown(
     monster.x = x;
     monster.y = y;
     monster.facing = GetMonsterStepFacing(dx, dy).ToString();
+    PlayMonsterMovementCue(DosMonsterBehaviourPreview.GetMoveSoundPath(monster.type));
     return true;
   }
 
@@ -21866,6 +21867,7 @@ private static void HandleGameViewPointerDown(
 
   private void PlacePreviewPursuerOnCurrentLevel(DosMonsterPlacementRow monster, Vector2Int tile, Vector2Int party)
   {
+    bool changedTile = monster.level != previewDungeonLevel || monster.x != tile.x || monster.y != tile.y;
     monster.level = previewDungeonLevel;
     monster.x = tile.x;
     monster.y = tile.y;
@@ -21873,6 +21875,8 @@ private static void HandleGameViewPointerDown(
     monster.lastDetectedParty = party;
     monster.lastFollowedFootstep = 0;
     monster.nextMoveTime = 0;
+    if (changedTile)
+      PlayMonsterMovementCue(DosMonsterBehaviourPreview.GetMoveSoundPath(monster.type));
   }
 
   private static Vector2Int GetPreviewStairExit(int x, int y, DungeonFacing facing)
@@ -21954,12 +21958,13 @@ private static void HandleGameViewPointerDown(
   private bool monsterMovementCueStarted;
   private bool monsterMovementCueWasInCombat;
 
-  private void PlayMonsterMovementCue()
+  private void PlayMonsterMovementCue(string soundPath = MonsterMovementCuePath)
   {
-    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MonsterMovementCuePath);
+    if (string.IsNullOrEmpty(soundPath)) return;
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
     if (clip == null)
     {
-      ReportDosMonsterPreview("missing monster movement sound " + MonsterMovementCuePath);
+      ReportDosMonsterPreview("missing monster movement sound " + soundPath);
       return;
     }
     PlayEditorPreviewClip(clip);
@@ -22169,9 +22174,11 @@ private static void HandleGameViewPointerDown(
       bool hasBack = (flags & 16) != 0;
       bool sideView = hasSide && (relative & 1) != 0;
       bool backView = hasBack && relative == 0;
-      bool mirrorSide = sideView && relative == 1;
-      bool attacking = !sideView && !backView && (flags & 32) != 0
-          && DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking);
+      bool attackInProgress = DosMonsterBehaviourPreview.IsAttacking(item.level, item.x, item.y, item.type, item.attacking);
+      bool attacking = !sideView && !backView && (flags & 32) != 0 && attackInProgress;
+      bool mirrorSprite = sideView && relative == 1
+          || (!sideView && !backView && !attackInProgress
+              && DosMonsterBehaviourPreview.IsFrontMirrored(item.level, item.x, item.y, item.type));
       int graphic = descriptor.frontGraphic;
       // Native sprites are stored in front, side, back, attack order.
       if (sideView)
@@ -22290,7 +22297,7 @@ private static void HandleGameViewPointerDown(
           {
             int dx = left + sx;
             if (dx < 0 || dx >= DungeonViewportWidth) continue;
-            int sampleX = mirrorSide ? width - 1 - sx : sx;
+            int sampleX = mirrorSprite ? width - 1 - sx : sx;
             int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
             Color32 pixel = source[sourceRow + sourceX];
             if (pixel.a == 0) continue;

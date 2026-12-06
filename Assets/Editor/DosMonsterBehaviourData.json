@@ -30,6 +30,7 @@
       "attackTicks": 12,
       "moveToAttackDelay": 8,
       "attackToMoveDelay": 4,
+      "moveSoundPath": "Assets/Audio/Move_Mummy_-_Trolin_-_Stone_Golem_-_Giggler_-_Vexirk_-_Demon.wav",
       "attackSoundPath": "Assets/Audio/Attack_Mummy_-_Ghost.wav"
     },
     {

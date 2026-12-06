@@ -38,6 +38,7 @@ public static class DosMonsterBehaviourPreview
     public int moveToAttackDelay;  // "Delays" first value
     public int attackToMoveDelay;  // "Delays" second value
     public string attackSoundPath; // played once per strike; empty = silent type
+    public string moveSoundPath;
   }
 
   private enum Phase { Idle, WaitingToAttack, ShowingAttack, Recovering }
@@ -47,6 +48,8 @@ public static class DosMonsterBehaviourPreview
     public Phase phase = Phase.Idle;
     public double nextTick;
     public bool attacking;
+    public bool frontMirrored;
+    public double nextFrontMirrorTick;
   }
 
   private static Root data;
@@ -55,6 +58,7 @@ public static class DosMonsterBehaviourPreview
   private static readonly HashSet<string> reportedDiagnostics = new HashSet<string>();
   private static readonly Dictionary<string, State> states = new Dictionary<string, State>();
   private static readonly System.Random random = new System.Random();
+  private static readonly System.Random frontMirrorRandom = new System.Random();
   private static double tickClock;      // fractional DM ticks since first update
   private static double lastRealTime = -1;
 
@@ -122,10 +126,20 @@ public static class DosMonsterBehaviourPreview
     states.Remove(Key(level, x, y, type));
   }
 
+  public static string GetMoveSoundPath(int type)
+  {
+    return TryLoad() ? Array.Find(data.types, row => row != null && row.type == type)?.moveSoundPath : null;
+  }
+
   // Pose to draw. Placements without behaviour data keep their authored flag.
   public static bool IsAttacking(int level, int x, int y, int type, bool authoredAttacking)
   {
     return states.TryGetValue(Key(level, x, y, type), out State s) ? s.attacking : authoredAttacking;
+  }
+
+  public static bool IsFrontMirrored(int level, int x, int y, int type)
+  {
+    return states.TryGetValue(Key(level, x, y, type), out State s) && s.frontMirrored;
   }
 
   // Advance all placements on the party's level. Returns true when any drawn
@@ -158,6 +172,22 @@ public static class DosMonsterBehaviourPreview
       PartyInCombat |= inReach;
       Step(s, t, inReach);
       changed |= was != s.attacking;
+      if (s.attacking)
+      {
+        s.frontMirrored = false;
+        s.nextFrontMirrorTick = 0;
+      }
+      else if (tickClock >= s.nextFrontMirrorTick)
+      {
+        if (s.nextFrontMirrorTick > 0)
+        {
+          bool mirrored = frontMirrorRandom.Next(2) != 0;
+          if (mirrored != s.frontMirrored && Math.Abs(p.x - partyX) + Math.Abs(p.y - partyY) <= 4)
+            changed = true;
+          s.frontMirrored = mirrored;
+        }
+        s.nextFrontMirrorTick = tickClock + Math.Max(1, t.moveToAttackDelay + frontMirrorRandom.Next(2));
+      }
     }
     return changed;
   }
