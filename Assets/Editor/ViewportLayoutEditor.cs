@@ -8295,7 +8295,7 @@ private static void HandleGameViewPointerDown(
       PaintPartyActionIcon(pixels, hero, 233 + slot * 22);
       PaintPartyFormationIcon(pixels, slot, ink);
     }
-    PaintPartySpellRunes(pixels, caster, casterSlot, glyphs);
+    PaintPartySpellRunes(pixels, caster, casterSlot);
   }
 
   private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
@@ -8373,8 +8373,7 @@ private static void HandleGameViewPointerDown(
         left + 2, 96, DungeonViewportLightPalettes[0][0]);
   }
 
-  private void PaintPartySpellRunes(Color32[] pixels, HeroDefinition caster, int casterSlot,
-      Dictionary<char, Color32[]> glyphs)
+  private void PaintPartySpellRunes(Color32[] pixels, HeroDefinition caster, int casterSlot)
   {
     const int left = 233;
     const int top = 50;
@@ -8392,13 +8391,47 @@ private static void HandleGameViewPointerDown(
     }
     int tabLeft = left + casterSlot * 14;
     FillChampionSheetRect(pixels, tabLeft, top - 8, 45, 8, cyan);
-    DrawChampionSheetTextWithInk(pixels, glyphs, tabLeft + 2, top - 6, caster.Name,
-        DungeonViewportLightPalettes[0][0]);
+    PaintDosCasterName(pixels, caster.Name, tabLeft + 2, top - 6);
     DungeonBitmapFont font = FindEditModeBitmapFont();
     if (font == null) return;
     for (int rune = 0; rune < 6; rune++)
       font.DrawRune(pixels, PreviewWidth, PreviewHeight, rune, left + 5 + rune * 14,
           PreviewHeight - (top + 3) - 6, cyan);
+  }
+
+  private void PaintDosCasterName(Color32[] pixels, string name, int left, int top)
+  {
+    // I34E resource 695: six scanlines of 128 ASCII glyph bytes.
+    // DOS uses the low five ink bits followed by one spacing pixel.
+    const int glyphCount = 128;
+    const int glyphRows = 6;
+    const int characterAdvance = 6;
+    TextAsset font = AssetDatabase.LoadAssetAtPath<TextAsset>(
+        "Assets/Art/Interface/Font/DOS_Interface_Font.bytes");
+    if (font == null)
+    {
+      LogMissingArtworkCyan("DOS caster tab: missing interface font resource 695.");
+      return;
+    }
+    byte[] data = font.bytes;
+    if (data.Length != glyphCount * glyphRows)
+    {
+      LogMissingArtworkCyan("DOS caster tab: invalid interface font resource 695.");
+      return;
+    }
+    Color32 ink = DungeonViewportLightPalettes[0][0];
+    for (int i = 0; i < name.Length && i < 7; i++)
+    {
+      int character = char.ToUpperInvariant(name[i]);
+      if (character >= glyphCount) continue;
+      for (int y = 0; y < glyphRows; y++)
+      {
+        int bits = data[y * glyphCount + character];
+        for (int x = 0; x < 5; x++)
+          if ((bits & (16 >> x)) != 0)
+            SetChampionSheetPixel(pixels, left + i * characterAdvance + x, top + y, ink);
+      }
+    }
   }
 
   private void BlitPartyHudTexture(Color32[] pixels, Texture2D texture, int left, int top,
@@ -8564,10 +8597,10 @@ private static void HandleGameViewPointerDown(
 
     // Character Sheet mode uses its own UI hierarchy, completely separate
     // from Champion Mirror and dungeon rendering.
-    // 1) Fill the complete 320x200 preview magenta.
-    Color32 magenta = new Color32(255, 0, 255, 255);
+    // 1) Fill the complete 320x200 preview with the DOS black background.
+    Color32 background = DungeonViewportLightPalettes[0][0];
     for (int i = 0; i < pixels.Length; i++)
-      pixels[i] = magenta;
+      pixels[i] = background;
 
     // 2) Draw a solid grey panel at screen X=0, Y=33, size 224x136.
     Color32 panelGrey = new Color32(73, 73, 73, 255);
@@ -11225,7 +11258,7 @@ private static void HandleGameViewPointerDown(
     Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
     string text = "LEVEL " + previewDungeonLevel + " - " + previewX + "," + previewY + " - " + previewFacing;
 
-    DrawPreviewStatusLine(pixels, glyphs, text, 174, new Color32(0, 0, 0, 255));
+    DrawPreviewStatusLine(pixels, glyphs, text, 174, DungeonViewportLightPalettes[0][2]);
     if (pickupStatusText != null && EditorApplication.timeSinceStartup < pickupStatusExpiresAt)
       DrawPreviewStatusLine(pixels, glyphs, pickupStatusText, 182, pickupStatusColor);
   }
@@ -19586,10 +19619,10 @@ private static void HandleGameViewPointerDown(
     if (editModePreviewTexture == null)
       return;
 
-    Color32 magenta = new Color32(255, 0, 255, 255);
+    Color32 background = DungeonViewportLightPalettes[0][0];
     Color32[] pixels = new Color32[PreviewWidth * PreviewHeight];
     for (int i = 0; i < pixels.Length; i++)
-      pixels[i] = magenta;
+      pixels[i] = background;
 
     teleportHazeVisible = false;
 
@@ -24016,7 +24049,7 @@ private static void HandleGameViewPointerDown(
     if (pixels == null || height <= 0)
       return;
 
-    Color32 magenta = new Color32(255, 0, 255, 255);
+    Color32 background = DungeonViewportLightPalettes[0][0];
     int startY = Mathf.Max(0, destinationY);
     int endY = Mathf.Min(PreviewHeight, destinationY + height);
 
@@ -24024,7 +24057,7 @@ private static void HandleGameViewPointerDown(
     {
       int row = y * PreviewWidth;
       for (int x = 224; x < PreviewWidth; x++)
-        pixels[row + x] = magenta;
+        pixels[row + x] = background;
     }
   }
 
