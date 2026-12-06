@@ -75,7 +75,6 @@ public static class DosMonsterBehaviourPreview
   // rebuilt on every Update call.
   private static readonly List<string> pendingStrikeSounds = new List<string>();
   public static IReadOnlyList<string> StrikeSoundsThisUpdate => pendingStrikeSounds;
-  public static bool PartyInCombat { get; private set; }
 
   public static string Key(int level, int x, int y, int type)
   {
@@ -87,7 +86,6 @@ public static class DosMonsterBehaviourPreview
   {
     states.Clear();
     pendingStrikeSounds.Clear();
-    PartyInCombat = false;
     lastRealTime = -1;
     tickClock = 0;
   }
@@ -174,7 +172,6 @@ public static class DosMonsterBehaviourPreview
       bool partyCanBeAttacked)
   {
     pendingStrikeSounds.Clear();
-    PartyInCombat = false;
     if (!TryLoad()) return false;
     if (lastRealTime < 0) lastRealTime = realTimeSeconds;
     double elapsed = Math.Max(0, realTimeSeconds - lastRealTime);
@@ -192,7 +189,6 @@ public static class DosMonsterBehaviourPreview
       bool was = s.attacking;
       bool inReach = partyCanBeAttacked && p.canAttack
           && CanAttackParty(t, p.x, p.y, p.facing, partyX, partyY, lightPaletteIndex);
-      PartyInCombat |= inReach;
       Step(s, t, inReach);
       changed |= was != s.attacking;
       if (s.attacking)

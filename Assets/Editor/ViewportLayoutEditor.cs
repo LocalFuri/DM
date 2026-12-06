@@ -2348,7 +2348,7 @@ public class ViewportLayoutEditor : EditorWindow
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
     EditorApplication.update -= UpdateDosMonsterBehaviourPreview;
-    monsterMovementCueLastGameUpdate = -1;
+    StopMonsterMovementCue();
     ResetDosMonsterPreview();
     EditorApplication.update -= UpdateDoorOpeningPreview;
     ClearGeneratedDoorPanels();
@@ -6305,6 +6305,7 @@ private static void HandleGameViewPointerDown(
     if (clip == null)
       return;
 
+    monsterMovementCueEndsAt = 0;
     System.Type audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
     if (audioUtil == null)
       return;
@@ -15509,13 +15510,6 @@ private static void HandleGameViewPointerDown(
       HandlePreviewTeleportEntry();
 
     // Initialize every entered pose through the normal authoritative wall/door renderer.
-    if (positionChanged && previewDungeonLevel == 1 && previewX == 3 && previewY == 0
-        && previewFacing == DungeonFacing.North)
-    {
-      PlayMonsterMovementCue();
-      monsterMovementCueStarted = true;
-      ResetMonsterMovementCueTimer(EditorApplication.timeSinceStartup);
-    }
     ApplyCurrentPoseVisibilityToLayout();
 
     ResetEditModeViewportLogCache();
@@ -16321,6 +16315,8 @@ private static void HandleGameViewPointerDown(
       lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;
       pendingStairPursuers.Clear();
+      if (previousLevel != level)
+        StopMonsterMovementCue();
       if (aggressiveMonsterAi && followParty && arrival.HasValue && previousLevel != level)
         MovePreviewPursuersBetweenLevels(previousLevel, new Vector2Int(previewX, previewY), arrival.Value);
       return true;
@@ -21778,7 +21774,7 @@ private static void HandleGameViewPointerDown(
     monster.facing = GetMonsterStepFacing(dx, dy).ToString();
     monster.portcullisRetreatOrigin = null;
     monster.previewSpriteFacing = null;
-    PlayMonsterMovementCue(DosMonsterBehaviourPreview.GetMoveSoundPath(monster.type));
+    PlayMonsterMovementCue(monster);
     return true;
   }
 
@@ -21896,7 +21892,7 @@ private static void HandleGameViewPointerDown(
     monster.lastFollowedFootstep = 0;
     monster.nextMoveTime = 0;
     if (changedTile)
-      PlayMonsterMovementCue(DosMonsterBehaviourPreview.GetMoveSoundPath(monster.type));
+      PlayMonsterMovementCue(monster);
   }
 
   private static Vector2Int GetPreviewStairExit(int x, int y, DungeonFacing facing)
@@ -22016,16 +22012,12 @@ private static void HandleGameViewPointerDown(
     monster.previewSpriteFacing = (DungeonFacing)(((int)previewFacing + relative) & 3);
   }
 
-  private const double MonsterMovementCueIntervalSeconds = 10 * 60;
-  private const string MonsterMovementCuePath =
-      "Assets/Audio/Move_Mummy_-_Trolin_-_Stone_Golem_-_Giggler_-_Vexirk_-_Demon.wav";
-  private double monsterMovementCueRemainingSeconds;
-  private double monsterMovementCueLastGameUpdate = -1;
-  private bool monsterMovementCueStarted;
-  private bool monsterMovementCueWasInCombat;
+  private double monsterMovementCueEndsAt;
 
-  private void PlayMonsterMovementCue(string soundPath = MonsterMovementCuePath)
+  private void PlayMonsterMovementCue(DosMonsterPlacementRow monster)
   {
+    if (monster.level != previewDungeonLevel) return;
+    string soundPath = DosMonsterBehaviourPreview.GetMoveSoundPath(monster.type);
     if (string.IsNullOrEmpty(soundPath)) return;
     AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
     if (clip == null)
@@ -22034,47 +22026,28 @@ private static void HandleGameViewPointerDown(
       return;
     }
     PlayEditorPreviewClip(clip);
+    monsterMovementCueEndsAt = EditorApplication.timeSinceStartup + clip.length;
   }
 
-  private void ResetMonsterMovementCueTimer(double now)
+  private void StopMonsterMovementCue()
   {
-    if (!monsterMovementCueStarted) return;
-    monsterMovementCueRemainingSeconds = MonsterMovementCueIntervalSeconds;
-    monsterMovementCueLastGameUpdate = now;
-  }
-
-  private void UpdateMonsterMovementCueTimer(double now, bool inCombat)
-  {
-    if (!monsterMovementCueStarted) return;
-
-    if (inCombat || monsterMovementCueWasInCombat)
-      ResetMonsterMovementCueTimer(now);
-    else if (monsterMovementCueLastGameUpdate >= 0)
-      monsterMovementCueRemainingSeconds -= now - monsterMovementCueLastGameUpdate;
-
-    monsterMovementCueLastGameUpdate = now;
-    monsterMovementCueWasInCombat = inCombat;
-    if (monsterMovementCueRemainingSeconds > 0) return;
-
-    PlayMonsterMovementCue();
-    ResetMonsterMovementCueTimer(now);
+    if (EditorApplication.timeSinceStartup >= monsterMovementCueEndsAt) return;
+    monsterMovementCueEndsAt = 0;
+    System.Type audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
+    audioUtil?.GetMethod("StopAllPreviewClips",
+        BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+        null, System.Type.EmptyTypes, null)?.Invoke(null, null);
   }
 
   private void UpdateDosMonsterBehaviourPreview()
   {
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null)
-    {
-      monsterMovementCueLastGameUpdate = -1;
       return;
-    }
     double now = EditorApplication.timeSinceStartup;
     bool cloudChanged = AdvanceMonsterDeathCloud(now);
     bool moved = TryReleasePreviewStairPursuer();
     if (!cloudChanged && !moved && !HasViewEditMonsterPlacements())
-    {
-      UpdateMonsterMovementCueTimer(now, false);
       return;
-    }
     var placements = new List<(int level, int x, int y, int type, DungeonFacing facing, bool canAttack)>();
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
@@ -22098,7 +22071,6 @@ private static void HandleGameViewPointerDown(
     bool changed = DosMonsterBehaviourPreview.Update(now,
         previewDungeonLevel, previewX, previewY, placements, 0,
         partyCanBeAttacked: !IsPreviewPartyOnStairs() && IsMonsterSightTileOpen(previewX, previewY));
-    UpdateMonsterMovementCueTimer(now, DosMonsterBehaviourPreview.PartyInCombat);
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.
     foreach (string soundPath in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
@@ -22443,7 +22415,6 @@ private static void HandleGameViewPointerDown(
     if (hit == null || hit.monster.defeated) return false;
 
     var monster = hit.monster;
-    ResetMonsterMovementCueTimer(EditorApplication.timeSinceStartup);
     monster.defeated = true;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
     SpawnMonsterDeathCloud(hit.anchor);
