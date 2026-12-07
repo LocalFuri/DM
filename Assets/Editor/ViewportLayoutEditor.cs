@@ -6317,23 +6317,6 @@ private static void HandleGameViewPointerDown(
     }
   }
 
-  [MenuItem("Tools/Test Four Dungeon Messages")]
-  private static void TestFourDungeonMessages()
-  {
-    ViewportLayoutEditor window = FindOpenViewEditWindow();
-    if (window == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
-    string[] messages = {
-      "WUUF JUST GAINED A WIZARD LEVEL",
-      "ZED JUST GAINED A NINJA LEVEL",
-      "HALK JUST GAINED A FIGHTER LEVEL",
-      "TIGGY JUST GAINED A PRIEST LEVEL"
-    };
-    for (int slot = 0; slot < messages.Length; slot++)
-      window.ShowDosMessageAreaLine(messages[slot], GetDosChampionColor(slot));
-    window.PresentEditModePreviewToGameView();
-    window.Repaint();
-  }
-
   private DungeonAudioSettings GetDungeonAudioSettings()
   {
     if (cachedDungeonAudioSettings != null)
