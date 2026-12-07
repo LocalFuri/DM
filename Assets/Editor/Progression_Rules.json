@@ -40,7 +40,7 @@
     "priority": "Progress over repeated minor pixel calibration. Never alter accepted systems without explicit request. A fix to floor geometry must be generic, not hardcoded by item name.",
     "delivery": {
       "source_archive": "ZIP with all modified files at root, never folders",
-      "exact_filenames": "Preserve ViewportLayoutEditor.cs and Progression.json, do not rename inside ZIP",
+      "exact_filenames": "Preserve ViewportLayoutEditor.cs, its partial files ViewportLayoutEditor.<Part>.cs and Progression.json, do not rename inside ZIP",
       "timestamps": "Set honest ZIP entry modified timestamps and timestamp ZIP filename; preserve timestamps of truly unmodified files; specify files and Unity destination paths in reply",
       "text_files": "Do not include extra CHANGES.txt unless asked; change history is stored in Progression.json",
       "source_of_truth": "Use latest user-uploaded C# as baseline; do not assume a previously delivered patch was installed",
@@ -412,6 +412,29 @@
       "rule": "On horizontal flip, source_x = bitmap_width - clipped_width - F0635_source_x; vertical analogue",
       "verification_status": "F0791 source offset correction verified offline; not pixel renderer or DOS screenshot approved"
     }
+  },
+  "viewport_layout_editor_partial_split_rule_20261207": {
+    "status": "active_permanent_rule",
+    "effective_from": "2026-12-07 22:20 CET",
+    "instruction": "ViewportLayoutEditor is a partial class split across flat files in Assets/Editor. Change only the part file that owns the method; new methods go into the matching part file. Fields, constants, properties, the 16 '...Accepted' calibration constants written by Apply buttons, and the AppliedOrnamentReferences REF block must stay in ViewportLayoutEditor.cs, because the editor rewrites that exact file via GetThisEditorSourceAssetPath(). Never rename ViewportLayoutEditor.cs. Handoffs cite file + method name, not line numbers.",
+    "files": {
+      "ViewportLayoutEditor.cs": "Core: fields, properties, constants, Accepted calibration constants, REF block, Open/OnEnable/OnDisable/OnGUI, window and monitor handling, persistence, helpers, #if UNITY_EDITOR_WIN interop blocks",
+      "ViewportLayoutEditor.Types.cs": "Nested data types (JSON rows, render structs, enums)",
+      "ViewportLayoutEditor.EditorUI.cs": "Inspector cards, toolbars, map pose controls, edit-mode preview composition",
+      "ViewportLayoutEditor.Navigation.cs": "Movement, keyboard/mouse input, Game view dispatch, teleports",
+      "ViewportLayoutEditor.Viewport17.cs": "Viewport17 surface/face/render-command pipeline",
+      "ViewportLayoutEditor.Walls.cs": "Wall pieces, F1 minimap recipe, native wall blits, outer D2 walls",
+      "ViewportLayoutEditor.Stairs.cs": "Stairs, pits, puddles, pressure pads incl. calibration Apply rows",
+      "ViewportLayoutEditor.Doors.cs": "Doors, frames, jambs, buttons, portcullis, door keys",
+      "ViewportLayoutEditor.Ornaments.cs": "Wall/floor ornaments, inscriptions, alcoves, levers, switches",
+      "ViewportLayoutEditor.Monsters.cs": "Monster preview, movement, sound, attacks, death clouds",
+      "ViewportLayoutEditor.Items.cs": "Floor items, pickup, throwing, missiles, torches",
+      "ViewportLayoutEditor.ChampionSheet.cs": "Champion sheet, party status, food/water, resurrect",
+      "ViewportLayoutEditor.ChampionEquipment.cs": "Equipment slots, held item cursor, hands, quiver, auto-equip",
+      "ViewportLayoutEditor.Hud.cs": "Message area, spell runes, caster name, action icons",
+      "DungeonAudioSettingsAutoSaveInspector.cs": "Separate custom inspector class, formerly at the end of ViewportLayoutEditor.cs"
+    },
+    "origin": "Mechanical split by Claude on 2026-12-07 from commit d770b65 (2026-12-07 v 21); whole members moved unchanged, verified: every member placed once in original order, braces and #if/#endif balanced, Accepted constants and REF block only in ViewportLayoutEditor.cs. Owner granted Claude write permission for this split."
   },
   "history_lookup": "Search by feature, pose, or original key before changing previously approved work. Older entries can contain task-specific constraints. Newer owner instructions and approved implementations take precedence."
 }

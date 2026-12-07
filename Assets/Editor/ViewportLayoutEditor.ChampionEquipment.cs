@@ -1,0 +1,2349 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using DM.Dungeon;
+using DM.Heroes;
+using DM.Rendering;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+// Part of ViewportLayoutEditor (partial class). Equipment slots, held item cursor, hands, quiver, auto-equip.
+// Calibration constants written by Apply buttons and the REF block stay in
+// ViewportLayoutEditor.cs, because the editor rewrites that file.
+public partial class ViewportLayoutEditor
+{
+
+  // Reference-video test startup: transfer an existing authored Apple into
+  // the normal item cursor. No toolbar button, synthetic item or fallback art.
+  // The original floor instance ID stays authoritative through throwing.
+  private void PlaceExistingAppleInMouseHandForComparison()
+  {
+    if (HasAnyItemOnCursor()) return;
+    FloorItemPlacement apple = null;
+    foreach (FloorItemPlacement source in HallOfChampionsFloorItems)
+    {
+      if (source.level == previewDungeonLevel
+          && string.Equals(source.type, "Apple",
+              System.StringComparison.OrdinalIgnoreCase)
+          && !previewPickedFloorItemIds.Contains(GetFloorItemInstanceId(source)))
+      {
+        apple = source;
+        break;
+      }
+    }
+    if (apple == null)
+    {
+      Debug.LogError("APPLE VIDEO COMPARISON: no original Apple on level "
+          + previewDungeonLevel + "; cannot put one in the hand without "
+          + "creating a new item. No fallback used.");
+      return;
+    }
+    Texture2D cursor = GetChampionInventoryItemTexture("Apple");
+    if (cursor == null || !cursor.isReadable
+        || cursor.width != 16 || cursor.height != 16)
+    {
+      LogMissingArtworkCyan("APPLE VIDEO COMPARISON: missing readable Apple 16x16 "
+          + "inventory sprite; original Apple stays on the floor.");
+      return;
+    }
+    string id = GetFloorItemInstanceId(apple);
+    ItemInstance instance = EnsureWorldItemInstance(id, apple.type, "Floor",
+        apple.level, apple.x, apple.y, apple.cell);
+    if (instance == null) return;
+    MoveItemInstance(instance, "Cursor");
+    previewPickedFloorItemIds.Add(id);
+    previewHeldFloorItemId = id;
+    previewHeldFloorItem = new FloorItemPlacement {
+      level = apple.level, type = apple.type, x = apple.x, y = apple.y,
+      cell = apple.cell, instanceId = id
+    };
+    previewHeldFloorItemCursor = cursor;
+    previewFloorPickupCompleted = true;
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    Debug.Log("APPLE VIDEO COMPARISON: existing Apple " + id
+        + " transferred to mouse hand; ready to throw.");
+  }
+
+  private static bool IsAutomaticAttackHandWeapon(string name)
+  {
+    // Explicit recognized weapons only. Armor, food, projectiles, tools and
+    // unknown items must retain normal floor pickup behavior.
+    switch (NormalizeChampionAssetKey(name))
+    {
+      case "BOW": case "SWORD": case "SAMURAISWORD": case "FALCHION":
+      case "SABRE": case "AXE": case "CLUB": case "DAGGER":
+      case "KNIFE": case "MACE": case "MORNINGSTAR": case "SLING":
+      case "STAFF": case "QUARTERSTAFF": case "WAND":
+      case "RAPIER": case "SHORTSWORD": case "LONGSWORD":
+      case "BATTLEAXE": case "EXECUTIONER": case "FURY":
+      case "DELTA": case "INQUISITOR": case "HARDCLEAVE":
+        return true;
+      default: return false;
+    }
+  }
+
+  private bool TryGetWorldWeaponInHand(string hero, int x, int y,
+      out WorldWeaponInHand weapon)
+  {
+    foreach (WorldWeaponInHand entry in previewWorldWeaponsInHands.Values)
+      if (string.Equals(entry.ownerHero, hero,
+              System.StringComparison.OrdinalIgnoreCase)
+          && entry.slot.x == x && entry.slot.y == y)
+      {
+        weapon = entry;
+        return true;
+      }
+    weapon = null;
+    return false;
+  }
+
+  private bool IsChampionAttackHandEmpty(string name)
+  {
+    HeroDefinition hero = HeroDatabase.GetByName(name);
+    if (hero == null || hero.StartingItems == null) return false;
+    int x = ChampionSheetRightHandX, y = ChampionSheetRightHandY;
+    if (TryGetReceivedItemAt(hero.Name, x, y, out _)
+        || TryGetWorldWeaponInHand(hero.Name, x, y, out _)) return false;
+    bool hand = false, quiver = false;
+    int arrow = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string itemName = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (string.IsNullOrEmpty(itemName)
+          || !TryGetChampionStartingItemSlot(hero.Name, itemName,
+              ref hand, ref quiver, ref arrow, out int sx, out int sy)) continue;
+      if (IsChampionItemRemoved(hero.Name, i)) continue;
+      Vector2Int current = GetPreviewChampionItemSlot(hero.Name, i, sx, sy);
+      if (current.x == x && current.y == y) return false;
+    }
+    return true;
+  }
+
+  // ONLY called when the player clicks a hero's image with an item already
+  // held on the cursor. Ground pickup itself NEVER auto-equips.
+  private bool TryAutoEquipHeldWeaponOnHeroClick(string targetHero)
+  {
+    HeroDefinition target = HeroDatabase.GetByName(targetHero);
+    if (target == null || !IsChampionAttackHandEmpty(target.Name)) return false;
+    string heldName = null;
+    bool fromWorld = previewFloorPickupCompleted && previewHeldFloorItem != null
+        && !string.IsNullOrEmpty(previewHeldFloorItemId);
+    if (fromWorld) heldName = previewHeldFloorItem.type;
+    else if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0
+        && !string.IsNullOrEmpty(previewHeldChampionName))
+    {
+      HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+      if (source == null || source.StartingItems == null
+          || previewHeldChampionItemIndex >= source.StartingItems.Count) return false;
+      heldName = GetChampionStartingItemName(source.StartingItems[previewHeldChampionItemIndex]);
+    }
+    if (!IsAutomaticAttackHandWeapon(heldName)) return false;
+    Vector2Int destination = new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
+    if (fromWorld)
+    {
+      string id = previewHeldFloorItemId;
+      if (!previewItemInstances.TryGetValue(id, out ItemInstance physical))
+      {
+        Debug.LogError("WEAPON HERO CLICK: Missing physical item " + id);
+        return false;
+      }
+      // Preserve the original physical ID and the original floor placement.
+      previewWorldWeaponsInHands[id] = new WorldWeaponInHand {
+        itemId = id, ownerHero = target.Name, slot = destination,
+        originalFloor = previewHeldFloorItem
+      };
+      MoveItemInstance(physical, "ChampionSlot", target.Name,
+          destination.x, destination.y);
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+    }
+    else
+    {
+      HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+      int sourceIndex = previewHeldChampionItemIndex;
+      ItemInstance physical = EnsureChampionItemInstance(source.Name, sourceIndex,
+          heldName, previewHeldChampionSourceSlot);
+      if (physical == null) return false;
+      string key = ChampionItemSourceKey(source.Name, sourceIndex);
+      previewReceivedChampionItems[key] = new ChampionReceivedItem {
+        sourceHero = source.Name, sourceIndex = sourceIndex,
+        ownerHero = target.Name, slot = destination
+      };
+      if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name,
+              out HashSet<int> removed))
+      {
+        removed = new HashSet<int>();
+        previewRemovedChampionItemIndexes.Add(source.Name, removed);
+      }
+      removed.Add(sourceIndex);
+      MoveItemInstance(physical, "ChampionSlot", target.Name,
+          destination.x, destination.y);
+      previewHeldChampionName = null;
+      previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    BeginChampionAutoHighlight(target.Name, destination);
+    Debug.Log("WEAPON HERO CLICK: " + heldName + " -> " + target.Name
+        + " right attack hand (existing item ID preserved)");
+    return true;
+  }
+
+  // Invoked on opening a mirror with a champion starting item on the cursor.
+  // Non-armour items retain the normal cursor interaction.
+  private void TryAutoEquipHeldArmor(string targetHero)
+  {
+    if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
+        || string.IsNullOrEmpty(previewHeldChampionName))
+    {
+      if (previewFloorPickupCompleted && previewHeldFloorItem != null)
+        Debug.LogError("CHAMPION AUTO EQUIP: Held item '" + previewHeldFloorItem.type
+            + "' uses the ordinary floor-item cursor rather than a champion-equipment"
+            + " identity. Transfer requires a floor-to-inventory item record;"
+            + " item remains on cursor (no fallback).");
+      else if (HasPickedUpTorchOnCursor())
+        Debug.Log("CHAMPION AUTO EQUIP: Torch cursor remains unchanged; auto equip applies only to armor.");
+      else if (HasAnyItemOnCursor())
+        Debug.LogError("CHAMPION AUTO EQUIP: Held item has incomplete champion identity;"
+            + " item remains on cursor.");
+      return;
+    }
+    HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+    HeroDefinition target = HeroDatabase.GetByName(targetHero);
+    if (source == null || target == null || source.StartingItems == null
+        || target.StartingItems == null
+        || previewHeldChampionItemIndex >= source.StartingItems.Count)
+    {
+      Debug.LogError("CHAMPION AUTO EQUIP: Invalid source or target; item remains on cursor.");
+      return;
+    }
+    string itemName = GetChampionStartingItemName(
+        source.StartingItems[previewHeldChampionItemIndex]);
+    string normalized = NormalizeChampionAssetKey(itemName);
+    // Rope is carried in all-purpose inventory slots #1 through #17, not worn.
+    // Slot #1 is the upper pouch (65,32); slots #2-#17 are the 2x8 backpack.
+    bool isRope = normalized == "ROPE";
+    bool hand = false, quiver = false;
+    int equipmentX = 65, equipmentY = 32;
+    if (!isRope && !TryGetChampionSheetEquipSlot(itemName, ref hand, ref quiver,
+            out equipmentX, out equipmentY))
+    {
+      Debug.LogError("CHAMPION AUTO EQUIP: No valid equipment slot for '" + itemName
+          + "'; item stays on cursor.");
+      return;
+    }
+    bool isArmor = (equipmentX == 33 && (equipmentY == 25
+        || equipmentY == 45 || equipmentY == 65 || equipmentY == 85));
+    if (!isArmor && !isRope)
+    {
+      Debug.Log("CHAMPION AUTO EQUIP: '" + itemName
+          + "' is not head/torso/legs/feet armor; cursor remains active.");
+      return;
+    }
+    // Only allow known armor or the explicitly approved Rope carry item.
+    if (string.IsNullOrEmpty(normalized)) return;
+    var occupied = new HashSet<Vector2Int>();
+    hand = false; quiver = false;
+    int hawkArrowIndex = 0;
+    for (int i = 0; i < target.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(target.StartingItems[i]);
+      if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(
+              target.Name, name, ref hand, ref quiver, ref hawkArrowIndex, out int sx, out int sy)) continue;
+      if (!IsChampionItemRemoved(target.Name, i))
+        occupied.Add(GetPreviewChampionItemSlot(target.Name, i, sx, sy));
+    }
+    foreach (var received in previewReceivedChampionItems.Values)
+      if (string.Equals(received.ownerHero, target.Name,
+              System.StringComparison.OrdinalIgnoreCase)) occupied.Add(received.slot);
+    Vector2Int destination = new Vector2Int(equipmentX, equipmentY);
+    if (occupied.Contains(destination))
+    {
+      bool found = false;
+      for (int row = 0; row < 2 && !found; row++)
+        for (int col = 0; col < 8; col++)
+        {
+          Vector2Int candidate = new Vector2Int(82 + col * 17, 15 + row * 17);
+          if (!occupied.Contains(candidate))
+          {
+            destination = candidate;
+            found = true;
+            break;
+          }
+        }
+      if (!found)
+      {
+        Debug.LogWarning("CHAMPION AUTO EQUIP: All 16 backpack slots occupied for "
+            + target.Name + "; '" + itemName + "' stays on cursor.");
+        return;
+      }
+    }
+    ItemInstance physical = EnsureChampionItemInstance(
+        source.Name, previewHeldChampionItemIndex, itemName,
+        previewHeldChampionSourceSlot);
+    if (physical == null)
+    {
+      Debug.LogError("CHAMPION AUTO EQUIP: Physical item record unavailable for '"
+          + itemName + "'; cursor remains active.");
+      return;
+    }
+    string key = ChampionItemSourceKey(source.Name, previewHeldChampionItemIndex);
+    if (string.Equals(source.Name, target.Name,
+            System.StringComparison.OrdinalIgnoreCase))
+    {
+      if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
+      {
+        slots = new Dictionary<int, Vector2Int>();
+        previewChampionItemSlots.Add(source.Name, slots);
+      }
+      slots[previewHeldChampionItemIndex] = destination;
+      if (previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var removed))
+        removed.Remove(previewHeldChampionItemIndex);
+      previewReceivedChampionItems.Remove(key);
+    }
+    else
+    {
+      previewReceivedChampionItems[key] = new ChampionReceivedItem {
+        sourceHero = source.Name, sourceIndex = previewHeldChampionItemIndex,
+        ownerHero = target.Name, slot = destination
+      };
+      // Source remains removed; otherwise the same object appears twice.
+      if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var removed))
+      {
+        removed = new HashSet<int>();
+        previewRemovedChampionItemIndexes.Add(source.Name, removed);
+      }
+      removed.Add(previewHeldChampionItemIndex);
+    }
+    MoveItemInstance(physical, "ChampionSlot", target.Name,
+        destination.x, destination.y);
+    previewHeldChampionName = null;
+    previewHeldChampionItemIndex = -1;
+    previewHeldChampionCursor = null;
+    previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    BeginChampionAutoHighlight(target.Name, destination);
+  }
+
+  private void ResetChampionEquipmentCursorAfterReload()
+  {
+    if (previewHeldChampionCursor == null
+        && previewHeldChampionItemIndex < 0
+        && string.IsNullOrEmpty(previewHeldChampionName))
+      return;
+
+    // Restore the original slot instead of discarding the item when a domain
+    // reload interrupts a pickup. This does not touch placed equipment.
+    if (!string.IsNullOrEmpty(previewHeldChampionName)
+        && previewHeldChampionItemIndex >= 0
+        && previewRemovedChampionItemIndexes.TryGetValue(
+            previewHeldChampionName, out var removed))
+      removed.Remove(previewHeldChampionItemIndex);
+
+    previewHeldChampionName = null;
+    previewHeldChampionItemIndex = -1;
+    previewHeldChampionCursor = null;
+    previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+  }
+
+  private Vector2Int GetPreviewChampionItemSlot(
+      string heroName, int itemIndex, int originalX, int originalY)
+  {
+    if (previewChampionItemSlots.TryGetValue(heroName, out var slots)
+        && slots.TryGetValue(itemIndex, out var changed))
+      return changed;
+    return new Vector2Int(originalX, originalY);
+  }
+
+  private static bool IsChampionBackpackSlot(int x, int y)
+  {
+    // Eight columns by two rows on the 320x200 champion sheet.
+    // Coordinates are local to Inventory_224x136 (screen Y = local Y + 33).
+    return (y == 15 || y == 32)
+        && x >= 82 && x <= 201 && (x - 82) % 17 == 0;
+  }
+
+  private static bool IsChampionHandSlot(int x, int y)
+  {
+    return (x == ChampionSheetRightHandX && y == ChampionSheetRightHandY)
+        || (x == ChampionSheetLeftHandX && y == ChampionSheetLeftHandY);
+  }
+
+  private static bool IsChampionQuiverSlot(int x, int y)
+  {
+    foreach (Vector2Int slot in ChampionQuiverSlots)
+      if (slot.x == x && slot.y == y) return true;
+    return false;
+  }
+
+  // Based on verified throw-capable inventory types; separate from damage
+  // category and bow-compatible ammunition.
+  private static bool IsChampionQuiverItem(string name)
+  {
+    switch (NormalizeChampionAssetKey(name))
+    {
+      case "ARROW": case "SLAYER": case "SLAYERARROW":
+      case "THROWINGSTAR": case "KNIFE": case "DAGGER":
+      case "POISONDART": case "DART": case "SMALLSTONE":
+      case "STONE":
+        return true;
+      default: return false;
+    }
+  }
+
+  // Stage 1: reserve this for a FUTURE successful combat action.
+  // Never call it on mouse clicks or merely on inventory inspection.
+  // Returns false when the hand is occupied or no compatible item exists.
+  private bool TryReloadChampionFromQuiver(string heroName, bool bowMode)
+  {
+    HeroDefinition hero = HeroDatabase.GetByName(heroName);
+    if (hero == null || hero.StartingItems == null) return false;
+    Vector2Int destination = bowMode
+        ? new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY)
+        : new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
+    bool handUsed = false, quiverUsed = false;
+    int arrowIndex = 0;
+    var positions = new Dictionary<int, Vector2Int>();
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(
+              hero.Name, name, ref handUsed, ref quiverUsed, ref arrowIndex,
+              out int initialX, out int initialY)) continue;
+      if (IsChampionItemRemoved(hero.Name, i)) continue;
+      Vector2Int pos = GetPreviewChampionItemSlot(hero.Name, i, initialX, initialY);
+      if (pos == destination) return false;
+      positions[i] = pos;
+    }
+    if (TryGetReceivedItemAt(hero.Name, destination.x, destination.y, out _))
+      return false;
+    foreach (Vector2Int slot in ChampionQuiverSlots)
+    {
+      // A transferred item may also occupy a quiver slot. Move its actual
+      // source identity, never generate a new item.
+      if (TryGetReceivedItemAt(hero.Name, slot.x, slot.y, out var received))
+      {
+        HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+        if (origin == null || origin.StartingItems == null
+            || received.sourceIndex < 0 || received.sourceIndex >= origin.StartingItems.Count)
+        {
+          Debug.LogError("QUIVER RELOAD: transferred item source missing.");
+          return false;
+        }
+        string name = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
+        if (!(bowMode ? IsChampionBowAmmunition(name) : IsChampionQuiverItem(name)))
+          continue;
+        ItemInstance item = EnsureChampionItemInstance(received.sourceHero,
+            received.sourceIndex, name, slot);
+        if (item == null) return false;
+        received.slot = destination;
+        MoveItemInstance(item, "ChampionSlot", hero.Name, destination.x, destination.y);
+        return true;
+      }
+      foreach (var pair in positions)
+      {
+        if (pair.Value != slot) continue;
+        string name = GetChampionStartingItemName(hero.StartingItems[pair.Key]);
+        if (!(bowMode ? IsChampionBowAmmunition(name) : IsChampionQuiverItem(name)))
+          break;
+        ItemInstance item = EnsureChampionItemInstance(hero.Name, pair.Key, name, slot);
+        if (item == null) return false;
+        if (!previewChampionItemSlots.TryGetValue(hero.Name, out var moved))
+        {
+          moved = new Dictionary<int, Vector2Int>();
+          previewChampionItemSlots.Add(hero.Name, moved);
+        }
+        moved[pair.Key] = destination;
+        MoveItemInstance(item, "ChampionSlot", hero.Name, destination.x, destination.y);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static bool IsPermittedChampionItemSlot(
+      string itemName, int originalX, int originalY, int targetX, int targetY)
+  {
+    string itemKey = NormalizeChampionAssetKey(itemName);
+    // Universal rule: every item is permitted in either hand.
+    // Other inventory slots retain their own eligibility restrictions.
+    if (IsChampionHandSlot(targetX, targetY))
+      return true;
+    // Restricted neck cell: only explicitly neck-authorized items qualify.
+    // Check before the original-slot exception so no item can bypass it.
+    if (targetX == 5 && targetY == 32)
+      return VerifiedChampionItemSlotRules.TryGetValue(itemKey,
+          out ChampionAllowedSlots neckAllowed)
+          && (neckAllowed & ChampionAllowedSlots.Neck) != 0;
+    // Only verified quiver-compatible types can be stored in these four
+    // squares. The leather bag is a separate, unrelated slot.
+    if (IsChampionQuiverSlot(targetX, targetY))
+      return IsChampionQuiverItem(itemName);
+    // Both side pouches, diagnostic slots #25 (5,72) and #26 (5,89),
+    // accept Poison Darts and all edible items recognized by the existing
+    // CSBwin food-nutrition table. Keep food eligibility in one place.
+    if (targetX == 5 && (targetY == 72 || targetY == 89)
+        && (itemKey == "POISONDART"
+            || TryGetOriginalFoodNutrition(itemName, out _)))
+      return true;
+    // The bottom-left side pouch also accepts Potion Empty.
+    // This is NOT one of the four automatic-reload Quiver cells.
+    if (targetX == 5 && targetY == 89
+        && (itemKey == "THROWINGSTAR" || itemKey == "DAGGER"
+            || itemKey == "POTIONEMPTY"))
+      return true;
+    // The upper-right pouch retains its existing unrestricted rule.
+    if (targetX == 65 && targetY == 32)
+      return true;
+    if (!VerifiedChampionItemSlotRules.TryGetValue(itemKey,
+            out ChampionAllowedSlots allowed))
+    {
+      // No guessed equipment-category permissions for unverified items.
+      // The backpack is unrestricted in the original game. Returning an
+      // item to its original worn slot is always permitted.
+      allowed = ChampionAllowedSlots.Backpack
+          | ChampionAllowedSlots.OriginalEquippedSlot;
+    }
+
+    // The left leather bag is the distinct 5,72 inventory slot.
+    if (targetX == 5 && targetY == 72)
+      return (allowed & ChampionAllowedSlots.LeftLeatherBag) != 0
+          || ((allowed & ChampionAllowedSlots.OriginalEquippedSlot) != 0
+              && originalX == targetX && originalY == targetY);
+    if (IsChampionBackpackSlot(targetX, targetY))
+      return (allowed & ChampionAllowedSlots.Backpack) != 0;
+    if (targetX == ChampionSheetLeftHandX
+        && targetY == ChampionSheetLeftHandY
+        && (allowed & ChampionAllowedSlots.LeftHand) != 0)
+      return true;
+    if (targetX == ChampionSheetRightHandX
+        && targetY == ChampionSheetRightHandY
+        && (allowed & ChampionAllowedSlots.RightHand) != 0)
+      return true;
+    return (allowed & ChampionAllowedSlots.OriginalEquippedSlot) != 0
+        && originalX == targetX && originalY == targetY;
+  }
+
+  private bool TryHandleChampionEquipmentClick(float x, float y)
+  {
+    HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
+    if (hero == null || hero.StartingItems == null)
+      return false;
+
+    // The logical pointer is the center hotspot of the 16x16 held sprite.
+    // Target selection: hotspot first, then strictly >20% square overlap.
+    // Transparent pixels still count as part of the cursor square.
+    Vector2 slotClick = new Vector2(x, y);
+    // Pixel-art slot geometry uses integral 320x200 coordinates. GameView
+    // scaling can yield fractional mouse coordinates (e.g. Y=47.90 for a
+    // visually aligned hotspot at Y=48). Snap ONLY hotspot hit testing to
+    // the nearest logical pixel; leave the cursor rectangle and artwork alone.
+    Vector2 pixelHotspot = new Vector2(Mathf.Round(x), Mathf.Round(y));
+    int targetX = -1, targetY = -1;
+    float bestOverlap = 0f;
+    Rect cursorRect = new Rect(x - ChampionSheetItemSize * 0.5f,
+        y - ChampionSheetItemSize * 0.5f,
+        ChampionSheetItemSize, ChampionSheetItemSize);
+    bool placingHeldItem = previewHeldChampionCursor != null;
+    // First preference: hotspot inside the visible slot, INCLUDING its border.
+    // Backpack outer rectangles share a one-pixel border, so resolve any
+    // shared-edge candidates by distance to their exact icon centers.
+    float bestHotspotDistance = float.MaxValue;
+    foreach (Vector2Int slot in ChampionSheetAllItemSlots)
+    {
+      Rect outer = GetChampionSheetSlotScreenRect(slot.x, slot.y);
+      if (!outer.Contains(pixelHotspot))
+        continue;
+      Rect icon = GetChampionSheetItemScreenRect(slot.x, slot.y);
+      float distance = (pixelHotspot - icon.center).sqrMagnitude;
+      if (distance < bestHotspotDistance)
+      {
+        bestHotspotDistance = distance;
+        targetX = slot.x;
+        targetY = slot.y;
+      }
+    }
+    // Second preference: >20% of the complete 16x16 cursor square overlaps
+    // a measured icon rectangle. Alpha/transparency is intentionally ignored.
+    // Measure the maximum RAW overlap for diagnostics even if no slot qualifies.
+    float highestObservedOverlap = 0f;
+    float bestOverlapCenterDistance = float.MaxValue;
+    Vector2Int nearestOverlappedSlot = new Vector2Int(-1, -1);
+    if (placingHeldItem && targetX < 0)
+    {
+      foreach (Vector2Int slot in ChampionSheetAllItemSlots)
+      {
+        Rect slotRect = GetChampionSheetItemScreenRect(slot.x, slot.y);
+        float overlapWidth = Mathf.Max(0f,
+            Mathf.Min(cursorRect.xMax, slotRect.xMax)
+            - Mathf.Max(cursorRect.xMin, slotRect.xMin));
+        float overlapHeight = Mathf.Max(0f,
+            Mathf.Min(cursorRect.yMax, slotRect.yMax)
+            - Mathf.Max(cursorRect.yMin, slotRect.yMin));
+        float overlap = overlapWidth * overlapHeight;
+        if (overlap > highestObservedOverlap)
+        {
+          highestObservedOverlap = overlap;
+          nearestOverlappedSlot = slot;
+        }
+        // Strictly more than 20% overlap qualifies. When two slots have
+        // equal overlap, prefer the icon center nearest the red hotspot.
+        // If still tied, choose the leftmost slot, then the uppermost.
+        if (overlap > ChampionSheetItemSize * ChampionSheetItemSize * 0.2f)
+        {
+          const float overlapTieEpsilon = 0.0001f;
+          float centerDistance = (slotClick - slotRect.center).sqrMagnitude;
+          bool greaterOverlap = overlap > bestOverlap + overlapTieEpsilon;
+          bool equalOverlap = Mathf.Abs(overlap - bestOverlap) <= overlapTieEpsilon;
+          bool closerCenter = centerDistance < bestOverlapCenterDistance - overlapTieEpsilon;
+          bool equalCenter = Mathf.Abs(centerDistance - bestOverlapCenterDistance) <= overlapTieEpsilon;
+          if (targetX < 0 || greaterOverlap
+              || (equalOverlap && (closerCenter
+                  || (equalCenter && (slot.x < targetX
+                      || (slot.x == targetX && slot.y < targetY))))))
+          {
+            bestOverlap = overlap;
+            bestOverlapCenterDistance = centerDistance;
+            targetX = slot.x;
+            targetY = slot.y;
+          }
+        }
+      }
+    }
+    if (targetX < 0)
+      return false;
+
+    if (!HasAnyItemOnCursor()
+        && TryGetWorldWeaponInHand(hero.Name, targetX, targetY,
+            out WorldWeaponInHand worldWeapon))
+    {
+      if (!previewItemInstances.TryGetValue(worldWeapon.itemId,
+              out ItemInstance physical))
+      {
+        Debug.LogError("WEAPON HAND PICKUP: Missing instance " + worldWeapon.itemId);
+        return true;
+      }
+      Texture2D icon = GetChampionInventoryItemTexture(GetFloorItemArtworkType(worldWeapon.originalFloor));
+      if (icon == null || !icon.isReadable || icon.width != 16 || icon.height != 16)
+      {
+        LogMissingArtworkCyan("WEAPON HAND PICKUP: Missing exact 16x16 sprite; item unchanged.");
+        return true;
+      }
+      MoveItemInstance(physical, "Cursor");
+      previewWorldWeaponsInHands.Remove(worldWeapon.itemId);
+      previewHeldFloorItemId = worldWeapon.itemId;
+      previewHeldFloorItem = worldWeapon.originalFloor;
+      previewHeldFloorItemCursor = icon;
+      previewFloorPickupCompleted = true;
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
+
+    bool handUsed = false;
+    bool quiverUsed = false;
+    int hawkArrowIndex = 0;
+    int occupiedIndex = -1;
+    int heldOriginalX = -1, heldOriginalY = -1;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (string.IsNullOrEmpty(name)
+          || !TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed,
+              ref quiverUsed, ref hawkArrowIndex, out int originalX, out int originalY))
+        continue;
+      if (i == previewHeldChampionItemIndex
+          && string.Equals(hero.Name, previewHeldChampionName,
+              System.StringComparison.OrdinalIgnoreCase))
+      {
+        heldOriginalX = originalX;
+        heldOriginalY = originalY;
+      }
+      if (IsChampionItemRemoved(hero.Name, i))
+        continue;
+      Vector2Int current = GetPreviewChampionItemSlot(
+          hero.Name, i, originalX, originalY);
+      if (current.x == targetX && current.y == targetY)
+        occupiedIndex = i;
+    }
+
+    if (previewFloorPickupCompleted && previewHeldFloorItem != null
+        && !string.IsNullOrEmpty(previewHeldFloorItemId)
+        && !HasPickedUpTorchOnCursor())
+    {
+      if (occupiedIndex >= 0 || TryGetReceivedItemAt(hero.Name, targetX, targetY, out _)
+          || TryGetWorldWeaponInHand(hero.Name, targetX, targetY, out _)) return true;
+      if (!previewItemInstances.TryGetValue(previewHeldFloorItemId,
+              out ItemInstance physical))
+      {
+        Debug.LogError("WORLD ITEM TRANSFER: Missing physical ID " + previewHeldFloorItemId);
+        return true;
+      }
+      // Either hand is permitted for every item; other slot restrictions
+      // are not generalized for world-origin items here.
+      if (!IsChampionHandSlot(targetX, targetY)) return true;
+      string id = previewHeldFloorItemId;
+      previewWorldWeaponsInHands[id] = new WorldWeaponInHand {
+        itemId = id, ownerHero = hero.Name,
+        slot = new Vector2Int(targetX, targetY),
+        originalFloor = previewHeldFloorItem
+      };
+      MoveItemInstance(physical, "ChampionSlot", hero.Name, targetX, targetY);
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+      HideHeldItemPointerOverlay();
+      Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
+
+    if (previewHeldChampionCursor != null)
+    {
+      if (TryGetReceivedItemAt(hero.Name, targetX, targetY, out var occupiedTransfer)
+          || TryGetWorldWeaponInHand(hero.Name, targetX, targetY, out _))
+      {
+        Debug.LogWarning("CHAMPION EQUIPMENT: Target contains a transferred item; "
+            + "pick it up first. Held item unchanged.");
+        return true;
+      }
+      if (!string.Equals(previewHeldChampionName, hero.Name,
+              System.StringComparison.OrdinalIgnoreCase)
+          || previewHeldChampionItemIndex < 0)
+        return true;
+      bool returningToPickedSlot =
+          previewHeldChampionSourceSlot.x == targetX
+          && previewHeldChampionSourceSlot.y == targetY;
+      string heldItemName = GetChampionStartingItemName(
+          hero.StartingItems[previewHeldChampionItemIndex]);
+      // Permission rules are keyed by item identity, not by the slot where
+      // an item happened to start. The picked source remains returnable.
+      bool permitted = returningToPickedSlot
+          || IsPermittedChampionItemSlot(
+              heldItemName, heldOriginalX, heldOriginalY, targetX, targetY);
+      if (!permitted)
+      {
+        return true;
+      }
+      if (!previewChampionItemSlots.TryGetValue(hero.Name, out var slots))
+      {
+        slots = new System.Collections.Generic.Dictionary<int, Vector2Int>();
+        previewChampionItemSlots.Add(hero.Name, slots);
+      }
+      // Validate the displaced sprite BEFORE changing either item. A swap
+      // must never discard an item because its asset is missing or invalid.
+      Texture2D displacedTexture = null;
+      string displacedName = null;
+      if (occupiedIndex >= 0)
+      {
+        displacedName = GetChampionStartingItemName(
+            hero.StartingItems[occupiedIndex]);
+        displacedTexture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, occupiedIndex, displacedName));
+        if (displacedTexture == null || !displacedTexture.isReadable
+            || displacedTexture.width != ChampionSheetItemSize
+            || displacedTexture.height != ChampionSheetItemSize)
+        {
+          LogMissingArtworkCyan("CHAMPION SWAP: Missing/unreadable or invalid 16x16 "
+              + "sprite for displaced item '" + displacedName
+              + "'. Inventory unchanged; no fallback.");
+          return true;
+        }
+      }
+      if (!previewRemovedChampionItemIndexes.TryGetValue(hero.Name,
+              out var removedIndexes))
+      {
+        removedIndexes = new System.Collections.Generic.HashSet<int>();
+        previewRemovedChampionItemIndexes.Add(hero.Name, removedIndexes);
+      }
+      ItemInstance placedInstance = EnsureChampionItemInstance(
+          previewHeldChampionName, previewHeldChampionItemIndex,
+          heldItemName, previewHeldChampionSourceSlot);
+      if (placedInstance == null) return true;
+      ItemInstance displacedInstance = null;
+      if (occupiedIndex >= 0)
+      {
+        displacedInstance = EnsureChampionItemInstance(hero.Name,
+            occupiedIndex, displacedName, new Vector2Int(targetX, targetY));
+        if (displacedInstance == null) return true;
+      }
+      MoveItemInstance(placedInstance, "ChampionSlot", hero.Name, targetX, targetY);
+      if (displacedInstance != null) MoveItemInstance(displacedInstance, "Cursor");
+      slots[previewHeldChampionItemIndex] = new Vector2Int(targetX, targetY);
+      removedIndexes.Remove(previewHeldChampionItemIndex);
+      if (occupiedIndex >= 0)
+      {
+        // The displaced item retains its own index/identity; it is now held
+        // and can be placed in any destination permitted for that item.
+        removedIndexes.Add(occupiedIndex);
+        previewHeldChampionName = hero.Name;
+        previewHeldChampionItemIndex = occupiedIndex;
+        previewHeldChampionCursor = displacedTexture;
+        previewHeldChampionSourceSlot = new Vector2Int(targetX, targetY);
+      }
+      else
+      {
+        previewHeldChampionName = null;
+        previewHeldChampionItemIndex = -1;
+        previewHeldChampionCursor = null;
+        previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+        HideHeldItemPointerOverlay();
+        Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+      }
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
+
+    if (occupiedIndex < 0 && !HasAnyItemOnCursor()
+        && TryGetReceivedItemAt(hero.Name, targetX, targetY, out var received))
+    {
+      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+      if (origin == null || origin.StartingItems == null
+          || received.sourceIndex < 0
+          || received.sourceIndex >= origin.StartingItems.Count)
+      {
+        Debug.LogError("CHAMPION TRANSFER: Invalid item source; pickup refused.");
+        return true;
+      }
+      string name = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
+      Texture2D sprite = GetChampionInventoryItemTexture(
+          GetChampionItemArtworkType(origin.Name, received.sourceIndex, name));
+      if (sprite == null || !sprite.isReadable || sprite.width != 16 || sprite.height != 16)
+      {
+        LogMissingArtworkCyan("CHAMPION TRANSFER: Missing 16x16 sprite for '" + name + "'.");
+        return true;
+      }
+      ItemInstance physical = EnsureChampionItemInstance(origin.Name,
+          received.sourceIndex, name, received.slot);
+      if (physical == null) return true;
+      MoveItemInstance(physical, "Cursor");
+      previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+          received.sourceHero, received.sourceIndex));
+      previewHeldChampionName = origin.Name;
+      previewHeldChampionItemIndex = received.sourceIndex;
+      previewHeldChampionSourceSlot = received.slot;
+      previewHeldChampionCursor = sprite;
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
+    if (occupiedIndex < 0 || HasAnyItemOnCursor())
+      return true;
+    string itemName = GetChampionStartingItemName(
+        hero.StartingItems[occupiedIndex]);
+    Texture2D texture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, occupiedIndex, itemName));
+    if (texture == null || !texture.isReadable
+        || texture.width != ChampionSheetItemSize
+        || texture.height != ChampionSheetItemSize)
+    {
+      LogMissingArtworkCyan("CHAMPION PICKUP: Missing/unreadable or invalid inventory "
+          + "sprite for '" + itemName + "'. Item remains equipped; no fallback.");
+      return true;
+    }
+    if (!previewRemovedChampionItemIndexes.TryGetValue(hero.Name,
+            out var indexes))
+    {
+      indexes = new System.Collections.Generic.HashSet<int>();
+      previewRemovedChampionItemIndexes.Add(hero.Name, indexes);
+    }
+    ItemInstance pickedInstance = EnsureChampionItemInstance(hero.Name,
+        occupiedIndex, itemName, new Vector2Int(targetX, targetY));
+    if (pickedInstance == null) return true;
+    MoveItemInstance(pickedInstance, "Cursor");
+    indexes.Add(occupiedIndex);
+    previewHeldChampionName = hero.Name;
+    previewHeldChampionItemIndex = occupiedIndex;
+    previewHeldChampionSourceSlot = new Vector2Int(targetX, targetY);
+    previewHeldChampionCursor = texture;
+    PresentEditModePreviewToGameView();
+    Repaint();
+    return true;
+  }
+
+  private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
+      int slotX, int slotY, Color32 border)
+  {
+    FillChampionSheetRect(pixels, left, 8, 18, 19, border);
+    FillChampionSheetRect(pixels, left + 1, 9, 16, 17, DungeonViewportLightPalettes[0][12]);
+    Texture2D icon = GetPartyHandIcon(hero, slotX, slotY);
+    BlitPartyHudTexture(pixels, icon, left + 1, 9);
+  }
+
+  private Texture2D GetPartyHandIcon(HeroDefinition hero, int slotX, int slotY)
+  {
+    string artwork = null;
+    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
+      artwork = GetFloorItemArtworkType(weapon.originalFloor);
+    else if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    {
+      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+      if (origin?.StartingItems != null && received.sourceIndex >= 0
+          && received.sourceIndex < origin.StartingItems.Count)
+        artwork = GetChampionItemArtworkType(origin.Name, received.sourceIndex,
+            GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]));
+    }
+    else if (hero.StartingItems != null)
+    {
+      bool handUsed = false, quiverUsed = false;
+      int arrowIndex = 0;
+      for (int i = 0; i < hero.StartingItems.Count; i++)
+      {
+        string name = GetChampionStartingItemName(hero.StartingItems[i]);
+        if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
+                ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
+          continue;
+        if (GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
+          continue;
+        artwork = GetChampionItemArtworkType(hero.Name, i, name);
+        break;
+      }
+    }
+
+    if (!string.IsNullOrEmpty(artwork))
+      return GetChampionInventoryItemTexture(artwork, suppressSpriteErrors: true);
+    return AssetDatabase.LoadAssetAtPath<Texture2D>(slotX == ChampionSheetLeftHandX
+        ? "Assets/Art/Interface/Hand_left_16x16.png"
+        : "Assets/Art/Interface/Hand_right_16x16.png");
+  }
+
+  // The open sheet must have party slot 1 before any Character Sheet pixels
+  // are composed. A domain reload keeps the sheet open and can restore an
+  // empty party list. Slot 1 is the sheet champion, otherwise the D1 mirror
+  // still in front of the party.
+  private void EnsureOpenCharacterSheetHasPartySlot1()
+  {
+    if (!championSheetVisible)
+      return;
+
+    if (recruitedChampionNames == null)
+      recruitedChampionNames = new List<string>(4);
+
+    if (recruitedChampionNames.Count > 0)
+      return;
+
+    if (!string.IsNullOrEmpty(championSheetName))
+    {
+      recruitedChampionNames.Add(championSheetName);
+      SaveChampionPartySession();
+      return;
+    }
+
+    EnsurePreviewMiniMapLoaded();
+    if (previewChampionMirrors == null || previewChampionMirrors.Length == 0)
+      return;
+
+    if (TryGetCurrentD1FrontChampion(out string frontChampion)
+        && !string.IsNullOrEmpty(frontChampion))
+    {
+      championSheetName = frontChampion;
+      recruitedChampionNames.Add(frontChampion);
+      SaveChampionPartySession();
+      return;
+    }
+
+    championSheetVisible = false;
+    SaveChampionPartySession();
+  }
+
+  private static Vector2Int[] BuildChampionSheetAllItemSlots()
+  {
+    var slots = new System.Collections.Generic.List<Vector2Int>();
+    slots.Add(new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY));
+    slots.Add(new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY));
+    for (int i = 0; i < ChampionSheetEquipSlotXY.Length; i += 2)
+      AddChampionItemSlotIfMissing(slots,
+          ChampionSheetEquipSlotXY[i], ChampionSheetEquipSlotXY[i + 1]);
+    for (int i = 0; i < ChampionSheetAdditionalSlotXY.Length; i += 2)
+      AddChampionItemSlotIfMissing(slots,
+          ChampionSheetAdditionalSlotXY[i], ChampionSheetAdditionalSlotXY[i + 1]);
+    foreach (Vector2Int slot in ChampionQuiverSlots)
+      AddChampionItemSlotIfMissing(slots, slot.x, slot.y);
+    for (int row = 0; row < 2; row++)
+      for (int col = 0; col < 8; col++)
+        AddChampionItemSlotIfMissing(slots,
+            82 + col * ChampionSheetBackpackPitch,
+            15 + row * ChampionSheetBackpackPitch);
+    return slots.ToArray();
+  }
+
+  private static void AddChampionItemSlotIfMissing(
+      System.Collections.Generic.List<Vector2Int> slots, int x, int y)
+  {
+    var position = new Vector2Int(x, y);
+    if (!slots.Contains(position))
+      slots.Add(position);
+  }
+
+  private static Rect GetChampionSheetSlotScreenRect(int slotX, int slotY)
+  {
+    return new Rect(slotX, ChampionSheetInventoryScreenTop + slotY,
+        ChampionSheetSlotSize, ChampionSheetSlotSize);
+  }
+
+  // The 320x200 image is the shared sheet layout. The clicked champion's
+  // name, health, stamina, mana, and load are drawn over it.
+  // Stamina is stored in raw units and shown divided by 10.
+  // Load is the sum of that champion's carried-item weights.
+  // Max load is (8 * Strength + 100) tenths of a kilogram.
+  // The sheet prints that maximum as a whole kilogram, rounded up.
+  // IAIDO is 444 tenths (44.4 kg); the original (10,4) North sheet
+  // shows 45. An exact multiple such as 460 tenths stays 46.
+  // Temporary on-screen slot index for the 17 all-purpose locations marked
+  // by the user: lower-left first, then alternate upper/lower left-to-right.
+  // Equipment/head/hand slots are deliberately not numbered.
+  private void PaintChampionAllPurposeSlotNumbers(Color32[] pixels)
+  {
+    if (pixels == null) return;
+    var glyphs = BuildChampionSheetStatusGlyphs();
+    Color32 black = new Color32(0, 0, 0, 255);
+    Color32 yellow = new Color32(255, 255, 0, 255);
+    for (int number = 1; number <= 17; number++)
+    {
+      int x, localY;
+      if (number == 1) { x = 65; localY = 32; }
+      else
+      {
+        int col = (number - 2) / 2;
+        x = 82 + col * ChampionSheetBackpackPitch;
+        localY = number % 2 == 0 ? 15 : 32;
+      }
+      string label = number.ToString();
+      int labelX = x + 2;
+      int labelY = ChampionSheetInventoryScreenTop + localY + 2;
+      int width = label.Length * ChampionSheetGlyphAdvance;
+      for (int iy = 0; iy < ChampionSheetGlyphHeight + 2; iy++)
+        for (int ix = 0; ix < width + 1; ix++)
+          SetChampionSheetPixel(pixels, labelX + ix, labelY + iy, black);
+      DrawChampionSheetTextWithInk(pixels, glyphs, labelX, labelY, label, yellow);
+    }
+  }
+
+  // VISUAL DIAGNOSTIC ONLY: permanent cell labels #18-#32.
+  // #1-#17 are painted by PaintChampionAllPurposeSlotNumbers above.
+  // These coordinates are EXISTING inventory-local cell positions; Eye and
+  // Mouth use complete-screen positions. No slot/hit-test logic uses this list.
+  private void PaintChampionRemainingSlotNumbers(Color32[] pixels)
+  {
+    if (pixels == null) return;
+    var glyphs = BuildChampionSheetStatusGlyphs();
+    Color32 black = new Color32(0, 0, 0, 255);
+    Color32 yellow = new Color32(255, 255, 0, 255);
+    Vector2Int[] cells =
+    {
+      new Vector2Int(33, 25), // 18 Head
+      new Vector2Int(5, 32),  // 19 Neck
+      new Vector2Int(33, 45), // 20 Torso
+      new Vector2Int(33, 65), // 21 Legs
+      new Vector2Int(33, 85), // 22 Feet
+      new Vector2Int(61, 52), // 23 Screen-right hand
+      new Vector2Int(5, 52),  // 24 Screen-left hand
+      new Vector2Int(5, 72),  // 25 Side pouch, upper
+      new Vector2Int(5, 89),  // 26 Side pouch, lower
+      new Vector2Int(61, 72), // 27 Quiver top-left
+      new Vector2Int(78, 72), // 28 Quiver top-right
+      new Vector2Int(61, 89), // 29 Quiver bottom-left
+      new Vector2Int(78, 89)  // 30 Quiver bottom-right
+    };
+    for (int i = 0; i < cells.Length + 2; i++)
+    {
+      int number = 18 + i;
+      int labelX, labelY;
+      if (i < cells.Length)
+      {
+        labelX = cells[i].x + 2;
+        labelY = ChampionSheetInventoryScreenTop + cells[i].y + 2;
+      }
+      else if (number == 31) // Eye, complete screen coordinates
+      {
+        labelX = 12 + 1;
+        labelY = 46 + 1;
+      }
+      else // 32 Mouth: source-art frame (55,45), inner image (56,46)
+      {
+        labelX = 56;
+        labelY = 46;
+      }
+      string label = number.ToString();
+      int width = label.Length * ChampionSheetGlyphAdvance;
+      for (int iy = 0; iy < ChampionSheetGlyphHeight + 2; iy++)
+        for (int ix = 0; ix < width + 1; ix++)
+          SetChampionSheetPixel(pixels, labelX + ix, labelY + iy, black);
+      DrawChampionSheetTextWithInk(pixels, glyphs, labelX, labelY, label, yellow);
+    }
+  }
+
+  // The held-item inspection is temporary. It never removes, drops, or
+  // changes the identity of the inventory item on the cursor.
+  private void SetChampionHeldItemOverEye(bool active)
+  {
+    active = active && championSheetVisible && championEyePressed
+        && previewHeldChampionCursor != null
+        && previewHeldChampionItemIndex >= 0;
+    if (championHeldItemOverEye == active)
+      return;
+    championHeldItemOverEye = active;
+    // During an Eye inspection, hide the entire cursor artwork (including
+    // the diagnostic red hotspot) without releasing or changing the item.
+    // Mouse-up restores the very same 16x16 held sprite.
+    if (s_heldItemPointerOverlay != null)
+      s_heldItemPointerOverlay.style.display = active
+          ? UnityEngine.UIElements.DisplayStyle.None
+          : UnityEngine.UIElements.DisplayStyle.Flex;
+    championEyeMoved = active || championEyePressed;
+    championEyeMiddle = !active && !championEyePressed;
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
+  private void PaintChampionHeldItemEyePanel(Color32[] pixels)
+  {
+    if (!championHeldItemOverEye || pixels == null
+        || pixels.Length != PreviewWidth * PreviewHeight)
+      return;
+    HeroDefinition hero = HeroDatabase.GetByName(previewHeldChampionName);
+    if (hero == null || hero.StartingItems == null
+        || previewHeldChampionItemIndex < 0
+        || previewHeldChampionItemIndex >= hero.StartingItems.Count)
+    {
+      Debug.LogError("CHAMPION EYE: Held item identity is unavailable. No fallback.");
+      return;
+    }
+    HeroStartingItem item = hero.StartingItems[previewHeldChampionItemIndex];
+    string name = GetChampionItemArtworkType(previewHeldChampionName, previewHeldChampionItemIndex,
+        GetChampionStartingItemName(item));
+    // Present the canonical Empty Flask artwork name in the Eye inspector.
+    // Keep the underlying starting-item identity unchanged.
+    if (NormalizeChampionAssetKey(name) == "EMPTYFLASK"
+        || NormalizeChampionAssetKey(name) == "EMPTYPOTIONFLASK"
+        || NormalizeChampionAssetKey(name) == "EMPTYPOTION")
+      name = "Potion Empty";
+    // Blue and green boxes have distinct artwork and item identities, but
+    // the Eye inspector shows the same original-game display name.
+    string boxKey = NormalizeChampionAssetKey(name);
+    if (boxKey == "BLUEMAGICALBOX" || boxKey == "MAGICALBOXBLUE"
+        || boxKey == "GREENMAGICALBOX" || boxKey == "MAGICALBOXGREEN")
+      name = "Magical Box";
+    Texture2D art = previewHeldChampionCursor;
+    if (art == null || !art.isReadable || art.width != 16 || art.height != 16)
+    {
+      LogMissingArtworkCyan("CHAMPION EYE: Required 16x16 readable held-item image is missing.");
+      return;
+    }
+    // All dimensions use the full 320x200 screen, origin top-left.
+    const int x = 103, y = 85, w = 116, h = 73;
+    Color32 panel = new Color32(73, 73, 73, 255);
+    Color32 border = new Color32(109, 109, 109, 255);
+    FillChampionSheetRect(pixels, x, y, w, h, panel);
+    FillChampionSheetRect(pixels, x, y, w, 1, border);
+    FillChampionSheetRect(pixels, x, y + h - 1, w, 1, border);
+    FillChampionSheetRect(pixels, x, y, 1, h, border);
+    FillChampionSheetRect(pixels, x + w - 1, y, 1, h, border);
+    // The original item inspection shows its 16x16 item inside the
+    // Object_Description_Circle_32x27 artwork. Use the exact named asset;
+    // missing/duplicate/wrong-sized artwork is an error, never a fallback.
+    const string circleName = "Object_Description_Circle_32x27.png";
+    string[] circleGuids = AssetDatabase.FindAssets(
+        "Object_Description_Circle_32x27 t:Texture2D", new[] { "Assets" });
+    string circlePath = null;
+    for (int i = 0; i < circleGuids.Length; i++)
+    {
+      string candidate = AssetDatabase.GUIDToAssetPath(circleGuids[i]);
+      if (!string.Equals(Path.GetFileName(candidate), circleName,
+              System.StringComparison.OrdinalIgnoreCase))
+        continue;
+      if (circlePath != null)
+      {
+        LogMissingArtworkCyan("CHAMPION EYE: Duplicate " + circleName
+            + " assets found: " + circlePath + " and " + candidate);
+        return;
+      }
+      circlePath = candidate;
+    }
+    if (circlePath == null)
+    {
+      LogMissingArtworkCyan("CHAMPION EYE: Missing required asset " + circleName);
+      return;
+    }
+    Texture2D circle = AssetDatabase.LoadAssetAtPath<Texture2D>(circlePath);
+    if (circle == null || !circle.isReadable || circle.width != 32 || circle.height != 27)
+    {
+      LogMissingArtworkCyan("CHAMPION EYE: " + circleName
+          + " must be a readable 32x27 Texture2D at " + circlePath);
+      return;
+    }
+    // Circle and item stay fully within the proven stats-panel frame.
+    // GIMP Circle_Mask.png is a measurement guide only, not runtime artwork.
+    // Its 16x16 green target occupies local X=6..21, Y=6..21 in the 32x27
+    // circle. Use this SAME offset for every inspected 16x16 inventory item.
+    const int circleX = 104;
+    const int circleY = 87;
+    const int circleWidth = 32;
+    const int circleHeight = 27;
+    const int itemSize = 16;
+    const int itemX = circleX + 6; // 110
+    const int itemY = circleY + 6; // 93
+    // Paint circle first, then item, respecting transparent pixels.
+    Color32[] circlePixels = circle.GetPixels32();
+    for (int sy = 0; sy < circleHeight; sy++)
+      for (int sx = 0; sx < circleWidth; sx++)
+      {
+        Color32 pixel = circlePixels[sy * circleWidth + sx];
+        if (pixel.a != 0)
+          SetChampionSheetPixel(pixels, circleX + sx, circleY + circleHeight - 1 - sy, pixel);
+      }
+    Color32[] sprite = art.GetPixels32();
+    for (int sy = 0; sy < itemSize; sy++)
+      for (int sx = 0; sx < itemSize; sx++)
+      {
+        Color32 pixel = sprite[sy * itemSize + sx];
+        if (pixel.a != 0)
+          SetChampionSheetPixel(pixels, itemX + sx, itemY + itemSize - 1 - sy, pixel);
+      }
+    // The original inspection symbol sits immediately right of the sword
+    // in the 320x200 reference, outside the description panel.
+    // Load exactly the authored 16x16 artwork; do not generate a substitute.
+    const string inspectionSymbolName = "Inspection_Symbol_16x16.png";
+    string[] inspectionSymbolGuids = AssetDatabase.FindAssets(
+        "Inspection_Symbol_16x16 t:Texture2D", new[] { "Assets" });
+    string inspectionSymbolPath = null;
+    for (int i = 0; i < inspectionSymbolGuids.Length; i++)
+    {
+      string candidate = AssetDatabase.GUIDToAssetPath(inspectionSymbolGuids[i]);
+      if (!string.Equals(Path.GetFileName(candidate), inspectionSymbolName,
+              System.StringComparison.OrdinalIgnoreCase))
+        continue;
+      if (inspectionSymbolPath != null)
+      {
+        LogMissingArtworkCyan("CHAMPION EYE: Duplicate " + inspectionSymbolName
+            + " assets found: " + inspectionSymbolPath + " and " + candidate);
+        return;
+      }
+      inspectionSymbolPath = candidate;
+    }
+    if (inspectionSymbolPath == null)
+    {
+      LogMissingArtworkCyan("CHAMPION EYE: Missing required asset " + inspectionSymbolName);
+      return;
+    }
+    Texture2D inspectionSymbol = AssetDatabase.LoadAssetAtPath<Texture2D>(inspectionSymbolPath);
+    if (inspectionSymbol == null || !inspectionSymbol.isReadable
+        || inspectionSymbol.width != 16 || inspectionSymbol.height != 16)
+    {
+      LogMissingArtworkCyan("CHAMPION EYE: " + inspectionSymbolName
+          + " must be a readable 16x16 Texture2D at " + inspectionSymbolPath);
+      return;
+    }
+    const int inspectionSymbolX = 82;
+    const int inspectionSymbolY = 85;
+    Color32[] inspectionSymbolPixels = inspectionSymbol.GetPixels32();
+    for (int sy = 0; sy < 16; sy++)
+      for (int sx = 0; sx < 16; sx++)
+      {
+        Color32 pixel = inspectionSymbolPixels[sy * 16 + sx];
+        if (pixel.a != 0)
+          SetChampionSheetPixel(pixels, inspectionSymbolX + sx,
+              inspectionSymbolY + 15 - sy, pixel);
+      }
+    Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
+    // Start the item name immediately to the right of the description circle
+    // with a 1 px gap, and vertically center the 5 px font against the 27 px
+    // circle artwork.
+    // The 32 px sprite includes 5 transparent columns on its right edge.
+    // Match the visible circle edge rather than the texture bounds.
+    const int itemNameGap = 1;
+    const int circleTransparentRightPadding = 5;
+    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap;
+    int itemNameY = circleY + (circleHeight - ChampionSheetGlyphHeight) / 2;
+    DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY, name.ToUpperInvariant());
+    // WeightTenths is stored in tenths of a kilogram in champion JSON.
+    int weight = item.WeightTenths;
+    string weightText = "WEIGHS " + (weight / 10).ToString()
+        + "." + Mathf.Abs(weight % 10).ToString() + " KG.";
+    const int weightX = 109;
+    const int weightY = 119;
+    DrawChampionSheetText(pixels, glyphs, weightX, weightY, weightText);
+    // Moonstone bonus starts at the same X as WEIGHS, below the weight line.
+    if (string.Equals(name.Trim(), "Moonstone", System.StringComparison.OrdinalIgnoreCase))
+      DrawChampionSheetTextWithInk(pixels, glyphs, weightX, weightY + 12,
+          "+3 MAXIMUM MANA", new Color32(0, 255, 0, 255));
+    // Rabbit's Foot grants +10 hidden Luck while carried. This Eye line is
+    // informational; actual Luck gameplay calculations are not yet implemented.
+    if (string.Equals(NormalizeChampionAssetKey(name), "RABBITSFOOT",
+            System.StringComparison.Ordinal))
+      DrawChampionSheetTextWithInk(pixels, glyphs, weightX, weightY + 12,
+          "LUCK +10", new Color32(0, 255, 0, 255));
+    // Inspect the physical torch instance, not the hero's starting-item template.
+    // The state is persistent across slot transfers and opening this panel never
+    // resets or consumes fuel. Missing instance/state is a Console error.
+    if (string.Equals(NormalizeChampionAssetKey(name), "TORCH",
+            System.StringComparison.Ordinal))
+    {
+      string sourceKey = ChampionItemSourceKey(previewHeldChampionName,
+          previewHeldChampionItemIndex);
+      if (!previewChampionItemInstanceIds.TryGetValue(sourceKey, out string torchId)
+          || !previewItemInstances.TryGetValue(torchId, out ItemInstance torch)
+          || !torch.HasTorchState)
+      {
+        Debug.LogError("CHAMPION EYE: Missing physical torch state for " + sourceKey);
+        return;
+      }
+      if (torch.RemainingFuel < 0 || torch.RemainingFuel > 15)
+      {
+        Debug.LogError("CHAMPION EYE: Invalid torch fuel " + torch.RemainingFuel
+            + " for " + torchId);
+        return;
+      }
+      DrawChampionSheetTextWithInk(pixels, glyphs, weightX, weightY + 12,
+          "LIGHT POWER " + torch.RemainingFuel + "/15",
+          new Color32(0, 255, 0, 255));
+    }
+  }
+
+  private void ClearChampionSheetEquipment(Color32[] pixels)
+  {
+    Texture2D inventory = GetChampionInventoryTexture();
+    if (inventory == null)
+      return;
+
+    Color32[] source = inventory.GetPixels32();
+    if (source == null || source.Length != inventory.width * inventory.height)
+      return;
+
+    for (int i = 0; i < ChampionSheetEquipSlotXY.Length; i += 2)
+    {
+      CopyInventoryRect(
+          pixels,
+          source,
+          inventory.width,
+          ChampionSheetEquipSlotXY[i],
+          ChampionSheetEquipSlotXY[i + 1],
+          ChampionSheetSlotSize,
+          ChampionSheetSlotSize);
+    }
+  }
+
+  private void PaintChampionSheetEquipment(Color32[] pixels, HeroDefinition hero)
+  {
+    if (hero == null)
+    {
+      Debug.LogError(
+          "[ViewportLayoutEditor] ERROR: Cannot render Champion equipment: hero definition is null.");
+      return;
+    }
+
+    if (hero.StartingItems == null)
+    {
+      Debug.LogError(
+          "[ViewportLayoutEditor] ERROR: Champion " + hero.Name
+          + " has a null StartingItems list.");
+      return;
+    }
+
+    DiagnoseHawkStartingArrows(hero);
+
+    bool handUsed = false;
+    bool quiverUsed = false;
+    int hawkArrowIndex = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      HeroStartingItem item = hero.StartingItems[i];
+      string itemName = GetChampionStartingItemName(item);
+      if (string.IsNullOrEmpty(itemName))
+      {
+        Debug.LogError(
+            "[ViewportLayoutEditor] ERROR: Champion " + hero.Name
+            + " starting item #" + i
+            + " has no readable ItemName/ObjectType.");
+        continue;
+      }
+
+      if (!TryGetChampionStartingItemSlot(
+              hero.Name, itemName,
+              ref handUsed,
+              ref quiverUsed,
+              ref hawkArrowIndex,
+              out int localX,
+              out int localY))
+      {
+        LogMissingArtworkCyan(
+            "[ViewportLayoutEditor] ERROR: No Champion-sheet slot mapping for "
+            + hero.Name + " starting item '" + itemName + "'.");
+        continue;
+      }
+
+      if (IsChampionItemRemoved(hero.Name, i))
+        continue;
+
+      Vector2Int placedSlot = GetPreviewChampionItemSlot(
+          hero.Name, i, localX, localY);
+      localX = placedSlot.x;
+      localY = placedSlot.y;
+
+      if (!DrawChampionSheetItemIcon(
+              pixels,
+              localX,
+              localY,
+              GetChampionItemArtworkType(hero.Name, i, itemName),
+              SuppressHalkEquipmentSpriteErrors
+                  && string.Equals(hero.Name, "HALK", System.StringComparison.OrdinalIgnoreCase)))
+      {
+        if (!(SuppressHalkEquipmentSpriteErrors
+              && string.Equals(hero.Name, "HALK", System.StringComparison.OrdinalIgnoreCase)))
+          Debug.LogError(
+            "[ViewportLayoutEditor] ERROR: Failed to render "
+            + hero.Name + " starting item '" + itemName
+            + "' at Champion-sheet slot X=" + localX + " Y=" + localY + ".");
+      }
+    }
+  }
+
+
+  private void PaintReceivedChampionEquipment(Color32[] pixels, string hero)
+  {
+    foreach (WorldWeaponInHand equipped in previewWorldWeaponsInHands.Values)
+    {
+      if (!string.Equals(equipped.ownerHero, hero,
+              System.StringComparison.OrdinalIgnoreCase)) continue;
+      if (!DrawChampionSheetItemIcon(pixels, equipped.slot.x, equipped.slot.y,
+              GetFloorItemArtworkType(equipped.originalFloor), false))
+        Debug.LogError("WEAPON AUTO PICKUP: Cannot render '"
+            + equipped.originalFloor.type + "' for " + hero + ".");
+    }
+    foreach (var received in previewReceivedChampionItems.Values)
+    {
+      if (!string.Equals(received.ownerHero, hero,
+              System.StringComparison.OrdinalIgnoreCase)) continue;
+      HeroDefinition source = HeroDatabase.GetByName(received.sourceHero);
+      if (source == null || source.StartingItems == null
+          || received.sourceIndex < 0
+          || received.sourceIndex >= source.StartingItems.Count)
+      {
+        Debug.LogError("CHAMPION TRANSFER: Missing original item identity for " + hero);
+        continue;
+      }
+      string itemName = GetChampionStartingItemName(
+          source.StartingItems[received.sourceIndex]);
+      if (!DrawChampionSheetItemIcon(pixels, received.slot.x,
+              received.slot.y, GetChampionItemArtworkType(received.sourceHero, received.sourceIndex, itemName), false))
+        Debug.LogError("CHAMPION TRANSFER: Cannot render '" + itemName
+            + "' for " + hero + ". No fallback.");
+    }
+  }
+
+  // Equipment silhouettes are purely visual: draw only in empty slots.
+  // They never become champion items and cannot be picked up or swapped.
+  // Coordinates are the existing inventory-local slot IDs, NOT the PNG pixels.
+  private void PaintChampionEquipmentSlotMarker(Color32[] pixels,
+      HeroDefinition hero, int slotX, int slotY, string markerAssetName)
+  {
+    if (hero == null || hero.StartingItems == null)
+      return;
+
+    bool handUsed = false;
+    bool quiverUsed = false;
+    int hawkArrowIndex = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string itemName = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (string.IsNullOrEmpty(itemName)
+          || !TryGetChampionStartingItemSlot(hero.Name, itemName, ref handUsed,
+              ref quiverUsed, ref hawkArrowIndex, out int originalX, out int originalY))
+        continue;
+      if (IsChampionItemRemoved(hero.Name, i))
+        continue;
+      Vector2Int position = GetPreviewChampionItemSlot(
+          hero.Name, i, originalX, originalY);
+      if (position.x == slotX && position.y == slotY)
+        return; // A real item always hides the marker.
+    }
+
+    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var receivedItem)
+        || TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out _))
+      return;
+
+    // Strict inventory texture lookup: a missing 16x16 marker is an error.
+    TryDrawChampionSheetInventoryItemTexture(
+        pixels, slotX, slotY, markerAssetName);
+  }
+
+  private void PaintChampionHeadSlotMarker(Color32[] pixels,
+      HeroDefinition hero)
+  {
+    // The head is the upper-center equipment slot, not the upper-left slot.
+    PaintChampionEquipmentSlotMarker(pixels, hero, 33, 25, "Head");
+  }
+
+  private void PaintChampionPouchSlotMarker(Color32[] pixels,
+      HeroDefinition hero)
+  {
+    // The upper-right pouch accepts any item; the marker is visual only.
+    PaintChampionEquipmentSlotMarker(pixels, hero,
+        65, 32, "Pouch");
+  }
+
+  // Starting-item placement uses monitor-relative directions. HAWK's Arrow
+  // starts in the screen-RIGHT hand, not in the quiver. Player movements
+  // remain authoritative after initialization.
+  private static bool TryGetChampionStartingItemSlot(
+      string heroName, string itemName, ref bool handUsed, ref bool quiverUsed, ref int hawkArrowIndex,
+      out int localX, out int localY)
+  {
+    // LEYLA: original Rope starts in numbered inventory slot #1.
+    // This is a starting placement only; player transfers remain authoritative.
+    if (string.Equals(heroName, "LEYLA", System.StringComparison.OrdinalIgnoreCase)
+        && NormalizeChampionAssetKey(itemName) == "ROPE")
+    {
+      localX = 65;
+      localY = 32;
+      return true;
+    }
+    // Verified against SYRA's original CSBwin sheet. These are starting
+    // positions only; after first activation, player item transfers remain
+    // authoritative. Do not infer unverified backpack placements for others.
+    if (string.Equals(heroName, "SYRA", System.StringComparison.OrdinalIgnoreCase))
+    {
+      string syraItemKey = NormalizeChampionAssetKey(itemName);
+      if (syraItemKey == "APPLE")
+      {
+        localX = 65; // Upper-right pouch (original sheet).
+        localY = 32;
+        return true;
+      }
+      if (syraItemKey == "ELVENDOUBLET")
+      {
+        localX = 33; // Torso.
+        localY = 45;
+        return true;
+      }
+      if (syraItemKey == "TABARD")
+      {
+        localX = 33; // Legs.
+        localY = 65;
+        return true;
+      }
+    }
+    // MOPHUS original starting food arrangement. The three food items
+    // must occupy individual, real inventory slots rather than being
+    // silently skipped by the generic equipment-only slot selector.
+    // Inventory-local positions: upper pouch, backpack #1 and backpack #2.
+    if (string.Equals(heroName, "MOPHUS", System.StringComparison.OrdinalIgnoreCase))
+    {
+      switch (NormalizeChampionAssetKey(itemName))
+      {
+        case "BREAD": localX = 65; localY = 32; return true;
+        case "CHEESE": localX = 82; localY = 15; return true;
+        case "APPLE": localX = 99; localY = 15; return true;
+      }
+    }
+    // GANDO: two independent Poison Darts, never one item with ChargeCount=2.
+    // Verified numbered slots: #1 (upper pouch at 65,32) and
+    // #23 (screen-right attack hand). Preserve each dart's own item ID.
+    if (string.Equals(heroName, "GANDO", System.StringComparison.OrdinalIgnoreCase)
+        && NormalizeChampionAssetKey(itemName) == "POISONDART")
+    {
+      if (hawkArrowIndex == 0)
+      {
+        localX = 65; // Diagnostic inventory slot #1.
+        localY = 32;
+      }
+      else if (hawkArrowIndex == 1)
+      {
+        localX = ChampionSheetRightHandX; // Diagnostic slot #23.
+        localY = ChampionSheetRightHandY;
+        handUsed = true;
+      }
+      else
+      {
+        Debug.LogError("GANDO STARTING ITEMS: More than two Poison Darts.");
+        localX = -1; localY = -1; return false;
+      }
+      hawkArrowIndex++;
+      return true;
+    }
+    // WU TSE original character sheet: three distinct Throwing Stars.
+    // First backpack cell, upper quiver cell, and screen-right attack hand.
+    // Each star is an independent HeroStartingItem (never ChargeCount=3).
+    if (string.Equals(heroName, "WU TSE", System.StringComparison.OrdinalIgnoreCase)
+        && NormalizeChampionAssetKey(itemName) == "THROWINGSTAR")
+    {
+      switch (hawkArrowIndex++)
+      {
+        case 0: localX = 82; localY = 15; return true;
+        case 1: localX = 65; localY = 32; quiverUsed = true; return true;
+        case 2: localX = ChampionSheetRightHandX;
+                localY = ChampionSheetRightHandY;
+                handUsed = true; return true;
+        default:
+          Debug.LogError("WU TSE STARTING ITEMS: More than three Throwing Stars; no verified fourth slot.");
+          localX = -1; localY = -1; return false;
+      }
+    }
+    if (string.Equals(heroName, "HAWK", System.StringComparison.OrdinalIgnoreCase)
+        && string.Equals(NormalizeChampionAssetKey(itemName), "ARROW",
+            System.StringComparison.Ordinal))
+    {
+      localX = 61;
+      if (hawkArrowIndex == 0)
+      {
+        localY = 52; // Screen-right hand.
+        handUsed = true;
+      }
+      else if (hawkArrowIndex == 1)
+      {
+        // User-numbered all-purpose slot #1 (far-left lower slot).
+        localX = 65;
+        localY = 32;
+      }
+      else
+      {
+        Debug.LogError("HAWK STARTING ITEMS: More than two Arrows; no verified third slot.");
+        localY = -1;
+        return false;
+      }
+      hawkArrowIndex++;
+      return true;
+    }
+    return TryGetChampionSheetEquipSlot(
+        itemName, ref handUsed, ref quiverUsed, out localX, out localY);
+  }
+
+  private static bool TryGetChampionSheetEquipSlot(
+      string objectType,
+      ref bool handUsed,
+      ref bool quiverUsed,
+      out int localX,
+      out int localY)
+  {
+    localX = 0;
+    localY = 0;
+    string name = objectType.ToUpperInvariant();
+    string slot = "pack";
+    if (name.Contains("HELM"))
+      slot = "head";
+    else if (name.Contains("CHOKER") || name.Contains("CLOAK") || name == "MOONSTONE")
+      slot = "neck";
+    else if (NormalizeChampionAssetKey(objectType) == "RABBITSFOOT")
+      slot = "pouchUpper";
+    else if (name.Contains("HOSEN"))
+      slot = "feet";
+    else if (name.Contains("BARBARIAN") && name.Contains("HIDE"))
+      slot = "legs";
+    else if (name.Contains("TROUSER")
+        || name.Contains("PANTS")
+        || name.Contains("HUKE")
+        || name.Contains("GUNNA")
+        || name.Contains("TABARD")
+        || (name.Contains("ROBE") && name.Contains("LEG")))
+      slot = "legs";
+    else if (NormalizeChampionAssetKey(objectType) == "LEATHERBOOTS"
+        || name.Contains("BOOT") || name.Contains("SANDAL"))
+      slot = "feet";
+    else if (name.Contains("ARROW")
+        || name.Contains("STAR")
+        || name.Contains("DART"))
+      slot = "quiver";
+    else if (NormalizeChampionAssetKey(objectType) == "EMPTYFLASK"
+        || NormalizeChampionAssetKey(objectType) == "POTIONEMPTY"
+        || NormalizeChampionAssetKey(objectType) == "EMPTYPOTION"
+        || NormalizeChampionAssetKey(objectType) == "EMPTYPOTIONFLASK"
+        || name.Contains("SWORD")
+        || name.Contains("AXE")
+        || name.Contains("CLUB")
+        || name.Contains("TORCH")
+        || name.Contains("DAGGER")
+        || name.Contains("STAFF")
+        || name.Contains("WAND")
+        || name.Contains("BOW")
+        || name.Contains("SLING")
+        || name.Contains("SHIELD"))
+      slot = "hand";
+    else if (name.Contains("SHIRT")
+        || name.Contains("TUNIC")
+        || name.Contains("JERKIN")
+        || name.Contains("DOUBLET")
+        || name.Contains("KIRTLE")
+        || name.Contains("HALTER")
+        || name.Contains("AKETON")
+        || name.Contains("HIDE")
+        || name.Contains("GHI")
+        || (name.Contains("ROBE") && !name.Contains("LEG")))
+      slot = "torso";
+    else if (name.Contains("BOX"))
+      slot = "magicbox";
+
+    if (slot == "head")
+    {
+      // Actual upper-center head slot (matches PaintChampionHeadSlotMarker).
+      localX = 33;
+      localY = 25;
+      return true;
+    }
+
+    if (slot == "neck")
+    {
+      // GIMP-measured neck location: screen (5,65), inventory-local (5,32).
+      localX = 5;
+      localY = 32;
+      return true;
+    }
+
+    if (slot == "pouchUpper")
+    {
+      // Upper pouch uses its measured authored slot origin.
+      localX = 65;
+      localY = 32;
+      return true;
+    }
+
+    if (slot == "torso")
+    {
+      localX = 33;
+      localY = 45;
+      return true;
+    }
+
+    if (slot == "legs")
+    {
+      localX = 33;
+      localY = 65;
+      return true;
+    }
+
+    if (slot == "feet")
+    {
+      localX = 33;
+      localY = 85;
+      return true;
+    }
+
+    if (slot == "magicbox")
+    {
+      // Magic Box occupies the measured upper-right pouch slot.
+      localX = 65;
+      localY = 32;
+      return true;
+    }
+
+    if (slot == "hand")
+    {
+      if (!handUsed)
+      {
+        handUsed = true;
+        localX = 61;
+        localY = 52;
+      }
+      else
+      {
+        // The second hand is the lower left-side slot, not the quiver.
+        localX = ChampionSheetLeftHandX;
+        localY = ChampionSheetLeftHandY;
+      }
+
+      return true;
+    }
+
+    if (slot == "quiver")
+    {
+      if (!quiverUsed)
+      {
+        quiverUsed = true;
+        localX = 5;
+        localY = 32;
+      }
+      else
+      {
+        localX = 5;
+        localY = 72;
+      }
+
+      return true;
+    }
+
+    return false;
+  }
+
+  private bool TryGetViewport17FrontProjectionSlot(
+      int depth,
+      int localX,
+      out Viewport17FrontProjectionSlot slot)
+  {
+    slot = default;
+    if (depth < 1 || depth > 3 || localX < -1 || localX > 1)
+      return false;
+
+    bool center = localX == 0;
+    bool d3Left = depth == 3 && localX == -1;
+    bool d3Right = depth == 3 && localX == 1;
+    bool d3Side = d3Left || d3Right;
+    string lane = localX < 0 ? "LEFT" : localX > 0 ? "RIGHT" : "CENTER";
+
+    string d3SideSourceWindow = "PENDING";
+    string d3SideOriginRule = "PENDING";
+    bool d3SideMirror = false;
+    string d3SideStatus = "PENDING_LANE_CALIBRATION";
+
+    if (d3Side)
+    {
+      int sourceStart = Viewport17D3SideLockedSourceX;
+      d3SideSourceWindow = "LOCKED_32_FROM_X_" + sourceStart;
+      d3SideMirror = d3Left
+          ? Viewport17D3LeftLockedMirror
+          : Viewport17D3RightCandidateMirror;
+      d3SideOriginRule = d3Left
+          ? "CROP_LOCKED_32_TO_DEST_X_0_31"
+          : "CROP_SYMMETRIC_32_TO_DEST_X_192_223";
+      d3SideStatus = d3Left
+          ? "LOCKED_D3_LEFT_SOURCE_X_64_MIRROR_OFF"
+          : "SYMMETRIC_D3_RIGHT_CANDIDATE_SOURCE_X_64_MIRROR_ON";
+    }
+
+    slot = new Viewport17FrontProjectionSlot
+    {
+      Depth = depth,
+      LocalX = localX,
+      Lane = lane,
+      PieceFamily = "FrontF" + depth,
+      UseCanonicalBase = true,
+
+      // CENTER is fully calibrated from the canonical family Ref.
+      // D3 LEFT is fully locked from the original reference. D3 RIGHT uses
+      // the symmetric candidate slot until an original-game right-side case
+      // visually confirms it.
+      HasDisplayXOffset = center,
+      HasDisplayYOffset = center || d3Side,
+      // Calibrated from the original Dungeon Master reference: D1 CENTER
+      // FrontF1 sits exactly one pixel right of its canonical ViewEdit Ref.
+      // This is a generic depth/lane projection rule, not a map-position fix.
+      DisplayOffsetX = center && depth == 1 ? 1 : 0,
+      DisplayOffsetY = 0,
+      HasClipWindow = d3Side,
+      ClipMinX = d3Left ? 0 : d3Right ? 192 : 0,
+      ClipMaxX = d3Left ? 31 : d3Right ? 223 : 0,
+      ClipMode = center
+          ? "NONE"
+          : d3Left
+              ? "DEST_X_0_31"
+              : d3Right
+                  ? "DEST_X_192_223"
+                  : (localX < 0 ? "LEFT_LANE_PENDING" : "RIGHT_LANE_PENDING"),
+      SourceWindowMode = center
+          ? "FULL_SOURCE"
+          : d3Side
+              ? d3SideSourceWindow
+              : "PENDING",
+      GraphicOriginRule = center
+          ? "CANONICAL_REF_X"
+          : d3Side
+              ? d3SideOriginRule
+              : "PENDING",
+      HasMirror = d3Side,
+      Mirror = d3SideMirror,
+      CalibrationStatus = center
+          ? (depth == 1
+              ? "CALIBRATED_D1_CENTER_X_PLUS_1"
+              : "CALIBRATED_CANONICAL_CENTER")
+          : d3Side
+              ? d3SideStatus
+              : "PENDING_LANE_CALIBRATION"
+    };
+
+    return true;
+  }
+
+  private static bool IsChampionStatusSlotPiece(ViewportPiece piece)
+  {
+    if (piece == null)
+      return false;
+
+    if (piece.Graphic == DungeonGraphicType.ChampionStatusBackground)
+      return true;
+
+    return piece.Name == "Champion Status Slot 1"
+        || piece.Name == "Champion Status Slot 2"
+        || piece.Name == "Champion Status Slot 3"
+        || piece.Name == "Champion Status Slot 4";
+  }
+
+  private void EnsureChampionStatusSlotsEnabled()
+  {
+    if (layout == null || layout.Pieces == null)
+      return;
+
+    for (int i = 0; i < layout.Pieces.Count; i++)
+    {
+      ViewportPiece piece = layout.Pieces[i];
+      if (piece == null)
+        continue;
+
+      if (piece.Name == "Champion Status Slot 1"
+          || piece.Name == "Champion Status Slot 2"
+          || piece.Name == "Champion Status Slot 3"
+          || piece.Name == "Champion Status Slot 4")
+      {
+        piece.Enabled = true;
+      }
+    }
+  }
+
+  private Texture2D GetHeldItemCursorTexture()
+  {
+    if (partyFormationCursor != null)
+      return partyFormationCursor;
+    if (previewHeldChampionCursor != null)
+      return previewHeldChampionCursor;
+    return previewFloorPickupCompleted && previewHeldFloorItem != null
+        ? previewHeldFloorItemCursor : previewHeldTorchCursor;
+  }
+
+  // Mouse DOWN starts one map-tile advance; mouse UP freezes its screen Y.
+  // This intentionally differs from CSBwin's original release semantics.
+  private bool TryThrowHeldItemFromViewport(float x, float y)
+  {
+    if (championSheetVisible) return false;
+    bool heldWorld = previewFloorPickupCompleted && previewHeldFloorItem != null
+        && !string.IsNullOrEmpty(previewHeldFloorItemId);
+    bool heldChampion = previewHeldChampionCursor != null
+        && previewHeldChampionItemIndex >= 0
+        && !string.IsNullOrEmpty(previewHeldChampionName);
+    ClearStaleHeldTorchState();
+    bool heldTorch = HasPickedUpTorchOnCursor();
+    if (!heldWorld && !heldChampion && !heldTorch) return false;
+    EnsurePreviewMiniMapLoaded();
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    if (previewMiniMap == null) return false;
+    // F1 wall click uses the wall's own Y interval, not the adjustable throw
+    // limit or CSBwin floor-drop areas. Mouse Y NEVER selects a landing tile.
+    bool frontWall = !PreviewTileIsOpen(previewX + fx, previewY + fy);
+    bool silentWallDrop = frontWall && y >= 32f && y < 169f;
+    bool yAllowed = silentWallDrop || (y >= 0f && y <= GenericThrowMouseYMax);
+    bool xAllowed = x >= 32f && x <= 191f;
+    if (!yAllowed || !xAllowed) return false;
+    // On a front wall, never reinterpret a lower click as a floor drop into
+    // another tile. The ordinary four-region floor drop handler remains
+    // responsible for clicks outside the wall / throwing regions.
+    if (frontWall && !silentWallDrop) return false;
+
+    string id;
+    Texture2D texture;
+    ItemInstance physical;
+    if (heldTorch)
+    {
+      id = previewHeldTorchId;
+      if (!previewItemInstances.TryGetValue(id, out physical)) return false;
+      texture = GetTorchGroundTexture();
+    }
+    else if (heldWorld)
+    {
+      id = previewHeldFloorItemId;
+      if (!previewItemInstances.TryGetValue(id, out physical)) return false;
+      texture = GetFloorItemTexture(previewHeldFloorItem);
+    }
+    else
+    {
+      HeroDefinition hero = HeroDatabase.GetByName(previewHeldChampionName);
+      if (hero == null || hero.StartingItems == null
+          || previewHeldChampionItemIndex >= hero.StartingItems.Count) return false;
+      string itemType = GetChampionStartingItemName(
+          hero.StartingItems[previewHeldChampionItemIndex]);
+      physical = EnsureChampionItemInstance(previewHeldChampionName,
+          previewHeldChampionItemIndex, itemType, previewHeldChampionSourceSlot);
+      if (physical == null) return false;
+      id = physical.InstanceId;
+      texture = GetFloorItemTexture(new FloorItemPlacement { type = itemType, instanceId = id });
+    }
+    if (texture == null || !texture.isReadable)
+    {
+      LogMissingArtworkCyan("THROW: missing readable item art, id=" + id);
+      return true;
+    }
+    string thrownChampionName = heldChampion ? previewHeldChampionName : null;
+    int thrownChampionIndex = heldChampion ? previewHeldChampionItemIndex : -1;
+    Vector2Int thrownChampionSlot = previewHeldChampionSourceSlot;
+    if (heldTorch) { previewHeldTorchId = null; previewHeldTorchCursor = null; }
+    else if (heldWorld)
+    {
+      previewHeldFloorItemId = null; previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null; previewFloorPickupCompleted = false;
+    }
+    else
+    {
+      previewHeldChampionName = null; previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+    int destX = previewX, destY = previewY;
+    MoveItemInstance(physical, "SuspendedThrow", level: previewDungeonLevel,
+        tileX: destX, tileY: destY);
+    suspendedThrownItems.Add(new SuspendedThrownItem {
+      id = id, texture = texture, level = previewDungeonLevel,
+      tileX = destX, tileY = destY, right = x >= 112f,
+      // On a wall drop choose the two FRONT corners of the current tile.
+      // N/E/S/W subtile names represent NW/NE/SE/SW, respectively.
+      // Thus facing North uses N (front-left), E (front-right), not W.
+      // Mouse Y never influences tile or corner.
+      landingCorner = FloorCornerForFacing(previewFacing, x >= 112f),
+      displayY = y, releaseCaptured = silentWallDrop,
+      silentWallDrop = silentWallDrop, wallStartY = y,
+      wallDropStartTime = EditorApplication.timeSinceStartup,
+      landingTime = silentWallDrop ? EditorApplication.timeSinceStartup : 0,
+      torch = heldTorch,
+      championName = thrownChampionName, championItemIndex = thrownChampionIndex,
+      championSourceSlot = thrownChampionSlot,
+      flightStage = 0, remainingRange = TestThrowInitialRange,
+      decay = TestThrowDecay, direction = previewFacing,
+      impactCategory = ThrowImpactCategoryForItem(physical.ItemType),
+      forwardX = fx, forwardY = fy
+    });
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    HideHeldItemPointerOverlay();
+    if (!silentWallDrop)
+      TraceUnityThrow("LAUNCH", suspendedThrownItems[suspendedThrownItems.Count - 1],
+          "press; waiting for release");
+    if (!silentWallDrop) Debug.Log("THROW FLIGHT START F1: objectId=" + id
+        + " start=(" + previewX + "," + previewY + ")"
+        + " launchTile=(" + destX + "," + destY + ")"
+        + " waiting for mouse UP; testRange=" + TestThrowInitialRange
+        + " testDecay=" + TestThrowDecay);
+    if (silentWallDrop)
+    {
+      // Immediately transfer the same item to the selected floor subtile.
+      // No suspended frame, timer delay, throw sound or landing sound.
+      UpdateSuspendedThrowLandings();
+    }
+    else RefreshEditModePreview();
+    return true;
+  }
+
+  private bool TryDropHeldItemInRecess(float x, float y)
+  {
+    if (!HasAnyItemOnCursor() || championSheetVisible
+        || renderedDosLevel != previewDungeonLevel || renderedDosX != previewX
+        || renderedDosY != previewY || renderedDosFacing != previewFacing)
+      return false;
+
+    foreach (RenderedDosWallOrnament recess in renderedDosWallOrnaments)
+    {
+      if (recess.view != 14 || recess.screenBounds.width <= 0) continue;
+      Rect opening;
+      if (recess.family == "SquareAlcove")
+        opening = new Rect(recess.screenBounds.x + 16, recess.screenBounds.y + 5, 58, 45);
+      else if (recess.family == "ViAltar" && previewFloorPickupCompleted && previewHeldFloorItem?.type == "Scroll")
+        opening = new Rect(recess.screenBounds.x + 21, recess.screenBounds.y + 16, 54, 40);
+      else
+        continue;
+      if (!opening.Contains(new Vector2(x, y))) continue;
+      string face = ShortFacingLabel(OppositePreviewFacing(previewFacing));
+      if (previewHeldChampionCursor != null)
+        return DropHeldChampionItemAt(recess.placement.x, recess.placement.y, face, inWallRecess: true);
+      return DropHeldWorldItemAt(recess.placement.x, recess.placement.y, face, inWallRecess: true);
+    }
+    return false;
+  }
+
+  private static void UpdateHeldItemPointerOverlay(
+      EditorWindow gameView, Vector2 pointerPosition)
+  {
+    ViewportLayoutEditor owner = FindOpenViewEditWindow();
+    if (owner != null)
+      owner.ClearStaleHeldTorchState();
+    if (gameView == null || owner == null
+        || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null)
+        || Application.isPlaying)
+    {
+      HideHeldItemPointerOverlay();
+      return;
+    }
+    if (s_heldItemPointerOverlayWindow != gameView
+        || s_heldItemPointerOverlay == null)
+    {
+      HideHeldItemPointerOverlay();
+      var overlay = new UnityEngine.UIElements.VisualElement();
+      overlay.name = "DungeonMasterHeldItemCursor";
+      overlay.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+      overlay.style.position = UnityEngine.UIElements.Position.Absolute;
+      overlay.style.backgroundImage = new UnityEngine.UIElements.StyleBackground(
+          owner.GetHeldItemCursorTexture());
+      overlay.style.backgroundSize = new UnityEngine.UIElements.BackgroundSize(
+          new UnityEngine.UIElements.Length(100, UnityEngine.UIElements.LengthUnit.Percent),
+          new UnityEngine.UIElements.Length(100, UnityEngine.UIElements.LengthUnit.Percent));
+      // Debug-only visual marker at the held icon's center hotspot (8,8).
+      // This never receives mouse events and does not change hit testing.
+      var hotspot = new UnityEngine.UIElements.VisualElement();
+      hotspot.name = "DungeonMasterHeldItemCursorHotspot";
+      hotspot.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+      hotspot.style.position = UnityEngine.UIElements.Position.Absolute;
+      hotspot.style.backgroundColor = new UnityEngine.UIElements.StyleColor(
+          new Color(1f, 0f, 0f, 1f));
+      overlay.Add(hotspot);
+      gameView.rootVisualElement.Add(overlay);
+      overlay.BringToFront();
+      s_heldItemPointerOverlay = overlay;
+      s_heldItemHotspotOverlay = hotspot;
+      s_heldItemPointerOverlayWindow = gameView;
+
+    }
+    // Refresh the texture even when the overlay already exists: picking up
+    // a different inventory item must replace the previous held sprite.
+    Texture2D heldCursor = owner.GetHeldItemCursorTexture();
+    if (heldCursor == null)
+    {
+      LogMissingArtworkCyan("HELD ITEM CURSOR: held item has no inventory sprite.");
+      HideHeldItemPointerOverlay();
+      return;
+    }
+    if (owner.previewHeldChampionCursor != null
+        && (heldCursor.width != 16 || heldCursor.height != 16))
+    {
+      LogMissingArtworkCyan("CHAMPION EQUIPMENT CURSOR: Expected 16x16 inventory sprite, got "
+          + heldCursor.width + "x" + heldCursor.height + " for held item.");
+      HideHeldItemPointerOverlay();
+      return;
+    }
+    s_heldItemPointerOverlay.style.backgroundImage =
+        new UnityEngine.UIElements.StyleBackground(heldCursor);
+    // Derive the visual size from the same Unity GameView transform used for
+    // inventory click positions. m_ZoomArea.m_Scale is not necessarily the
+    // final UI Toolkit point-to-render-pixel ratio (DPI/zoom can differ).
+    // For a 16x16 cursor this must cover precisely 16x16 render pixels.
+    if (!TryGetGameViewRenderMouse(
+            gameView, pointerPosition, out Vector2 ignoredPixel,
+            out Vector2 ignoredSize))
+    {
+      Debug.LogError("HELD ITEM CURSOR: Could not read GameView mouse "
+          + "transform; cursor cannot be sized exactly. No fallback used.");
+      HideHeldItemPointerOverlay();
+      return;
+    }
+    const BindingFlags mouseFlags = BindingFlags.Instance
+        | BindingFlags.Public | BindingFlags.NonPublic;
+    PropertyInfo mouseScaleProperty = gameView.GetType().GetProperty(
+        "gameMouseScale", mouseFlags);
+    object mouseScaleValue = mouseScaleProperty != null
+        ? mouseScaleProperty.GetValue(gameView, null) : null;
+    float renderPixelsPerPoint;
+    try { renderPixelsPerPoint = System.Convert.ToSingle(mouseScaleValue); }
+    catch { renderPixelsPerPoint = 0f; }
+    if (renderPixelsPerPoint <= 0f)
+    {
+      Debug.LogError("HELD ITEM CURSOR: Invalid GameView mouse scale; "
+          + "cursor cannot be sized exactly. No fallback used.");
+      HideHeldItemPointerOverlay();
+      return;
+    }
+    float displayWidth = heldCursor.width / renderPixelsPerPoint;
+    float displayHeight = heldCursor.height / renderPixelsPerPoint;
+    s_heldItemPointerOverlay.style.width = displayWidth;
+    s_heldItemPointerOverlay.style.height = displayHeight;
+    s_heldItemPointerOverlay.style.left = pointerPosition.x - displayWidth * 0.5f;
+    s_heldItemPointerOverlay.style.top = pointerPosition.y - displayHeight * 0.5f;
+    if (s_heldItemHotspotOverlay != null)
+    {
+      s_heldItemHotspotOverlay.style.display = owner.partyFormationCursor == null
+          ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
+      float pixelWidth = displayWidth / heldCursor.width;
+      float pixelHeight = displayHeight / heldCursor.height;
+      s_heldItemHotspotOverlay.style.width = pixelWidth;
+      s_heldItemHotspotOverlay.style.height = pixelHeight;
+      s_heldItemHotspotOverlay.style.left = 8f * pixelWidth;
+      s_heldItemHotspotOverlay.style.top = 8f * pixelHeight;
+      s_heldItemHotspotOverlay.BringToFront();
+    }
+    if (owner.championSheetVisible && owner.previewHeldChampionCursor != null)
+    {
+      Vector2 eyeLogical;
+      // Match the same 320x200 coordinate system as inventory hit testing.
+      bool onEye = owner.TryGetLogical320x200FromGameView(
+          gameView, pointerPosition, out eyeLogical)
+          && IsHeldChampionItemOverEye(eyeLogical.x, eyeLogical.y);
+      owner.SetChampionHeldItemOverEye(onEye);
+    }
+    else
+      owner.SetChampionHeldItemOverEye(false);
+    // The cursor must disappear only for the duration of the pressed Eye
+    // inspection, and reappear as soon as the button is released.
+    bool overGameplay = mouseOverWindow == gameView
+        && owner.TryGetLogical320x200FromGameView(gameView, pointerPosition, out Vector2 cursorLogical)
+        && cursorLogical.x >= 0f && cursorLogical.x < PreviewWidth
+        && cursorLogical.y >= 0f && cursorLogical.y < PreviewHeight;
+    overGameplay = overGameplay && IsHeldItemCursorApplicationActive();
+    s_heldItemPointerOverlay.style.display = !overGameplay || owner.championHeldItemOverEye
+        ? UnityEngine.UIElements.DisplayStyle.None
+        : UnityEngine.UIElements.DisplayStyle.Flex;
+    SetHeldItemNativeCursorHidden(overGameplay);
+    s_heldItemPointerOverlay.BringToFront();
+  }
+
+  // Read the marker's measured on-screen geometry, NOT a second mouse
+  // conversion. Converting the UITK marker position back into 320x200 space
+  // makes placement follow precisely what the player sees in red.
+  private static bool TryGetRenderedHeldItemHotspotLogical(
+      ViewportLayoutEditor owner, EditorWindow gameView,
+      Vector2 windowMouse, out Vector2 logical)
+  {
+    logical = Vector2.zero;
+    UpdateHeldItemPointerOverlay(gameView, windowMouse);
+    if (owner == null || gameView == null
+        || s_heldItemHotspotOverlay == null
+        || s_heldItemPointerOverlay == null)
+      return false;
+
+    Rect pixelBounds = s_heldItemHotspotOverlay.worldBound;
+    if (pixelBounds.width <= 0f || pixelBounds.height <= 0f)
+      return false;
+    // worldBound is in panel coordinates. Subtract the root's panel origin
+    // to obtain the GameView-local position used by the mouse converter.
+    Vector2 markerOnPanel = pixelBounds.center
+        - gameView.rootVisualElement.worldBound.position;
+    if (!owner.TryGetLogical320x200FromGameView(
+            gameView, markerOnPanel, out logical))
+      return false;
+    return true;
+  }
+
+  private static void HideHeldItemPointerOverlay()
+  {
+    SetHeldItemNativeCursorHidden(false);
+    if (s_heldItemPointerOverlay != null)
+      s_heldItemPointerOverlay.RemoveFromHierarchy();
+    s_heldItemPointerOverlay = null;
+    s_heldItemHotspotOverlay = null;
+    s_heldItemPointerOverlayWindow = null;
+  }
+
+  // Edit-mode overlay is the visible cursor. Balance every Win32 visibility
+  // decrement exactly once; never decrement on each pointer event/editor tick.
+  // No global cursor replacement, cursor confinement or input interception.
+  private static void SetHeldItemNativeCursorHidden(bool hidden)
+  {
+#if UNITY_EDITOR_WIN
+    if (hidden)
+    {
+      if (s_heldItemNativeHideCalls != 0) return;
+      // Normally the first decrement hides the pointer. Account for an
+      // existing positive display count without an unbounded loop.
+      while (s_heldItemNativeHideCalls < 32)
+      {
+        int count = ShowNativeHeldItemCursor(false);
+        ++s_heldItemNativeHideCalls;
+        if (count < 0) return;
+      }
+      // Unexpected count: restore our changes rather than leaving a leak.
+    }
+    while (s_heldItemNativeHideCalls > 0)
+    {
+      ShowNativeHeldItemCursor(true);
+      --s_heldItemNativeHideCalls;
+    }
+#endif
+  }
+
+  private static void PollHeldItemPointerPosition()
+  {
+    if (s_hookedGameView == null || Application.isPlaying)
+    {
+      HideHeldItemPointerOverlay();
+      return;
+    }
+    ViewportLayoutEditor owner = FindOpenViewEditWindow();
+    if (owner != null)
+      owner.ClearStaleHeldTorchState();
+    if (owner == null || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null))
+    {
+      if (owner != null) owner.SetChampionHeldItemOverEye(false);
+      HideHeldItemPointerOverlay();
+      return;
+    }
+#if UNITY_EDITOR_WIN
+    NativeCursorPoint screen;
+    if (!GetCursorPos(out screen) || !IsHeldItemCursorApplicationActive()
+        || mouseOverWindow != s_hookedGameView)
+    {
+      SetHeldItemNativeCursorHidden(false);
+      owner.SetChampionHeldItemOverEye(false);
+      if (s_heldItemPointerOverlay != null)
+        s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
+      return;
+    }
+    // EditorWindow.position and UITK pointer coordinates are measured in
+    // points. Win32 GetCursorPos returns physical screen pixels.
+    float ppp = EditorGUIUtility.pixelsPerPoint;
+    if (ppp <= 0f) ppp = 1f;
+    Rect windowRect = s_hookedGameView.position;
+    Vector2 local = new Vector2(screen.x / ppp - windowRect.x,
+        screen.y / ppp - windowRect.y);
+    Vector2 panelSize = s_hookedGameView.rootVisualElement.layout.size;
+    if (local.x < 0f || local.y < 0f
+        || local.x > panelSize.x || local.y > panelSize.y)
+    {
+      SetHeldItemNativeCursorHidden(false);
+      if (s_heldItemPointerOverlay != null)
+        s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
+      owner.SetChampionHeldItemOverEye(false);
+        return;
+    }
+    UpdateHeldItemPointerOverlay(s_hookedGameView, local);
+#endif
+  }
+
+  private static void GameViewHeldItemPointerMove(
+      UnityEngine.UIElements.PointerMoveEvent evt)
+  {
+    if (evt != null)
+    {
+      ViewportLayoutEditor owner = FindOpenViewEditWindow();
+      if (owner != null) owner.UpdateDosDoorButtonPressPointer(s_hookedGameView, evt.position);
+      UpdateHeldItemPointerOverlay(s_hookedGameView, evt.position);
+    }
+  }
+
+  private static void GameViewHeldItemMouseMove(
+      UnityEngine.UIElements.MouseMoveEvent evt)
+  {
+    if (evt != null)
+    {
+      ViewportLayoutEditor owner = FindOpenViewEditWindow();
+      if (owner != null) owner.UpdateDosDoorButtonPressPointer(s_hookedGameView, evt.mousePosition);
+      UpdateHeldItemPointerOverlay(s_hookedGameView, evt.mousePosition);
+    }
+  }
+
+  private static void GameViewHeldItemPointerLeave(
+      UnityEngine.UIElements.PointerLeaveEvent evt)
+  {
+    SetHeldItemNativeCursorHidden(false);
+    ViewportLayoutEditor owner = FindOpenViewEditWindow();
+    if (owner != null)
+    {
+      owner.CancelDosDoorButtonPress(true);
+      owner.SetChampionHeldItemOverEye(false);
+    }
+    if (s_heldItemPointerOverlay != null)
+      s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
+  }
+
+  private bool TryGetDroppedTorchFloorSlot(DroppedTorch item,
+      out FloorItemDepth depth, out bool right)
+  {
+    depth = FloorItemDepth.SameTile;
+    right = false;
+    if (item == null || item.level != previewDungeonLevel)
+      return false;
+    FloorItemPlacement projection = new FloorItemPlacement
+    {
+      type = "Torch", x = item.x, y = item.y, cell = item.corner
+    };
+    return TryProjectFloorItem(projection, out depth, out right);
+  }
+}
