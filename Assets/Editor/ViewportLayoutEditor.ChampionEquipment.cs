@@ -2065,18 +2065,6 @@ public partial class ViewportLayoutEditor
       HideHeldItemPointerOverlay();
       return;
     }
-    // DOS/CSBwin VBL handler (CSBCode.cpp TAG002818): moving the pointer out of
-    // the champion alignment area (x < 274 or y > 28) cancels a formation move;
-    // the carried champion stays at its original position.
-    if (owner.partyFormationCursor != null
-        && owner.TryGetLogical320x200FromGameView(gameView, pointerPosition, out Vector2 formationLogical)
-        && formationLogical.x >= 0f && formationLogical.x < PreviewWidth
-        && formationLogical.y >= 0f && formationLogical.y < PreviewHeight
-        && (formationLogical.x < 274f || formationLogical.y > 28f))
-    {
-      owner.TryReleasePartyFormationCursor();
-      return;
-    }
     if (s_heldItemPointerOverlayWindow != gameView
         || s_heldItemPointerOverlay == null)
     {

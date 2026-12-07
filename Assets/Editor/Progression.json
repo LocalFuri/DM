@@ -1178,10 +1178,10 @@
     "changes": [
       "Dropping a carried champion on an empty formation cell now moves it there (before: release without moving).",
       "Clicking an empty formation cell is consumed and ignored, as in CSBwin (CharacterAtPosition == -1).",
-      "Moving the pointer out of the champion alignment area (x < 274 or y > 28, 320x200) cancels the move; the champion stays in place."
+      "Owner decision 2026-12-07 22:47: NO cancel when the pointer leaves the champion alignment area (deliberate difference from DOS/CSBwin TAG002818). The carried champion stays on the cursor until the next click; the cancel code was removed again."
     ],
     "unchanged": "Pick-up cursor art, swap with an occupied cell, put back on the same cell.",
     "not_modelled": "Per-champion facing (DOS resets the carried champion's facing to the party direction on drop; Unity always shows the forward icon) and cancelling the move when the carried champion dies.",
-    "test": "Pick up a champion, drop on an empty cell (moves), on another champion (swap), on the same cell (no change); pick up and move the mouse left or down out of the top-right corner (cancels)."
+    "test": "Pick up a champion, drop on an empty cell (moves), on another champion (swap), on the same cell (no change); moving the mouse anywhere keeps the champion on the cursor."
   }
 }
