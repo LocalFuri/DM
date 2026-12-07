@@ -8274,7 +8274,7 @@ private static void HandleGameViewPointerDown(
   private const int PartyStatusWidth = 67;
   private const int PartyStatusPitch = 69;
   private const int PartyStatusHeight = 29;
-  private const int PartyNameStripWidth = 44;
+  private const int PartyNameStripWidth = 43;
   private const int PartyNameStripHeight = 8;
 
   private HeroDefinition GetResurrectedPartyChampion(int slot)
@@ -8356,10 +8356,9 @@ private static void HandleGameViewPointerDown(
       {
         const int leftHandInset = 3;
         string statusName = hero.Name.Length > 7 ? hero.Name.Substring(0, 7) : hero.Name;
-        if (slot == partyLeaderIndex)
-          FillChampionSheetRect(pixels, left, 0, PartyNameStripWidth, PartyNameStripHeight,
-              new Color32(54, 54, 54, 255));
-        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 1, 1, statusName,
+        FillChampionSheetRect(pixels, left, 0, PartyNameStripWidth, PartyNameStripHeight,
+            DungeonViewportLightPalettes[0][1]);
+        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 2, 1, statusName,
             DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9]);
         PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
