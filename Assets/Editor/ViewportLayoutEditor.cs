@@ -8211,11 +8211,7 @@ private static void HandleGameViewPointerDown(
       if (!alreadyRecruited)
       {
         if (recruitedChampionNames.Count >= 4)
-        {
-          Debug.LogError(
-              "[ViewportLayoutEditor] ERROR: Cannot recruit more than 4 Champions.");
           return true;
-        }
 
         recruitedChampionNames.Add(championName);
       }
