@@ -880,7 +880,9 @@ public class ViewportLayoutEditor : EditorWindow
   private int GetChampionWater(string championName)
   {
     return previewChampionWater.TryGetValue(championName ?? "", out int water)
-        ? water : ChampionWaterStart;
+        ? water
+        : resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championName))
+            ? ChampionMaximumWater : ChampionWaterStart;
   }
   private const int ChampionFoodVisualTestStart = 100;
   private const int ChampionFoodVisualRedThreshold = 100;
@@ -890,7 +892,8 @@ public class ViewportLayoutEditor : EditorWindow
     string key = championName ?? "";
     if (!previewChampionFood.TryGetValue(key, out int current))
     {
-      current = ChampionFoodVisualTestStart;
+      current = resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championName))
+          ? ChampionMaximumFood : ChampionFoodVisualTestStart;
       previewChampionFood[key] = current;
     }
     return current;
@@ -6241,6 +6244,8 @@ private static void HandleGameViewPointerDown(
     // Disable the mirror. IsPreviewChampionTaken() makes the F1 renderer draw
     // the empty frame and TryGetClickedChampionMirror() reject the click.
     resurrectedChampionNames.Add(NormalizeChampionAssetKey(championName));
+    previewChampionFood[championName] = ChampionMaximumFood;
+    previewChampionWater[championName] = ChampionMaximumWater;
 
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);
@@ -11884,12 +11889,6 @@ private static void HandleGameViewPointerDown(
     if (waterTexture != null)
       PaintChampionSheetOverlayTexture(pixels, waterTexture, 110, 115, waterTexture.width, waterTexture.height);
 
-    // Temporary placement test. This does not change the champion's poison state.
-    Texture2D poisonedLabel = AssetDatabase.LoadAssetAtPath<Texture2D>(
-        "Assets/Art/Interface/Poisoned_label_96x15.png");
-    if (poisonedLabel != null && poisonedLabel.isReadable
-        && poisonedLabel.width == 96 && poisonedLabel.height == 15)
-      PaintChampionSheetOverlayTexture(pixels, poisonedLabel, 110, 140, 96, 15);
   }
 
   private void PaintChampionSheetOverlayTexture(
