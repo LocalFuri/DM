@@ -8237,6 +8237,10 @@ private static void HandleGameViewPointerDown(
         "Remove " + championName + " from the party?", "Yes", "Cancel"))
       return;
 
+    int freedFormationPosition = partyFormationPositions[slot];
+    for (int i = slot; i < partyFormationPositions.Length - 1; i++)
+      partyFormationPositions[i] = partyFormationPositions[i + 1];
+    partyFormationPositions[partyFormationPositions.Length - 1] = freedFormationPosition;
     recruitedChampionNames.RemoveAt(slot);
     if (recruitedChampionNames.Count == 0)
       partyLeaderIndex = -1;
@@ -8352,6 +8356,7 @@ private static void HandleGameViewPointerDown(
   }
 
   private Texture2D partyFormationCursor;
+  private readonly int[] partyFormationPositions = { 0, 1, 2, 3 };
   private int heldPartyFormationSlot = -1;
   private const int PartyFormationIconWidth = 19;
   private const int PartyFormationIconHeight = 14;
@@ -8364,14 +8369,29 @@ private static void HandleGameViewPointerDown(
 
   private bool TryHandlePartyFormationCursor(float x, float y)
   {
-    if (TryReleasePartyFormationCursor()) return true;
-    if (x < 281f || y >= 29f || HasAnyItemOnCursor()) return false;
+    if (HasAnyItemOnCursor()) return false;
+    int targetSlot = -1;
     for (int slot = 0; slot < 4; slot++)
     {
-      if (!GetPartyFormationIconRect(slot).Contains(new Vector2Int((int)x, (int)y))
-          || GetResurrectedPartyChampion(slot) == null)
-        continue;
-      Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(slot));
+      if (GetPartyFormationIconRect(partyFormationPositions[slot]).Contains(new Vector2Int((int)x, (int)y))
+          && GetResurrectedPartyChampion(slot) != null)
+      {
+        targetSlot = slot;
+        break;
+      }
+    }
+
+    if (partyFormationCursor != null)
+    {
+      if (targetSlot >= 0 && targetSlot != heldPartyFormationSlot)
+        (partyFormationPositions[targetSlot], partyFormationPositions[heldPartyFormationSlot]) =
+            (partyFormationPositions[heldPartyFormationSlot], partyFormationPositions[targetSlot]);
+      return TryReleasePartyFormationCursor();
+    }
+
+    if (targetSlot >= 0)
+    {
+      Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(targetSlot));
       if (art == null) return true;
       for (int i = 0; i < art.Length; i++)
         if (art[i].Equals(DungeonViewportLightPalettes[0][0])) art[i].a = 0;
@@ -8379,7 +8399,7 @@ private static void HandleGameViewPointerDown(
           TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
       partyFormationCursor.SetPixels32(art);
       partyFormationCursor.Apply(false);
-      heldPartyFormationSlot = slot;
+      heldPartyFormationSlot = targetSlot;
       PresentEditModePreviewToGameView();
       Repaint();
       return true;
@@ -8432,7 +8452,7 @@ private static void HandleGameViewPointerDown(
     if (slot == heldPartyFormationSlot) return;
     Color32[] icon = GetPartyFormationIconPixels(colour);
     if (icon == null) return;
-    RectInt rect = GetPartyFormationIconRect(slot);
+    RectInt rect = GetPartyFormationIconRect(partyFormationPositions[slot]);
     for (int y = 0; y < rect.height; y++)
       for (int x = 0; x < rect.width; x++)
         SetChampionSheetPixel(pixels, rect.x + x, rect.y + y, icon[(rect.height - 1 - y) * rect.width + x]);
