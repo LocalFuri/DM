@@ -8040,6 +8040,17 @@ private static void HandleGameViewPointerDown(
 
     if (championSheetVisible)
     {
+      if (logicalX < 100f && logicalY >= 33f && logicalY < 45f
+          && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
+      {
+        int slot = recruitedChampionNames?.IndexOf(championSheetName) ?? -1;
+        if (slot >= 0)
+        {
+          SelectPreviewPartyLeader(slot);
+          return true;
+        }
+      }
+
       if (logicalX >= 166f && logicalX < 179f && logicalY >= 33f && logicalY < 46f
           && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
       {
@@ -8286,10 +8297,7 @@ private static void HandleGameViewPointerDown(
 
     if (y < PartyNameStripHeight && x % PartyStatusPitch < PartyNameStripWidth)
     {
-      partyLeaderIndex = slot;
-      SaveSessionPrefs();
-      PresentEditModePreviewToGameView();
-      Repaint();
+      SelectPreviewPartyLeader(slot);
       return true;
     }
 
@@ -8304,6 +8312,16 @@ private static void HandleGameViewPointerDown(
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
+  }
+
+  private void SelectPreviewPartyLeader(int slot)
+  {
+    if (partyLeaderIndex == slot) return;
+    partyLeaderIndex = slot;
+    PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
+    SaveSessionPrefs();
+    PresentEditModePreviewToGameView();
+    Repaint();
   }
 
   private void PaintResurrectedChampionStatus(Color32[] pixels, bool inventoryOpen = false)
@@ -8341,8 +8359,8 @@ private static void HandleGameViewPointerDown(
         if (slot == partyLeaderIndex)
           FillChampionSheetRect(pixels, left, 0, PartyNameStripWidth, PartyNameStripHeight,
               new Color32(54, 54, 54, 255));
-        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 1, slot == 0 ? 0 : 1, statusName,
-            DungeonViewportLightPalettes[0][!inventoryOpen && slot == partyLeaderIndex ? 11 : 9]);
+        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 1, 1, statusName,
+            DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9]);
         PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
       }
@@ -9663,6 +9681,9 @@ private static void HandleGameViewPointerDown(
   {
     HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
     string label = GetChampionSheetFullName(hero, championSheetName);
+    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
+    bool isLeader = leader != null && string.Equals(leader.Name, championSheetName,
+        System.StringComparison.OrdinalIgnoreCase);
 
     DungeonBitmapFont bitmapFont = FindEditModeBitmapFont();
     if (bitmapFont == null || string.IsNullOrEmpty(label))
@@ -9681,7 +9702,7 @@ private static void HandleGameViewPointerDown(
         label,
         visibleNameX - glyphLeftBearing,
         PreviewHeight - visibleNameTop - DungeonBitmapFont.DebugGlyphHeight,
-        DungeonViewportLightPalettes[0][11],
+        DungeonViewportLightPalettes[0][isLeader ? 11 : 9],
         0,
         0,
         PreviewWidth,
