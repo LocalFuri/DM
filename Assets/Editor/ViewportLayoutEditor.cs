@@ -11855,7 +11855,7 @@ private static void HandleGameViewPointerDown(
         "Assets/Art/Interface/Poisoned_label_96x15.png");
     if (poisonedLabel != null && poisonedLabel.isReadable
         && poisonedLabel.width == 96 && poisonedLabel.height == 15)
-      PaintChampionSheetOverlayTexture(pixels, poisonedLabel, 118, 140, 96, 15);
+      PaintChampionSheetOverlayTexture(pixels, poisonedLabel, 110, 140, 96, 15);
   }
 
   private void PaintChampionSheetOverlayTexture(
