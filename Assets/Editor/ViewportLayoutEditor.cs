@@ -5294,9 +5294,9 @@ public class ViewportLayoutEditor : EditorWindow
     if (keyCode == KeyCode.Escape)
     {
       ViewportLayoutEditor window = FindOpenViewEditWindow();
-      if (window != null && window.championSheetVisible)
+      if (window != null && (window.partyFormationCursor != null || window.championSheetVisible))
       {
-        window.CloseChampionSheetByPlayer();
+        if (!window.TryReleasePartyFormationCursor()) window.CloseChampionSheetByPlayer();
         Event escapeEvent = Event.current;
         if (escapeEvent != null
             && escapeEvent.type == EventType.KeyDown
@@ -5379,9 +5379,9 @@ public class ViewportLayoutEditor : EditorWindow
         && current.keyCode == KeyCode.Escape)
     {
       ViewportLayoutEditor window = FindOpenViewEditWindow();
-      if (window != null && window.championSheetVisible)
+      if (window != null && (window.partyFormationCursor != null || window.championSheetVisible))
       {
-        window.CloseChampionSheetByPlayer();
+        if (!window.TryReleasePartyFormationCursor()) window.CloseChampionSheetByPlayer();
         current.Use();
         return;
       }
@@ -5677,6 +5677,14 @@ private static void HandleGameViewPointerDown(
   private static bool DispatchGameViewRightClick(EditorWindow gameView, Vector2 windowMouse,
       Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
+    ViewportLayoutEditor window = FindOpenViewEditWindow();
+    if (window != null && window.TryReleasePartyFormationCursor())
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
+
     return DispatchGameViewChampionRightClickClose(gameView, windowMouse, imguiEvent, pointerEvent)
         || DispatchGameViewDungeonRightClick(gameView, windowMouse, imguiEvent, pointerEvent);
   }
@@ -8344,6 +8352,7 @@ private static void HandleGameViewPointerDown(
   }
 
   private Texture2D partyFormationCursor;
+  private int heldPartyFormationSlot = -1;
   private const int PartyFormationIconWidth = 19;
   private const int PartyFormationIconHeight = 14;
 
@@ -8355,11 +8364,7 @@ private static void HandleGameViewPointerDown(
 
   private bool TryHandlePartyFormationCursor(float x, float y)
   {
-    if (partyFormationCursor != null)
-    {
-      ClearPartyFormationCursor();
-      return true;
-    }
+    if (TryReleasePartyFormationCursor()) return true;
     if (x < 281f || y >= 29f || HasAnyItemOnCursor()) return false;
     for (int slot = 0; slot < 4; slot++)
     {
@@ -8374,9 +8379,21 @@ private static void HandleGameViewPointerDown(
           TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
       partyFormationCursor.SetPixels32(art);
       partyFormationCursor.Apply(false);
+      heldPartyFormationSlot = slot;
+      PresentEditModePreviewToGameView();
+      Repaint();
       return true;
     }
     return false;
+  }
+
+  private bool TryReleasePartyFormationCursor()
+  {
+    if (partyFormationCursor == null) return false;
+    ClearPartyFormationCursor();
+    PresentEditModePreviewToGameView();
+    Repaint();
+    return true;
   }
 
   private void ClearPartyFormationCursor()
@@ -8384,6 +8401,7 @@ private static void HandleGameViewPointerDown(
     if (partyFormationCursor == null) return;
     DestroyImmediate(partyFormationCursor);
     partyFormationCursor = null;
+    heldPartyFormationSlot = -1;
     HideHeldItemPointerOverlay();
   }
 
@@ -8411,6 +8429,7 @@ private static void HandleGameViewPointerDown(
 
   private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
   {
+    if (slot == heldPartyFormationSlot) return;
     Color32[] icon = GetPartyFormationIconPixels(colour);
     if (icon == null) return;
     RectInt rect = GetPartyFormationIconRect(slot);
