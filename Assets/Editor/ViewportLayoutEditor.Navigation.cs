@@ -798,7 +798,10 @@ public partial class ViewportLayoutEditor
     private static void HandleGameViewPointerUp(
       UnityEngine.UIElements.PointerUpEvent evt)
   {
-    if (evt == null || evt.button != 0 || Application.isPlaying)
+    if (evt == null || Application.isPlaying)
+      return;
+
+    if (evt.button != 0)
       return;
 
     EditorWindow gameView = s_hookedGameView;
@@ -846,8 +849,11 @@ private static void HandleGameViewPointerDown(
       Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
     ViewportLayoutEditor window = FindOpenViewEditWindow();
-    if (window != null && window.TryReleasePartyFormationCursor())
+    if (window != null && (EditorApplication.timeSinceStartup - window.partyFormationRightHandledAt
+        < PartyFormationDuplicatePressSeconds || window.partyFormationCursor != null))
     {
+      window.TryReleasePartyFormationCursor();
+      window.partyFormationRightHandledAt = EditorApplication.timeSinceStartup;
       imguiEvent?.Use();
       pointerEvent?.StopPropagation();
       return true;
@@ -896,28 +902,69 @@ private static void HandleGameViewPointerDown(
       Event imguiEvent,
       UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
-    double now = EditorApplication.timeSinceStartup;
-    if (now - s_lastGameViewClickTime < 0.05)
-    {
-      return false;
-    }
-
     ViewportLayoutEditor window = FindOpenViewEditWindow();
     if (window == null || window.layout == null)
-    {
-
       return false;
-    }
 
     bool hasLogical = window.TryGetLogical320x200FromGameView(
         gameView,
         windowMouse,
         out Vector2 logical);
 
+    // The IMGUI event can be relative to a clipped Game View GUI group.
+    // Use the same window coordinates that position the visible formation cursor.
+    Vector2 formationMouse = windowMouse;
+    Vector2 formationLogical = logical;
+    bool hasFormationLogical = hasLogical;
+#if UNITY_EDITOR_WIN
+    if (imguiEvent != null && window.partyFormationCursor != null
+        && TryGetHeldItemWindowPointer(gameView, out formationMouse))
+    {
+      hasFormationLogical = window.TryGetLogical320x200FromGameView(
+          gameView, formationMouse, out formationLogical);
+    }
+#endif
+    if ((imguiEvent != null) != window.partyFormationLeftHandledByImGui
+        && EditorApplication.timeSinceStartup - window.partyFormationLeftHandledAt
+            < PartyFormationDuplicatePressSeconds)
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
+
+    if (hasFormationLogical
+        && window.TryHandlePartyFormationCursor(formationLogical.x, formationLogical.y))
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      UpdateHeldItemPointerOverlay(gameView, formationMouse);
+      gameView.Repaint();
+      window.partyFormationLeftHandledAt = EditorApplication.timeSinceStartup;
+      window.partyFormationLeftHandledByImGui = imguiEvent != null;
+      return true;
+    }
+
+    double now = EditorApplication.timeSinceStartup;
+    if (now - s_lastGameViewClickTime < 0.05)
+      return false;
+
+#if UNITY_EDITOR_WIN
+    if (imguiEvent != null && window.HasAnyItemOnCursor()
+        && TryGetHeldItemWindowPointer(gameView, out Vector2 heldItemMouse))
+    {
+      windowMouse = heldItemMouse;
+      hasLogical = window.TryGetLogical320x200FromGameView(gameView, windowMouse, out logical);
+    }
+#endif
+    // Resolve the party bar before applying inventory-specific hotspot handling.
+    bool handledPartyItem = hasLogical && window.HasAnyItemOnCursor()
+        && window.TryOpenResurrectedChampionSheet(logical.x, logical.y);
+
     // When holding champion equipment, target the position of the ACTUAL
     // red hotspot UI Toolkit element, rather than independently interpreting
     // the incoming click's mouse coordinates. The marker is the visual truth.
-    if (window.championSheetVisible && window.previewHeldChampionCursor != null)
+    if (!handledPartyItem && window.championSheetVisible && window.previewHeldChampionCursor != null)
     {
       Vector2 redPixelLogical;
       if (!TryGetRenderedHeldItemHotspotLogical(
@@ -931,8 +978,8 @@ private static void HandleGameViewPointerDown(
       hasLogical = true;
     }
 
-    if (hasLogical
-        && window.TryHandleChampionSheetClick(logical.x, logical.y))
+    if (handledPartyItem || (hasLogical
+        && window.TryHandleChampionSheetClick(logical.x, logical.y)))
     {
       s_lastGameViewClickTime = now;
       UpdateHeldItemPointerOverlay(gameView, windowMouse);

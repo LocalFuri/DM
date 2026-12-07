@@ -1168,20 +1168,49 @@
   },
   "party_formation_dos_20261207": {
     "date": "2026-12-07",
-    "status": "implemented_pending_owner_test",
+    "status": "coordinate_fix_compiled_pending_live_viewedit",
     "author": "Claude (owner granted write permission)",
     "files": [
       "ViewportLayoutEditor.ChampionSheet.cs",
-      "ViewportLayoutEditor.ChampionEquipment.cs"
+      "ViewportLayoutEditor.Navigation.cs",
+      "ViewportLayoutEditor.cs"
     ],
     "source": "CSBwin CSBCode.cpp TAG0025a6 (formation click) and TAG002818 (pointer left alignment area)",
     "changes": [
       "Dropping a carried champion on an empty formation cell now moves it there (before: release without moving).",
       "Clicking an empty formation cell is consumed and ignored, as in CSBwin (CharacterAtPosition == -1).",
-      "Owner decision 2026-12-07 22:47: NO cancel when the pointer leaves the champion alignment area (deliberate difference from DOS/CSBwin TAG002818). The carried champion stays on the cursor until the next click; the cancel code was removed again."
+      "Owner decision 2026-12-07 22:47: NO cancel when the pointer leaves the champion alignment area (deliberate difference from DOS/CSBwin TAG002818). The carried champion stays on the cursor until the next click; the cancel code was removed again.",
+      "Formation Game view dispatch consumes each physical button press once and rearms on mouse-up. Removed the speculative pickup timeout and FORMATION logs.",
+      "All four formation cells use full 20x15 hit regions including the gutters. A click outside the formation panel keeps the champion held until a valid cell is clicked or the pick-up is cancelled.",
+      "2026-12-07 23:40 Claude: replaced the mouse-up re-armed press flags (partyFormationLeft/RightPressHandled, ResetPartyFormationPress) with a 0.12 s duplicate-press window measured from the end of handling (partyFormationLeft/RightHandledAt, PartyFormationDuplicatePressSeconds). Live test before the fix: after a handled formation click the next 1-2 clicks were swallowed in any direction (horizontal and diagonal), fast and slow; the flag was not reset because mouse-up did not reliably reach either reset path.",
+      "Live trace recorded failed IMGUI drops with negative logical Y. Windows IMGUI drops now use the same cursor-to-window conversion as the visible overlay. Duplicate suppression on left clicks now applies only between different input paths. Removed temporary trace instrumentation."
     ],
     "unchanged": "Pick-up cursor art, swap with an occupied cell, put back on the same cell.",
     "not_modelled": "Per-champion facing (DOS resets the carried champion's facing to the party direction on drop; Unity always shows the forward icon) and cancelling the move when the carried champion dies.",
-    "test": "Pick up a champion, drop on an empty cell (moves), on another champion (swap), on the same cell (no change); moving the mouse anywhere keeps the champion on the cursor."
+    "test": "Pick up a champion, drop on an empty cell (moves), on another champion (swap), on the same cell (no change); moving the mouse anywhere keeps the champion on the cursor.",
+    "codex_update_at": "2026-12-07T23:25:57+01:00",
+    "verification": "Editor assembly compiled. Standalone test of extracted formation methods passed five consecutive swaps, an empty-cell move, an empty click, same-cell drop and cancel. Live Unity mouse dispatch still needs an interactive check. Follow-up standalone test passed all 16 source/target combinations, including both diagonal swaps, gutter clicks and status order. Editor assembly compiled. Coordinate fix compiled against Unity editor references. Live Unity retest pending.",
+    "codex_diagonal_update_at": "2026-12-07T23:30:55+01:00",
+    "press_fix_test": "10 swaps in a row mixing diagonal, horizontal and vertical, one move to an empty cell, one right-click cancel; every click must act.",
+    "codex_drop_update_at": "2026-12-07T23:50:38+01:00"
+  },
+  "party_status_order_follows_formation_20261207": {
+    "date": "2026-12-07",
+    "status": "implemented_compiled_logic_verified_pending_live_viewedit",
+    "author": "Claude (owner granted write permission)",
+    "owner_decision": "Deliberate difference from DOS: the party status boxes (top bar) and the action icons follow the formation order instead of the fixed recruitment order.",
+    "files": [
+      "ViewportLayoutEditor.ChampionSheet.cs",
+      "ViewportLayoutEditor.cs"
+    ],
+    "rule": "Owner correction 23:04: reading order. Box 1 = top-left, 2 = top-right, 3 = bottom-left, 4 = bottom-right formation cell (formation positions 0 TL, 1 TR, 2 BR, 3 BL ranked via PartyStatusReadingRank {0,1,3,2}). With the default formation (red bottom-right, blue bottom-left) the row reads green, yellow, blue, red. Empty party slots are skipped so champions stay packed from the left. Champion colours stay with the champion.",
+    "code": "GetPartyStatusColumn(slot) and GetPartySlotAtStatusColumn(column) used by PaintResurrectedChampionStatus (box and action icon x) and TryOpenResurrectedChampionSheet (click hit test).",
+    "alternative": "Clockwise order would only need PartyStatusReadingRank = {0,1,2,3}.",
+    "test": "Swap formation icons; the status boxes and action icons reorder; clicking a box opens the sheet of the champion shown in that box; clicking its name strip makes that champion leader.",
+    "codex_update_at": "2026-12-07T23:25:57+01:00",
+    "changes": [
+      "Process the name strip before checking whether the champion sheet is already open. Place the mirror candidate after the active champions to avoid overlapping reordered boxes."
+    ],
+    "verification": "Standalone test of extracted status mapping verified reading order after each of five consecutive swaps and packed order after an empty-cell move."
   }
 }

@@ -2737,6 +2737,16 @@ public partial class ViewportLayoutEditor : EditorWindow
   private Texture2D partyFormationCursor;
   private readonly int[] partyFormationPositions = { 0, 1, 2, 3 };
   private int heldPartyFormationSlot = -1;
+  // A Game view click can be dispatched twice (UITK PointerDown and IMGUI).
+  // The duplicate arrives directly after the first dispatch has finished,
+  // including its synchronous preview redraw, so it is measured from the end
+  // of handling. This does not depend on mouse-up delivery, which proved
+  // unreliable in live ViewEdit tests (2026-12-07).
+  private bool partyFormationLeftHandledByImGui;
+  private double partyFormationLeftHandledAt = double.NegativeInfinity;
+  private double partyFormationRightHandledAt = double.NegativeInfinity;
+  private const double PartyFormationDuplicatePressSeconds = 0.12;
+  private static readonly int[] PartyStatusReadingRank = { 0, 1, 3, 2 };
   private const int PartyFormationIconWidth = 19;
   private const int PartyFormationIconHeight = 14;
 

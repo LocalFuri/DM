@@ -626,9 +626,6 @@ public partial class ViewportLayoutEditor
     if (!insideGame)
       return false;
 
-    if (TryHandlePartyFormationCursor(logicalX, logicalY))
-      return true;
-
     if (TryOpenResurrectedChampionSheet(logicalX, logicalY))
       return true;
 
@@ -880,12 +877,23 @@ public partial class ViewportLayoutEditor
 
   private bool TryOpenResurrectedChampionSheet(float x, float y)
   {
-    if (y >= PartyStatusHeight || x >= 4 * PartyStatusPitch || x % PartyStatusPitch >= PartyStatusWidth)
+    if (x < 0f || y < 0f || y >= PartyStatusHeight
+        || x >= 4 * PartyStatusPitch || x % PartyStatusPitch >= PartyStatusWidth)
       return false;
-    int slot = (int)x / PartyStatusPitch;
+    int slot = GetPartySlotAtStatusColumn((int)x / PartyStatusPitch);
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
     if (hero == null) return false;
-    if (championSheetVisible && championSheetName == hero.Name) return true;
+
+    if (HasAnyItemOnCursor())
+    {
+      if (!TryAutoEquipHeldWeaponOnHeroClick(hero.Name, allowOrdinaryWorldItem: true)
+          && previewHeldChampionCursor != null)
+        TryAutoEquipHeldArmor(hero.Name, allowBackpack: true);
+      SaveSessionPrefs();
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
 
     if (y < PartyNameStripHeight && x % PartyStatusPitch < PartyNameStripWidth)
     {
@@ -893,6 +901,7 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
+    if (championSheetVisible && championSheetName == hero.Name) return true;
     championSheetName = hero.Name;
     championSheetVisible = true;
     championEyeMoved = false;
@@ -936,7 +945,8 @@ public partial class ViewportLayoutEditor
       if (selected) hero = HeroDatabase.GetByName(championSheetName);
       if (hero == null) continue;
 
-      int left = slot * PartyStatusPitch;
+      int column = GetPartyStatusColumn(slot);
+      int left = column * PartyStatusPitch;
       Color32 ink = GetDosChampionColor(slot);
       FillChampionSheetRect(pixels, left, 0, PartyStatusWidth, PartyStatusHeight, panel);
       if (selected)
@@ -960,10 +970,40 @@ public partial class ViewportLayoutEditor
       if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, statusBarHeight, ink);
       if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, statusBarHeight, ink);
       if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, statusBarHeight, ink);
-      if (!inventoryOpen) PaintPartyActionIcon(pixels, hero, 233 + slot * 22);
+      if (!inventoryOpen) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
       if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
     }
     if (!inventoryOpen) PaintPartySpellRunes(pixels, caster, casterSlot);
+  }
+
+  // Owner decision 2026-12-07 (differs from DOS, where the boxes keep the
+  // recruitment order): the left-to-right order of the party status boxes and
+  // action icons follows the formation in reading order: 1 top-left,
+  // 2 top-right, 3 bottom-left, 4 bottom-right. Formation positions are
+  // 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left, so they are
+  // ranked through PartyStatusReadingRank. Empty party slots are skipped,
+  // so the champions stay packed from the left.
+  private int GetPartyStatusColumn(int slot)
+  {
+    // A mirror candidate can show a portrait before joining the formation.
+    // Append it after the active champions so it cannot cover their boxes.
+    int rank = GetResurrectedPartyChampion(slot) == null
+        ? partyFormationPositions.Length
+        : PartyStatusReadingRank[partyFormationPositions[slot]];
+    int column = 0;
+    for (int other = 0; other < partyFormationPositions.Length; other++)
+      if (other != slot && GetResurrectedPartyChampion(other) != null
+          && PartyStatusReadingRank[partyFormationPositions[other]] < rank)
+        column++;
+    return column;
+  }
+
+  private int GetPartySlotAtStatusColumn(int column)
+  {
+    for (int slot = 0; slot < partyFormationPositions.Length; slot++)
+      if (GetResurrectedPartyChampion(slot) != null && GetPartyStatusColumn(slot) == column)
+        return slot;
+    return -1;
   }
 
   private static RectInt GetPartyFormationIconRect(int slot)
@@ -972,44 +1012,30 @@ public partial class ViewportLayoutEditor
         PartyFormationIconWidth, PartyFormationIconHeight);
   }
 
-  // DOS/CSBwin TAG0025a6 (CSBCode.cpp): the four 19x14 formation cells act as
-  // buttons. First click on an occupied cell picks the champion up (an empty
-  // cell is ignored); the second click drops it: same cell = put back, empty
-  // cell = move there, occupied cell = swap positions with that champion.
+  // The full 2x2 panel is clickable, including the one-pixel gutters.
+  // Cell IDs clockwise from top left match the formation positions.
   private bool TryHandlePartyFormationCursor(float x, float y)
   {
     if (HasAnyItemOnCursor()) return false;
-    int targetPosition = -1;
-    for (int position = 0; position < 4; position++)
-    {
-      if (GetPartyFormationIconRect(position).Contains(new Vector2Int((int)x, (int)y)))
-      {
-        targetPosition = position;
-        break;
-      }
-    }
+    if (x < 280f || x >= 320f || y < 0f || y >= 30f)
+      return partyFormationCursor != null;
 
+    bool right = x >= 300f;
+    int targetPosition = y < 15f ? (right ? 1 : 0) : (right ? 2 : 3);
+    int targetSlot = System.Array.IndexOf(partyFormationPositions, targetPosition);
     if (partyFormationCursor != null)
     {
-      if (targetPosition >= 0)
-      {
-        // partyFormationPositions is a permutation of 0..3 over all four party
-        // slots, including empty ones, so exchanging the two entries moves the
-        // held champion into an empty cell or swaps it with the occupant.
-        int targetSlot = System.Array.IndexOf(partyFormationPositions, targetPosition);
-        if (targetSlot >= 0 && targetSlot != heldPartyFormationSlot)
-          (partyFormationPositions[targetSlot], partyFormationPositions[heldPartyFormationSlot]) =
-              (partyFormationPositions[heldPartyFormationSlot], partyFormationPositions[targetSlot]);
-      }
+      // Exchange positions even for an empty roster slot so all cells stay unique.
+      if (targetSlot >= 0 && targetSlot != heldPartyFormationSlot)
+        (partyFormationPositions[targetSlot], partyFormationPositions[heldPartyFormationSlot]) =
+            (partyFormationPositions[heldPartyFormationSlot], partyFormationPositions[targetSlot]);
       return TryReleasePartyFormationCursor();
     }
 
-    if (targetPosition < 0) return false;
-    int occupantSlot = System.Array.IndexOf(partyFormationPositions, targetPosition);
-    if (occupantSlot < 0 || GetResurrectedPartyChampion(occupantSlot) == null)
+    if (targetSlot < 0 || GetResurrectedPartyChampion(targetSlot) == null)
       return true; // CSBwin: CharacterAtPosition == -1 -> click ignored.
 
-    Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(occupantSlot));
+    Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(targetSlot));
     if (art == null) return true;
     for (int i = 0; i < art.Length; i++)
       if (art[i].Equals(DungeonViewportLightPalettes[0][0])) art[i].a = 0;
@@ -1017,7 +1043,7 @@ public partial class ViewportLayoutEditor
         TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
     partyFormationCursor.SetPixels32(art);
     partyFormationCursor.Apply(false);
-    heldPartyFormationSlot = occupantSlot;
+    heldPartyFormationSlot = targetSlot;
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
@@ -4032,7 +4058,8 @@ public partial class ViewportLayoutEditor
   // does not overwrite the champion item or alter immutable source data.
   private bool TryDropHeldChampionSword(float x, float y)
   {
-    if (previewHeldChampionCursor == null || championSheetVisible)
+    if (previewHeldChampionCursor == null || championSheetVisible
+        || x < 0f || x >= 224f || y < 33f || y >= 169f)
       return false;
     if (!TryResolveManualF1Drop(x, y,
         out int dropX, out int dropY, out string dropCorner))

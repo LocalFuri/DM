@@ -102,9 +102,13 @@ public partial class ViewportLayoutEditor
 
   private bool IsChampionAttackHandEmpty(string name)
   {
+    return IsChampionHandEmpty(name, ChampionSheetRightHandX, ChampionSheetRightHandY);
+  }
+
+  private bool IsChampionHandEmpty(string name, int x, int y)
+  {
     HeroDefinition hero = HeroDatabase.GetByName(name);
     if (hero == null || hero.StartingItems == null) return false;
-    int x = ChampionSheetRightHandX, y = ChampionSheetRightHandY;
     if (TryGetReceivedItemAt(hero.Name, x, y, out _)
         || TryGetWorldWeaponInHand(hero.Name, x, y, out _)) return false;
     bool hand = false, quiver = false;
@@ -124,10 +128,10 @@ public partial class ViewportLayoutEditor
 
   // ONLY called when the player clicks a hero's image with an item already
   // held on the cursor. Ground pickup itself NEVER auto-equips.
-  private bool TryAutoEquipHeldWeaponOnHeroClick(string targetHero)
+  private bool TryAutoEquipHeldWeaponOnHeroClick(string targetHero, bool allowOrdinaryWorldItem = false)
   {
     HeroDefinition target = HeroDatabase.GetByName(targetHero);
-    if (target == null || !IsChampionAttackHandEmpty(target.Name)) return false;
+    if (target == null) return false;
     string heldName = null;
     bool fromWorld = previewFloorPickupCompleted && previewHeldFloorItem != null
         && !string.IsNullOrEmpty(previewHeldFloorItemId);
@@ -140,8 +144,16 @@ public partial class ViewportLayoutEditor
           || previewHeldChampionItemIndex >= source.StartingItems.Count) return false;
       heldName = GetChampionStartingItemName(source.StartingItems[previewHeldChampionItemIndex]);
     }
-    if (!IsAutomaticAttackHandWeapon(heldName)) return false;
+    bool canUseEitherHand = allowOrdinaryWorldItem && fromWorld && !HasPickedUpTorchOnCursor();
+    if (!IsAutomaticAttackHandWeapon(heldName) && !canUseEitherHand) return false;
     Vector2Int destination = new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
+    if (!IsChampionAttackHandEmpty(target.Name))
+    {
+      if (!canUseEitherHand
+          || !IsChampionHandEmpty(target.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
+        return false;
+      destination = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
+    }
     if (fromWorld)
     {
       string id = previewHeldFloorItemId;
@@ -192,13 +204,13 @@ public partial class ViewportLayoutEditor
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     BeginChampionAutoHighlight(target.Name, destination);
     Debug.Log("WEAPON HERO CLICK: " + heldName + " -> " + target.Name
-        + " right attack hand (existing item ID preserved)");
+        + " hand (existing item ID preserved)");
     return true;
   }
 
   // Invoked on opening a mirror with a champion starting item on the cursor.
   // Non-armour items retain the normal cursor interaction.
-  private void TryAutoEquipHeldArmor(string targetHero)
+  private void TryAutoEquipHeldArmor(string targetHero, bool allowBackpack = false)
   {
     if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
         || string.IsNullOrEmpty(previewHeldChampionName))
@@ -232,16 +244,17 @@ public partial class ViewportLayoutEditor
     bool isRope = normalized == "ROPE";
     bool hand = false, quiver = false;
     int equipmentX = 65, equipmentY = 32;
-    if (!isRope && !TryGetChampionSheetEquipSlot(itemName, ref hand, ref quiver,
-            out equipmentX, out equipmentY))
+    bool hasEquipmentSlot = isRope || TryGetChampionSheetEquipSlot(itemName, ref hand, ref quiver,
+        out equipmentX, out equipmentY);
+    if (!hasEquipmentSlot && !allowBackpack)
     {
       Debug.LogError("CHAMPION AUTO EQUIP: No valid equipment slot for '" + itemName
           + "'; item stays on cursor.");
       return;
     }
-    bool isArmor = (equipmentX == 33 && (equipmentY == 25
-        || equipmentY == 45 || equipmentY == 65 || equipmentY == 85));
-    if (!isArmor && !isRope)
+    bool isArmor = hasEquipmentSlot && equipmentX == 33 && (equipmentY == 25
+        || equipmentY == 45 || equipmentY == 65 || equipmentY == 85);
+    if (!isArmor && !isRope && !allowBackpack)
     {
       Debug.Log("CHAMPION AUTO EQUIP: '" + itemName
           + "' is not head/torso/legs/feet armor; cursor remains active.");
@@ -264,13 +277,13 @@ public partial class ViewportLayoutEditor
       if (string.Equals(received.ownerHero, target.Name,
               System.StringComparison.OrdinalIgnoreCase)) occupied.Add(received.slot);
     Vector2Int destination = new Vector2Int(equipmentX, equipmentY);
-    if (occupied.Contains(destination))
+    if ((!isArmor && !isRope) || occupied.Contains(destination))
     {
       bool found = false;
       for (int row = 0; row < 2 && !found; row++)
         for (int col = 0; col < 8; col++)
         {
-          Vector2Int candidate = new Vector2Int(82 + col * 17, 15 + row * 17);
+          Vector2Int candidate = new Vector2Int(82 + col * ChampionSheetBackpackPitch, 15 + row * ChampionSheetBackpackPitch);
           if (!occupied.Contains(candidate))
           {
             destination = candidate;
@@ -2266,9 +2279,8 @@ public partial class ViewportLayoutEditor
       return;
     }
 #if UNITY_EDITOR_WIN
-    NativeCursorPoint screen;
-    if (!GetCursorPos(out screen) || !IsHeldItemCursorApplicationActive()
-        || mouseOverWindow != s_hookedGameView)
+    if (!IsHeldItemCursorApplicationActive() || mouseOverWindow != s_hookedGameView
+        || !TryGetHeldItemWindowPointer(s_hookedGameView, out Vector2 local))
     {
       SetHeldItemNativeCursorHidden(false);
       owner.SetChampionHeldItemOverEye(false);
@@ -2276,13 +2288,6 @@ public partial class ViewportLayoutEditor
         s_heldItemPointerOverlay.style.display = UnityEngine.UIElements.DisplayStyle.None;
       return;
     }
-    // EditorWindow.position and UITK pointer coordinates are measured in
-    // points. Win32 GetCursorPos returns physical screen pixels.
-    float ppp = EditorGUIUtility.pixelsPerPoint;
-    if (ppp <= 0f) ppp = 1f;
-    Rect windowRect = s_hookedGameView.position;
-    Vector2 local = new Vector2(screen.x / ppp - windowRect.x,
-        screen.y / ppp - windowRect.y);
     Vector2 panelSize = s_hookedGameView.rootVisualElement.layout.size;
     if (local.x < 0f || local.y < 0f
         || local.x > panelSize.x || local.y > panelSize.y)
@@ -2296,6 +2301,22 @@ public partial class ViewportLayoutEditor
     UpdateHeldItemPointerOverlay(s_hookedGameView, local);
 #endif
   }
+
+#if UNITY_EDITOR_WIN
+  private static bool TryGetHeldItemWindowPointer(EditorWindow gameView, out Vector2 local)
+  {
+    local = default;
+    if (!GetCursorPos(out NativeCursorPoint screen))
+      return false;
+
+    // EditorWindow and UITK coordinates use points; Win32 returns pixels.
+    float ppp = EditorGUIUtility.pixelsPerPoint;
+    if (ppp <= 0f) ppp = 1f;
+    Rect windowRect = gameView.position;
+    local = new Vector2(screen.x / ppp - windowRect.x, screen.y / ppp - windowRect.y);
+    return true;
+  }
+#endif
 
   private static void GameViewHeldItemPointerMove(
       UnityEngine.UIElements.PointerMoveEvent evt)
