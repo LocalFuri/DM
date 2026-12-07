@@ -972,44 +972,55 @@ public partial class ViewportLayoutEditor
         PartyFormationIconWidth, PartyFormationIconHeight);
   }
 
+  // DOS/CSBwin TAG0025a6 (CSBCode.cpp): the four 19x14 formation cells act as
+  // buttons. First click on an occupied cell picks the champion up (an empty
+  // cell is ignored); the second click drops it: same cell = put back, empty
+  // cell = move there, occupied cell = swap positions with that champion.
   private bool TryHandlePartyFormationCursor(float x, float y)
   {
     if (HasAnyItemOnCursor()) return false;
-    int targetSlot = -1;
-    for (int slot = 0; slot < 4; slot++)
+    int targetPosition = -1;
+    for (int position = 0; position < 4; position++)
     {
-      if (GetPartyFormationIconRect(partyFormationPositions[slot]).Contains(new Vector2Int((int)x, (int)y))
-          && GetResurrectedPartyChampion(slot) != null)
+      if (GetPartyFormationIconRect(position).Contains(new Vector2Int((int)x, (int)y)))
       {
-        targetSlot = slot;
+        targetPosition = position;
         break;
       }
     }
 
     if (partyFormationCursor != null)
     {
-      if (targetSlot >= 0 && targetSlot != heldPartyFormationSlot)
-        (partyFormationPositions[targetSlot], partyFormationPositions[heldPartyFormationSlot]) =
-            (partyFormationPositions[heldPartyFormationSlot], partyFormationPositions[targetSlot]);
+      if (targetPosition >= 0)
+      {
+        // partyFormationPositions is a permutation of 0..3 over all four party
+        // slots, including empty ones, so exchanging the two entries moves the
+        // held champion into an empty cell or swaps it with the occupant.
+        int targetSlot = System.Array.IndexOf(partyFormationPositions, targetPosition);
+        if (targetSlot >= 0 && targetSlot != heldPartyFormationSlot)
+          (partyFormationPositions[targetSlot], partyFormationPositions[heldPartyFormationSlot]) =
+              (partyFormationPositions[heldPartyFormationSlot], partyFormationPositions[targetSlot]);
+      }
       return TryReleasePartyFormationCursor();
     }
 
-    if (targetSlot >= 0)
-    {
-      Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(targetSlot));
-      if (art == null) return true;
-      for (int i = 0; i < art.Length; i++)
-        if (art[i].Equals(DungeonViewportLightPalettes[0][0])) art[i].a = 0;
-      partyFormationCursor = new Texture2D(PartyFormationIconWidth, PartyFormationIconHeight,
-          TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
-      partyFormationCursor.SetPixels32(art);
-      partyFormationCursor.Apply(false);
-      heldPartyFormationSlot = targetSlot;
-      PresentEditModePreviewToGameView();
-      Repaint();
-      return true;
-    }
-    return false;
+    if (targetPosition < 0) return false;
+    int occupantSlot = System.Array.IndexOf(partyFormationPositions, targetPosition);
+    if (occupantSlot < 0 || GetResurrectedPartyChampion(occupantSlot) == null)
+      return true; // CSBwin: CharacterAtPosition == -1 -> click ignored.
+
+    Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(occupantSlot));
+    if (art == null) return true;
+    for (int i = 0; i < art.Length; i++)
+      if (art[i].Equals(DungeonViewportLightPalettes[0][0])) art[i].a = 0;
+    partyFormationCursor = new Texture2D(PartyFormationIconWidth, PartyFormationIconHeight,
+        TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
+    partyFormationCursor.SetPixels32(art);
+    partyFormationCursor.Apply(false);
+    heldPartyFormationSlot = occupantSlot;
+    PresentEditModePreviewToGameView();
+    Repaint();
+    return true;
   }
 
   private bool TryReleasePartyFormationCursor()
