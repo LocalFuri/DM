@@ -746,11 +746,12 @@ public class ViewportLayoutEditor : EditorWindow
   // 70 game ticks after printing (G0360 = GameTime + 70).
   private const int DosMessageAreaLastRowTop = 193;
   private const int DosMessageAreaRowHeight = 7;
+  private const int DosMessageAreaCapacity = 4;
   private const int DosMessageAreaRowExpiryTicks = 70;
+  private const int DosMessageAreaSleepingRowExpiryTicks = 700;
   private const double DosMessageAreaSecondsPerTick = 0.255; // same as DosMonsterBehaviourData.secondsPerTick
-  private string dosMessageAreaText;
-  private Color32 dosMessageAreaInk;
-  private double dosMessageAreaExpiresAt;
+  private readonly List<(string text, Color32 ink, double expiresAt)> dosMessageAreaLines =
+      new List<(string, Color32, double)>(DosMessageAreaCapacity);
   // Legacy Stage 6P calibration constants. V17 production rendering no longer
   // uses the old 32px crop from the 141x49 FrontF3 composite.
   private const int Viewport17D3SideLockedSourceX = 64;
@@ -2348,6 +2349,7 @@ public class ViewportLayoutEditor : EditorWindow
 
   private void OnDisable()
   {
+    EditorApplication.update -= ExpireDosMessageAreaLines;
     pendingFloorArtworkInspection = null;
     pendingFloorArtworkClose = false;
     CloseFloorArtworkInspection();
@@ -6278,55 +6280,58 @@ private static void HandleGameViewPointerDown(
     return DungeonViewportLightPalettes[0][championColorIndices[i]];
   }
 
-  private void ShowDosMessageAreaLine(string text, Color32 ink)
+  private void ShowDosMessageAreaLine(string text, Color32 ink, bool partySleeping = false)
   {
-    dosMessageAreaText = text;
-    dosMessageAreaInk = ink;
-    dosMessageAreaExpiresAt = EditorApplication.timeSinceStartup
-        + DosMessageAreaRowExpiryTicks * DosMessageAreaSecondsPerTick;
+    double now = EditorApplication.timeSinceStartup;
+    dosMessageAreaLines.RemoveAll(line => line.expiresAt <= now);
+    if (dosMessageAreaLines.Count == DosMessageAreaCapacity)
+      dosMessageAreaLines.RemoveAt(0);
+    int expiryTicks = partySleeping ? DosMessageAreaSleepingRowExpiryTicks : DosMessageAreaRowExpiryTicks;
+    double expiresAt = now + expiryTicks * DosMessageAreaSecondsPerTick;
+    if (dosMessageAreaLines.Count > 0)
+      expiresAt = System.Math.Max(expiresAt, dosMessageAreaLines[dosMessageAreaLines.Count - 1].expiresAt);
+    dosMessageAreaLines.Add((text, ink, expiresAt));
+    EditorApplication.update -= ExpireDosMessageAreaLines;
+    EditorApplication.update += ExpireDosMessageAreaLines;
   }
 
-  // Draws the bottom DOS message row: black row, glyph ink at X=0, Y=194.
-  // TODO: multi-row scrolling (4 rows) for further messages.
+  private void ExpireDosMessageAreaLines()
+  {
+    double now = EditorApplication.timeSinceStartup;
+    int removed = dosMessageAreaLines.RemoveAll(line => line.expiresAt <= now);
+    if (dosMessageAreaLines.Count == 0) EditorApplication.update -= ExpireDosMessageAreaLines;
+    if (removed > 0) PresentEditModePreviewToGameView();
+  }
+
   private void DrawDosMessageArea(Color32[] pixels)
   {
-    if (pixels == null || string.IsNullOrEmpty(dosMessageAreaText))
-      return;
-    if (EditorApplication.timeSinceStartup >= dosMessageAreaExpiresAt)
-    {
-      dosMessageAreaText = null;
-      return;
-    }
-
-    FillChampionSheetRect(pixels, 0, DosMessageAreaLastRowTop,
-        PreviewWidth, DosMessageAreaRowHeight, new Color32(0, 0, 0, 255));
-
+    if (pixels == null || dosMessageAreaLines.Count == 0) return;
     Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
-    Color32 generatedInk = new Color32(182, 182, 182, 255);
-    int glyphTop = DosMessageAreaLastRowTop + 1;
-    int cursor = 0;
-    for (int i = 0; i < dosMessageAreaText.Length; i++)
+    int top = DosMessageAreaLastRowTop - (dosMessageAreaLines.Count - 1) * DosMessageAreaRowHeight;
+    foreach (var line in dosMessageAreaLines)
     {
-      char character = char.ToUpperInvariant(dosMessageAreaText[i]);
-      if (character != ' ' && glyphs.TryGetValue(character, out Color32[] glyph))
-      {
-        for (int row = 0; row < ChampionSheetGlyphHeight; row++)
-          for (int column = 0; column < ChampionSheetGlyphWidth; column++)
-          {
-            Color32 source = glyph[row * ChampionSheetGlyphWidth + column];
-            if (source.r == generatedInk.r && source.g == generatedInk.g
-                && source.b == generatedInk.b)
-              SetChampionSheetPixel(pixels, cursor + column, glyphTop + row,
-                  dosMessageAreaInk);
-          }
-      }
-      else if (character != ' ' && ChampionSheetUnknownGlyphErrors.Add(character))
-      {
-        Debug.LogError("[ViewportLayoutEditor] ERROR: Unsupported message area font character '"
-            + character + "' in text: " + dosMessageAreaText);
-      }
-      cursor += ChampionSheetGlyphAdvance;
+      FillChampionSheetRect(pixels, 0, top, PreviewWidth, DosMessageAreaRowHeight,
+          DungeonViewportLightPalettes[0][0]);
+      DrawPreviewStatusLine(pixels, glyphs, line.text, top + 1, line.ink, screenX: 0);
+      top += DosMessageAreaRowHeight;
     }
+  }
+
+  [MenuItem("Tools/Test Four Dungeon Messages")]
+  private static void TestFourDungeonMessages()
+  {
+    ViewportLayoutEditor window = FindOpenViewEditWindow();
+    if (window == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
+    string[] messages = {
+      "WUUF JUST GAINED A WIZARD LEVEL",
+      "ZED JUST GAINED A NINJA LEVEL",
+      "HALK JUST GAINED A FIGHTER LEVEL",
+      "TIGGY JUST GAINED A PRIEST LEVEL"
+    };
+    for (int slot = 0; slot < messages.Length; slot++)
+      window.ShowDosMessageAreaLine(messages[slot], GetDosChampionColor(slot));
+    window.PresentEditModePreviewToGameView();
+    window.Repaint();
   }
 
   private DungeonAudioSettings GetDungeonAudioSettings()
@@ -8330,9 +8335,11 @@ private static void HandleGameViewPointerDown(
       }
       else
       {
-        DrawChampionSheetTextWithInk(pixels, glyphs, left + (slot == 0 ? 0 : 1), 0, hero.Name,
+        const int leftHandInset = 3;
+        string statusName = hero.Name.Length > 7 ? hero.Name.Substring(0, 7) : hero.Name;
+        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset, slot == 0 ? 0 : 1, statusName,
             slot == partyLeaderIndex ? DungeonViewportLightPalettes[0][11] : ink);
-        PaintPartyStatusHand(pixels, hero, left + 3, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
+        PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
       }
       const int statusBarHeight = 25;
@@ -11310,9 +11317,8 @@ private static void HandleGameViewPointerDown(
   }
 
   private void DrawPreviewStatusLine(Color32[] pixels, Dictionary<char, Color32[]> glyphs,
-      string text, int screenTop, Color32 ink)
+      string text, int screenTop, Color32 ink, int screenX = 4)
   {
-    const int screenX = 4;
     Color32 generatedInk = new Color32(182, 182, 182, 255);
 
     int cursor = screenX;
@@ -19683,6 +19689,7 @@ private static void HandleGameViewPointerDown(
       {
         ComposeCharacterSheetModePreview(pixels);
         PaintResurrectedChampionStatus(pixels, inventoryOpen: true);
+        DrawDosMessageArea(pixels);
         editModePreviewTexture.SetPixels32(pixels);
         editModePreviewTexture.Apply(false);
         return;
