@@ -8300,37 +8300,49 @@ private static void HandleGameViewPointerDown(
     return true;
   }
 
-  private void PaintResurrectedChampionStatus(Color32[] pixels)
+  private void PaintResurrectedChampionStatus(Color32[] pixels, bool inventoryOpen = false)
   {
     int casterSlot = GetResurrectedPartyChampion(partyLeaderIndex) != null ? partyLeaderIndex : 0;
     HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
-    if (caster == null) return;
+    if (caster == null && !inventoryOpen) return;
 
     var glyphs = BuildChampionSheetStatusGlyphs();
     Color32 panel = DungeonViewportLightPalettes[0][12];
     Color32 border = DungeonViewportLightPalettes[0][2];
     Color32 black = DungeonViewportLightPalettes[0][0];
     FillChampionSheetRect(pixels, 0, 0, PreviewWidth, 33, black);
-    FillChampionSheetRect(pixels, 224, 33, 96, 91, black);
+    if (!inventoryOpen) FillChampionSheetRect(pixels, 224, 33, 96, 91, black);
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      bool selected = inventoryOpen && recruitedChampionNames != null && slot < recruitedChampionNames.Count
+          && string.Equals(recruitedChampionNames[slot], championSheetName, System.StringComparison.OrdinalIgnoreCase);
+      if (selected) hero = HeroDatabase.GetByName(championSheetName);
       if (hero == null) continue;
 
       int left = slot * PartyStatusPitch;
       Color32 ink = GetDosChampionColor(slot);
       FillChampionSheetRect(pixels, left, 0, PartyStatusWidth, PartyStatusHeight, panel);
-      DrawChampionSheetTextWithInk(pixels, glyphs, left, 0, hero.Name,
-          slot == partyLeaderIndex ? DungeonViewportLightPalettes[0][11] : ink);
-      PaintPartyStatusHand(pixels, hero, left + 3, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
-      PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
-      if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, 24, ink);
-      if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, 24, ink);
-      if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, 24, ink);
-      PaintPartyActionIcon(pixels, hero, 233 + slot * 22);
-      PaintPartyFormationIcon(pixels, slot, ink);
+      if (selected)
+      {
+        BlitPartyHudTexture(pixels, GetChampionsBackgroundTexture(), left, 0);
+        PaintChampionSheetPortrait(pixels, hero, left);
+      }
+      else
+      {
+        DrawChampionSheetTextWithInk(pixels, glyphs, left + (slot == 0 ? 0 : 1), 0, hero.Name,
+            slot == partyLeaderIndex ? DungeonViewportLightPalettes[0][11] : ink);
+        PaintPartyStatusHand(pixels, hero, left + 3, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
+        PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
+      }
+      const int statusBarHeight = 25;
+      if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, statusBarHeight, ink);
+      if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, statusBarHeight, ink);
+      if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, statusBarHeight, ink);
+      if (!inventoryOpen) PaintPartyActionIcon(pixels, hero, 233 + slot * 22);
+      if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
     }
-    PaintPartySpellRunes(pixels, caster, casterSlot);
+    if (!inventoryOpen) PaintPartySpellRunes(pixels, caster, casterSlot);
   }
 
   private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
@@ -9752,7 +9764,7 @@ private static void HandleGameViewPointerDown(
     return string.Empty;
   }
 
-  private void PaintChampionSheetPortrait(Color32[] pixels, HeroDefinition hero)
+  private void PaintChampionSheetPortrait(Color32[] pixels, HeroDefinition hero, int partySlotLeft = 0)
   {
     if (hero == null)
     {
@@ -9795,7 +9807,7 @@ private static void HandleGameViewPointerDown(
 
         SetChampionSheetPixel(
             pixels,
-            ChampionSheetPortraitX + column,
+            partySlotLeft + ChampionSheetPortraitX + column,
             ChampionSheetPortraitScreenTop + row,
             color);
       }
@@ -19670,6 +19682,7 @@ private static void HandleGameViewPointerDown(
       if (championSheetVisible)
       {
         ComposeCharacterSheetModePreview(pixels);
+        PaintResurrectedChampionStatus(pixels, inventoryOpen: true);
         editModePreviewTexture.SetPixels32(pixels);
         editModePreviewTexture.Apply(false);
         return;
