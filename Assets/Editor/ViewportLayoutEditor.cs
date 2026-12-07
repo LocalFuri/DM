@@ -8044,6 +8044,14 @@ private static void HandleGameViewPointerDown(
 
     if (championSheetVisible)
     {
+      if (logicalX >= 166f && logicalX < 179f && logicalY >= 33f && logicalY < 46f
+          && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
+      {
+        string championNameToDismiss = championSheetName;
+        EditorApplication.delayCall += () => ConfirmDismissPartyChampion(championNameToDismiss);
+        return true;
+      }
+
       // Inspecting an item has priority over nearby equipment slot hit-tests.
       // The click uses the held item's measured red hotspot coordinates.
       // Character Sheet eye icon: exact 16x16 screen hitbox.
@@ -8231,6 +8239,32 @@ private static void HandleGameViewPointerDown(
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
+  }
+
+  private void ConfirmDismissPartyChampion(string championName)
+  {
+    if (this == null || !championSheetVisible || championSheetName != championName
+        || HasAnyItemOnCursor() || recruitedChampionNames == null)
+      return;
+
+    int slot = recruitedChampionNames.IndexOf(championName);
+    if (slot < 0)
+      return;
+
+    PlayChampionExitSound();
+    if (!EditorUtility.DisplayDialog("Dismiss \"" + championName + "\"",
+        "Remove " + championName + " from the party?", "Yes", "Cancel"))
+      return;
+
+    recruitedChampionNames.RemoveAt(slot);
+    if (recruitedChampionNames.Count == 0)
+      partyLeaderIndex = -1;
+    else if (partyLeaderIndex == slot)
+      partyLeaderIndex = 0;
+    else if (partyLeaderIndex > slot)
+      partyLeaderIndex--;
+
+    CloseChampionSheet(playExitSound: false);
   }
 
   private const int PartyStatusWidth = 67;
