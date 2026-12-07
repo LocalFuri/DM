@@ -8731,17 +8731,16 @@ private static void HandleGameViewPointerDown(
       PaintChampionRemainingSlotNumbers(pixels);
     }
 
-    // Eye-hold detail panel temporarily replaces the recruitment artwork.
-    // On mouse release the panel disappears and the 116x73 recruitment PNG
-    // is restored exactly as before.
+    // Eye detail overlays take priority over the current inventory panel.
     if (championHeldItemOverEye)
       PaintChampionHeldItemEyePanel(pixels);
     else if (championEyePressed)
       PaintChampionEyeStatsPanel(pixels);
-    else if (championMouthPressed)
-      PaintChampionFoodWaterPanel(pixels);
-    else if (!resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
+    else if (!championMouthPressed
+        && !resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
       PaintResurrectReincarnateOverlay(pixels);
+    else
+      PaintChampionFoodWaterPanel(pixels);
   }
 
   // Canonical fixed hand slots, shared by hit-testing and permissions.
@@ -11797,16 +11796,14 @@ private static void HandleGameViewPointerDown(
 
   private void PaintChampionFoodWaterPanel(Color32[] pixels)
   {
-    if (!championMouthPressed
-        || pixels == null
-        || pixels.Length != PreviewWidth * PreviewHeight)
+    if (pixels == null || pixels.Length != PreviewWidth * PreviewHeight)
     {
       return;
     }
 
-    const int panelX = 103;
+    const int panelX = 104;
     const int panelY = 85;
-    const int panelWidth = 116;
+    const int panelWidth = 115;
     const int panelHeight = 73;
 
     Color32 panel = new Color32(73, 73, 73, 255);
