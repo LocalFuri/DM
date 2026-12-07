@@ -8035,6 +8035,9 @@ private static void HandleGameViewPointerDown(
     if (!insideGame)
       return false;
 
+    if (TryOpenResurrectedChampionSheet(logicalX, logicalY))
+      return true;
+
     if (championSheetVisible)
     {
       if (logicalX >= 166f && logicalX < 179f && logicalY >= 33f && logicalY < 46f
@@ -8190,9 +8193,6 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
-    if (TryOpenResurrectedChampionSheet(logicalX, logicalY))
-      return true;
-
     if (!TryGetClickedChampionMirror(logicalX, logicalY, out string championName))
       return false;
 
@@ -8279,9 +8279,15 @@ private static void HandleGameViewPointerDown(
       return false;
     HeroDefinition hero = GetResurrectedPartyChampion((int)x / PartyStatusPitch);
     if (hero == null) return false;
+    if (championSheetVisible && championSheetName == hero.Name) return true;
 
     championSheetName = hero.Name;
     championSheetVisible = true;
+    championEyeMoved = false;
+    championHeldItemOverEye = false;
+    championEyeMiddle = false;
+    championEyePressed = false;
+    championMouthPressed = false;
     SaveSessionPrefs();
     PresentEditModePreviewToGameView();
     Repaint();
@@ -8320,7 +8326,7 @@ private static void HandleGameViewPointerDown(
       {
         const int leftHandInset = 3;
         string statusName = hero.Name.Length > 7 ? hero.Name.Substring(0, 7) : hero.Name;
-        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset, slot == 0 ? 0 : 1, statusName,
+        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 1, slot == 0 ? 0 : 1, statusName,
             slot == partyLeaderIndex ? DungeonViewportLightPalettes[0][11] : ink);
         PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
