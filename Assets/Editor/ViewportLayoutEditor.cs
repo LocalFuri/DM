@@ -2343,6 +2343,7 @@ public class ViewportLayoutEditor : EditorWindow
   private void OnDisable()
   {
     EditorApplication.update -= ExpireDosMessageAreaLines;
+    ClearPartyFormationCursor();
     pendingFloorArtworkInspection = null;
     pendingFloorArtworkClose = false;
     CloseFloorArtworkInspection();
@@ -8000,6 +8001,9 @@ private static void HandleGameViewPointerDown(
     if (!insideGame)
       return false;
 
+    if (TryHandlePartyFormationCursor(logicalX, logicalY))
+      return true;
+
     if (TryOpenResurrectedChampionSheet(logicalX, logicalY))
       return true;
 
@@ -8339,26 +8343,80 @@ private static void HandleGameViewPointerDown(
     if (!inventoryOpen) PaintPartySpellRunes(pixels, caster, casterSlot);
   }
 
-  private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
+  private Texture2D partyFormationCursor;
+  private const int PartyFormationIconWidth = 19;
+  private const int PartyFormationIconHeight = 14;
+
+  private static RectInt GetPartyFormationIconRect(int slot)
+  {
+    return new RectInt(slot == 1 || slot == 2 ? 301 : 281, slot >= 2 ? 15 : 0,
+        PartyFormationIconWidth, PartyFormationIconHeight);
+  }
+
+  private bool TryHandlePartyFormationCursor(float x, float y)
+  {
+    if (partyFormationCursor != null)
+    {
+      ClearPartyFormationCursor();
+      return true;
+    }
+    if (x < 281f || y >= 29f || HasAnyItemOnCursor()) return false;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      if (!GetPartyFormationIconRect(slot).Contains(new Vector2Int((int)x, (int)y))
+          || GetResurrectedPartyChampion(slot) == null)
+        continue;
+      Color32[] art = GetPartyFormationIconPixels(GetDosChampionColor(slot));
+      if (art == null) return true;
+      for (int i = 0; i < art.Length; i++)
+        if (art[i].Equals(DungeonViewportLightPalettes[0][0])) art[i].a = 0;
+      partyFormationCursor = new Texture2D(PartyFormationIconWidth, PartyFormationIconHeight,
+          TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
+      partyFormationCursor.SetPixels32(art);
+      partyFormationCursor.Apply(false);
+      return true;
+    }
+    return false;
+  }
+
+  private void ClearPartyFormationCursor()
+  {
+    if (partyFormationCursor == null) return;
+    DestroyImmediate(partyFormationCursor);
+    partyFormationCursor = null;
+    HideHeldItemPointerOverlay();
+  }
+
+  private static Color32[] GetPartyFormationIconPixels(Color32 colour)
   {
     // DOS graphic 28 contains four facings. Use the forward frame for
     // champions aligned with the party, in the default formation order.
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(
         "Assets/Art/Interface/Champion_Formation_76x14.png");
-    const int width = 19;
-    const int height = 14;
+    const int width = PartyFormationIconWidth;
+    const int height = PartyFormationIconHeight;
     if (texture == null || !texture.isReadable || texture.width != 4 * width || texture.height != height)
-      return;
-    int left = slot == 1 || slot == 2 ? 301 : 281;
-    int top = slot >= 2 ? 15 : 0;
+      return null;
     Color32 key = DungeonViewportLightPalettes[0][12];
     Color32[] art = texture.GetPixels32();
+    var icon = new Color32[width * height];
     for (int y = 0; y < height; y++)
       for (int x = 0; x < width; x++)
       {
-        Color32 pixel = art[(height - 1 - y) * texture.width + x];
-        SetChampionSheetPixel(pixels, left + x, top + y, pixel.Equals(key) ? colour : pixel);
+        Color32 pixel = art[y * texture.width + x];
+        icon[y * width + x] = pixel.Equals(key) ? colour : pixel;
       }
+    return icon;
+  }
+
+  private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
+  {
+    Color32[] icon = GetPartyFormationIconPixels(colour);
+    if (icon == null) return;
+    RectInt rect = GetPartyFormationIconRect(slot);
+    for (int y = 0; y < rect.height; y++)
+      for (int x = 0; x < rect.width; x++)
+        SetChampionSheetPixel(pixels, rect.x + x, rect.y + y, icon[(rect.height - 1 - y) * rect.width + x]);
   }
 
   private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
@@ -32344,6 +32402,8 @@ private static void HandleGameViewPointerDown(
 
   private Texture2D GetHeldItemCursorTexture()
   {
+    if (partyFormationCursor != null)
+      return partyFormationCursor;
     if (previewHeldChampionCursor != null)
       return previewHeldChampionCursor;
     return previewFloorPickupCompleted && previewHeldFloorItem != null
@@ -33364,7 +33424,8 @@ private static void HandleGameViewPointerDown(
     ViewportLayoutEditor owner = FindOpenViewEditWindow();
     if (owner != null)
       owner.ClearStaleHeldTorchState();
-    if (gameView == null || owner == null || !owner.HasAnyItemOnCursor()
+    if (gameView == null || owner == null
+        || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null)
         || Application.isPlaying)
     {
       HideHeldItemPointerOverlay();
@@ -33455,6 +33516,8 @@ private static void HandleGameViewPointerDown(
     s_heldItemPointerOverlay.style.top = pointerPosition.y - displayHeight * 0.5f;
     if (s_heldItemHotspotOverlay != null)
     {
+      s_heldItemHotspotOverlay.style.display = owner.partyFormationCursor == null
+          ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
       float pixelWidth = displayWidth / heldCursor.width;
       float pixelHeight = displayHeight / heldCursor.height;
       s_heldItemHotspotOverlay.style.width = pixelWidth;
@@ -33597,7 +33660,7 @@ private static void HandleGameViewPointerDown(
     ViewportLayoutEditor owner = FindOpenViewEditWindow();
     if (owner != null)
       owner.ClearStaleHeldTorchState();
-    if (owner == null || !owner.HasAnyItemOnCursor())
+    if (owner == null || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null))
     {
       if (owner != null) owner.SetChampionHeldItemOverEye(false);
       HideHeldItemPointerOverlay();
