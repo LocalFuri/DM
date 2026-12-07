@@ -215,14 +215,11 @@ public class DungeonFeatureEditor : EditorWindow
   private const int MaximumDungeonTilesPerAxis = 32;
   private const string MapZoomPreferenceKey = "DungeonFeatureEditor.MapZoomOutStep";
   // Two wheel positions: normal 1x and fit a full 32x32 map in the viewport.
-  private float mapZoom => searchOverviewActive
-      ? GetFitMapZoom() : GetZoomForStep(mapZoomStep);
+  private float mapZoom => GetZoomForStep(mapZoomStep);
   private float GetFitMapZoom()
   {
     // Reserve space for map coordinates, wall labels, scrollbars and header.
-    // Keep room for the fixed-width matching-item preview to the right.
-    float availableWidth = Mathf.Max(1f, position.width
-        - (searchOverviewActive ? 180f : 24f));
+    float availableWidth = Mathf.Max(1f, position.width - 24f);
     float availableHeight = Mathf.Max(1f, position.height - 110f);
     float requiredWidth = LabelLeftMargin
         + Mathf.Max(MaximumDungeonTilesPerAxis, OutsideNameColumnX + 2) * BaseCellSize;
@@ -1400,6 +1397,8 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly List<Vector2Int> wallSearchOverviewTiles =
       new List<Vector2Int>();
   private OriginalWallOrnamentMarker wallSearchOverviewMarker;
+  private readonly List<ChampionMirrorMarker> championSearchOverviewMarkers =
+      new List<ChampionMirrorMarker>();
   private bool searchOverviewActive;
   private bool focusSearchOnMouse5;
   private bool replaceSearchTextOnNextGui;
@@ -1862,6 +1861,7 @@ public class DungeonFeatureEditor : EditorWindow
     floorSearchOverviewItem = null;
     wallSearchOverviewTiles.Clear();
     wallSearchOverviewMarker = null;
+    championSearchOverviewMarkers.Clear();
     searchOverviewActive = false;
     if (map == null || string.IsNullOrWhiteSpace(featureSearchText))
       return;
@@ -1935,10 +1935,11 @@ public class DungeonFeatureEditor : EditorWindow
     {
       foreach (ChampionMirrorMarker champion in ChampionMirrorMarkers)
       {
-        if ((FeatureNameMatches(champion.Champion, query)
-                || FeatureNameMatches("Champion Mirror", query))
-            && map.IsInside(champion.X, champion.Y))
+        if (!map.IsInside(champion.X, champion.Y)) continue;
+        bool matchesName = FeatureNameMatches(champion.Champion, query);
+        if (matchesName || FeatureNameMatches("Champion Mirror", query))
           matched.Add(PackFloorFeatureTile(champion.X, champion.Y));
+        if (matchesName) championSearchOverviewMarkers.Add(champion);
       }
     }
     // Read the inscriptions file once per search, not once per tile/repaint.
@@ -1985,9 +1986,8 @@ public class DungeonFeatureEditor : EditorWindow
     searchOverviewActive = (floorSearchOverviewItem != null
             && floorSearchOverviewTiles.Count > 0)
         || (wallSearchOverviewMarker != null
-            && wallSearchOverviewTiles.Count > 0);
-    if (searchOverviewActive)
-      mapScroll = Vector2.zero; // Fit the whole map instead of following a tile.
+            && wallSearchOverviewTiles.Count > 0)
+        || championSearchOverviewMarkers.Count > 0;
     if (featureSearchTiles.Count > 0)
       NavigateFeatureSearch(1);
   }
@@ -2218,7 +2218,9 @@ public class DungeonFeatureEditor : EditorWindow
     if (searchOverviewActive)
     {
       Rect scrollViewport = GUILayoutUtility.GetLastRect();
-      if (floorSearchOverviewItem != null && floorSearchOverviewTiles.Count > 0)
+      if (championSearchOverviewMarkers.Count > 0)
+        DrawChampionSearchOverview(mapRect, scrollViewport);
+      else if (floorSearchOverviewItem != null && floorSearchOverviewTiles.Count > 0)
         DrawFloorSearchOverview(mapRect, scrollViewport);
       else if (wallSearchOverviewMarker != null && wallSearchOverviewTiles.Count > 0)
         DrawWallSearchOverview(mapRect, scrollViewport);
@@ -2378,6 +2380,27 @@ public class DungeonFeatureEditor : EditorWindow
   // Searching for a wall ornament uses the same top-right overview panel and
   // orange connector fan-out as floor-item searches. The map is already in
   // fit-to-window mode while any search overview is active.
+  private void DrawChampionSearchOverview(Rect mapRect, Rect scrollViewport)
+  {
+    float labelX = mapRect.xMax - mapScroll.x + scrollViewport.x + 8f;
+    const float labelHeight = 18f;
+    Handles.BeginGUI();
+    Color previousColor = Handles.color;
+    Handles.color = new Color(1f, 0.55f, 0f, 1f);
+    for (int i = 0; i < championSearchOverviewMarkers.Count; i++)
+    {
+      ChampionMirrorMarker champion = championSearchOverviewMarkers[i];
+      Vector3 start = new Vector3(
+          mapRect.x + (champion.X + 0.5f) * CellSize - mapScroll.x + scrollViewport.x,
+          mapRect.y + (champion.Y + 0.5f) * CellSize - mapScroll.y + scrollViewport.y, 0f);
+      var label = new Rect(labelX, scrollViewport.y + i * labelHeight, 142f, labelHeight);
+      Handles.DrawAAPolyLine(2f, start, new Vector3(label.xMin, label.center.y, 0f));
+      GUI.Label(label, champion.Champion, EditorStyles.boldLabel);
+    }
+    Handles.color = previousColor;
+    Handles.EndGUI();
+  }
+
   private void DrawWallSearchOverview(Rect mapRect, Rect scrollViewport)
   {
     if (wallSearchOverviewMarker == null || wallSearchOverviewTiles.Count == 0)
@@ -2620,12 +2643,6 @@ public class DungeonFeatureEditor : EditorWindow
     Event e = Event.current;
     if (e.type != EventType.ScrollWheel || !contentRect.Contains(e.mousePosition))
       return;
-    if (searchOverviewActive)
-    {
-      e.Use(); // Automatic fit while viewing all matched item tiles.
-      return;
-    }
-
     // Wheel down zooms out; wheel up zooms back toward normal 1x size.
     int direction = e.delta.y > 0f ? 1 : -1;
     int nextZoomStep = mapZoomStep;

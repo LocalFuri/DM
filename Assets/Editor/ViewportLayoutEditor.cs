@@ -8358,8 +8358,9 @@ private static void HandleGameViewPointerDown(
         string statusName = hero.Name.Length > 7 ? hero.Name.Substring(0, 7) : hero.Name;
         FillChampionSheetRect(pixels, left, 0, PartyNameStripWidth, PartyNameStripHeight,
             DungeonViewportLightPalettes[0][1]);
-        DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 2, 1, statusName,
-            DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9]);
+        DrawPreviewStatusLine(pixels, glyphs, statusName, 1,
+            DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9],
+            screenX: left + leftHandInset - 2);
         PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
       }
