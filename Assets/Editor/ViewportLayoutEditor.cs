@@ -729,13 +729,6 @@ public class ViewportLayoutEditor : EditorWindow
   private int previewStickyPoseY = int.MinValue;
   private DungeonFacing previewStickyPoseFacing = (DungeonFacing)(-1);
 
-  // Edit-mode Champion state calibration. The wall mirror remains present
-  // after a Champion has been resurrected/recruited; only the portrait is
-  // removed. This set lets ViewEdit verify that generic rendering rule now.
-  // When the gameplay party/recruitment state is wired into this renderer,
-  // IsPreviewChampionTaken() is the single hook to replace/extend.
-  private readonly HashSet<string> previewTakenChampionKeys =
-      new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   private readonly HashSet<string> resurrectedChampionNames =
       new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   // DOS RESURRECT: index into recruitedChampionNames, -1 = no leader.
@@ -2765,34 +2758,6 @@ public class ViewportLayoutEditor : EditorWindow
         Undo.RecordObject(layout, "Viewport Layout Change");
 
       DrawSnapToolbar();
-
-      string currentFrontChampion;
-      if (TryGetCurrentD1FrontChampion(out currentFrontChampion))
-      {
-        string currentChampionKey = NormalizeChampionAssetKey(currentFrontChampion);
-        bool taken = IsPreviewChampionTaken(currentFrontChampion);
-
-        EditorGUILayout.BeginHorizontal();
-        GUILayout.Space(4f);
-        GUILayout.Label("Champion Mirror", EditorStyles.miniLabel, GUILayout.Width(96f));
-        bool newTaken = GUILayout.Toggle(
-            taken,
-            currentFrontChampion + " Taken",
-            EditorStyles.miniButton,
-            GUILayout.Width(130f));
-        if (newTaken != taken && !resurrectedChampionNames.Contains(currentChampionKey))
-        {
-          if (newTaken)
-            previewTakenChampionKeys.Add(currentChampionKey);
-          else
-            previewTakenChampionKeys.Remove(currentChampionKey);
-
-          RefreshEditModePreview();
-          RepaintGameViews();
-          Repaint();
-        }
-        EditorGUILayout.EndHorizontal();
-      }
 
       EditorGUILayout.BeginHorizontal();
       var searchLabel = new GUIContent("Search Pieces");
@@ -9690,9 +9655,9 @@ private static void HandleGameViewPointerDown(
       return;
 
     // Zero-based screen position requested for the visible hero-name ink:
-    // X=4, Y=35. The bitmap font has a 2px left bearing, so its cell origin
-    // is X=2. DrawText uses bottom-origin Y, hence the conversion below.
-    const int visibleNameX = 4;
+    // X=3, Y=35. The bitmap font has a 2px left bearing, so its cell origin
+    // is X=1. DrawText uses bottom-origin Y, hence the conversion below.
+    const int visibleNameX = 3;
     const int visibleNameTop = 35;
     const int glyphLeftBearing = 2;
     bitmapFont.DrawText(
@@ -25347,7 +25312,7 @@ private static void HandleGameViewPointerDown(
       return false;
 
     string key = NormalizeChampionAssetKey(championName);
-    return resurrectedChampionNames.Contains(key) || previewTakenChampionKeys.Contains(key);
+    return resurrectedChampionNames.Contains(key);
   }
 
   private bool PreviewTileIsOpen(int x, int y)
