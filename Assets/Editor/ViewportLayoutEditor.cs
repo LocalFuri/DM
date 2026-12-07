@@ -11849,6 +11849,13 @@ private static void HandleGameViewPointerDown(
       PaintChampionSheetOverlayTexture(pixels, foodTexture, 110, 92, foodTexture.width, foodTexture.height);
     if (waterTexture != null)
       PaintChampionSheetOverlayTexture(pixels, waterTexture, 110, 115, waterTexture.width, waterTexture.height);
+
+    // Temporary placement test. This does not change the champion's poison state.
+    Texture2D poisonedLabel = AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Interface/Poisoned_label_96x15.png");
+    if (poisonedLabel != null && poisonedLabel.isReadable
+        && poisonedLabel.width == 96 && poisonedLabel.height == 15)
+      PaintChampionSheetOverlayTexture(pixels, poisonedLabel, 118, 140, 96, 15);
   }
 
   private void PaintChampionSheetOverlayTexture(
