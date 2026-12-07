@@ -8263,6 +8263,8 @@ private static void HandleGameViewPointerDown(
   private const int PartyStatusWidth = 67;
   private const int PartyStatusPitch = 69;
   private const int PartyStatusHeight = 29;
+  private const int PartyNameStripWidth = 44;
+  private const int PartyNameStripHeight = 8;
 
   private HeroDefinition GetResurrectedPartyChampion(int slot)
   {
@@ -8277,9 +8279,19 @@ private static void HandleGameViewPointerDown(
   {
     if (y >= PartyStatusHeight || x >= 4 * PartyStatusPitch || x % PartyStatusPitch >= PartyStatusWidth)
       return false;
-    HeroDefinition hero = GetResurrectedPartyChampion((int)x / PartyStatusPitch);
+    int slot = (int)x / PartyStatusPitch;
+    HeroDefinition hero = GetResurrectedPartyChampion(slot);
     if (hero == null) return false;
     if (championSheetVisible && championSheetName == hero.Name) return true;
+
+    if (y < PartyNameStripHeight && x % PartyStatusPitch < PartyNameStripWidth)
+    {
+      partyLeaderIndex = slot;
+      SaveSessionPrefs();
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
 
     championSheetName = hero.Name;
     championSheetVisible = true;
@@ -8326,8 +8338,11 @@ private static void HandleGameViewPointerDown(
       {
         const int leftHandInset = 3;
         string statusName = hero.Name.Length > 7 ? hero.Name.Substring(0, 7) : hero.Name;
+        if (slot == partyLeaderIndex)
+          FillChampionSheetRect(pixels, left, 0, PartyNameStripWidth, PartyNameStripHeight,
+              new Color32(54, 54, 54, 255));
         DrawChampionSheetTextWithInk(pixels, glyphs, left + leftHandInset - 1, slot == 0 ? 0 : 1, statusName,
-            slot == partyLeaderIndex ? DungeonViewportLightPalettes[0][11] : ink);
+            DungeonViewportLightPalettes[0][!inventoryOpen && slot == partyLeaderIndex ? 11 : 9]);
         PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
       }
@@ -9364,7 +9379,8 @@ private static void HandleGameViewPointerDown(
     int rankY = 87;
     int ranksDrawn = 0;
     ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Fighter : null, "FIGHTER", rankY + ranksDrawn * 7);
-    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Ninja : null, "NINJA", rankY + ranksDrawn * 7);
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Ninja : null,
+        "NINJA", rankY + ranksDrawn * 7, EditorPrefs.GetInt(ChampionThrowingExperienceKey(hero.Name), 0));
     ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Priest : null, "PRIEST", rankY + ranksDrawn * 7);
     ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Wizard : null, "WIZARD", rankY + ranksDrawn * 7);
 
@@ -9388,13 +9404,24 @@ private static void HandleGameViewPointerDown(
       Dictionary<char, Color32[]> glyphs,
       int[] levels,
       string className,
-      int screenTop)
+      int screenTop,
+      int earnedExperience = 0)
+  {
+    int level = GetChampionSkillRank(levels, earnedExperience);
+    if (level <= 0)
+      return 0;
+
+    DrawChampionSheetText(pixels, glyphs, 105, screenTop, GetChampionRankName(level) + " " + className);
+    return 1;
+  }
+
+  private static int GetChampionSkillRank(int[] levels, int earnedExperience)
   {
     // Original DOS Dungeon Master: the four stored values are hidden skill
     // levels, not the visible class rank. Convert each to starting experience
     // (0 -> 0 XP; n >= 1 -> 250 * 2^(n-1)), then sum all four.
     // Visible class ranks start at 500 XP and double at each rank.
-    long experience = 0;
+    long experience = earnedExperience;
     if (levels != null)
     {
       for (int i = 0; i < levels.Length; i++)
@@ -9409,16 +9436,28 @@ private static void HandleGameViewPointerDown(
     for (long threshold = 500; experience >= threshold && level < 15; threshold *= 2)
       level++;
 
-    if (level <= 0)
-      return 0;
+    return level;
+  }
 
-    DrawChampionSheetText(
-        pixels,
-        glyphs,
-        105,
-        screenTop,
-        GetChampionRankName(level) + " " + className);
-    return 1;
+  private static string ChampionThrowingExperienceKey(string name)
+  {
+    return "ViewportLayoutEditor.ThrowingExperience." + NormalizeChampionAssetKey(name);
+  }
+
+  private void AwardPartyLeaderThrowingExperience(ThrownItemSoundCategory itemCategory)
+  {
+    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
+    if (leader == null) return;
+
+    string key = ChampionThrowingExperienceKey(leader.Name);
+    int previousExperience = EditorPrefs.GetInt(key, 0);
+    int experienceAward = itemCategory == ThrownItemSoundCategory.Weapon ? 12 : 8;
+    int earnedExperience = previousExperience + experienceAward;
+    EditorPrefs.SetInt(key, earnedExperience);
+    int[] ninja = leader.Skills?.Ninja;
+    if (GetChampionSkillRank(ninja, earnedExperience) > GetChampionSkillRank(ninja, previousExperience))
+      ShowDosMessageAreaLine(leader.Name.ToUpperInvariant() + " JUST GAINED A NINJA LEVEL",
+          GetDosChampionColor(partyLeaderIndex));
   }
 
   private static string GetChampionRankName(int level)
@@ -9642,7 +9681,7 @@ private static void HandleGameViewPointerDown(
         label,
         visibleNameX - glyphLeftBearing,
         PreviewHeight - visibleNameTop - DungeonBitmapFont.DebugGlyphHeight,
-        new Color32(255, 182, 0, 255),
+        DungeonViewportLightPalettes[0][11],
         0,
         0,
         PreviewWidth,
@@ -32642,6 +32681,7 @@ private static void HandleGameViewPointerDown(
     item.displayY = Mathf.Clamp(y, 0f, PreviewHeight - 1f);
     item.releaseCaptured = true;
     item.landingTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds;
+    AwardPartyLeaderThrowingExperience(item.impactCategory);
     TraceUnityThrow("RELEASE", item, "mouse button released");
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.
