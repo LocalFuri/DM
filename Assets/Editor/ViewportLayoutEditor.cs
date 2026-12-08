@@ -830,6 +830,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   [System.NonSerialized]
   private AudioClip cachedChampionExitClip;
   private AudioClip cachedChampionResurrectClip;
+  private static AudioClip cachedLibraryPreviewClip;
+  private static float cachedLibraryPreviewVolume = -1f;
   private AudioClip cachedChampionExitPreviewClip;
   private float cachedChampionExitPreviewVolume = -1f;
   private AudioClip cachedChampionResurrectPreviewClip;
@@ -4079,8 +4081,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   private Vector2Int pendingPursuerStair;
 
   private readonly List<(AudioSource source, AudioClip generatedClip, int level, double endsAt, bool movement,
-      string path, int x, int y, AudioLowPassFilter rearFilter)> monsterPreviewSounds =
-      new List<(AudioSource, AudioClip, int, double, bool, string, int, int, AudioLowPassFilter)>();
+      string path, int x, int y, AudioLowPassFilter rearFilter, float clipVolume)> monsterPreviewSounds =
+      new List<(AudioSource, AudioClip, int, double, bool, string, int, int, AudioLowPassFilter, float)>();
 
   // Zero means no wall was painted; other values encode wall depth + 1.
   private readonly byte[] paintedWallDepths = new byte[PreviewWidth * PreviewHeight];
@@ -4108,18 +4110,20 @@ public partial class ViewportLayoutEditor : EditorWindow
 
   private void PlayMonsterDeathSound()
   {
-#if UNITY_EDITOR_WIN
-    // Keep the death cue on a separate playback channel from Unity's door previews.
-    const uint asyncFileWithNoFallback = 0x00020003;
-    if (PlayWindowsWaveFile(Path.GetFullPath(MonsterDeathSoundPath), System.IntPtr.Zero, asyncFileWithNoFallback))
-      return;
-#endif
     AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MonsterDeathSoundPath);
     if (clip == null)
     {
       ReportDosMonsterPreview("missing monster death sound " + MonsterDeathSoundPath);
       return;
     }
+#if UNITY_EDITOR_WIN
+    float volume = 1f;
+    AudioClip resolved = ResolvePreviewClip(clip, ref volume);
+    const uint asyncFileWithNoFallback = 0x00020003;
+    if (resolved == clip && Mathf.Approximately(volume, 1f)
+        && PlayWindowsWaveFile(Path.GetFullPath(MonsterDeathSoundPath), System.IntPtr.Zero, asyncFileWithNoFallback))
+      return;
+#endif
     PlayEditorPreviewClip(clip);
   }
 

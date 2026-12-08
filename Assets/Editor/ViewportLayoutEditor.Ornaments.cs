@@ -33,14 +33,16 @@ public partial class ViewportLayoutEditor
     }
 
     float volume = Mathf.Clamp01(settings.switchVolume);
+    clip = ResolvePreviewClip(clip, ref volume);
+    if (volume <= 0f) return;
     AudioClip previewClip = GetVolumeAdjustedPreviewClip(
-        clip, volume, ref cachedSwitchPreviewClip, ref cachedSwitchPreviewVolume);
+        clip, volume, ref cachedSwitchPreviewClip, ref cachedSwitchPreviewVolume, resolveLibraryOverride: false);
     if (previewClip == null)
     {
       Debug.LogError("PRESSURE SWITCH: unable to prepare the assigned Switch AudioClip.");
       return;
     }
-    PlayEditorPreviewClip(previewClip);
+    PlayResolvedEditorPreviewClip(previewClip);
   }
 
   // Level 0 retains its verified map inscription metadata; other levels load

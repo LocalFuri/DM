@@ -261,6 +261,7 @@ public partial class ViewportLayoutEditor
   {
     AudioClip clip = GetChampionExitSoundClip();
     float volume = GetChampionExitVolume();
+    clip = ResolvePreviewClip(clip, ref volume);
     if (clip == null || volume <= 0f)
       return;
 
@@ -280,7 +281,7 @@ public partial class ViewportLayoutEditor
 
     if (Mathf.Approximately(volume, 1f))
     {
-      PlayEditorPreviewClip(clip);
+      PlayResolvedEditorPreviewClip(clip);
       return;
     }
 
@@ -291,8 +292,8 @@ public partial class ViewportLayoutEditor
     if (TryPlayScaledChampionExitWave(clip, volume)) return;
 #endif
     AudioClip previewClip = GetVolumeAdjustedPreviewClip(clip, volume,
-        ref cachedChampionExitPreviewClip, ref cachedChampionExitPreviewVolume);
-    PlayEditorPreviewClip(previewClip);
+        ref cachedChampionExitPreviewClip, ref cachedChampionExitPreviewVolume, resolveLibraryOverride: false);
+    PlayResolvedEditorPreviewClip(previewClip);
   }
 
 
@@ -395,7 +396,7 @@ public partial class ViewportLayoutEditor
         volume,
         ref cachedChampionResurrectPreviewClip,
         ref cachedChampionResurrectPreviewVolume);
-    PlayEditorPreviewClip(previewClip);
+    PlayResolvedEditorPreviewClip(previewClip);
   }
 
   private static string ChampionHighlightKey(string hero, Vector2Int slot)
@@ -669,7 +670,7 @@ public partial class ViewportLayoutEditor
       }
       AudioClip preview = GetVolumeAdjustedPreviewClip(sound, volume,
           ref cachedEatingPreviewClip, ref cachedEatingPreviewVolume);
-      if (preview != null) PlayEditorPreviewClip(preview);
+      if (preview != null) PlayResolvedEditorPreviewClip(preview);
     }
     // The same resolved clip that was played determines the animation length.
     championEatAnimationDurationSeconds = System.Math.Max(0.01, (double)sound.length);

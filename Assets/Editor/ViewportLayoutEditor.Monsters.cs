@@ -549,6 +549,10 @@ public partial class ViewportLayoutEditor
       ReportDosMonsterPreview("missing monster sound " + soundPath);
       return;
     }
+    float clipVolume = 1f;
+    clip = ResolvePreviewClip(clip, ref clipVolume);
+    if (clipVolume <= 0f) return;
+    gains *= clipVolume;
     AudioClip generated = stereo && !enhanced ? DosMonsterSound.CreateStereoClip(clip, gains) : null;
     if (stereo && !enhanced && generated == null)
     {
@@ -572,7 +576,7 @@ public partial class ViewportLayoutEditor
       ApplyLiveMonsterSoundDirection(source, rearFilter, gains, muffleBehind);
     }
     monsterPreviewSounds.Add((source, generated, level, EditorApplication.timeSinceStartup + clip.length,
-        movement, soundPath, x, y, rearFilter));
+        movement, soundPath, x, y, rearFilter, clipVolume));
     source.Play();
   }
 
@@ -613,7 +617,7 @@ public partial class ViewportLayoutEditor
         ReleaseMonsterPreviewSound(i);
       else if (sound.rearFilter != null && DosMonsterSound.TryGetGains(sound.path, sound.x - previewX,
           sound.y - previewY, previewFacing, true, true, out Vector2 gains, out bool muffleBehind))
-        ApplyLiveMonsterSoundDirection(sound.source, sound.rearFilter, gains, muffleBehind);
+        ApplyLiveMonsterSoundDirection(sound.source, sound.rearFilter, gains * sound.clipVolume, muffleBehind);
     }
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null)
       return;

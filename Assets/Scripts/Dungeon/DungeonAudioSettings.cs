@@ -11,6 +11,28 @@ public class DungeonAudioSettings : ScriptableObject
     [HideInInspector]
     public bool enhancedDirectionalMonsterSound;
 
+    [System.Serializable]
+    private sealed class ClipOverride
+    {
+        public AudioClip source;
+        public AudioClip replacement;
+        public float volume = 1f;
+    }
+
+    [SerializeField, HideInInspector]
+    private System.Collections.Generic.List<ClipOverride> clipOverrides = new();
+
+    public AudioClip ResolveClip(AudioClip source, ref float volume)
+    {
+        foreach (var entry in clipOverrides)
+        {
+            if (entry.source != source) continue;
+            volume *= Mathf.Clamp01(entry.volume);
+            return entry.replacement != null ? entry.replacement : source;
+        }
+        return source;
+    }
+
     [Header("Champion Mirror")]
     [Tooltip("Sound played when the Champion sheet is cancelled/closed.")]
     public AudioClip championExitSound;

@@ -91,7 +91,7 @@ public partial class ViewportLayoutEditor
     }
     AudioClip clip = GetVolumeAdjustedPreviewClip(settings.itemThrowSound,
         settings.itemThrowVolume, ref cachedThrowPreviewClip, ref cachedThrowPreviewVolume);
-    if (clip != null) PlayEditorPreviewClip(clip);
+    if (clip != null) PlayResolvedEditorPreviewClip(clip);
   }
   private float ItemImpactVolumeAtDistance(int distance)
   {
@@ -145,20 +145,21 @@ public partial class ViewportLayoutEditor
     if (distanceVolume < 0f) return;
     float baseVolume = weapon ? settings.weaponImpactVolume : settings.otherItemImpactVolume;
     float volume = Mathf.Clamp01(baseVolume) * distanceVolume;
+    source = ResolvePreviewClip(source, ref volume);
     if (volume <= 0f) return;
     AudioClip adjusted;
     if (category == ThrownItemSoundCategory.Weapon)
       adjusted = GetVolumeAdjustedPreviewClip(source, volume,
-          ref cachedWeaponThudPreviewClip, ref cachedWeaponThudPreviewVolume);
+          ref cachedWeaponThudPreviewClip, ref cachedWeaponThudPreviewVolume, resolveLibraryOverride: false);
     else
       adjusted = GetVolumeAdjustedPreviewClip(source, volume,
-          ref cachedOtherThudPreviewClip, ref cachedOtherThudPreviewVolume);
+          ref cachedOtherThudPreviewClip, ref cachedOtherThudPreviewVolume, resolveLibraryOverride: false);
     if (adjusted == null)
     {
       Debug.LogError("ITEM IMPACT: could not prepare assigned impact clip " + source.name);
       return;
     }
-    PlayEditorPreviewClip(adjusted);
+    PlayResolvedEditorPreviewClip(adjusted);
   }
 
   private bool TryGetReceivedItemAt(string owner, int x, int y,

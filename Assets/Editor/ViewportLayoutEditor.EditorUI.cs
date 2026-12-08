@@ -1246,13 +1246,22 @@ public partial class ViewportLayoutEditor
         BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
   }
 
-  private AudioClip GetVolumeAdjustedPreviewClip(
+  private static AudioClip ResolvePreviewClip(AudioClip clip, ref float volume)
+  {
+    if (clip == null) return null;
+    DungeonAudioSettings settings = AssetDatabase.LoadAssetAtPath<DungeonAudioSettings>(
+        "Assets/Audio/AudioSettings/AudioSettings.asset");
+    return settings != null ? settings.ResolveClip(clip, ref volume) : clip;
+  }
+
+  private static AudioClip GetVolumeAdjustedPreviewClip(
       AudioClip source,
       float volume,
       ref AudioClip cachedPreviewClip,
       ref float cachedPreviewVolume,
-      bool preventStreamRewind = false)
+      bool preventStreamRewind = false, bool resolveLibraryOverride = true)
   {
+    if (resolveLibraryOverride) source = ResolvePreviewClip(source, ref volume);
     if (source == null)
       return null;
 
@@ -1262,7 +1271,9 @@ public partial class ViewportLayoutEditor
     if (Mathf.Approximately(volume, 1f))
       return source;
 
+    string previewName = source.name + "_EditPreview_" + source.GetEntityId();
     if (cachedPreviewClip != null
+        && cachedPreviewClip.name == previewName
         && Mathf.Approximately(cachedPreviewVolume, volume)
         && cachedPreviewClip.samples == source.samples
         && cachedPreviewClip.channels == source.channels)
@@ -1296,7 +1307,7 @@ public partial class ViewportLayoutEditor
       samples[i] *= volume;
 
     cachedPreviewClip = AudioClip.Create(
-        source.name + "_EditPreview",
+        previewName,
         source.samples,
         source.channels,
         source.frequency,
@@ -1336,7 +1347,16 @@ public partial class ViewportLayoutEditor
     return cachedPreviewClip;
   }
 
-  private static void PlayEditorPreviewClip(AudioClip clip)
+  internal static void PlayEditorPreviewClip(AudioClip clip)
+  {
+    float volume = 1f;
+    clip = ResolvePreviewClip(clip, ref volume);
+    AudioClip adjusted = GetVolumeAdjustedPreviewClip(clip, volume,
+        ref cachedLibraryPreviewClip, ref cachedLibraryPreviewVolume, resolveLibraryOverride: false);
+    PlayResolvedEditorPreviewClip(adjusted);
+  }
+
+  private static void PlayResolvedEditorPreviewClip(AudioClip clip)
   {
     if (clip == null)
       return;
