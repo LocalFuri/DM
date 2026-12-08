@@ -654,14 +654,6 @@ public partial class ViewportLayoutEditor
         }
       }
 
-      if (logicalX >= 166f && logicalX < 179f && logicalY >= 33f && logicalY < 46f
-          && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
-      {
-        string championNameToDismiss = championSheetName;
-        EditorApplication.delayCall += () => ConfirmDismissPartyChampion(championNameToDismiss);
-        return true;
-      }
-
       // Inspecting an item has priority over nearby equipment slot hit-tests.
       // The click uses the held item's measured red hotspot coordinates.
       // Character Sheet eye icon: exact 16x16 screen hitbox.
@@ -866,19 +858,38 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  private bool TryClickChampionDismissIcon(float x, float y)
+  {
+    if (!championSheetVisible || x < 166f || x >= 179f || y < 33f || y >= 46f
+        || recruitedChampionNames == null || !recruitedChampionNames.Contains(championSheetName))
+      return false;
+
+    string championName = championSheetName;
+    EditorApplication.delayCall += () => ConfirmDismissPartyChampion(championName);
+    return true;
+  }
+
   private void ConfirmDismissPartyChampion(string championName)
   {
     if (this == null || !championSheetVisible || championSheetName != championName
-        || HasAnyItemOnCursor() || recruitedChampionNames == null)
+        || recruitedChampionNames == null)
       return;
 
     int slot = recruitedChampionNames.IndexOf(championName);
     if (slot < 0)
       return;
 
+    if (HasAnyItemOnCursor())
+    {
+      EditorUtility.DisplayDialog("Dismiss \"" + GetPreviewChampionDisplayName(championName) + "\"",
+          "Put down the held item before dismissing this champion.", "OK");
+      return;
+    }
+
     PlayChampionExitSound();
-    if (!EditorUtility.DisplayDialog("Dismiss \"" + championName + "\"",
-        "Remove " + championName + " from the party?", "Yes", "Cancel"))
+    string displayName = GetPreviewChampionDisplayName(championName);
+    if (!EditorUtility.DisplayDialog("Dismiss \"" + displayName + "\"",
+        "Remove " + displayName + " from the party?", "Yes", "Cancel"))
       return;
 
     int freedFormationPosition = partyFormationPositions[slot];
@@ -3392,6 +3403,23 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  private void AppendReincarnationCharacter(char character)
+  {
+    if (reincarnationEditingTitle)
+    {
+      if (reincarnationTitle.Length < 19 && (character != ' ' || reincarnationTitle.Length > 0))
+        reincarnationTitle += character;
+    }
+    else if (reincarnationFirstName.Length < 7 && (character != ' ' || reincarnationFirstName.Length > 0))
+    {
+      reincarnationFirstName += character;
+      if (reincarnationFirstName.Length == 7) reincarnationEditingTitle = true;
+    }
+    ResetReincarnationCursorBlink();
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
   private bool HandleReincarnationNamingClick(int x, int y)
   {
     if (x >= 103 && x < 219 && y >= 85 && y < 106)
@@ -3423,24 +3451,15 @@ public partial class ViewportLayoutEditor
         return true;
       }
 
-      string text = reincarnationEditingTitle ? reincarnationTitle : reincarnationFirstName;
       if (ReincarnationKeys[i] == '\t')
       {
         if (reincarnationFirstName.Trim().Length > 0)
           reincarnationEditingTitle = true;
         break;
       }
-      else if (text.Length < (reincarnationEditingTitle ? 19 : 7)
-          && (ReincarnationKeys[i] != ' ' || text.Length > 0))
-        text += ReincarnationKeys[i];
 
-      if (reincarnationEditingTitle) reincarnationTitle = text;
-      else
-      {
-        reincarnationFirstName = text;
-        if (text.Length == 7) reincarnationEditingTitle = true;
-      }
-      break;
+      AppendReincarnationCharacter(ReincarnationKeys[i]);
+      return true;
     }
 
     ResetReincarnationCursorBlink();

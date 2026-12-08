@@ -571,14 +571,26 @@ public partial class ViewportLayoutEditor
 
     Event current = Event.current;
     if (current != null && current.type == EventType.KeyDown
-        && current.keyCode == KeyCode.Backspace && GetCurrentExecutingGameView() != null)
+        && !current.control && !current.command && !current.alt
+        && GetCurrentExecutingGameView() != null)
     {
       ViewportLayoutEditor window = FindOpenViewEditWindow();
       if (window != null && window.championSheetVisible && window.reincarnationNaming)
       {
-        window.BackspaceReincarnationName();
-        current.Use();
-        return;
+        char character = char.ToUpperInvariant(current.character);
+        bool backspace = current.keyCode == KeyCode.Backspace;
+        bool allowedCharacter = character >= 'A' && character <= 'Z'
+            || character == ' ' || character == ',' || character == '.'
+            || character == ';' || character == ':';
+        if (backspace || allowedCharacter)
+        {
+          if (backspace)
+            window.BackspaceReincarnationName();
+          else
+            window.AppendReincarnationCharacter(character);
+          current.Use();
+          return;
+        }
       }
     }
 
@@ -986,6 +998,16 @@ private static void HandleGameViewPointerDown(
     double now = EditorApplication.timeSinceStartup;
     if (now - s_lastGameViewClickTime < 0.05)
       return false;
+
+    // The title-bar icon uses the Game View event position. The held-item
+    // overlay conversion can shift this header click under the inventory.
+    if (hasLogical && window.TryClickChampionDismissIcon(logical.x, logical.y))
+    {
+      s_lastGameViewClickTime = now;
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
 
     Vector2 championLogical = logical;
     bool hasChampionLogical = hasLogical;
