@@ -1390,6 +1390,11 @@ public partial class ViewportLayoutEditor
     // IAIDO-specific draw branch here.
     PaintChampionSheetStats(pixels);
 
+    // Keep the frame from the sheet artwork and replace its 9x9 interior.
+    FillChampionSheetRect(pixels, 168, 36, 9, 9, new Color32(255, 255, 255, 255));
+    DrawChampionSheetTextWithInk(pixels, BuildChampionSheetStatusGlyphs(), 170, 38, "D",
+        new Color32(255, 0, 0, 255), preserveBackground: true);
+
     // Eye interaction overlay. The normal eye remains part of the static
     // CharacterSheet PNG; only after the player clicks it do we place the
     // moved-eye PNG 1:1 over the same 16x16 pixels.
