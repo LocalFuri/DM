@@ -788,6 +788,9 @@ public partial class ViewportLayoutEditor
           reincarnationTitle = string.Empty;
           reincarnationEditingTitle = false;
           reincarnationNaming = true;
+          ResetReincarnationCursorBlink();
+          EditorApplication.update -= UpdateReincarnationCursor;
+          EditorApplication.update += UpdateReincarnationCursor;
           PresentEditModePreviewToGameView();
           Repaint();
         }
@@ -3353,6 +3356,26 @@ public partial class ViewportLayoutEditor
     return new RectInt(106 + index % 11 * 10, 114 + index / 11 * 10, 10, 10);
   }
 
+  private void ResetReincarnationCursorBlink()
+  {
+    reincarnationCursorLit = true;
+    reincarnationCursorNextBlink = EditorApplication.timeSinceStartup + ReincarnationCursorBlinkSeconds;
+  }
+
+  private void UpdateReincarnationCursor()
+  {
+    if (!championSheetVisible || !reincarnationNaming)
+    {
+      EditorApplication.update -= UpdateReincarnationCursor;
+      return;
+    }
+    double now = EditorApplication.timeSinceStartup;
+    if (now < reincarnationCursorNextBlink) return;
+    reincarnationCursorLit = !reincarnationCursorLit;
+    reincarnationCursorNextBlink = now + ReincarnationCursorBlinkSeconds;
+    PresentEditModePreviewToGameView();
+  }
+
   private bool HandleReincarnationNamingClick(int x, int y)
   {
     if (x >= 103 && x < 219 && y >= 85 && y < 106)
@@ -3401,9 +3424,19 @@ public partial class ViewportLayoutEditor
       break;
     }
 
+    ResetReincarnationCursorBlink();
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
+  }
+
+  private void PaintReincarnationArrow(Color32[] pixels, int x, int y, Color32 ink, bool down = false)
+  {
+    for (int row = 1; row <= 5; row++)
+      for (int column = 0; column < 7; column++)
+        if ((ReincarnationArrow[row] & (0x80 >> column)) != 0)
+          SetChampionSheetPixel(pixels, x + (down ? 5 - row : column),
+              y + (down ? column : row - 1), ink);
   }
 
   private void PaintReincarnationNamingPanel(Color32[] pixels)
@@ -3418,25 +3451,19 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetTextWithInk(pixels, glyphs, 104, 98, "LAST NAME \\ TITLE", amber);
     Color32 guide = new Color32(182, 182, 182, 255);
     for (int i = reincarnationFirstName.Length; i < 7; i++)
-      FillChampionSheetRect(pixels, 176 + i * 6, 91, 4, 1, guide);
+      FillChampionSheetRect(pixels, 176 + i * 6, 91, 4, 1,
+          reincarnationCursorLit && !reincarnationEditingTitle && i == reincarnationFirstName.Length
+              ? amber : guide);
     for (int i = reincarnationTitle.Length; i < 19; i++)
-      FillChampionSheetRect(pixels, 104 + i * 6, 111, 4, 1, guide);
+      FillChampionSheetRect(pixels, 104 + i * 6, 111, 4, 1,
+          reincarnationCursorLit && reincarnationEditingTitle && i == reincarnationTitle.Length
+              ? amber : guide);
 
-    for (int row = 0; row < ReincarnationFirstNameArrow.Length; row++)
-      for (int column = 0; column < 8; column++)
-        if ((ReincarnationFirstNameArrow[row] & (0x80 >> column)) != 0)
-          SetChampionSheetPixel(pixels, 168 + column, 86 + row, amber);
-    FillChampionSheetRect(pixels, 212, 98, 1, 6, amber);
-    FillChampionSheetRect(pixels, 210, 101, 5, 1, amber);
-    FillChampionSheetRect(pixels, 211, 102, 3, 1, amber);
+    PaintReincarnationArrow(pixels, 168, 87, amber);
+    PaintReincarnationArrow(pixels, 210, 97, amber, down: true);
 
     DrawChampionSheetText(pixels, glyphs, 176, 87, reincarnationFirstName);
     DrawChampionSheetText(pixels, glyphs, 104, 106, reincarnationTitle);
-    int caretX = reincarnationEditingTitle
-        ? 104 + Mathf.Min(reincarnationTitle.Length, 18) * 6
-        : 176 + Mathf.Min(reincarnationFirstName.Length, 6) * 6;
-    FillChampionSheetRect(pixels, caretX, reincarnationEditingTitle ? 112 : 92, 4, 1, amber);
-
     for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
     {
       RectInt key = GetReincarnationKeyRect(i);
@@ -3455,8 +3482,7 @@ public partial class ViewportLayoutEditor
       {
         // Return spans the two cells, with the arrow on the bottom row.
         if (i < 22) continue;
-        FillChampionSheetRect(pixels, key.x + 4, key.y + 2, 1, 5, amber);
-        FillChampionSheetRect(pixels, key.x + 3, key.y + 5, 3, 1, amber);
+        PaintReincarnationArrow(pixels, key.x + 2, key.y + 1, amber, down: true);
         continue;
       }
       if (backspace || confirm)

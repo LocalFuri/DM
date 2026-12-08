@@ -666,7 +666,10 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const string PrefsReincarnatedTitlePrefix = "ViewportLayoutEditor.ReincarnatedTitle.";
   private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ,.;: \t";
   // Top-down bit rows, with bit 7 at the left edge.
-  private static readonly byte[] ReincarnationFirstNameArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };
+  private static readonly byte[] ReincarnationArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };
+  private const double ReincarnationCursorBlinkSeconds = 0.5;
+  private double reincarnationCursorNextBlink;
+  private bool reincarnationCursorLit;
   private bool reincarnationNaming;
   private bool reincarnationEditingTitle;
   private string reincarnationFirstName = string.Empty;
@@ -1704,6 +1707,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     teleportHazeVisible = false;
     EditorApplication.update -= ExpirePickupStatus;
     pickupStatusText = null;
+    EditorApplication.update -= UpdateReincarnationCursor;
     EditorApplication.update -= UpdateChampionAutoHighlights;
 
     if (cachedNativeFrontF2ReadableCopy != null)
