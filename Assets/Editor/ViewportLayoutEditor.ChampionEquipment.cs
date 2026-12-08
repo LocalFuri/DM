@@ -957,8 +957,8 @@ public partial class ViewportLayoutEditor
     if (!string.IsNullOrEmpty(artwork))
       return GetChampionInventoryItemTexture(artwork, suppressSpriteErrors: true);
     return AssetDatabase.LoadAssetAtPath<Texture2D>(slotX == ChampionSheetLeftHandX
-        ? "Assets/Art/Interface/Hand_left_16x16.png"
-        : "Assets/Art/Interface/Hand_right_16x16.png");
+        ? "Assets/Art/Interface/Hand_right_16x16.png"
+        : "Assets/Art/Interface/Hand_left_16x16.png");
   }
 
   // The open sheet must have party slot 1 before any Character Sheet pixels
