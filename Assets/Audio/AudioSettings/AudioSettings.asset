@@ -14,6 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DungeonAudioSettings
   amigaStereoMonsterSound: 1
   enhancedDirectionalMonsterSound: 1
+  clipOverrides:
+  - source: {fileID: 8300000, guid: 928d68ed3e8f11544965b5e9a8afee22, type: 3}
+    replacement: {fileID: 0}
+    volume: 0.5
+  - source: {fileID: 8300000, guid: 91697f6a6d768d54db8b3d1dfa4539e7, type: 3}
+    replacement: {fileID: 0}
+    volume: 0.5
   championExitSound: {fileID: 8300000, guid: 70840d27e0d3cff4a9ba62914cfd3e44, type: 3}
   championExitVolume: 0.136
   championResurrectSound: {fileID: 8300000, guid: 22d599dc65bea2a46be6a6d6f67d3a3f, type: 3}

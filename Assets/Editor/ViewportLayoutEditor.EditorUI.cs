@@ -1268,24 +1268,24 @@ public partial class ViewportLayoutEditor
     volume = Mathf.Clamp01(volume);
     if (volume <= 0f)
       return null;
-    if (Mathf.Approximately(volume, 1f))
+    if (volume == 1f)
       return source;
 
-    string previewName = source.name + "_EditPreview_" + source.GetEntityId();
-    if (cachedPreviewClip != null
-        && cachedPreviewClip.name == previewName
-        && Mathf.Approximately(cachedPreviewVolume, volume)
-        && cachedPreviewClip.samples == source.samples
-        && cachedPreviewClip.channels == source.channels)
+    // All callers share one generated asset. A per-caller cache may still
+    // reference that asset after another caller has overwritten its contents.
+    if (volumePreviewCache.source == source && volumePreviewCache.sourceName == source.name
+        && volumePreviewCache.samples == source.samples && volumePreviewCache.channels == source.channels
+        && volumePreviewCache.frequency == source.frequency && volumePreviewCache.volume == volume
+        && volumePreviewCache.imported != null && File.Exists(VolumePreviewAssetPath))
     {
+      cachedPreviewClip = volumePreviewCache.imported;
+      cachedPreviewVolume = volumePreviewCache.volume;
       return cachedPreviewClip;
     }
 
-    if (cachedPreviewClip != null)
-    {
-      Object.DestroyImmediate(cachedPreviewClip);
-      cachedPreviewClip = null;
-    }
+    cachedPreviewClip = null;
+    cachedPreviewVolume = -1f;
+    volumePreviewCache = default;
 
     // Imported effects can defer loading until playback. Volume scaling
     // needs their PCM earlier, even on the first preview.
@@ -1300,56 +1300,93 @@ public partial class ViewportLayoutEditor
       return null;
     }
 
-    // Use a fully populated, non-streaming clip. Streaming AudioUtil previews
-    // can request extra seek/read cycles, replaying the sound or consuming its
-    // one-shot samples before the user can hear them.
     for (int i = 0; i < samples.Length; i++)
       samples[i] *= volume;
 
-    cachedPreviewClip = AudioClip.Create(
-        previewName,
-        source.samples,
-        source.channels,
-        source.frequency,
-        false);
-    if (cachedPreviewClip == null || !cachedPreviewClip.SetData(samples, 0))
+    AudioClip imported;
+    try
+    {
+      WriteVolumePreviewWave(samples, source.channels, source.frequency);
+      AssetDatabase.ImportAsset(VolumePreviewAssetPath,
+          ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+      if (AssetImporter.GetAtPath(VolumePreviewAssetPath) is not AudioImporter importer)
+        throw new System.InvalidOperationException("The generated WAV has no AudioImporter.");
+
+      AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+      if (settings.loadType != AudioClipLoadType.DecompressOnLoad
+          || settings.compressionFormat != AudioCompressionFormat.PCM
+          || settings.sampleRateSetting != AudioSampleRateSetting.PreserveSampleRate
+          || !settings.preloadAudioData || importer.forceToMono || importer.loadInBackground)
+      {
+        settings.loadType = AudioClipLoadType.DecompressOnLoad;
+        settings.compressionFormat = AudioCompressionFormat.PCM;
+        settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+        settings.preloadAudioData = true;
+        importer.defaultSampleSettings = settings;
+        importer.forceToMono = false;
+        importer.loadInBackground = false;
+        importer.SaveAndReimport();
+      }
+
+      imported = AssetDatabase.LoadAssetAtPath<AudioClip>(VolumePreviewAssetPath);
+    }
+    catch (System.Exception exception)
     {
       Debug.LogError("AUDIO PREVIEW: Could not write scaled PCM samples for '"
-          + source.name + "'. No silent fallback.");
-      if (cachedPreviewClip != null)
-        Object.DestroyImmediate(cachedPreviewClip);
-      cachedPreviewClip = null;
+          + source.name + "'. No silent fallback. " + exception.Message);
       return null;
     }
-    // Validate that the returned PCM isn't silent or incorrectly written.
-    float[] check = new float[Mathf.Min(samples.Length, 8192)];
-    if (!cachedPreviewClip.GetData(check, 0))
+
+    if (imported == null || imported.samples != source.samples
+        || imported.channels != source.channels || imported.frequency != source.frequency)
     {
-      Debug.LogError("AUDIO PREVIEW: Cannot verify generated clip for '"
-          + source.name + "'.");
-      Object.DestroyImmediate(cachedPreviewClip);
-      cachedPreviewClip = null;
+      Debug.LogError("AUDIO PREVIEW: Cannot verify generated clip for '" + source.name + "'.");
       return null;
     }
-    bool hasSignal = false;
-    for (int i = 0; i < check.Length; i++)
-      if (Mathf.Abs(check[i]) > 0.000001f) { hasSignal = true; break; }
-    if (!hasSignal)
+    if (imported.loadState != AudioDataLoadState.Loaded)
+      imported.LoadAudioData();
+    float[] check = new float[Mathf.Min(samples.Length, 8192)];
+    if (!imported.GetData(check, 0))
+    {
+      Debug.LogError("AUDIO PREVIEW: Cannot verify generated clip for '" + source.name + "'.");
+      return null;
+    }
+    if (!System.Array.Exists(check, sample => Mathf.Abs(sample) > 0.000001f))
     {
       Debug.LogError("AUDIO PREVIEW: Generated clip contains no audio in its first samples for '"
           + source.name + "'.");
-      Object.DestroyImmediate(cachedPreviewClip);
-      cachedPreviewClip = null;
       return null;
     }
-    cachedPreviewClip.hideFlags = HideFlags.HideAndDontSave;
+
+    volumePreviewCache = (source, source.name, source.samples, source.channels, source.frequency, volume, imported);
+    cachedPreviewClip = imported;
     cachedPreviewVolume = volume;
     return cachedPreviewClip;
   }
 
-  internal static void PlayEditorPreviewClip(AudioClip clip)
+  private static void WriteVolumePreviewWave(float[] samples, int channels, int frequency)
   {
-    float volume = 1f;
+    int dataBytes = checked(samples.Length * sizeof(short));
+    using var wave = new BinaryWriter(File.Create(VolumePreviewAssetPath));
+    wave.Write(0x46464952); // RIFF
+    wave.Write(36 + dataBytes);
+    wave.Write(0x45564157); // WAVE
+    wave.Write(0x20746D66); // fmt
+    wave.Write(16);
+    wave.Write((short)1); // PCM
+    wave.Write((short)channels);
+    wave.Write(frequency);
+    wave.Write(frequency * channels * sizeof(short));
+    wave.Write((short)(channels * sizeof(short)));
+    wave.Write((short)16);
+    wave.Write(0x61746164); // data
+    wave.Write(dataBytes);
+    foreach (float sample in samples)
+      wave.Write((short)Mathf.Clamp(Mathf.RoundToInt(sample * 32768f), short.MinValue, short.MaxValue));
+  }
+
+  internal static void PlayEditorPreviewClip(AudioClip clip, float volume = 1f)
+  {
     clip = ResolvePreviewClip(clip, ref volume);
     AudioClip adjusted = GetVolumeAdjustedPreviewClip(clip, volume,
         ref cachedLibraryPreviewClip, ref cachedLibraryPreviewVolume, resolveLibraryOverride: false);

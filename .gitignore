@@ -99,3 +99,7 @@ InitTestScene*.unity*
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
 /CSBwin_Extractions/
+
+# Generated editor audio preview
+/Assets/Editor/_VolumePreview.wav
+/Assets/Editor/_VolumePreview.wav.meta

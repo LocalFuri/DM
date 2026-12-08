@@ -830,6 +830,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   [System.NonSerialized]
   private AudioClip cachedChampionExitClip;
   private AudioClip cachedChampionResurrectClip;
+  private const string VolumePreviewAssetPath = "Assets/Editor/_VolumePreview.wav";
+  private static (AudioClip source, string sourceName, int samples, int channels, int frequency,
+      float volume, AudioClip imported) volumePreviewCache;
   private static AudioClip cachedLibraryPreviewClip;
   private static float cachedLibraryPreviewVolume = -1f;
   private AudioClip cachedChampionExitPreviewClip;
