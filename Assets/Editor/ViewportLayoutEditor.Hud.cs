@@ -60,8 +60,83 @@ public partial class ViewportLayoutEditor
         left + 2, 96, DungeonViewportLightPalettes[0][0]);
   }
 
-  private void PaintPartySpellRunes(Color32[] pixels, HeroDefinition caster, int casterSlot)
+  private int GetPreviewSpellcasterSlot()
   {
+    int firstLiving = -1;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null || hero.Resources.Health <= 0) continue;
+      if (firstLiving < 0) firstLiving = slot;
+      if (string.Equals(hero.Name, previewSpellcasterName, System.StringComparison.OrdinalIgnoreCase))
+        return slot;
+    }
+    return firstLiving;
+  }
+
+  private IEnumerable<(int slot, HeroDefinition hero, RectInt rect)> GetPreviewCasterTabs(int casterSlot)
+  {
+    int x = 233;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero == null) continue;
+      bool active = slot == casterSlot;
+      int width = active ? 45 : 12;
+      yield return (slot, hero, new RectInt(x, 42, width, active ? 8 : 7));
+      x += width + 2;
+    }
+  }
+
+  private bool TryHandlePreviewSpellClick(float x, float y)
+  {
+    if (championSheetVisible || HasAnyItemOnCursor()
+        || x < 233f || x >= 320f || y < 42f || y >= 75f)
+      return false;
+    int casterSlot = GetPreviewSpellcasterSlot();
+    if (casterSlot < 0) return false;
+
+    if (y < 50f)
+    {
+      foreach (var tab in GetPreviewCasterTabs(casterSlot))
+      {
+        if (!tab.rect.Contains(new Vector2Int((int)x, (int)y))) continue;
+        if (tab.slot == casterSlot || tab.hero.Resources == null || tab.hero.Resources.Health <= 0)
+          return true;
+        previewSpellcasterName = tab.hero.Name;
+        SaveChampionPartySession();
+        PresentEditModePreviewToGameView();
+        return true;
+      }
+      return false;
+    }
+
+    HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
+    previewSpellDrafts.TryGetValue(caster.Name, out List<int> draft);
+    if (y < 62f && x < 317f)
+    {
+      if (draft == null)
+      {
+        draft = new List<int>(4);
+        previewSpellDrafts.Add(caster.Name, draft);
+      }
+      if (draft.Count < 4)
+      {
+        draft.Add(draft.Count * 6 + ((int)x - 233) / 14);
+        PresentEditModePreviewToGameView();
+      }
+    }
+    else if (y >= 62f && x >= 305f && draft != null && draft.Count > 0)
+    {
+      draft.RemoveAt(draft.Count - 1);
+      PresentEditModePreviewToGameView();
+    }
+    return true;
+  }
+
+  private void PaintPartySpellRunes(Color32[] pixels, int casterSlot)
+  {
+    if (casterSlot < 0) return;
     const int left = 233;
     const int top = 50;
     Texture2D panel = AssetDatabase.LoadAssetAtPath<Texture2D>(
@@ -69,21 +144,26 @@ public partial class ViewportLayoutEditor
     if (panel == null || panel.width != 87 || panel.height != 25 || !panel.isReadable) return;
     BlitPartyHudTexture(pixels, panel, left, top);
     Color32 cyan = DungeonViewportLightPalettes[0][4];
-    // DOS caster zones devote 45x8 to the active name and 12x7 to other champions.
-    for (int slot = 0; slot < 4; slot++)
+    foreach (var tab in GetPreviewCasterTabs(casterSlot))
     {
-      if (slot != casterSlot && GetResurrectedPartyChampion(slot) != null)
-        FillChampionSheetRect(pixels, left + slot * 14 + (slot > casterSlot ? 33 : 0),
-            top - 8, 12, 7, cyan);
+      if (tab.hero.Resources == null || tab.hero.Resources.Health <= 0) continue;
+      FillChampionSheetRect(pixels, tab.rect.x, tab.rect.y, tab.rect.width, tab.rect.height, cyan);
+      if (tab.slot == casterSlot)
+        PaintDosCasterName(pixels, tab.hero.Name, tab.rect.x + 2, tab.rect.y + 2);
     }
-    int tabLeft = left + casterSlot * 14;
-    FillChampionSheetRect(pixels, tabLeft, top - 8, 45, 8, cyan);
-    PaintDosCasterName(pixels, caster.Name, tabLeft + 2, top - 6);
+
     DungeonBitmapFont font = FindEditModeBitmapFont();
     if (font == null) return;
+    HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
+    previewSpellDrafts.TryGetValue(caster.Name, out List<int> draft);
+    int count = draft?.Count ?? 0;
+    int group = count % 4;
     for (int rune = 0; rune < 6; rune++)
-      font.DrawRune(pixels, PreviewWidth, PreviewHeight, rune, left + 5 + rune * 14,
+      font.DrawRune(pixels, PreviewWidth, PreviewHeight, group * 6 + rune, left + 5 + rune * 14,
           PreviewHeight - (top + 3) - 6, cyan);
+    for (int i = 0; i < count; i++)
+      font.DrawRune(pixels, PreviewWidth, PreviewHeight, draft[i], 241 + i * 9,
+          PreviewHeight - 65 - 6, cyan);
   }
 
   private void PaintDosCasterName(Color32[] pixels, string name, int left, int top)

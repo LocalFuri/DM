@@ -662,6 +662,10 @@ public partial class ViewportLayoutEditor : EditorWindow
       new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   // DOS RESURRECT: index into recruitedChampionNames, -1 = no leader.
   // F0282 sets the leader to champion 0 when the party has one champion.
+  private const string PrefsSpellcasterNameKey = "ViewportLayoutEditor.SpellcasterName";
+  private string previewSpellcasterName;
+  private readonly Dictionary<string, List<int>> previewSpellDrafts =
+      new Dictionary<string, List<int>>(System.StringComparer.OrdinalIgnoreCase);
   private int partyLeaderIndex = -1;
   // DOS message area (TEXT.C): one bottom row, zone top 172, line height 7,
   // last row cell top 193, glyph ink starts at Y=194, X=0. A row expires

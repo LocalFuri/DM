@@ -857,6 +857,9 @@ public partial class ViewportLayoutEditor
       partyFormationPositions[i] = partyFormationPositions[i + 1];
     partyFormationPositions[partyFormationPositions.Length - 1] = freedFormationPosition;
     recruitedChampionNames.RemoveAt(slot);
+    previewSpellDrafts.Remove(championName);
+    if (string.Equals(previewSpellcasterName, championName, System.StringComparison.OrdinalIgnoreCase))
+      previewSpellcasterName = null;
     if (recruitedChampionNames.Count == 0)
       partyLeaderIndex = -1;
     else if (partyLeaderIndex == slot)
@@ -928,9 +931,8 @@ public partial class ViewportLayoutEditor
 
   private void PaintResurrectedChampionStatus(Color32[] pixels, bool inventoryOpen = false)
   {
-    int casterSlot = GetResurrectedPartyChampion(partyLeaderIndex) != null ? partyLeaderIndex : 0;
-    HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
-    if (caster == null && !inventoryOpen) return;
+    int casterSlot = GetPreviewSpellcasterSlot();
+    if (casterSlot < 0 && !inventoryOpen && resurrectedChampionNames.Count == 0) return;
 
     var glyphs = BuildChampionSheetStatusGlyphs();
     Color32 panel = DungeonViewportLightPalettes[0][12];
@@ -980,7 +982,7 @@ public partial class ViewportLayoutEditor
       if (!inventoryOpen) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
       if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
     }
-    if (!inventoryOpen) PaintPartySpellRunes(pixels, caster, casterSlot);
+    if (!inventoryOpen) PaintPartySpellRunes(pixels, casterSlot);
   }
 
   // Owner decision 2026-12-07 (differs from DOS, where the boxes keep the
@@ -1139,6 +1141,7 @@ public partial class ViewportLayoutEditor
         PrefsResurrectedChampionsKey,
         string.Join("\n", resurrectedChampionNames));
     EditorPrefs.SetInt(PrefsPartyLeaderIndexKey, partyLeaderIndex);
+    EditorPrefs.SetString(PrefsSpellcasterNameKey, previewSpellcasterName ?? string.Empty);
 
     if (recruitedChampionNames == null || recruitedChampionNames.Count == 0)
     {
@@ -1169,6 +1172,7 @@ public partial class ViewportLayoutEditor
       }
     }
     partyLeaderIndex = EditorPrefs.GetInt(PrefsPartyLeaderIndexKey, -1);
+    previewSpellcasterName = EditorPrefs.GetString(PrefsSpellcasterNameKey, string.Empty);
 
     if (EditorPrefs.HasKey(PrefsRecruitedChampionsKey))
     {

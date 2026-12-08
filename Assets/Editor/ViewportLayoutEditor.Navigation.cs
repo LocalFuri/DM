@@ -987,6 +987,15 @@ private static void HandleGameViewPointerDown(
     bool handledPartyItem = hasLogical && window.HasAnyItemOnCursor()
         && window.TryOpenResurrectedChampionSheet(logical.x, logical.y);
 
+    if (!handledPartyItem && hasLogical && window.TryHandlePreviewSpellClick(logical.x, logical.y))
+    {
+      s_lastGameViewClickTime = now;
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      gameView.Repaint();
+      return true;
+    }
+
     // When holding champion equipment, target the position of the ACTUAL
     // red hotspot UI Toolkit element, rather than independently interpreting
     // the incoming click's mouse coordinates. The marker is the visual truth.
