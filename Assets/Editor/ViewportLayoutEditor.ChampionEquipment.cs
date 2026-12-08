@@ -128,6 +128,38 @@ public partial class ViewportLayoutEditor
 
   // ONLY called when the player clicks a hero's image with an item already
   // held on the cursor. Ground pickup itself NEVER auto-equips.
+  // Finds the first free all-purpose (backpack) slot for a champion, scanning the
+  // same 2x8 grid the armor auto-equip uses. Returns false when all 16 are occupied.
+  private bool TryFindFreeChampionBackpackSlot(HeroDefinition target, out Vector2Int slot)
+  {
+    slot = default;
+    if (target == null || target.StartingItems == null) return false;
+    var occupied = new HashSet<Vector2Int>();
+    bool hand = false, quiver = false; int arrow = 0;
+    for (int i = 0; i < target.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(target.StartingItems[i]);
+      if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(
+              target.Name, name, ref hand, ref quiver, ref arrow, out int sx, out int sy)) continue;
+      if (!IsChampionItemRemoved(target.Name, i))
+        occupied.Add(GetPreviewChampionItemSlot(target.Name, i, sx, sy));
+    }
+    foreach (var received in previewReceivedChampionItems.Values)
+      if (string.Equals(received.ownerHero, target.Name, System.StringComparison.OrdinalIgnoreCase))
+        occupied.Add(received.slot);
+    foreach (var world in previewWorldWeaponsInHands.Values)
+      if (string.Equals(world.ownerHero, target.Name, System.StringComparison.OrdinalIgnoreCase))
+        occupied.Add(world.slot);
+    for (int row = 0; row < 2; row++)
+      for (int col = 0; col < 8; col++)
+      {
+        Vector2Int candidate = new Vector2Int(82 + col * ChampionSheetBackpackPitch,
+            15 + row * ChampionSheetBackpackPitch);
+        if (!occupied.Contains(candidate)) { slot = candidate; return true; }
+      }
+    return false;
+  }
+
   private bool TryAutoEquipHeldWeaponOnHeroClick(string targetHero, bool allowOrdinaryWorldItem = false)
   {
     HeroDefinition target = HeroDatabase.GetByName(targetHero);
@@ -143,6 +175,33 @@ public partial class ViewportLayoutEditor
       if (source == null || source.StartingItems == null
           || previewHeldChampionItemIndex >= source.StartingItems.Count) return false;
       heldName = GetChampionStartingItemName(source.StartingItems[previewHeldChampionItemIndex]);
+    }
+    // Amazon-only equipment (e.g. the Halter) must never auto-equip or be placed in a
+    // male champion's hand via quick-equip, even if the worn slot is free. A floor-picked
+    // one is carried instead: silently drop it into a free all-purpose (backpack) slot.
+    if (fromWorld && !string.IsNullOrEmpty(heldName)
+        && IsWomanOnlyItem(NormalizeChampionAssetKey(heldName))
+        && target.Gender != HeroGender.Female)
+    {
+      if (!TryFindFreeChampionBackpackSlot(target, out Vector2Int packSlot))
+        return true;
+      string worldId = previewHeldFloorItemId;
+      if (string.IsNullOrEmpty(worldId)
+          || !previewItemInstances.TryGetValue(worldId, out ItemInstance packPhysical))
+        return true;
+      previewWorldWeaponsInHands[worldId] = new WorldWeaponInHand {
+        itemId = worldId, ownerHero = target.Name, slot = packSlot,
+        originalFloor = previewHeldFloorItem
+      };
+      MoveItemInstance(packPhysical, "ChampionSlot", target.Name, packSlot.x, packSlot.y);
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+      HideHeldItemPointerOverlay();
+      Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+      BeginChampionAutoHighlight(target.Name, packSlot);
+      return true;
     }
     bool canUseEitherHand = allowOrdinaryWorldItem && fromWorld && !HasPickedUpTorchOnCursor();
     if (!IsAutomaticAttackHandWeapon(heldName) && !canUseEitherHand) return false;
@@ -210,6 +269,12 @@ public partial class ViewportLayoutEditor
 
   // Invoked on opening a mirror with a champion starting item on the cursor.
   // Non-armour items retain the normal cursor interaction.
+  // Gender-restricted equipment. The Halter is woman-only; extend this set as needed.
+  private static bool IsWomanOnlyItem(string normalizedName)
+  {
+    return !string.IsNullOrEmpty(normalizedName) && normalizedName.Contains("HALTER");
+  }
+
   private void TryAutoEquipHeldArmor(string targetHero, bool allowBackpack = false)
   {
     if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
@@ -239,6 +304,9 @@ public partial class ViewportLayoutEditor
     string itemName = GetChampionStartingItemName(
         source.StartingItems[previewHeldChampionItemIndex]);
     string normalized = NormalizeChampionAssetKey(itemName);
+    // Woman-only equipment (e.g. the Halter) cannot be WORN by a male champion, but he
+    // may still carry it: forced into an all-purpose (backpack) slot below. Message omitted.
+    bool womanOnlyOnMale = IsWomanOnlyItem(normalized) && target.Gender != HeroGender.Female;
     // Rope is carried in all-purpose inventory slots #1 through #17, not worn.
     // Slot #1 is the upper pouch (65,32); slots #2-#17 are the 2x8 backpack.
     bool isRope = normalized == "ROPE";
@@ -277,7 +345,7 @@ public partial class ViewportLayoutEditor
       if (string.Equals(received.ownerHero, target.Name,
               System.StringComparison.OrdinalIgnoreCase)) occupied.Add(received.slot);
     Vector2Int destination = new Vector2Int(equipmentX, equipmentY);
-    if ((!isArmor && !isRope) || occupied.Contains(destination))
+    if ((!isArmor && !isRope) || occupied.Contains(destination) || womanOnlyOnMale)
     {
       bool found = false;
       for (int row = 0; row < 2 && !found; row++)
@@ -547,6 +615,31 @@ public partial class ViewportLayoutEditor
         && originalX == targetX && originalY == targetY;
   }
 
+  // Resolves the currently-held item's name whether it came from the floor or
+  // from another champion's inventory. Used for gender-restricted equip checks.
+  private bool TryGetHeldEquipItemName(out string itemName)
+  {
+    itemName = null;
+    if (previewFloorPickupCompleted && previewHeldFloorItem != null)
+    {
+      itemName = previewHeldFloorItem.type;
+      return !string.IsNullOrEmpty(itemName);
+    }
+    if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0
+        && !string.IsNullOrEmpty(previewHeldChampionName))
+    {
+      HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+      if (source?.StartingItems != null
+          && previewHeldChampionItemIndex < source.StartingItems.Count)
+      {
+        itemName = GetChampionStartingItemName(
+            source.StartingItems[previewHeldChampionItemIndex]);
+        return !string.IsNullOrEmpty(itemName);
+      }
+    }
+    return false;
+  }
+
   private bool TryHandleChampionEquipmentClick(float x, float y)
   {
     HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
@@ -635,6 +728,21 @@ public partial class ViewportLayoutEditor
     }
     if (targetX < 0)
       return false;
+
+    // Woman-only equipment (e.g. the Halter) cannot be WORN by a male champion,
+    // including by dragging it onto the sheet. Worn-armor slots are x==33,
+    // y in {25,45,65,85}; carrying the item in a hand or the backpack is allowed.
+    if (targetX == 33 && (targetY == 25 || targetY == 45 || targetY == 65 || targetY == 85)
+        && hero.Gender != HeroGender.Female
+        && TryGetHeldEquipItemName(out string heldEquipName)
+        && IsWomanOnlyItem(NormalizeChampionAssetKey(heldEquipName)))
+    {
+      // A male dragging woman-only armor onto a worn slot: refuse and show the gag line.
+      int queerSlot = recruitedChampionNames?.IndexOf(championSheetName) ?? -1;
+      ShowDosMessageAreaLine("ONLY QUEERS WILL WEAR " + heldEquipName.ToUpperInvariant() + ".",
+          GetDosChampionColor(queerSlot));
+      return true;
+    }
 
     if (!HasAnyItemOnCursor()
         && TryGetWorldWeaponInHand(hero.Name, targetX, targetY,
