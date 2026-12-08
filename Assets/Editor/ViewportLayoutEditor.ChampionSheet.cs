@@ -1473,9 +1473,9 @@ public partial class ViewportLayoutEditor
     int maxLoadTenths = hero.Attributes.Strength * 8 + 100;
     int maxLoadKilograms = (maxLoadTenths + 9) / 10;
 
-    string healthText = health + "/" + health;
-    string staminaText = stamina + "/" + stamina;
-    string manaText = mana + "/" + mana;
+    string healthText = $"{health,3}/{health,3}";
+    string staminaText = $"{stamina,3}/{stamina,3}";
+    string manaText = $"{mana,3}/{mana,3}";
     string loadText =
         (loadTenths / 10) + "." + (loadTenths % 10)
         + "/" + maxLoadKilograms;
@@ -1493,9 +1493,9 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetText(pixels, statusGlyphs, 4, 161, "MANA");
     DrawChampionSheetText(pixels, statusGlyphs, 104, 161, "LOAD");
 
-    DrawChampionSheetText(pixels, statusGlyphs, 61, 145, healthText);
-    DrawChampionSheetText(pixels, statusGlyphs, 61, 153, staminaText);
-    DrawChampionSheetText(pixels, statusGlyphs, 61, 161, manaText);
+    DrawChampionSheetText(pixels, statusGlyphs, 55, 145, healthText);
+    DrawChampionSheetText(pixels, statusGlyphs, 55, 153, staminaText);
+    DrawChampionSheetText(pixels, statusGlyphs, 55, 161, manaText);
     DrawChampionSheetText(pixels, statusGlyphs, 160, 161, loadText);
     DrawChampionSheetText(pixels, statusGlyphs, 208, 161, "KG");
   }
