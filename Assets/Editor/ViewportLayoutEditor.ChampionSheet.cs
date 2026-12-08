@@ -1732,9 +1732,6 @@ public partial class ViewportLayoutEditor
             ? new Color32(255, 255, 0, 255)
             : new Color32(182, 182, 182, 255);
 
-    string healthText = $"{health,3}/{health,3}";
-    string staminaText = $"{stamina,3}/{hero.Resources.Stamina / 10,3}";
-    string manaText = $"{mana,3}/{mana,3}";
     string loadText =
         $"{loadTenths / 10,3}.{loadTenths % 10}/{maxLoadKilograms,3} KG";
 
@@ -1751,9 +1748,9 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetText(pixels, statusGlyphs, 4, 161, "MANA");
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 104, 161, "LOAD", loadInk);
 
-    DrawChampionSheetText(pixels, statusGlyphs, 55, 145, healthText);
-    DrawChampionSheetText(pixels, statusGlyphs, 55, 153, staminaText);
-    DrawChampionSheetText(pixels, statusGlyphs, 55, 161, manaText);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, health);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, hero.Resources.Stamina / 10);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 161, mana, mana);
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);
   }
 
@@ -1905,7 +1902,18 @@ public partial class ViewportLayoutEditor
       int screenTop)
   {
     DrawChampionSheetText(pixels, glyphs, labelX, screenTop, label);
-    DrawChampionSheetText(pixels, glyphs, valueX, screenTop, $"{current,3}/{maximum,3}");
+    DrawChampionStatNumbers(pixels, glyphs, valueX, screenTop, current, maximum);
+  }
+
+  private void DrawChampionStatNumbers(
+      Color32[] pixels,
+      Dictionary<char, Color32[]> glyphs,
+      int x,
+      int y,
+      int current,
+      int maximum)
+  {
+    DrawChampionSheetText(pixels, glyphs, x, y, $"{current,3}/{maximum,3}");
   }
 
   private static Dictionary<char, Color32[]> BuildChampionSheetStatusGlyphs()
