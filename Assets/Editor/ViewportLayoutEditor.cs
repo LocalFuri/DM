@@ -662,6 +662,13 @@ public partial class ViewportLayoutEditor : EditorWindow
       new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   // DOS RESURRECT: index into recruitedChampionNames, -1 = no leader.
   // F0282 sets the leader to champion 0 when the party has one champion.
+  private const string PrefsReincarnatedNamePrefix = "ViewportLayoutEditor.ReincarnatedName.";
+  private const string PrefsReincarnatedTitlePrefix = "ViewportLayoutEditor.ReincarnatedTitle.";
+  private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ .'-";
+  private bool reincarnationNaming;
+  private bool reincarnationEditingTitle;
+  private string reincarnationFirstName = string.Empty;
+  private string reincarnationTitle = string.Empty;
   private const string PrefsSpellcasterNameKey = "ViewportLayoutEditor.SpellcasterName";
   private string previewSpellcasterName;
   private readonly Dictionary<string, List<int>> previewSpellDrafts =

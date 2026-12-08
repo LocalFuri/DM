@@ -975,19 +975,32 @@ private static void HandleGameViewPointerDown(
     if (now - s_lastGameViewClickTime < 0.05)
       return false;
 
+    Vector2 championLogical = logical;
+    bool hasChampionLogical = hasLogical;
 #if UNITY_EDITOR_WIN
-    if (imguiEvent != null && window.HasAnyItemOnCursor()
-        && TryGetHeldItemWindowPointer(gameView, out Vector2 heldItemMouse))
+    // IMGUI can report coordinates relative to a clipped Game View group.
+    // Champion controls use the same window-space pointer as the cursor overlay.
+    if (imguiEvent != null && mouseOverWindow == gameView
+        && TryGetHeldItemWindowPointer(gameView, out Vector2 nativeWindowMouse)
+        && window.TryGetLogical320x200FromGameView(gameView, nativeWindowMouse, out Vector2 nativeLogical))
     {
-      windowMouse = heldItemMouse;
-      hasLogical = window.TryGetLogical320x200FromGameView(gameView, windowMouse, out logical);
+      championLogical = nativeLogical;
+      hasChampionLogical = true;
+      if (window.HasAnyItemOnCursor())
+      {
+        windowMouse = nativeWindowMouse;
+        logical = nativeLogical;
+        hasLogical = true;
+      }
     }
 #endif
     // Resolve the party bar before applying inventory-specific hotspot handling.
-    bool handledPartyItem = hasLogical && window.HasAnyItemOnCursor()
-        && window.TryOpenResurrectedChampionSheet(logical.x, logical.y);
+    bool handledPartyItem = hasChampionLogical && window.HasAnyItemOnCursor()
+        && !window.reincarnationNaming
+        && window.TryOpenResurrectedChampionSheet(championLogical.x, championLogical.y);
 
-    if (!handledPartyItem && hasLogical && window.TryHandlePreviewSpellClick(logical.x, logical.y))
+    if (!handledPartyItem && hasChampionLogical
+        && window.TryHandlePreviewSpellClick(championLogical.x, championLogical.y))
     {
       s_lastGameViewClickTime = now;
       imguiEvent?.Use();
@@ -1009,12 +1022,12 @@ private static void HandleGameViewPointerDown(
             + "could not be measured; inventory placement aborted.");
         return false;
       }
-      logical = redPixelLogical;
-      hasLogical = true;
+      logical = championLogical = redPixelLogical;
+      hasLogical = hasChampionLogical = true;
     }
 
-    if (handledPartyItem || (hasLogical
-        && window.TryHandleChampionSheetClick(logical.x, logical.y)))
+    if (handledPartyItem || (hasChampionLogical
+        && window.TryHandleChampionSheetClick(championLogical.x, championLogical.y)))
     {
       s_lastGameViewClickTime = now;
       UpdateHeldItemPointerOverlay(gameView, windowMouse);
@@ -1768,6 +1781,7 @@ private static void HandleGameViewPointerDown(
     previewX = newX;
     previewY = newY;
     previewFacing = newFacing;
+    reincarnationNaming = false;
     championSheetVisible = false;
 
 

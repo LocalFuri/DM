@@ -150,7 +150,7 @@ public partial class ViewportLayoutEditor
       if (tab.hero.Resources == null || tab.hero.Resources.Health <= 0) continue;
       FillChampionSheetRect(pixels, tab.rect.x, tab.rect.y, tab.rect.width, tab.rect.height, cyan);
       if (tab.slot == casterSlot)
-        PaintDosCasterName(pixels, tab.hero.Name, tab.rect.x + 2, tab.rect.y + 2);
+        PaintDosCasterName(pixels, GetPreviewChampionDisplayName(tab.hero.Name), tab.rect.x + 2, tab.rect.y + 2);
     }
 
     DungeonBitmapFont font = FindEditModeBitmapFont();
