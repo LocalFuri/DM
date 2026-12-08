@@ -3450,7 +3450,7 @@ public partial class ViewportLayoutEditor
     Color32 amber = DungeonViewportLightPalettes[0][9];
     Color32 white = new Color32(255, 255, 255, 255);
     FillChampionSheetRect(pixels, 103, 85, 116, 73, panel);
-    DrawChampionSheetTextWithInk(pixels, glyphs, 104, 87, "FIRST NAME", amber);
+    DrawChampionSheetTextWithInk(pixels, glyphs, 104, 87, "FIRST NAME", DungeonViewportLightPalettes[0][11]);
     DrawChampionSheetTextWithInk(pixels, glyphs, 104, 98, "LAST NAME \\ TITLE", amber);
     Color32 guide = new Color32(182, 182, 182, 255);
     for (int i = reincarnationFirstName.Length; i < 7; i++)
@@ -3467,6 +3467,11 @@ public partial class ViewportLayoutEditor
 
     DrawChampionSheetText(pixels, glyphs, 176, 87, reincarnationFirstName);
     DrawChampionSheetText(pixels, glyphs, 104, 106, reincarnationTitle);
+    RectInt firstKey = GetReincarnationKeyRect(0);
+    RectInt lastKey = GetReincarnationKeyRect(ReincarnationKeys.Length - 1);
+    FillChampionSheetRect(pixels, lastKey.xMax, firstKey.y, 1, lastKey.yMax - firstKey.y, gridLine);
+    FillChampionSheetRect(pixels, firstKey.x, lastKey.yMax, lastKey.xMax - firstKey.x + 1, 1, gridLine);
+
     for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
     {
       RectInt key = GetReincarnationKeyRect(i);
