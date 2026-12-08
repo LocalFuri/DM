@@ -15,11 +15,13 @@ using UnityEngine.UI;
 [CustomEditor(typeof(DungeonAudioSettings))]
 public sealed class DungeonAudioSettingsAutoSaveInspector : Editor
 {
+  protected override bool ShouldHideOpenButton() => true;
+
   public override void OnInspectorGUI()
   {
     serializedObject.Update();
     EditorGUI.BeginChangeCheck();
-    DrawDefaultInspector();
+    DrawPropertiesExcluding(serializedObject, "m_Script");
     bool changed = EditorGUI.EndChangeCheck();
     bool applied = serializedObject.ApplyModifiedProperties();
     if (changed || applied)
