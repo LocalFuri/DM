@@ -1068,8 +1068,10 @@ private static void HandleGameViewPointerDown(
     bool hasChampionLogical = hasLogical;
 #if UNITY_EDITOR_WIN
     // IMGUI can report coordinates relative to a clipped Game View group.
-    // Champion controls use the same window-space pointer as the cursor overlay.
+    // Keep direct Game View coordinates for buttons on an open sheet.
+    // The overlay conversion is for held items and clicks in the dungeon.
     if (imguiEvent != null && mouseOverWindow == gameView
+        && (!window.championSheetVisible || window.HasAnyItemOnCursor())
         && TryGetHeldItemWindowPointer(gameView, out Vector2 nativeWindowMouse)
         && window.TryGetLogical320x200FromGameView(gameView, nativeWindowMouse, out Vector2 nativeLogical))
     {

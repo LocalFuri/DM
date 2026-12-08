@@ -81,8 +81,7 @@ public sealed class DungeonAudioSettingsAutoSaveInspector : Editor
   {
     SerializedProperty clip = serializedObject.FindProperty(clipName);
     SerializedProperty volume = serializedObject.FindProperty(volumeName);
-    var row = GetSoundRowRects();
-    DrawSoundLabel(row.label, text, clip.tooltip);
+    var row = DrawCompactSoundRow(text, clip.tooltip);
     clip.objectReferenceValue = EditorGUI.ObjectField(row.picker, clip.objectReferenceValue, typeof(AudioClip), false);
     volume.floatValue = Mathf.Clamp01(EditorGUI.DelayedFloatField(row.volume, volume.floatValue));
     using (new EditorGUI.DisabledScope(clip.objectReferenceValue == null))
@@ -111,12 +110,26 @@ public sealed class DungeonAudioSettingsAutoSaveInspector : Editor
     return (row, picker, volume, preview);
   }
 
-  private static void DrawSoundLabel(Rect rect, string name, string tooltip)
+  private static (Rect picker, Rect volume, Rect preview) DrawCompactSoundRow(string name, string tooltip)
   {
-    var content = new GUIContent(name, tooltip);
-    for (int length = name.Length; length > 0 && EditorStyles.label.CalcSize(content).x > rect.width; length--)
-      content.text = name.Substring(0, length - 1) + "…";
+    var row = GetSoundRowRects();
+    float labelWidth = DrawSoundLabel(row.label, name, tooltip);
+    float offset = row.label.width - labelWidth;
+    row.picker.x -= offset;
+    row.volume.x -= offset;
+    row.preview.x -= offset;
+    return (row.picker, row.volume, row.preview);
+  }
+
+  private static float DrawSoundLabel(Rect rect, string name, string tooltip)
+  {
+    const int maximumLabelCharacters = 30;
+    int length = name.Length > maximumLabelCharacters ? maximumLabelCharacters - 1 : name.Length;
+    var content = new GUIContent(length < name.Length ? name.Substring(0, length) + "…" : name, tooltip);
+    while (length > 0 && EditorStyles.label.CalcSize(content).x > rect.width)
+      content.text = name.Substring(0, --length) + "…";
     EditorGUI.LabelField(rect, content);
+    return Mathf.Min(rect.width, EditorStyles.label.CalcSize(content).x);
   }
 
   private static string GetAudioCategory(string name)
@@ -215,8 +228,7 @@ public sealed class DungeonAudioSettingsAutoSaveInspector : Editor
     var replacement = entry?.FindPropertyRelative("replacement").objectReferenceValue as AudioClip;
     float volume = entry?.FindPropertyRelative("volume").floatValue ?? 1f;
 
-    var row = GetSoundRowRects();
-    DrawSoundLabel(row.label, isOverride ? name + " (clip override)" : name, path);
+    var row = DrawCompactSoundRow(isOverride ? name + " (clip override)" : name, path);
     EditorGUI.BeginChangeCheck();
     var selected = EditorGUI.ObjectField(row.picker, replacement != null ? replacement : original,
         typeof(AudioClip), false) as AudioClip;

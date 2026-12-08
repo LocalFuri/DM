@@ -662,6 +662,9 @@ public partial class ViewportLayoutEditor : EditorWindow
       new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   // DOS RESURRECT: index into recruitedChampionNames, -1 = no leader.
   // F0282 sets the leader to champion 0 when the party has one champion.
+  private const string PrefsReincarnatedFlagPrefix = "ViewportLayoutEditor.Reincarnated.";
+  // +12 total. Order: Luck, Strength, Dexterity, Wisdom, Vitality, AntiMagic, AntiFire.
+  private static readonly int[] ReincarnationAttributeBonus = { 0, 2, 2, 2, 2, 2, 2 };
   private const string PrefsReincarnatedNamePrefix = "ViewportLayoutEditor.ReincarnatedName.";
   private const string PrefsReincarnatedTitlePrefix = "ViewportLayoutEditor.ReincarnatedTitle.";
   private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ,.;: \t";
@@ -791,6 +794,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private bool championHeldItemOverEye;
   private bool championEyeMiddle;
   private bool championEyePressed;
+  private bool championEyeStatsVisible;
   private bool championMouthPressed;
   // Eating animation is independent of the mouse-button state.
   private double championEatAnimationStarted = -1;

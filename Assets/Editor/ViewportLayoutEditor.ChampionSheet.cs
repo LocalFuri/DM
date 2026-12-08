@@ -153,6 +153,7 @@ public partial class ViewportLayoutEditor
     championEyeMoved = false;
     championHeldItemOverEye = false;
     championEyeMiddle = false;
+    championEyeStatsVisible = false;
     championEyePressed = false;
     championMouthPressed = false;
     if (playExitSound)
@@ -177,7 +178,14 @@ public partial class ViewportLayoutEditor
 
     // Disable the mirror. IsPreviewChampionTaken() makes the F1 renderer draw
     // the empty frame and TryGetClickedChampionMirror() reject the click.
-    resurrectedChampionNames.Add(NormalizeChampionAssetKey(championName));
+    string championKey = NormalizeChampionAssetKey(championName);
+    if (!reincarnate)
+    {
+      EditorPrefs.DeleteKey(PrefsReincarnatedFlagPrefix + championKey);
+      EditorPrefs.DeleteKey(PrefsReincarnatedNamePrefix + championKey);
+      EditorPrefs.DeleteKey(PrefsReincarnatedTitlePrefix + championKey);
+    }
+    resurrectedChampionNames.Add(championKey);
     previewChampionFood[championName] = ChampionMaximumFood;
     previewChampionWater[championName] = ChampionMaximumWater;
     previewChampionStamina.Remove(championName);
@@ -737,6 +745,7 @@ public partial class ViewportLayoutEditor
         championEyePressed = true;
         championEyeMoved = true;
         championEyeMiddle = false;
+        championEyeStatsVisible = !championEyeStatsVisible;
         championMouthPressed = false;
         PresentEditModePreviewToGameView();
         Repaint();
@@ -777,6 +786,7 @@ public partial class ViewportLayoutEditor
         championEyePressed = false;
         championEyeMoved = false;
         championEyeMiddle = false;
+        championEyeStatsVisible = false;
         PresentEditModePreviewToGameView();
         Repaint();
         return true;
@@ -799,10 +809,19 @@ public partial class ViewportLayoutEditor
           && logicalY >= mouthY && logicalY < mouthY + mouthHeight;
       if (clickedMouth)
       {
+        if (!HasAnyItemOnCursor() && GetPreviewChampionDefinition(championSheetName) is HeroDefinition hero)
+        {
+          int slot = recruitedChampionNames?.IndexOf(championSheetName) ?? -1;
+          string message = hero.Gender == HeroGender.Female
+              ? "You must pay for a blow job!"
+              : "I ain't no gay, dude!";
+          ShowDosMessageAreaLine(message, GetDosChampionColor(slot));
+        }
         championMouthPressed = true;
         championEyePressed = false;
         championEyeMoved = false;
         championEyeMiddle = false;
+        championEyeStatsVisible = false;
         PresentEditModePreviewToGameView();
         Repaint();
         return true;
@@ -886,6 +905,7 @@ public partial class ViewportLayoutEditor
     championSheetVisible = true;
     championEyeMoved = false;
     championEyeMiddle = false;
+    championEyeStatsVisible = false;
     championEyePressed = false;
     championMouthPressed = false;
     SaveSessionPrefs();
@@ -969,8 +989,79 @@ public partial class ViewportLayoutEditor
     if (recruitedChampionNames == null || slot < 0 || slot >= recruitedChampionNames.Count)
       return null;
     string name = recruitedChampionNames[slot];
-    return resurrectedChampionNames.Contains(NormalizeChampionAssetKey(name))
-        ? HeroDatabase.GetByName(name) : null;
+    return IsPreviewChampionTaken(name) ? GetPreviewChampionDefinition(name) : null;
+  }
+
+  private bool IsPreviewChampionReincarnated(string name)
+  {
+    if (!IsPreviewChampionTaken(name)) return false;
+    string key = NormalizeChampionAssetKey(name);
+    // Older reincarnations saved a name before the flag existed.
+    return EditorPrefs.GetBool(PrefsReincarnatedFlagPrefix + key,
+        EditorPrefs.HasKey(PrefsReincarnatedNamePrefix + key));
+  }
+
+  private HeroDefinition GetPreviewChampionDefinition(string name)
+  {
+    HeroDefinition hero = HeroDatabase.GetByName(name);
+    return hero != null && IsPreviewChampionReincarnated(hero.Name)
+        ? CreateReincarnatedChampionDefinition(hero) : hero;
+  }
+
+  private static HeroDefinition CreateReincarnatedChampionDefinition(HeroDefinition original)
+  {
+    HeroAttributes attributes = original.Attributes;
+    HeroResources resources = original.Resources;
+    HeroSkills skills = original.Skills;
+    HeroPlacement placement = original.Placement;
+
+    // Apply any future reincarnation penalty to this copy only. Dungeon
+    // Master reincarnation currently preserves the base resource values.
+    return new HeroDefinition
+    {
+      Id = original.Id,
+      Name = original.Name,
+      Title = original.Title,
+      Gender = original.Gender,
+      PortraitName = original.PortraitName,
+      Attributes = attributes == null ? null : new HeroAttributes
+      {
+        Luck = attributes.Luck + ReincarnationAttributeBonus[0],
+        Strength = attributes.Strength + ReincarnationAttributeBonus[1],
+        Dexterity = attributes.Dexterity + ReincarnationAttributeBonus[2],
+        Wisdom = attributes.Wisdom + ReincarnationAttributeBonus[3],
+        Vitality = attributes.Vitality + ReincarnationAttributeBonus[4],
+        AntiMagic = attributes.AntiMagic + ReincarnationAttributeBonus[5],
+        AntiFire = attributes.AntiFire + ReincarnationAttributeBonus[6]
+      },
+      Resources = resources == null ? null : new HeroResources
+      {
+        Health = resources.Health,
+        Stamina = resources.Stamina,
+        Mana = resources.Mana
+      },
+      Skills = new HeroSkills
+      {
+        Fighter = new int[skills?.Fighter?.Length ?? 4],
+        Ninja = new int[skills?.Ninja?.Length ?? 4],
+        Priest = new int[skills?.Priest?.Length ?? 4],
+        Wizard = new int[skills?.Wizard?.Length ?? 4]
+      },
+      Placement = placement == null ? null : new HeroPlacement
+      {
+        Level = placement.Level,
+        X = placement.X,
+        Y = placement.Y,
+        WallDirection = placement.WallDirection
+      },
+      StartingItems = original.StartingItems?.ConvertAll(item => item == null ? null : new HeroStartingItem
+      {
+        ObjectType = item.ObjectType,
+        TypeId = item.TypeId,
+        ChargeCount = item.ChargeCount,
+        WeightTenths = item.WeightTenths
+      })
+    };
   }
 
   private bool TryOpenResurrectedChampionSheet(float x, float y)
@@ -1005,6 +1096,7 @@ public partial class ViewportLayoutEditor
     championEyeMoved = false;
     championHeldItemOverEye = false;
     championEyeMiddle = false;
+    championEyeStatsVisible = false;
     championEyePressed = false;
     championMouthPressed = false;
     SaveSessionPrefs();
@@ -1039,7 +1131,7 @@ public partial class ViewportLayoutEditor
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
       bool selected = inventoryOpen && recruitedChampionNames != null && slot < recruitedChampionNames.Count
           && string.Equals(recruitedChampionNames[slot], championSheetName, System.StringComparison.OrdinalIgnoreCase);
-      if (selected) hero = HeroDatabase.GetByName(championSheetName);
+      if (selected && hero == null) hero = GetPreviewChampionDefinition(championSheetName);
       if (hero == null) continue;
 
       int column = GetPartyStatusColumn(slot);
@@ -1423,7 +1515,7 @@ public partial class ViewportLayoutEditor
     }
 
     string firstChampionName = recruitedChampionNames[0];
-    HeroDefinition firstHero = HeroDatabase.GetByName(firstChampionName);
+    HeroDefinition firstHero = GetPreviewChampionDefinition(firstChampionName);
     if (firstHero == null)
     {
       Debug.LogError(
@@ -1467,7 +1559,7 @@ public partial class ViewportLayoutEditor
       PaintReincarnationNamingPanel(pixels);
     else if (championHeldItemOverEye)
       PaintChampionHeldItemEyePanel(pixels);
-    else if (championEyePressed)
+    else if (championEyeStatsVisible)
       PaintChampionEyeStatsPanel(pixels);
     else if (!championMouthPressed
         && !resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
@@ -1603,7 +1695,7 @@ public partial class ViewportLayoutEditor
   {
     PaintChampionSheetName(pixels);
     ClearChampionSheetEquipment(pixels);
-    HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
+    HeroDefinition hero = GetPreviewChampionDefinition(championSheetName);
     PaintChampionSheetPortrait(pixels, hero);
     PaintChampionSheetEquipment(pixels, hero);
     PaintReceivedChampionEquipment(pixels, championSheetName);
@@ -1670,7 +1762,7 @@ public partial class ViewportLayoutEditor
     if (pixels == null || pixels.Length != PreviewWidth * PreviewHeight)
       return;
 
-    HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
+    HeroDefinition hero = GetPreviewChampionDefinition(championSheetName);
     if (hero == null || hero.Attributes == null)
       return;
 
@@ -1731,7 +1823,8 @@ public partial class ViewportLayoutEditor
     if (level <= 0)
       return 0;
 
-    DrawChampionSheetText(pixels, glyphs, 105, screenTop, GetChampionRankName(level) + " " + className);
+    string rankText = GetChampionRankName(level) + " " + className;
+    DrawChampionSheetText(pixels, glyphs, 105, screenTop, rankText);
     return 1;
   }
 
@@ -1972,7 +2065,7 @@ public partial class ViewportLayoutEditor
 
   private void PaintChampionSheetName(Color32[] pixels)
   {
-    HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
+    HeroDefinition hero = GetPreviewChampionDefinition(championSheetName);
     if (reincarnationNaming) return;
     string label = GetChampionSheetFullName(hero, championSheetName);
     string key = NormalizeChampionAssetKey(championSheetName);
@@ -3490,6 +3583,8 @@ public partial class ViewportLayoutEditor
     string key = NormalizeChampionAssetKey(championSheetName);
     EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, firstName);
     EditorPrefs.SetString(PrefsReincarnatedTitlePrefix + key, reincarnationTitle.Trim());
+    EditorPrefs.SetBool(PrefsReincarnatedFlagPrefix + key, true);
+    EditorPrefs.DeleteKey(ChampionThrowingExperienceKey(championSheetName));
     PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
     ConfirmChampionRecruitmentFromSheet(true);
   }
@@ -3728,6 +3823,7 @@ public partial class ViewportLayoutEditor
     championSheetName = null;
     championEyeMoved = false;
     championEyeMiddle = false;
+    championEyeStatsVisible = false;
     championEyePressed = false;
     championMouthPressed = false;
     // Persist the closed state so another editor window/reload won't reopen it.
