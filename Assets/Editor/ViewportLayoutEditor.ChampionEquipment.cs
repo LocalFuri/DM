@@ -894,6 +894,36 @@ public partial class ViewportLayoutEditor
     BlitPartyHudTexture(pixels, icon, left + 1, 9);
   }
 
+  private bool HasPreviewChampionSpeedBoots(HeroDefinition hero)
+  {
+    const int feetX = 33, feetY = 85;
+    if (TryGetReceivedItemAt(hero.Name, feetX, feetY, out var received))
+    {
+      HeroDefinition source = HeroDatabase.GetByName(received.sourceHero);
+      return source?.StartingItems != null && received.sourceIndex >= 0
+          && received.sourceIndex < source.StartingItems.Count
+          && IsSpeedBoots(GetChampionStartingItemName(source.StartingItems[received.sourceIndex]));
+    }
+
+    bool hand = false, quiver = false;
+    int arrow = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (TryGetChampionStartingItemSlot(hero.Name, name, ref hand, ref quiver, ref arrow,
+              out int x, out int y) && !IsChampionItemRemoved(hero.Name, i)
+          && GetPreviewChampionItemSlot(hero.Name, i, x, y) == new Vector2Int(feetX, feetY))
+        return IsSpeedBoots(name);
+    }
+    return false;
+
+    bool IsSpeedBoots(string name)
+    {
+      string key = NormalizeChampionAssetKey(name);
+      return key == "BOOTSOFSPEED" || key == "BOOTOFSPEED";
+    }
+  }
+
   private Texture2D GetPartyHandIcon(HeroDefinition hero, int slotX, int slotY)
   {
     string artwork = null;

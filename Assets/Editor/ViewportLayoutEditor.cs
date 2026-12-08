@@ -785,6 +785,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Temporary FOOD depletion visual test: each champion starts at 100.
   // The per-champion value persists while the editor preview session is open.
   // Restore CSBwin starting nutrition when the test is complete.
+  private readonly Dictionary<string, int> previewChampionStamina =
+      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  private Dictionary<string, int> previewWorldItemWeights;
   private readonly Dictionary<string, int> previewChampionFood =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
   // Nutrition foundation: WATER is independent from FOOD, just as in CSBwin.

@@ -256,6 +256,21 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  [System.Serializable]
+  private sealed class PreviewItemWeightTable
+  {
+    public PreviewItemWeightRow[] items = null;
+  }
+
+  [System.Serializable]
+  private sealed class PreviewItemWeightRow
+  {
+    public string name = null;
+    public string spriteKey = null;
+    public string[] variants = null;
+    public float weight = 0f;
+  }
+
   // Central item-category sound rule. Every weapon makes a metallic landing
   // sound; every other pickup item makes a wooden landing sound. Call this
   // from each item's generic throwing handler, using its actual item category.

@@ -60,9 +60,35 @@ public partial class ViewportLayoutEditor
     else
     {
       if (now < s_nextMovementAllowedTime) return false;
-      s_nextMovementAllowedTime = now + MovementDelaySeconds;
     }
     return true;
+  }
+
+  private int ApplyPreviewPartyStepStamina()
+  {
+    int slowestTicks = 1;
+    bool hasChampion = false;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null || hero.Attributes == null || hero.Resources.Health <= 0)
+        continue;
+
+      hasChampion = true;
+      int load = GetChampionCurrentLoadTenths(hero);
+      int capacity = GetChampionMaximumLoadTenths(hero);
+      int cost = 1 + 3 * load / capacity;
+      previewChampionStamina[hero.Name] = Mathf.Max(0, GetChampionStaminaTenths(hero) - cost);
+
+      // Movement uses the capacity after paying the attempt's stamina cost.
+      capacity = GetChampionMaximumLoadTenths(hero);
+      int ticks = load > capacity ? 4 + 4 * (load - capacity) / capacity
+          : load * 8 > capacity * 5 ? 3 : 2;
+      if (HasPreviewChampionSpeedBoots(hero))
+        ticks--;
+      slowestTicks = Mathf.Max(slowestTicks, ticks);
+    }
+    return hasChampion ? slowestTicks : 2;
   }
 
   [InitializeOnLoadMethod]
@@ -1807,13 +1833,19 @@ private static void HandleGameViewPointerDown(
   private void TryPreviewNavigateRelative(int localX, int localY)
   {
     if (!CanExecuteNavigation(false)) return;
+    EnsurePreviewMiniMapLoaded();
+    if (previewMiniMap == null)
+      return;
+
+    int movementTicks = ApplyPreviewPartyStepStamina();
+    // The existing 200 ms normal movement delay represents two preview ticks.
+    if (NavigationDelayEnabled)
+      s_nextMovementAllowedTime = EditorApplication.timeSinceStartup
+          + movementTicks * (MovementDelaySeconds / 2);
+
     // Backward input on any staircase takes the linked stairs, just like
     // turning. Forward/strafe retain normal movement semantics.
     if (localX == 0 && localY == -1 && TryTransitionFromStairsTurnInput())
-      return;
-
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap == null)
       return;
 
     DungeonMap.GetForwardOffset(

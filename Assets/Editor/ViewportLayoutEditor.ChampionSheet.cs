@@ -171,6 +171,7 @@ public partial class ViewportLayoutEditor
     resurrectedChampionNames.Add(NormalizeChampionAssetKey(championName));
     previewChampionFood[championName] = ChampionMaximumFood;
     previewChampionWater[championName] = ChampionMaximumWater;
+    previewChampionStamina.Remove(championName);
 
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);
@@ -968,7 +969,13 @@ public partial class ViewportLayoutEditor
       }
       const int statusBarHeight = 25;
       if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, statusBarHeight, ink);
-      if (hero.Resources.Stamina > 0) FillChampionSheetRect(pixels, left + 52, 2, 4, statusBarHeight, ink);
+      if (hero.Resources.Stamina > 0)
+      {
+        int staminaHeight = Mathf.CeilToInt(
+            (float)GetChampionStaminaTenths(hero) / hero.Resources.Stamina * statusBarHeight);
+        if (staminaHeight > 0)
+          FillChampionSheetRect(pixels, left + 52, 2 + statusBarHeight - staminaHeight, 4, staminaHeight, ink);
+      }
       if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, statusBarHeight, ink);
       if (!inventoryOpen) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
       if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
@@ -1378,6 +1385,50 @@ public partial class ViewportLayoutEditor
         ChampionSheetItemSize, ChampionSheetItemSize);
   }
 
+  private int GetChampionStaminaTenths(HeroDefinition hero)
+  {
+    return previewChampionStamina.TryGetValue(hero.Name, out int stamina)
+        ? stamina : hero.Resources.Stamina;
+  }
+
+  private int GetChampionMaximumLoadTenths(HeroDefinition hero)
+  {
+    int capacity = hero.Attributes.Strength * 8 + 100;
+    int halfStamina = hero.Resources.Stamina / 2;
+    int stamina = GetChampionStaminaTenths(hero);
+    if (stamina < halfStamina)
+    {
+      capacity /= 2;
+      capacity += capacity * stamina / halfStamina;
+    }
+    return (capacity + 9) / 10 * 10;
+  }
+
+  private int GetWorldItemLoadTenths(string name)
+  {
+    if (previewWorldItemWeights == null)
+    {
+      previewWorldItemWeights = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+      TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(
+          "Assets/Art/Items/DungeonMasterItems-with-slot-rules.json");
+      var rows = asset != null ? JsonUtility.FromJson<PreviewItemWeightTable>(asset.text)?.items : null;
+      if (rows != null)
+      {
+        foreach (var row in rows)
+        {
+          int weight = Mathf.RoundToInt(row.weight * 10f);
+          previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.name), weight);
+          previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.spriteKey), weight);
+          if (row.variants != null)
+            foreach (string variant in row.variants)
+              previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(variant), weight);
+        }
+      }
+    }
+    return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(name), out int result)
+        ? result : 0;
+  }
+
   private int GetChampionCurrentLoadTenths(HeroDefinition hero)
   {
     if (hero == null || hero.StartingItems == null) return 0;
@@ -1434,6 +1485,9 @@ public partial class ViewportLayoutEditor
       int count = item.ChargeCount > 0 ? item.ChargeCount : 1;
       total += item.WeightTenths * count;
     }
+    foreach (var item in previewWorldWeaponsInHands.Values)
+      if (string.Equals(item.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+        total += GetWorldItemLoadTenths(item.originalFloor.type);
     return total;
   }
 
@@ -1463,15 +1517,15 @@ public partial class ViewportLayoutEditor
       return;
 
     int health = hero.Resources.Health;
-    int stamina = hero.Resources.Stamina / 10;
+    int stamina = GetChampionStaminaTenths(hero) / 10;
     int mana = hero.Resources.Mana;
     // LOAD follows physical ownership, not the immutable starting template.
     // A removed/cursor/floor item weighs nothing for this champion; a received
     // item contributes its original weight exactly once to its new owner.
     int loadTenths = GetChampionCurrentLoadTenths(hero);
 
-    int maxLoadKilograms = (hero.Attributes.Strength * 8 + 100 + 9) / 10;
-    int maxLoadTenths = maxLoadKilograms * 10;
+    int maxLoadTenths = GetChampionMaximumLoadTenths(hero);
+    int maxLoadKilograms = maxLoadTenths / 10;
     Color32 loadInk = loadTenths > maxLoadTenths
         ? new Color32(255, 0, 0, 255)
         : loadTenths * 8 > maxLoadTenths * 5
@@ -1479,7 +1533,7 @@ public partial class ViewportLayoutEditor
             : new Color32(182, 182, 182, 255);
 
     string healthText = $"{health,3}/{health,3}";
-    string staminaText = $"{stamina,3}/{stamina,3}";
+    string staminaText = $"{stamina,3}/{hero.Resources.Stamina / 10,3}";
     string manaText = $"{mana,3}/{mana,3}";
     string loadText =
         $"{loadTenths / 10,3}.{loadTenths % 10}/{maxLoadKilograms,3} KG";
