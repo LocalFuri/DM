@@ -89,13 +89,21 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  private HeroDefinition GetPreviewSpellPanelChampion(int casterSlot)
+  {
+    return casterSlot >= 0
+        ? GetResurrectedPartyChampion(casterSlot)
+        : reincarnationNaming ? GetPreviewChampionDefinition(championSheetName) : null;
+  }
+
   private bool TryHandlePreviewSpellClick(float x, float y)
   {
-    if (championSheetVisible || HasAnyItemOnCursor()
+    if (HasAnyItemOnCursor()
         || x < 233f || x >= 320f || y < 42f || y >= 75f)
       return false;
     int casterSlot = GetPreviewSpellcasterSlot();
-    if (casterSlot < 0) return false;
+    HeroDefinition caster = GetPreviewSpellPanelChampion(casterSlot);
+    if (caster == null) return false;
 
     if (y < 50f)
     {
@@ -112,7 +120,6 @@ public partial class ViewportLayoutEditor
       return false;
     }
 
-    HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
     previewSpellDrafts.TryGetValue(caster.Name, out List<int> draft);
     if (y < 62f && x < 317f)
     {
@@ -127,17 +134,130 @@ public partial class ViewportLayoutEditor
         PresentEditModePreviewToGameView();
       }
     }
-    else if (y >= 62f && x >= 305f && draft != null && draft.Count > 0)
+    else if (y >= 62f && draft != null && draft.Count > 0)
     {
-      draft.RemoveAt(draft.Count - 1);
-      PresentEditModePreviewToGameView();
+      if (x >= 305f)
+      {
+        draft.RemoveAt(draft.Count - 1);
+        PresentEditModePreviewToGameView();
+      }
+      else
+        TryCastPreviewSpell(caster, draft);
     }
     return true;
   }
 
+  private static HashSet<int> BuildPreviewSpellRecipes()
+  {
+    string[] recipes =
+    {
+      "YA", "YA IR", "YA BRO", "YA BRO ROS", "YA BRO DAIN", "YA BRO NETA",
+      "VI", "VI BRO", "OH VEN", "OH EW RA", "OH EW SAR", "OH KATH RA",
+      "OH IR RA", "OH BRO ROS", "FUL", "FUL IR", "FUL BRO KU", "FUL BRO NETA",
+      "DES VEN", "DES EW", "DES IR SAR", "ZO", "ZO VEN", "ZO BRO RA", "ZO KATH RA"
+    };
+    var result = new HashSet<int>();
+    foreach (string recipe in recipes)
+    {
+      string[] symbols = recipe.Split(' ');
+      var runes = new int[symbols.Length + 1];
+      for (int i = 0; i < symbols.Length; i++)
+        runes[i + 1] = 6 + System.Array.IndexOf(SpellSymbolNames, symbols[i]);
+      if (TryGetPreviewSpellRecipeId(runes, out int id))
+        result.Add(id);
+    }
+    return result;
+  }
+
+  private static HashSet<int> GetLearnedPreviewSpellRecipes()
+  {
+    var learned = new HashSet<int>();
+    foreach (string value in EditorPrefs.GetString(PrefsLearnedSpellRecipesKey, string.Empty).Split(','))
+      if (int.TryParse(value, out int id)) learned.Add(id);
+    return learned;
+  }
+
+  private static void LearnPreviewSpellsFromScroll(string text)
+  {
+    var learned = GetLearnedPreviewSpellRecipes();
+    int previousCount = learned.Count;
+    var words = Regex.Matches(text, "[A-Z]+");
+    for (int i = 0; i < words.Count; i++)
+    {
+      int element = System.Array.IndexOf(SpellSymbolNames, words[i].Value, 0, 6);
+      if (element < 0) continue;
+      int recipe = (102 + element) << 16;
+      int form = i + 1 < words.Count
+          ? System.Array.IndexOf(SpellSymbolNames, words[i + 1].Value, 6, 6)
+          : -1;
+      if (form >= 0)
+      {
+        recipe |= (102 + form) << 8;
+        int alignment = i + 2 < words.Count
+            ? System.Array.IndexOf(SpellSymbolNames, words[i + 2].Value, 12, 6)
+            : -1;
+        if (alignment >= 0) recipe |= 102 + alignment;
+      }
+      if (SpellRecipes.Contains(recipe)) learned.Add(recipe);
+    }
+
+    if (learned.Count == previousCount) return;
+    var ids = new List<int>(learned);
+    ids.Sort();
+    EditorPrefs.SetString(PrefsLearnedSpellRecipesKey, string.Join(",", ids));
+  }
+
+  private void TryCastPreviewSpell(HeroDefinition caster, List<int> draft)
+  {
+    bool valid = TryGetPreviewSpellRecipeId(draft, out int recipeId)
+        && SpellRecipes.Contains(recipeId);
+    if (valid)
+    {
+      if (GetLearnedPreviewSpellRecipes().Contains(recipeId))
+        ExecuteSpell(caster, draft.ToArray());
+      else
+      {
+        int slot = recruitedChampionNames?.IndexOf(caster.Name) ?? -1;
+        ShowDosMessageAreaLine(GetPreviewChampionDisplayName(caster.Name)
+            + " HAS NOT LEARNED THIS SPELL YET.", GetDosChampionColor(slot));
+      }
+    }
+
+    if (valid || ClearInvalidSpellDraftOnCast)
+    {
+      draft.Clear();
+      PresentEditModePreviewToGameView();
+    }
+  }
+
+  private static bool TryGetPreviewSpellRecipeId(IReadOnlyList<int> draft, out int recipeId)
+  {
+    recipeId = 0;
+    if (draft.Count < 2 || draft.Count > 4 || draft[0] < 0 || draft[0] >= 6)
+      return false;
+
+    for (int position = 1; position < draft.Count; position++)
+    {
+      int rune = draft[position];
+      if (rune < position * 6 || rune >= (position + 1) * 6)
+        return false;
+
+      // The DOS symbol codes start at 96. Pack symbols left to right,
+      // with absent trailing symbols left as zero bytes.
+      recipeId |= (96 + rune) << ((3 - position) * 8);
+    }
+    return true;
+  }
+
+  private void ExecuteSpell(HeroDefinition caster, IReadOnlyList<int> draft)
+  {
+    // Spell effects and their feedback are implemented separately.
+  }
+
   private void PaintPartySpellRunes(Color32[] pixels, int casterSlot)
   {
-    if (casterSlot < 0) return;
+    HeroDefinition caster = GetPreviewSpellPanelChampion(casterSlot);
+    if (caster == null) return;
     const int left = 233;
     const int top = 50;
     Texture2D panel = AssetDatabase.LoadAssetAtPath<Texture2D>(
@@ -145,6 +265,14 @@ public partial class ViewportLayoutEditor
     if (panel == null || panel.width != 87 || panel.height != 25 || !panel.isReadable) return;
     BlitPartyHudTexture(pixels, panel, left, top);
     Color32 cyan = DungeonViewportLightPalettes[0][4];
+    if (casterSlot < 0)
+    {
+      // The first candidate can enter a rune draft while being named.
+      FillChampionSheetRect(pixels, left, 42, 45, 8, cyan);
+      string draftName = reincarnationFirstName.Trim();
+      PaintDosCasterName(pixels, draftName.Length > 0 ? draftName : caster.Name, left + 2, 44);
+    }
+
     foreach (var tab in GetPreviewCasterTabs(casterSlot))
     {
       if (tab.hero.Resources == null || tab.hero.Resources.Health <= 0) continue;
@@ -155,7 +283,6 @@ public partial class ViewportLayoutEditor
 
     DungeonBitmapFont font = FindEditModeBitmapFont();
     if (font == null) return;
-    HeroDefinition caster = GetResurrectedPartyChampion(casterSlot);
     previewSpellDrafts.TryGetValue(caster.Name, out List<int> draft);
     int count = draft?.Count ?? 0;
     int group = count % 4;

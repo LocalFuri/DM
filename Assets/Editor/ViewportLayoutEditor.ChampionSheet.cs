@@ -97,6 +97,7 @@ public partial class ViewportLayoutEditor
     if (window.championEyePressed)
     {
       window.championEyePressed = false;
+      window.previewReadingScrollText = null;
       window.championHeldItemOverEye = false;
       window.championEyeMoved = false;
       window.championEyeMiddle = true;
@@ -1165,11 +1166,11 @@ public partial class ViewportLayoutEditor
         if (staminaHeight > 0)
           FillChampionSheetRect(pixels, left + 52, 2 + statusBarHeight - staminaHeight, 4, staminaHeight, ink);
       }
-      if (hero.Resources.Mana > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, statusBarHeight, ink);
+      if (GetPreviewChampionMana(hero) > 0) FillChampionSheetRect(pixels, left + 59, 2, 4, statusBarHeight, ink);
       if (!inventoryOpen) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
       if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
     }
-    if (!inventoryOpen) PaintPartySpellRunes(pixels, casterSlot);
+    PaintPartySpellRunes(pixels, casterSlot);
   }
 
   // Owner decision 2026-12-07 (differs from DOS, where the boxes keep the
@@ -1557,6 +1558,8 @@ public partial class ViewportLayoutEditor
     // Eye detail overlays take priority over the current inventory panel.
     if (reincarnationNaming)
       PaintReincarnationNamingPanel(pixels);
+    else if (championEyePressed && !string.IsNullOrEmpty(previewReadingScrollText))
+      PaintPreviewReadingScroll(pixels);
     else if (championHeldItemOverEye)
       PaintChampionHeldItemEyePanel(pixels);
     else if (championEyeStatsVisible)
@@ -1691,6 +1694,11 @@ public partial class ViewportLayoutEditor
     return total;
   }
 
+  private static int GetPreviewChampionMana(HeroDefinition hero)
+  {
+    return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
+  }
+
   private void PaintChampionSheetStats(Color32[] pixels)
   {
     PaintChampionSheetName(pixels);
@@ -1718,7 +1726,7 @@ public partial class ViewportLayoutEditor
 
     int health = hero.Resources.Health;
     int stamina = GetChampionStaminaTenths(hero) / 10;
-    int mana = hero.Resources.Mana;
+    int mana = GetPreviewChampionMana(hero);
     // LOAD follows physical ownership, not the immutable starting template.
     // A removed/cursor/floor item weighs nothing for this champion; a received
     // item contributes its original weight exactly once to its new owner.
@@ -1752,6 +1760,52 @@ public partial class ViewportLayoutEditor
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, hero.Resources.Stamina / 10);
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 161, mana, mana);
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);
+  }
+
+  private bool TryBeginPreviewScrollReading(float x, float y)
+  {
+    if (!championSheetVisible || reincarnationNaming || !previewFloorPickupCompleted
+        || previewHeldFloorItem?.type != "Scroll" || x < 12f || x >= 28f || y < 46f || y >= 62f)
+      return false;
+
+    previewReadingScrollText = DungeonOriginalItemLoader.ReadScrollText(previewHeldFloorItemId);
+    if (!string.IsNullOrEmpty(previewReadingScrollText))
+    {
+      LearnPreviewSpellsFromScroll(previewReadingScrollText);
+      championEyePressed = true;
+      championEyeMoved = true;
+      championEyeMiddle = false;
+      championMouthPressed = false;
+      PresentEditModePreviewToGameView();
+      Repaint();
+    }
+    return true;
+  }
+
+  private void PaintPreviewReadingScroll(Color32[] pixels)
+  {
+    Texture2D panel = AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Interface/Font/Scroll_reading_panel_144x73.png");
+    if (panel == null || !panel.isReadable || panel.width != 144 || panel.height != 73)
+      return;
+    Color32[] art = panel.GetPixels32();
+    for (int y = 0; y < panel.height; y++)
+      for (int x = 0; x < panel.width; x++)
+      {
+        Color32 pixel = art[(panel.height - 1 - y) * panel.width + x];
+        if (pixel.r != 255 || pixel.g != 0 || pixel.b != 0)
+          SetChampionSheetPixel(pixels, 80 + x, 85 + y, pixel);
+      }
+    var glyphs = BuildChampionSheetStatusGlyphs();
+    Color32 ink = DungeonViewportLightPalettes[0][0];
+    int rowY = 91;
+    foreach (string line in previewReadingScrollText.Split('\n'))
+    {
+      DrawChampionSheetTextWithInk(pixels, glyphs, 114, rowY,
+          line.Trim(), ink, preserveBackground: true);
+      rowY += 7;
+      if (rowY > 152) break;
+    }
   }
 
   private void PaintChampionEyeStatsPanel(Color32[] pixels)

@@ -19,7 +19,7 @@ internal static class DungeonOriginalItemLoader
     public string tileClass;
     public Thing thing;
   }
-  [Serializable] internal sealed class Thing { public int Type; }
+  [Serializable] internal sealed class Thing { public int Type; public int TextStringThingIndex; }
   [Serializable] private sealed class Database
   {
     public Record[] placements;
@@ -64,6 +64,58 @@ internal static class DungeonOriginalItemLoader
       return new Record[0]; // An explicit failure, never synthetic Apple/Bread items.
     }
   }
+  internal static string ReadScrollText(string instanceId)
+  {
+    const string dungeonPath = "Assets/Data/Extraction/DUNGEON.DAT";
+    Record scroll = Array.Find(Load(), record => record.id == instanceId && record.recordType == "Scroll");
+    if (scroll == null) return null;
+    try
+    {
+      byte[] dungeon = File.ReadAllBytes(dungeonPath);
+      int Word(int offset) => dungeon[offset] | dungeon[offset + 1] << 8;
+
+      int levels = dungeon[4];
+      int columns = 0;
+      for (int i = 0; i < levels; i++)
+        columns += ((Word(44 + i * 16 + 8) >> 6) & 31) + 1;
+      int textWords = Word(6);
+      int textStart = 44 + levels * 16 + (columns + Word(10)) * 2;
+      int textRecords = textStart + textWords * 2 + Word(12) * 4 + Word(14) * 6;
+      int index = scroll.thing.TextStringThingIndex;
+      if (index < 0 || index >= Word(16)) return null;
+      int firstWord = Word(textRecords + index * 4 + 2) >> 3;
+      var text = new System.Text.StringBuilder();
+      int escape = 0;
+      const string extended = "abcdefghijklmnopqrstuvwx01234567";
+      string[] scrollEscapes = { "x", "y", "THE ", "YOU ", "z", "{", "|", "}", "~", "\x7f" };
+      for (int i = firstWord; i < textWords; i++)
+      {
+        int packed = Word(textStart + i * 2);
+        for (int shift = 10; shift >= 0; shift -= 5)
+        {
+          int code = packed >> shift & 31;
+          if (escape != 0)
+          {
+            if (escape == 29) text.Append(extended[code]);
+            else if (code < scrollEscapes.Length) text.Append(scrollEscapes[code]);
+            escape = 0;
+          }
+          else if (code < 26) text.Append((char)('A' + code));
+          else if (code == 26) text.Append(' ');
+          else if (code == 27) text.Append('.');
+          else if (code == 28) text.Append('\n');
+          else if (code == 31) return text.ToString();
+          else escape = code;
+        }
+      }
+    }
+    catch (Exception exception) when (exception is IOException || exception is IndexOutOfRangeException)
+    {
+      Debug.LogError("SCROLL: Could not read original text for " + instanceId + ". " + exception.Message);
+    }
+    return null;
+  }
+
   internal static bool IsPickable(string type)
   {
     return type == "Junk" || type == "Weapon" || type == "Armour" ||

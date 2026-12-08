@@ -1055,8 +1055,11 @@ private static void HandleGameViewPointerDown(
     // held-item overlay conversion, which can move the click out of a button.
     if (hasLogical && (window.TryClickChampionDismissIcon(logical.x, logical.y)
         || window.TryClickChampionRecruitmentCancel(logical.x, logical.y)
-        || (window.championSheetVisible && window.reincarnationNaming
-            && window.TryHandleChampionSheetClick(logical.x, logical.y))))
+        || window.TryBeginPreviewScrollReading(logical.x, logical.y)
+        || (window.championSheetVisible
+            && (window.TryHandlePreviewSpellClick(logical.x, logical.y)
+                || (window.reincarnationNaming
+                    && window.TryHandleChampionSheetClick(logical.x, logical.y))))))
     {
       s_lastGameViewClickTime = now;
       imguiEvent?.Use();
