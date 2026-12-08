@@ -1257,6 +1257,8 @@ public partial class ViewportLayoutEditor
       return null;
 
     volume = Mathf.Clamp01(volume);
+    if (volume <= 0f)
+      return null;
     if (Mathf.Approximately(volume, 1f))
       return source;
 
@@ -1273,6 +1275,11 @@ public partial class ViewportLayoutEditor
       Object.DestroyImmediate(cachedPreviewClip);
       cachedPreviewClip = null;
     }
+
+    // Imported effects can defer loading until playback. Volume scaling
+    // needs their PCM earlier, even on the first preview.
+    if (source.loadState != AudioDataLoadState.Loaded)
+      source.LoadAudioData();
 
     float[] samples = new float[source.samples * source.channels];
     if (!source.GetData(samples, 0))
@@ -1329,7 +1336,7 @@ public partial class ViewportLayoutEditor
     return cachedPreviewClip;
   }
 
-  private void PlayEditorPreviewClip(AudioClip clip)
+  private static void PlayEditorPreviewClip(AudioClip clip)
   {
     if (clip == null)
       return;

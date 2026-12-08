@@ -145,6 +145,7 @@ public partial class ViewportLayoutEditor
     if (distanceVolume < 0f) return;
     float baseVolume = weapon ? settings.weaponImpactVolume : settings.otherItemImpactVolume;
     float volume = Mathf.Clamp01(baseVolume) * distanceVolume;
+    if (volume <= 0f) return;
     AudioClip adjusted;
     if (category == ThrownItemSoundCategory.Weapon)
       adjusted = GetVolumeAdjustedPreviewClip(source, volume,

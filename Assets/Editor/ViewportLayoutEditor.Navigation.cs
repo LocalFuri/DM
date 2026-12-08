@@ -94,6 +94,10 @@ public partial class ViewportLayoutEditor
   [InitializeOnLoadMethod]
   private static void RegisterInspectorRightClickOpen()
   {
+    EditorApplication.CallbackFunction audioSettingsHandler = HandleAudioSettingsShortcut;
+    RemoveViewEditGlobalEventHandler(audioSettingsHandler);
+    AddViewEditGlobalEventHandler(audioSettingsHandler);
+
     EditorApplication.CallbackFunction handler = HandleInspectorRightClickOpen;
     RemoveViewEditGlobalEventHandler(handler);
     AddViewEditGlobalEventHandler(handler);
@@ -107,6 +111,25 @@ public partial class ViewportLayoutEditor
     RemoveViewEditGlobalEventHandler(closeDungeonFeaturesHandler);
     AddViewEditGlobalEventHandler(closeDungeonFeaturesHandler);
 
+  }
+
+  private static void HandleAudioSettingsShortcut()
+  {
+    Event input = Event.current;
+    if (input == null || input.type != EventType.KeyDown || input.keyCode != KeyCode.A
+        || !input.alt || input.shift || input.control || input.command)
+      return;
+
+    EditorWindow focused = focusedWindow;
+    string windowType = focused?.GetType().FullName;
+    bool audioInspector = windowType == "UnityEditor.InspectorWindow"
+        && Selection.activeObject is DungeonAudioSettings;
+    bool previewFocused = focused is ViewportLayoutEditor
+        || (windowType == "UnityEditor.GameView" && FindOpenViewEditWindow() != null);
+    if (!audioInspector && !previewFocused) return;
+
+    input.Use();
+    OpenDungeonAudioSettings();
   }
 
   private static void HandleDungeonFeaturesRightClickClose()
@@ -1028,9 +1051,10 @@ private static void HandleGameViewPointerDown(
     if (now - s_lastGameViewClickTime < 0.05)
       return false;
 
-    // The title-bar icon uses the Game View event position. The held-item
-    // overlay conversion can shift this header click under the inventory.
+    // Sheet buttons use the Game View event position before applying the
+    // held-item overlay conversion, which can move the click out of a button.
     if (hasLogical && (window.TryClickChampionDismissIcon(logical.x, logical.y)
+        || window.TryClickChampionRecruitmentCancel(logical.x, logical.y)
         || (window.championSheetVisible && window.reincarnationNaming
             && window.TryHandleChampionSheetClick(logical.x, logical.y))))
     {
@@ -1842,6 +1866,10 @@ private static void HandleGameViewPointerDown(
       return;
 
     bool positionChanged = newX != previewX || newY != previewY;
+
+    if (championSheetVisible && (reincarnationNaming
+        || (!string.IsNullOrEmpty(championSheetName) && !IsPreviewChampionTaken(championSheetName))))
+      PlayChampionExitSound();
 
     previewX = newX;
     previewY = newY;

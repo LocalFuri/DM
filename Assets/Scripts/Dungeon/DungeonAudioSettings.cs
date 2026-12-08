@@ -5,11 +5,10 @@ using UnityEngine;
     menuName = "Audio Settings")]
 public class DungeonAudioSettings : ScriptableObject
 {
-    [Header("Monster Sounds")]
-    [Tooltip("Use original Amiga left/right gains for monster sounds in ViewEdit. Off uses DOS-style mono.")]
+    [HideInInspector]
     public bool amigaStereoMonsterSound;
 
-    [Tooltip("With Amiga stereo enabled, strengthen left/right separation and muffle monster sounds behind the party.")]
+    [HideInInspector]
     public bool enhancedDirectionalMonsterSound;
 
     [Header("Champion Mirror")]

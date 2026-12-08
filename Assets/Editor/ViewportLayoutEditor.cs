@@ -831,6 +831,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private AudioClip cachedChampionExitClip;
   private AudioClip cachedChampionResurrectClip;
   private AudioClip cachedChampionExitPreviewClip;
+  private float cachedChampionExitPreviewVolume = -1f;
   private AudioClip cachedChampionResurrectPreviewClip;
   private float cachedChampionResurrectPreviewVolume = -1f;
   private AudioClip cachedSwitchPreviewClip;
@@ -1304,6 +1305,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   private bool movementArrowsFilterSaved;
   private Texture savedMovementArrowsFilterTexture;
 
+  private static Object[] audioSettingsPreviousSelection;
+  private static bool reopenViewEditAfterAudioSettings;
+
   [MenuItem("Tools/Audio Settings", false, 110)]
   public static void OpenDungeonAudioSettings()
   {
@@ -1316,14 +1320,26 @@ public partial class ViewportLayoutEditor : EditorWindow
       return;
     }
 
-    // ViewEdit floats over the Inspector. Close it before selecting the asset,
-    // otherwise the settings sliders are hidden behind the ViewEdit window.
+    if (Selection.activeObject == settings)
+    {
+      Selection.objects = audioSettingsPreviousSelection ?? System.Array.Empty<Object>();
+      audioSettingsPreviousSelection = null;
+      bool reopen = reopenViewEditAfterAudioSettings;
+      reopenViewEditAfterAudioSettings = false;
+      if (reopen) Open();
+      return;
+    }
+
+    audioSettingsPreviousSelection = Selection.objects;
+    // ViewEdit floats over the Inspector and can cover its sliders.
     ViewportLayoutEditor viewEdit = FindOpenViewEditWindow();
+    reopenViewEditAfterAudioSettings = viewEdit != null;
     if (viewEdit != null)
       viewEdit.Close();
 
     Selection.activeObject = settings;
     EditorGUIUtility.PingObject(settings);
+    FindInspectorWindow()?.Focus();
     // Select the existing asset: its sliders appear in Unity's Inspector.
   }
 
@@ -2625,33 +2641,6 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Sound attenuation uses actual distance travelled, never flight frame index.
   // The original F3 attenuation is held for more distant impacts.
   private const int MaximumItemThrowDistance = 6;
-
-  private static void PlayEditorOneShotAtVolume(AudioClip clip, float volume)
-  {
-    // A separate source gives the imported clip its own volume and lets it
-    // play alongside the other preview sounds.
-    GameObject previewObject = new GameObject(clip.name + "_EditPreview");
-    previewObject.hideFlags = HideFlags.HideAndDontSave;
-    AudioSource previewSource = previewObject.AddComponent<AudioSource>();
-    previewSource.playOnAwake = false;
-    previewSource.loop = false;
-    previewSource.spatialBlend = 0f;
-    previewSource.volume = volume;
-    previewSource.clip = clip;
-    previewSource.Play();
-    // Explicitly release the temporary editor object after the one-shot ends.
-    // Do not interrupt a different preview or replay the clip during cleanup.
-    double disposeAt = EditorApplication.timeSinceStartup + clip.length + 0.15;
-    EditorApplication.CallbackFunction cleanup = null;
-    cleanup = () =>
-    {
-      if (EditorApplication.timeSinceStartup < disposeAt) return;
-      EditorApplication.update -= cleanup;
-      if (previewObject != null) Object.DestroyImmediate(previewObject);
-    };
-    EditorApplication.update += cleanup;
-  }
-
 
   /// <summary>
   /// Single Champion Mirror click path. A click on the current D1/F1 front

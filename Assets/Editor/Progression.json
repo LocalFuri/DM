@@ -1212,5 +1212,18 @@
       "Process the name strip before checking whether the champion sheet is already open. Place the mirror candidate after the active champions to avoid overlapping reordered boxes."
     ],
     "verification": "Standalone test of extracted status mapping verified reading order after each of five consecutive swaps and packed order after an empty-cell move."
+  },
+  "test_pop04_sound_20261208": {
+    "date": "2026-12-08",
+    "menu_path": "Tools/Test Pop04 Sound",
+    "purpose": "Play Assets/Audio/Pop04.wav once at full volume via the champion exit editor playback path, without changing audio settings.",
+    "retention_until": "2026-12-15",
+    "owner_approval": {
+      "sound": "Pop04.wav",
+      "status": "approved",
+      "at": "2026-12-08T18:06:34+01:00"
+    },
+    "status": "removed_at_owner_request",
+    "removed_at": "2026-12-08T18:12:59+01:00"
   }
 }

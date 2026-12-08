@@ -130,6 +130,7 @@ public partial class ViewportLayoutEditor
     if (reincarnationNaming)
     {
       reincarnationNaming = false;
+      PlayChampionExitSound();
       PresentEditModePreviewToGameView();
       Repaint();
       return;
@@ -277,9 +278,64 @@ public partial class ViewportLayoutEditor
       return;
     }
 
-    PlayEditorOneShotAtVolume(clip, volume);
+    if (Mathf.Approximately(volume, 1f))
+    {
+      PlayEditorPreviewClip(clip);
+      return;
+    }
+
+    // Pop04 does not preload audio data. Load it before reading PCM to scale it.
+    if (clip.loadState != AudioDataLoadState.Loaded)
+      clip.LoadAudioData();
+#if UNITY_EDITOR_WIN
+    if (TryPlayScaledChampionExitWave(clip, volume)) return;
+#endif
+    AudioClip previewClip = GetVolumeAdjustedPreviewClip(clip, volume,
+        ref cachedChampionExitPreviewClip, ref cachedChampionExitPreviewVolume);
+    PlayEditorPreviewClip(previewClip);
   }
 
+
+#if UNITY_EDITOR_WIN
+  private static bool TryPlayScaledChampionExitWave(AudioClip clip, float volume)
+  {
+    float[] samples = new float[clip.samples * clip.channels];
+    if (!clip.GetData(samples, 0)) return false;
+
+    // Imported clips preview reliably in AudioUtil. Use Windows PCM playback
+    // for the scaled copy so it does not depend on previewing a generated clip.
+    string path = Path.GetFullPath("Library/ChampionExitPreview.wav");
+    try
+    {
+      int dataBytes = samples.Length * sizeof(short);
+      using (var wave = new BinaryWriter(File.Create(path)))
+      {
+        wave.Write(0x46464952); // RIFF
+        wave.Write(36 + dataBytes);
+        wave.Write(0x45564157); // WAVE
+        wave.Write(0x20746D66); // fmt
+        wave.Write(16);
+        wave.Write((short)1);
+        wave.Write((short)clip.channels);
+        wave.Write(clip.frequency);
+        wave.Write(clip.frequency * clip.channels * sizeof(short));
+        wave.Write((short)(clip.channels * sizeof(short)));
+        wave.Write((short)16);
+        wave.Write(0x61746164); // data
+        wave.Write(dataBytes);
+        foreach (float sample in samples)
+          wave.Write((short)Mathf.RoundToInt(Mathf.Clamp(sample * volume, -1f, 1f) * short.MaxValue));
+      }
+
+      const uint asyncFileWithNoFallback = 0x00020003;
+      return PlayWindowsWaveFile(path, System.IntPtr.Zero, asyncFileWithNoFallback);
+    }
+    catch (IOException)
+    {
+      return false;
+    }
+  }
+#endif
 
   private AudioClip GetChampionResurrectSoundClip()
   {
@@ -791,28 +847,6 @@ public partial class ViewportLayoutEditor
         return true;
       }
 
-      // Its CANCEL strip occupies local Y=60..72, therefore screen
-      // X=103..218 and Y=145..157. Only a click inside that exact
-      // 116x13 pixel strip closes the Champion Mirror view. Other clicks
-      // are consumed here so they cannot move the party while this view is open.
-      const float cancelX = 103f;
-      const float cancelY = 145f;
-      const float cancelWidth = 116f;
-      const float cancelHeight = 13f;
-
-      bool clickedCancel = recruitmentSheet &&
-          logicalX >= cancelX && logicalX < cancelX + cancelWidth
-          && logicalY >= cancelY && logicalY < cancelY + cancelHeight;
-
-      if (clickedCancel)
-      {
-        if (previewHeldChampionCursor != null)
-          Debug.LogWarning("CHAMPION PICKUP: Return the held item to its original "
-              + "slot before closing the character sheet (drop/throw next stage).");
-        else
-          CloseChampionSheetByPlayer();
-      }
-
       return true;
     }
 
@@ -860,6 +894,22 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  private bool TryClickChampionRecruitmentCancel(float x, float y)
+  {
+    // The CANCEL strip covers X 103..218 and Y 145..157.
+    if (!championSheetVisible || reincarnationNaming || string.IsNullOrEmpty(championSheetName)
+        || IsPreviewChampionTaken(championSheetName)
+        || x < 103f || x >= 219f || y < 145f || y >= 158f)
+      return false;
+
+    if (previewHeldChampionCursor != null)
+      Debug.LogWarning("CHAMPION PICKUP: Return the held item to its original "
+          + "slot before closing the character sheet (drop/throw next stage).");
+    else
+      CloseChampionSheetByPlayer();
+    return true;
+  }
+
   private bool TryClickChampionDismissIcon(float x, float y)
   {
     if (!championSheetVisible || x < 166f || x >= 179f || y < 33f || y >= 46f
@@ -888,11 +938,11 @@ public partial class ViewportLayoutEditor
       return;
     }
 
-    PlayChampionExitSound();
     string displayName = GetPreviewChampionDisplayName(championName);
-    if (!EditorUtility.DisplayDialog("Dismiss \"" + displayName + "\"",
-        "Remove " + displayName + " from the party?", "Yes", "Cancel"))
-      return;
+    bool confirmed = EditorUtility.DisplayDialog("Dismiss \"" + displayName + "\"",
+        "Remove " + displayName + " from the party?", "Yes", "Cancel");
+    PlayChampionExitSound();
+    if (!confirmed) return;
 
     int freedFormationPosition = partyFormationPositions[slot];
     for (int i = slot; i < partyFormationPositions.Length - 1; i++)
