@@ -563,6 +563,32 @@ public partial class ViewportLayoutEditor
   }
 
 
+  private static char GetEnglishReincarnationCharacter(Event input)
+  {
+#if UNITY_EDITOR_WIN
+    // Resolve the key position through the active Windows layout, then
+    // interpret that position using the US QWERTY rows.
+    System.IntPtr layout = GetKeyboardLayout(0);
+    short virtualKey = VkKeyScanEx(input.character, layout);
+    if (virtualKey != -1)
+    {
+      uint scan = MapVirtualKeyEx((uint)(virtualKey & 0xFF), 0, layout);
+      if (scan >= 0x10 && scan <= 0x19) return "QWERTYUIOP"[(int)scan - 0x10];
+      if (scan >= 0x1E && scan <= 0x26) return "ASDFGHJKL"[(int)scan - 0x1E];
+      if (scan >= 0x2C && scan <= 0x32) return "ZXCVBNM"[(int)scan - 0x2C];
+      switch (scan)
+      {
+        case 0x27: return input.shift ? ':' : ';';
+        case 0x33: return input.shift ? '<' : ',';
+        case 0x34: return input.shift ? '>' : '.';
+        case 0x39: return ' ';
+        default: return '\0';
+      }
+    }
+#endif
+    return char.ToUpperInvariant(input.character);
+  }
+
   private static void HandleViewEditGlobalNavigationEvent()
   {
     // GameView.OnGUI invokes globalEventHandler for MouseDown/MouseUp.
@@ -577,7 +603,7 @@ public partial class ViewportLayoutEditor
       ViewportLayoutEditor window = FindOpenViewEditWindow();
       if (window != null && window.championSheetVisible && window.reincarnationNaming)
       {
-        char character = char.ToUpperInvariant(current.character);
+        char character = GetEnglishReincarnationCharacter(current);
         bool backspace = current.keyCode == KeyCode.Backspace;
         bool allowedCharacter = character >= 'A' && character <= 'Z'
             || character == ' ' || character == ',' || character == '.'
@@ -1001,7 +1027,9 @@ private static void HandleGameViewPointerDown(
 
     // The title-bar icon uses the Game View event position. The held-item
     // overlay conversion can shift this header click under the inventory.
-    if (hasLogical && window.TryClickChampionDismissIcon(logical.x, logical.y))
+    if (hasLogical && (window.TryClickChampionDismissIcon(logical.x, logical.y)
+        || (window.championSheetVisible && window.reincarnationNaming
+            && window.TryHandleChampionSheetClick(logical.x, logical.y))))
     {
       s_lastGameViewClickTime = now;
       imguiEvent?.Use();

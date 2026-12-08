@@ -5154,6 +5154,15 @@ public partial class ViewportLayoutEditor : EditorWindow
   [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
   private static extern bool GetCursorPos(out NativeCursorPoint point);
 
+  [DllImport("user32.dll")]
+  private static extern System.IntPtr GetKeyboardLayout(uint threadId);
+
+  [DllImport("user32.dll", EntryPoint = "VkKeyScanExW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  private static extern short VkKeyScanEx(char character, System.IntPtr keyboardLayout);
+
+  [DllImport("user32.dll", EntryPoint = "MapVirtualKeyExW", ExactSpelling = true)]
+  private static extern uint MapVirtualKeyEx(uint code, uint mapType, System.IntPtr keyboardLayout);
+
   [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ShowCursor")]
   private static extern int ShowNativeHeldItemCursor(
       [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] bool show);
