@@ -1800,15 +1800,14 @@ public partial class ViewportLayoutEditor
     // champion definitions; later gameplay can replace either side with live
     // values without changing the layout.
     const int labelX = 105;
-    const int currentX = 181;
-    const int maximumX = 201;
+    const int valueX = 171;
     int statY = ranksDrawn <= 2 ? 110 : 110 + (ranksDrawn - 2) * 3;
-    DrawChampionAttributeLine(pixels, glyphs, "STRENGTH", hero.Attributes.Strength, hero.Attributes.Strength, labelX, currentX, maximumX, statY + 0);
-    DrawChampionAttributeLine(pixels, glyphs, "DEXTERITY", hero.Attributes.Dexterity, hero.Attributes.Dexterity, labelX, currentX, maximumX, statY + 7);
-    DrawChampionAttributeLine(pixels, glyphs, "WISDOM", hero.Attributes.Wisdom, hero.Attributes.Wisdom, labelX, currentX, maximumX, statY + 14);
-    DrawChampionAttributeLine(pixels, glyphs, "VITALITY", hero.Attributes.Vitality, hero.Attributes.Vitality, labelX, currentX, maximumX, statY + 21);
-    DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC", hero.Attributes.AntiMagic, hero.Attributes.AntiMagic, labelX, currentX, maximumX, statY + 28);
-    DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE", hero.Attributes.AntiFire, hero.Attributes.AntiFire, labelX, currentX, maximumX, statY + 35);
+    DrawChampionAttributeLine(pixels, glyphs, "STRENGTH", hero.Attributes.Strength, hero.Attributes.Strength, labelX, valueX, statY + 0);
+    DrawChampionAttributeLine(pixels, glyphs, "DEXTERITY", hero.Attributes.Dexterity, hero.Attributes.Dexterity, labelX, valueX, statY + 7);
+    DrawChampionAttributeLine(pixels, glyphs, "WISDOM", hero.Attributes.Wisdom, hero.Attributes.Wisdom, labelX, valueX, statY + 14);
+    DrawChampionAttributeLine(pixels, glyphs, "VITALITY", hero.Attributes.Vitality, hero.Attributes.Vitality, labelX, valueX, statY + 21);
+    DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC", hero.Attributes.AntiMagic, hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
+    DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE", hero.Attributes.AntiFire, hero.Attributes.AntiFire, labelX, valueX, statY + 35);
   }
 
   private int DrawChampionRankLine(
@@ -1902,13 +1901,11 @@ public partial class ViewportLayoutEditor
       int current,
       int maximum,
       int labelX,
-      int currentX,
-      int maximumX,
+      int valueX,
       int screenTop)
   {
     DrawChampionSheetText(pixels, glyphs, labelX, screenTop, label);
-    DrawChampionSheetText(pixels, glyphs, currentX, screenTop, current.ToString());
-    DrawChampionSheetText(pixels, glyphs, maximumX, screenTop, maximum.ToString());
+    DrawChampionSheetText(pixels, glyphs, valueX, screenTop, $"{current,3}/{maximum,3}");
   }
 
   private static Dictionary<char, Color32[]> BuildChampionSheetStatusGlyphs()
