@@ -664,7 +664,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   // F0282 sets the leader to champion 0 when the party has one champion.
   private const string PrefsReincarnatedNamePrefix = "ViewportLayoutEditor.ReincarnatedName.";
   private const string PrefsReincarnatedTitlePrefix = "ViewportLayoutEditor.ReincarnatedTitle.";
-  private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ .'-";
+  private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ,.;: \t";
+  // Top-down bit rows, with bit 7 at the left edge.
+  private static readonly byte[] ReincarnationFirstNameArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };
   private bool reincarnationNaming;
   private bool reincarnationEditingTitle;
   private string reincarnationFirstName = string.Empty;

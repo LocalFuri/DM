@@ -1768,6 +1768,8 @@ public partial class ViewportLayoutEditor
     AddChampionSheetPatternGlyph(glyphs, '8', ".###." + "#...#" + ".###." + "#...#" + ".###.");
     AddChampionSheetPatternGlyph(glyphs, '9', ".###." + "#...#" + ".####" + "....#" + ".###.");
     AddChampionSheetPatternGlyph(glyphs, '/', "....#" + "...#." + "..#.." + ".#..." + "#....");
+    AddChampionSheetPatternGlyph(glyphs, '\\', "#...." + ".#..." + "..#.." + "...#." + "....#");
+    AddChampionSheetPatternGlyph(glyphs, ';', "....." + "..#.." + "....." + "..#.." + ".#...");
     AddChampionSheetPatternGlyph(glyphs, '.', "....." + "....." + "....." + "....." + "..#..");
     AddChampionSheetPatternGlyph(glyphs, ',', "....." + "....." + "....." + "..#.." + ".#...");
 
@@ -3354,7 +3356,7 @@ public partial class ViewportLayoutEditor
   private bool HandleReincarnationNamingClick(int x, int y)
   {
     if (x >= 103 && x < 219 && y >= 85 && y < 106)
-      reincarnationEditingTitle = y >= 95;
+      reincarnationEditingTitle = y >= 95 && reincarnationFirstName.Trim().Length > 0;
 
     Vector2Int pointer = new Vector2Int(x, y);
     for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
@@ -3362,9 +3364,13 @@ public partial class ViewportLayoutEditor
       if (!GetReincarnationKeyRect(i).Contains(pointer)) continue;
       if (i == ReincarnationKeys.Length + 1)
       {
-        if (reincarnationFirstName.Trim().Length == 0) return true;
+        string firstName = reincarnationFirstName.Trim();
+        if (firstName.Length == 0 || recruitedChampionNames.Exists(name =>
+            IsPreviewChampionTaken(name) && string.Equals(GetPreviewChampionDisplayName(name),
+                firstName, System.StringComparison.OrdinalIgnoreCase)))
+          return true;
         string key = NormalizeChampionAssetKey(championSheetName);
-        EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, reincarnationFirstName.Trim());
+        EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, firstName);
         EditorPrefs.SetString(PrefsReincarnatedTitlePrefix + key, reincarnationTitle.Trim());
         PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
         ConfirmChampionRecruitmentFromSheet(true);
@@ -3378,14 +3384,20 @@ public partial class ViewportLayoutEditor
       }
       else if (ReincarnationKeys[i] == '\t')
       {
-        reincarnationEditingTitle = !reincarnationEditingTitle;
+        if (reincarnationFirstName.Trim().Length > 0)
+          reincarnationEditingTitle = true;
         break;
       }
-      else if (text.Length < (reincarnationEditingTitle ? 19 : 7))
+      else if (text.Length < (reincarnationEditingTitle ? 19 : 7)
+          && (ReincarnationKeys[i] != ' ' || text.Length > 0))
         text += ReincarnationKeys[i];
 
       if (reincarnationEditingTitle) reincarnationTitle = text;
-      else reincarnationFirstName = text;
+      else
+      {
+        reincarnationFirstName = text;
+        if (text.Length == 7) reincarnationEditingTitle = true;
+      }
       break;
     }
 
@@ -3399,50 +3411,58 @@ public partial class ViewportLayoutEditor
     var glyphs = BuildChampionSheetStatusGlyphs();
     Color32 panel = new Color32(73, 73, 73, 255);
     Color32 border = new Color32(109, 109, 109, 255);
-    Color32 yellow = DungeonViewportLightPalettes[0][11];
+    Color32 amber = DungeonViewportLightPalettes[0][9];
+    Color32 white = new Color32(255, 255, 255, 255);
     FillChampionSheetRect(pixels, 103, 85, 116, 73, panel);
-    DrawChampionSheetTextWithInk(pixels, glyphs, 104, 87, "FIRST NAME", yellow);
-    DrawChampionSheetTextWithInk(pixels, glyphs, 104, 98, "LAST NAME / TITLE", yellow);
+    DrawChampionSheetTextWithInk(pixels, glyphs, 104, 87, "FIRST NAME", amber);
+    DrawChampionSheetTextWithInk(pixels, glyphs, 104, 98, "LAST NAME \\ TITLE", amber);
     Color32 guide = new Color32(182, 182, 182, 255);
     for (int i = reincarnationFirstName.Length; i < 7; i++)
       FillChampionSheetRect(pixels, 176 + i * 6, 91, 4, 1, guide);
     for (int i = reincarnationTitle.Length; i < 19; i++)
       FillChampionSheetRect(pixels, 104 + i * 6, 111, 4, 1, guide);
 
-    FillChampionSheetRect(pixels, 168, 89, 6, 1, yellow);
-    FillChampionSheetRect(pixels, 172, 88, 2, 3, yellow);
-    SetChampionSheetPixel(pixels, 172, 87, yellow);
-    SetChampionSheetPixel(pixels, 172, 91, yellow);
-    FillChampionSheetRect(pixels, 212, 98, 1, 6, yellow);
-    FillChampionSheetRect(pixels, 210, 101, 5, 1, yellow);
-    FillChampionSheetRect(pixels, 211, 102, 3, 1, yellow);
+    for (int row = 0; row < ReincarnationFirstNameArrow.Length; row++)
+      for (int column = 0; column < 8; column++)
+        if ((ReincarnationFirstNameArrow[row] & (0x80 >> column)) != 0)
+          SetChampionSheetPixel(pixels, 168 + column, 86 + row, amber);
+    FillChampionSheetRect(pixels, 212, 98, 1, 6, amber);
+    FillChampionSheetRect(pixels, 210, 101, 5, 1, amber);
+    FillChampionSheetRect(pixels, 211, 102, 3, 1, amber);
 
     DrawChampionSheetText(pixels, glyphs, 176, 87, reincarnationFirstName);
     DrawChampionSheetText(pixels, glyphs, 104, 106, reincarnationTitle);
     int caretX = reincarnationEditingTitle
         ? 104 + Mathf.Min(reincarnationTitle.Length, 18) * 6
         : 176 + Mathf.Min(reincarnationFirstName.Length, 6) * 6;
-    FillChampionSheetRect(pixels, caretX, reincarnationEditingTitle ? 112 : 92, 4, 1, yellow);
+    FillChampionSheetRect(pixels, caretX, reincarnationEditingTitle ? 112 : 92, 4, 1, amber);
 
     for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
     {
       RectInt key = GetReincarnationKeyRect(i);
       bool backspace = i == ReincarnationKeys.Length;
       bool confirm = i == ReincarnationKeys.Length + 1;
-      Color32 keyColor = backspace ? new Color32(221, 51, 0, 255)
+      Color32 keyColor = backspace ? amber
           : confirm ? new Color32(0, 153, 0, 255) : border;
       FillChampionSheetRect(pixels, key.x, key.y, key.width, key.height, keyColor);
-      if (!confirm && !backspace)
+      if (backspace)
+        FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 2, key.height - 2,
+            new Color32(128, 64, 0, 255));
+      else if (!confirm)
         FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 1, key.height - 1, panel);
       string label = backspace ? "BACKSPACE" : confirm ? "OK" : ReincarnationKeys[i].ToString();
       if (label == "\t")
       {
-        FillChampionSheetRect(pixels, key.x + 4, key.y + 2, 1, 5, yellow);
-        FillChampionSheetRect(pixels, key.x + 3, key.y + 5, 3, 1, yellow);
+        // Return spans the two cells, with the arrow on the bottom row.
+        if (i < 22) continue;
+        FillChampionSheetRect(pixels, key.x + 4, key.y + 2, 1, 5, amber);
+        FillChampionSheetRect(pixels, key.x + 3, key.y + 5, 3, 1, amber);
         continue;
       }
-      if (label == " ") label = "_";
-      DrawChampionSheetText(pixels, glyphs, key.x + (backspace || confirm ? 4 : 2), key.y + 2, label);
+      if (backspace || confirm)
+        DrawChampionSheetTextWithInk(pixels, glyphs, key.x + 4, key.y + 2, label, white);
+      else
+        DrawChampionSheetText(pixels, glyphs, key.x + 2, key.y + 2, label);
     }
   }
 
