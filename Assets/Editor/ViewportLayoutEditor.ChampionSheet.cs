@@ -2668,7 +2668,8 @@ public partial class ViewportLayoutEditor
       int screenX,
       int screenTop,
       string text,
-      Color32 ink)
+      Color32 ink,
+      bool preserveBackground = false)
   {
     int cursor = screenX;
     for (int i = 0; i < text.Length; i++)
@@ -2687,6 +2688,7 @@ public partial class ViewportLayoutEditor
           {
             Color32 source = glyph[row * ChampionSheetGlyphWidth + column];
             bool isGlyphInk = source.r == 182 && source.g == 182 && source.b == 182;
+            if (!isGlyphInk && preserveBackground) continue;
             SetChampionSheetPixel(pixels, cursor + column, screenTop + row,
                 isGlyphInk ? ink : source);
           }
@@ -3469,13 +3471,15 @@ public partial class ViewportLayoutEditor
       RectInt key = GetReincarnationKeyRect(i);
       bool backspace = i == ReincarnationKeys.Length;
       bool confirm = i == ReincarnationKeys.Length + 1;
-      Color32 keyColor = backspace ? amber
-          : confirm ? new Color32(0, 153, 0, 255) : border;
+      Color32 keyColor = backspace ? new Color32(255, 0, 0, 255)
+          : confirm ? new Color32(0, 219, 0, 255) : border;
       FillChampionSheetRect(pixels, key.x, key.y, key.width, key.height, keyColor);
-      if (backspace)
-        FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 2, key.height - 2,
-            new Color32(128, 64, 0, 255));
-      else if (!confirm)
+      if (backspace || confirm)
+      {
+        Color32 fill = backspace ? new Color32(146, 73, 0, 255) : new Color32(0, 146, 0, 255);
+        FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 2, key.height - 2, fill);
+      }
+      else
         FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 1, key.height - 1, panel);
       string label = backspace ? "BACKSPACE" : confirm ? "OK" : ReincarnationKeys[i].ToString();
       if (label == "\t")
@@ -3486,7 +3490,7 @@ public partial class ViewportLayoutEditor
         continue;
       }
       if (backspace || confirm)
-        DrawChampionSheetTextWithInk(pixels, glyphs, key.x + 4, key.y + 2, label, white);
+        DrawChampionSheetTextWithInk(pixels, glyphs, key.x + 4, key.y + 2, label, white, preserveBackground: true);
       else
         DrawChampionSheetText(pixels, glyphs, key.x + 2, key.y + 2, label);
     }
