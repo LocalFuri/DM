@@ -1,0 +1,405 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using DM.Dungeon;
+using DM.Heroes;
+using DM.Rendering;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+// Part of ViewportLayoutEditor (partial class). Champion stats: load, mana, attributes, skills, ranks.
+
+public partial class ViewportLayoutEditor
+{
+  private int GetChampionStaminaTenths(HeroDefinition hero)
+  {
+    return previewChampionStamina.TryGetValue(hero.Name, out int stamina)
+        ? stamina : hero.Resources.Stamina;
+  }
+
+  private int GetChampionMaximumLoadTenths(HeroDefinition hero)
+  {
+    int capacity = hero.Attributes.Strength * 8 + 100;
+    int halfStamina = hero.Resources.Stamina / 2;
+    int stamina = GetChampionStaminaTenths(hero);
+    if (stamina < halfStamina)
+    {
+      capacity /= 2;
+      capacity += capacity * stamina / halfStamina;
+    }
+    return (capacity + 9) / 10 * 10;
+  }
+
+  private int GetWorldItemLoadTenths(string name)
+  {
+    if (previewWorldItemWeights == null)
+    {
+      previewWorldItemWeights = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+      TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(
+          "Assets/Art/Items/DungeonMasterItems-with-slot-rules.json");
+      var rows = asset != null ? JsonUtility.FromJson<PreviewItemWeightTable>(asset.text)?.items : null;
+      if (rows != null)
+      {
+        foreach (var row in rows)
+        {
+          int weight = Mathf.RoundToInt(row.weight * 10f);
+          previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.name), weight);
+          previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.spriteKey), weight);
+          if (row.variants != null)
+            foreach (string variant in row.variants)
+              previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(variant), weight);
+        }
+      }
+    }
+    return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(name), out int result)
+        ? result : 0;
+  }
+
+  private int GetChampionCurrentLoadTenths(HeroDefinition hero)
+  {
+    if (hero == null || hero.StartingItems == null) return 0;
+    int total = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      HeroStartingItem item = hero.StartingItems[i];
+      if (item == null || IsChampionItemRemoved(hero.Name, i)) continue;
+      string sourceKey = ChampionItemSourceKey(hero.Name, i);
+      if (previewChampionItemInstanceIds.TryGetValue(sourceKey, out string id))
+      {
+        if (!previewItemInstances.TryGetValue(id, out ItemInstance physical))
+        {
+          Debug.LogError("CHAMPION LOAD: Missing item instance " + id);
+          continue;
+        }
+        if (physical.Location != "ChampionSlot"
+            || !string.Equals(physical.OwnerChampion, hero.Name,
+                System.StringComparison.OrdinalIgnoreCase)) continue;
+      }
+      // An untouched starting item may not yet have an ItemInstance; it is
+      // still carried until an actual pickup/transfer removes it.
+      int count = item.ChargeCount > 0 ? item.ChargeCount : 1;
+      total += item.WeightTenths * count;
+    }
+    foreach (ChampionReceivedItem received in previewReceivedChampionItems.Values)
+    {
+      if (!string.Equals(received.ownerHero, hero.Name,
+              System.StringComparison.OrdinalIgnoreCase)) continue;
+      HeroDefinition source = HeroDatabase.GetByName(received.sourceHero);
+      if (source == null || source.StartingItems == null
+          || received.sourceIndex < 0
+          || received.sourceIndex >= source.StartingItems.Count)
+      {
+        Debug.LogError("CHAMPION LOAD: Invalid transferred item source for " + hero.Name);
+        continue;
+      }
+      string key = ChampionItemSourceKey(received.sourceHero, received.sourceIndex);
+      if (!previewChampionItemInstanceIds.TryGetValue(key, out string id)
+          || !previewItemInstances.TryGetValue(id, out ItemInstance physical))
+      {
+        Debug.LogError("CHAMPION LOAD: Missing transferred item instance " + key);
+        continue;
+      }
+      if (physical.Location != "ChampionSlot"
+          || !string.Equals(physical.OwnerChampion, hero.Name,
+              System.StringComparison.OrdinalIgnoreCase)) continue;
+      HeroStartingItem item = source.StartingItems[received.sourceIndex];
+      if (item == null)
+      {
+        Debug.LogError("CHAMPION LOAD: Null transferred item " + key);
+        continue;
+      }
+      int count = item.ChargeCount > 0 ? item.ChargeCount : 1;
+      total += item.WeightTenths * count;
+    }
+    foreach (var item in previewWorldWeaponsInHands.Values)
+      if (string.Equals(item.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+        total += GetWorldItemLoadTenths(item.originalFloor.type);
+    return total;
+  }
+
+  private static int GetPreviewChampionMaximumMana(HeroDefinition hero)
+  {
+    return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
+  }
+
+  private int GetPreviewChampionMana(HeroDefinition hero)
+  {
+    if (previewChampionMana.TryGetValue(hero.Name, out int mana))
+      return mana;
+    return GetPreviewChampionMaximumMana(hero);
+  }
+
+  private void PaintChampionSheetStats(Color32[] pixels)
+  {
+    PaintChampionSheetName(pixels);
+    ClearChampionSheetEquipment(pixels);
+    HeroDefinition hero = GetPreviewChampionDefinition(championSheetName);
+    PaintChampionSheetPortrait(pixels, hero);
+    PaintChampionSheetEquipment(pixels, hero);
+    PaintReceivedChampionEquipment(pixels, championSheetName);
+    PaintChampionHeadSlotMarker(pixels, hero);
+    PaintChampionEquipmentSlotMarker(pixels, hero, 5, 32, "Neck");
+    PaintChampionEquipmentSlotMarker(pixels, hero, 33, 45, "Torso");
+    PaintChampionEquipmentSlotMarker(pixels, hero, 33, 65, "Legs_both");
+    PaintChampionEquipmentSlotMarker(pixels, hero, 33, 85, "Feet_both");
+    PaintChampionEquipmentSlotMarker(pixels, hero,
+        ChampionSheetLeftHandX, ChampionSheetLeftHandY, "Hand_right");
+    PaintChampionEquipmentSlotMarker(pixels, hero,
+        ChampionSheetRightHandX, ChampionSheetRightHandY, "Hand_left");
+    // Neck is at screen (5,65), distinct from the upper-right pouch.
+    PaintChampionEquipmentSlotMarker(pixels, hero, 5, 72, "Pouch_side");
+    PaintChampionEquipmentSlotMarker(pixels, hero,
+        ChampionSheetRightHandX, 72, "Quiver");
+    PaintChampionAutoHighlights(pixels, championSheetName);
+    if (hero == null || hero.Resources == null || hero.Attributes == null)
+      return;
+
+    int health = hero.Resources.Health;
+    int stamina = GetChampionStaminaTenths(hero) / 10;
+    int mana = GetPreviewChampionMana(hero);
+    // LOAD follows physical ownership, not the immutable starting template.
+    // A removed/cursor/floor item weighs nothing for this champion; a received
+    // item contributes its original weight exactly once to its new owner.
+    int loadTenths = GetChampionCurrentLoadTenths(hero);
+
+    int maxLoadTenths = GetChampionMaximumLoadTenths(hero);
+    int maxLoadKilograms = maxLoadTenths / 10;
+    Color32 loadInk = loadTenths > maxLoadTenths
+        ? new Color32(255, 0, 0, 255)
+        : loadTenths * 8 > maxLoadTenths * 5
+            ? new Color32(255, 255, 0, 255)
+            : new Color32(182, 182, 182, 255);
+
+    string loadText =
+        $"{loadTenths / 10,3}.{loadTenths % 10}/{maxLoadKilograms,3} KG";
+
+    // CharacterSheet_224x136.png is intentionally transparent. Therefore the
+    // complete status block is runtime UI and must be painted here rather than
+    // expected to exist in the PNG. Clear the full text band first so stale
+    // pixels from a previously selected champion can never survive.
+    Color32 panel = new Color32(73, 73, 73, 255);
+    FillChampionSheetRect(pixels, 0, 143, 224, 23, panel);
+
+    Dictionary<char, Color32[]> statusGlyphs = BuildChampionSheetStatusGlyphs();
+    DrawChampionSheetText(pixels, statusGlyphs, 4, 145, "HEALTH");
+    DrawChampionSheetText(pixels, statusGlyphs, 4, 153, "STAMINA");
+    DrawChampionSheetText(pixels, statusGlyphs, 4, 161, "MANA");
+    DrawChampionSheetTextWithInk(pixels, statusGlyphs, 104, 161, "LOAD", loadInk);
+
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, health);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, hero.Resources.Stamina / 10);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 161, mana, GetPreviewChampionMaximumMana(hero));
+    DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);
+  }
+
+  private bool TryBeginPreviewScrollReading(float x, float y)
+  {
+    if (!championSheetVisible || reincarnationNaming || !previewFloorPickupCompleted
+        || previewHeldFloorItem?.type != "Scroll" || x < 12f || x >= 28f || y < 46f || y >= 62f)
+      return false;
+
+    previewReadingScrollText = DungeonOriginalItemLoader.ReadScrollText(previewHeldFloorItemId);
+    if (!string.IsNullOrEmpty(previewReadingScrollText))
+    {
+      LearnPreviewSpellsFromScroll(previewReadingScrollText);
+      championEyePressed = true;
+      championEyeMoved = true;
+      championEyeMiddle = false;
+      championMouthPressed = false;
+      PresentEditModePreviewToGameView();
+      Repaint();
+    }
+    return true;
+  }
+
+  private void PaintPreviewReadingScroll(Color32[] pixels)
+  {
+    Texture2D panel = AssetDatabase.LoadAssetAtPath<Texture2D>(
+        "Assets/Art/Interface/Font/Scroll_reading_panel_144x73.png");
+    if (panel == null || !panel.isReadable || panel.width != 144 || panel.height != 73)
+      return;
+    Color32[] art = panel.GetPixels32();
+    for (int y = 0; y < panel.height; y++)
+      for (int x = 0; x < panel.width; x++)
+      {
+        Color32 pixel = art[(panel.height - 1 - y) * panel.width + x];
+        if (pixel.r != 255 || pixel.g != 0 || pixel.b != 0)
+          SetChampionSheetPixel(pixels, 80 + x, 85 + y, pixel);
+      }
+    var glyphs = BuildChampionSheetStatusGlyphs();
+    Color32 ink = DungeonViewportLightPalettes[0][0];
+    int rowY = 91;
+    foreach (string line in previewReadingScrollText.Split('\n'))
+    {
+      DrawChampionSheetTextWithInk(pixels, glyphs, 114, rowY,
+          line.Trim(), ink, preserveBackground: true);
+      rowY += 7;
+      if (rowY > 152) break;
+    }
+  }
+
+  private void PaintChampionEyeStatsPanel(Color32[] pixels)
+  {
+    if (pixels == null || pixels.Length != PreviewWidth * PreviewHeight)
+      return;
+
+    HeroDefinition hero = GetPreviewChampionDefinition(championSheetName);
+    if (hero == null || hero.Attributes == null)
+      return;
+
+    // Same 116x73 screen rectangle as the Resurrect/Reincarnate panel.
+    // Coordinates are screen-top based, matching the original 320x200 view.
+    const int panelX = 103;
+    const int panelY = 85;
+    const int panelWidth = 116;
+    const int panelHeight = 73;
+
+    Color32 panel = new Color32(73, 73, 73, 255);
+    Color32 border = new Color32(109, 109, 109, 255);
+    FillChampionSheetRect(pixels, panelX, panelY, panelWidth, panelHeight, panel);
+    FillChampionSheetRect(pixels, panelX, panelY, panelWidth, 1, border);
+    FillChampionSheetRect(pixels, panelX, panelY + panelHeight - 1, panelWidth, 1, border);
+    FillChampionSheetRect(pixels, panelX, panelY, 1, panelHeight, border);
+    FillChampionSheetRect(pixels, panelX + panelWidth - 1, panelY, 1, panelHeight, border);
+
+    Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
+
+    // The original eye panel prints the champion's non-zero class ranks first.
+    // The four stored hidden-skill levels contribute starting experience;
+    // visible class ranks are derived from their total, as in DOS DM.
+    // Match the original 7-pixel line spacing; the final attribute stays
+    // inside the panel so LOAD remains unobstructed below its border.
+    int rankY = 87;
+    int ranksDrawn = 0;
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Fighter : null, "FIGHTER", rankY + ranksDrawn * 7);
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Ninja : null,
+        "NINJA", rankY + ranksDrawn * 7, EditorPrefs.GetInt(ChampionThrowingExperienceKey(hero.Name), 0));
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Priest : null, "PRIEST", rankY + ranksDrawn * 7);
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Wizard : null, "WIZARD", rankY + ranksDrawn * 7);
+
+    // Attribute block. Current and maximum are identical for the initial
+    // champion definitions; later gameplay can replace either side with live
+    // values without changing the layout.
+    const int labelX = 105;
+    const int valueX = 171;
+    int statY = ranksDrawn <= 2 ? 110 : 110 + (ranksDrawn - 2) * 3;
+    DrawChampionAttributeLine(pixels, glyphs, "STRENGTH", hero.Attributes.Strength, hero.Attributes.Strength, labelX, valueX, statY + 0);
+    DrawChampionAttributeLine(pixels, glyphs, "DEXTERITY", hero.Attributes.Dexterity, hero.Attributes.Dexterity, labelX, valueX, statY + 7);
+    DrawChampionAttributeLine(pixels, glyphs, "WISDOM", hero.Attributes.Wisdom, hero.Attributes.Wisdom, labelX, valueX, statY + 14);
+    DrawChampionAttributeLine(pixels, glyphs, "VITALITY", hero.Attributes.Vitality, hero.Attributes.Vitality, labelX, valueX, statY + 21);
+    DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC", hero.Attributes.AntiMagic, hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
+    DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE", hero.Attributes.AntiFire, hero.Attributes.AntiFire, labelX, valueX, statY + 35);
+  }
+
+  private int DrawChampionRankLine(
+      Color32[] pixels,
+      Dictionary<char, Color32[]> glyphs,
+      int[] levels,
+      string className,
+      int screenTop,
+      int earnedExperience = 0)
+  {
+    int level = GetChampionSkillRank(levels, earnedExperience);
+    if (level <= 0)
+      return 0;
+
+    string rankText = GetChampionRankName(level) + " " + className;
+    DrawChampionSheetText(pixels, glyphs, 105, screenTop, rankText);
+    return 1;
+  }
+
+  private static int GetChampionSkillRank(int[] levels, int earnedExperience)
+  {
+    // Original DOS Dungeon Master: the four stored values are hidden skill
+    // levels, not the visible class rank. Convert each to starting experience
+    // (0 -> 0 XP; n >= 1 -> 250 * 2^(n-1)), then sum all four.
+    // Visible class ranks start at 500 XP and double at each rank.
+    long experience = earnedExperience;
+    if (levels != null)
+    {
+      for (int i = 0; i < levels.Length; i++)
+      {
+        int hiddenLevel = levels[i];
+        if (hiddenLevel > 0)
+          experience += 250L << (System.Math.Min(hiddenLevel, 15) - 1);
+      }
+    }
+
+    int level = 0;
+    for (long threshold = 500; experience >= threshold && level < 15; threshold *= 2)
+      level++;
+
+    return level;
+  }
+
+  private static string ChampionThrowingExperienceKey(string name)
+  {
+    return "ViewportLayoutEditor.ThrowingExperience." + NormalizeChampionAssetKey(name);
+  }
+
+  private void AwardPartyLeaderThrowingExperience(ThrownItemSoundCategory itemCategory)
+  {
+    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
+    if (leader == null) return;
+
+    string key = ChampionThrowingExperienceKey(leader.Name);
+    int previousExperience = EditorPrefs.GetInt(key, 0);
+    int experienceAward = itemCategory == ThrownItemSoundCategory.Weapon ? 12 : 8;
+    int earnedExperience = previousExperience + experienceAward;
+    EditorPrefs.SetInt(key, earnedExperience);
+    int[] ninja = leader.Skills?.Ninja;
+    if (GetChampionSkillRank(ninja, earnedExperience) > GetChampionSkillRank(ninja, previousExperience))
+      ShowDosMessageAreaLine(GetPreviewChampionDisplayName(leader.Name).ToUpperInvariant() + " JUST GAINED A NINJA LEVEL",
+          GetDosChampionColor(partyLeaderIndex));
+  }
+
+  private static string GetChampionRankName(int level)
+  {
+    switch (level)
+    {
+      case 1: return "NEOPHYTE";
+      case 2: return "NOVICE";
+      case 3: return "APPRENTICE";
+      case 4: return "JOURNEYMAN";
+      case 5: return "CRAFTSMAN";
+      case 6: return "ARTISAN";
+      case 7: return "ADEPT";
+      case 8: return "EXPERT";
+      case 9: return "LO MASTER";
+      case 10: return "UM MASTER";
+      case 11: return "ON MASTER";
+      case 12: return "EE MASTER";
+      case 13: return "PAL MASTER";
+      case 14: return "MON MASTER";
+      default: return "ARCHMASTER";
+    }
+  }
+
+  private void DrawChampionAttributeLine(
+      Color32[] pixels,
+      Dictionary<char, Color32[]> glyphs,
+      string label,
+      int current,
+      int maximum,
+      int labelX,
+      int valueX,
+      int screenTop)
+  {
+    DrawChampionSheetText(pixels, glyphs, labelX, screenTop, label);
+    DrawChampionStatNumbers(pixels, glyphs, valueX, screenTop, current, maximum);
+  }
+
+  private void DrawChampionStatNumbers(
+      Color32[] pixels,
+      Dictionary<char, Color32[]> glyphs,
+      int x,
+      int y,
+      int current,
+      int maximum)
+  {
+    DrawChampionSheetText(pixels, glyphs, x, y, $"{current,3}/{maximum,3}");
+  }
+}

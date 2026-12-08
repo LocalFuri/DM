@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using DM.Dungeon;
 using DM.Heroes;
+using DM.Magic;
 using DM.Rendering;
 using UnityEditor;
 using UnityEngine;
@@ -125,12 +126,16 @@ public partial class ViewportLayoutEditor
     {
       if (draft == null)
       {
-        draft = new List<int>(4);
+        draft = new List<int>(SpellData.MaximumRunes);
         previewSpellDrafts.Add(caster.Name, draft);
       }
-      if (draft.Count < 4)
+      if (draft.Count < SpellData.MaximumRunes)
       {
-        draft.Add(draft.Count * 6 + ((int)x - 233) / 14);
+        int rune = draft.Count * SpellData.RunesPerGroup + ((int)x - 233) / 14;
+        draft.Add(rune);
+        if (PreviewSpellTestMana >= 0)
+          previewChampionMana[caster.Name] = Mathf.Max(0,
+              GetPreviewChampionMana(caster) - SpellData.GetRuneManaCost(rune, draft[0]));
         PresentEditModePreviewToGameView();
       }
     }
@@ -147,28 +152,6 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  private static HashSet<int> BuildPreviewSpellRecipes()
-  {
-    string[] recipes =
-    {
-      "YA", "YA IR", "YA BRO", "YA BRO ROS", "YA BRO DAIN", "YA BRO NETA",
-      "VI", "VI BRO", "OH VEN", "OH EW RA", "OH EW SAR", "OH KATH RA",
-      "OH IR RA", "OH BRO ROS", "FUL", "FUL IR", "FUL BRO KU", "FUL BRO NETA",
-      "DES VEN", "DES EW", "DES IR SAR", "ZO", "ZO VEN", "ZO BRO RA", "ZO KATH RA"
-    };
-    var result = new HashSet<int>();
-    foreach (string recipe in recipes)
-    {
-      string[] symbols = recipe.Split(' ');
-      var runes = new int[symbols.Length + 1];
-      for (int i = 0; i < symbols.Length; i++)
-        runes[i + 1] = 6 + System.Array.IndexOf(SpellSymbolNames, symbols[i]);
-      if (TryGetPreviewSpellRecipeId(runes, out int id))
-        result.Add(id);
-    }
-    return result;
-  }
-
   private static HashSet<int> GetLearnedPreviewSpellRecipes()
   {
     var learned = new HashSet<int>();
@@ -182,23 +165,20 @@ public partial class ViewportLayoutEditor
     var learned = GetLearnedPreviewSpellRecipes();
     int previousCount = learned.Count;
     var words = Regex.Matches(text, "[A-Z]+");
+    var runes = new List<int>(SpellData.MaximumRunes);
     for (int i = 0; i < words.Count; i++)
     {
-      int element = System.Array.IndexOf(SpellSymbolNames, words[i].Value, 0, 6);
-      if (element < 0) continue;
-      int recipe = (102 + element) << 16;
-      int form = i + 1 < words.Count
-          ? System.Array.IndexOf(SpellSymbolNames, words[i + 1].Value, 6, 6)
-          : -1;
-      if (form >= 0)
+      if (!SpellData.TryGetRuneIndex(words[i].Value, 1, out int element)) continue;
+      runes.Clear();
+      runes.Add((int)SpellRune.Lo); // Scrolls teach the recipe, independently of power.
+      runes.Add(element);
+      for (int group = 2; group < SpellData.MaximumRunes && i + group - 1 < words.Count; group++)
       {
-        recipe |= (102 + form) << 8;
-        int alignment = i + 2 < words.Count
-            ? System.Array.IndexOf(SpellSymbolNames, words[i + 2].Value, 12, 6)
-            : -1;
-        if (alignment >= 0) recipe |= 102 + alignment;
+        if (!SpellData.TryGetRuneIndex(words[i + group - 1].Value, group, out int rune)) break;
+        runes.Add(rune);
       }
-      if (SpellRecipes.Contains(recipe)) learned.Add(recipe);
+      if (SpellData.TryGetSpell(runes, out SpellRecipe recipe, out _))
+        learned.Add(recipe.Id);
     }
 
     if (learned.Count == previousCount) return;
@@ -209,49 +189,33 @@ public partial class ViewportLayoutEditor
 
   private void TryCastPreviewSpell(HeroDefinition caster, List<int> draft)
   {
-    bool valid = TryGetPreviewSpellRecipeId(draft, out int recipeId)
-        && SpellRecipes.Contains(recipeId);
-    if (valid)
-    {
-      if (GetLearnedPreviewSpellRecipes().Contains(recipeId))
-        ExecuteSpell(caster, draft.ToArray());
-      else
-      {
-        int slot = recruitedChampionNames?.IndexOf(caster.Name) ?? -1;
-        ShowDosMessageAreaLine(GetPreviewChampionDisplayName(caster.Name)
-            + " HAS NOT LEARNED THIS SPELL YET.", GetDosChampionColor(slot));
-      }
-    }
-
-    else
+    bool valid = SpellData.TryGetSpell(draft, out SpellRecipe recipe, out int manaCost);
+    if (!valid)
       ShowDosMessageAreaLine("Invalid spell.", new Color32(255, 255, 255, 255),
           background: new Color32(255, 0, 0, 255));
+    else
+    {
+      int slot = recruitedChampionNames?.IndexOf(caster.Name) ?? -1;
+      Color32 ink = GetDosChampionColor(slot);
+      string displayName = GetPreviewChampionDisplayName(caster.Name);
+      if (!GetLearnedPreviewSpellRecipes().Contains(recipe.Id))
+        ShowDosMessageAreaLine(displayName + " HAS NOT LEARNED THIS SPELL YET.", ink);
+      else if (PreviewSpellTestMana < 0 && GetPreviewChampionMana(caster) < manaCost)
+        ShowDosMessageAreaLine(displayName + " DOES NOT HAVE ENOUGH MANA.", ink);
+      else
+      {
+        if (PreviewSpellTestMana < 0)
+          previewChampionMana[caster.Name] = GetPreviewChampionMana(caster) - manaCost;
+        ExecuteSpell(caster, recipe, draft[0] + 1);
+      }
+    }
 
     if (valid || ClearInvalidSpellDraftOnCast)
       draft?.Clear();
     PresentEditModePreviewToGameView();
   }
 
-  private static bool TryGetPreviewSpellRecipeId(IReadOnlyList<int> draft, out int recipeId)
-  {
-    recipeId = 0;
-    if (draft == null || draft.Count < 2 || draft.Count > 4 || draft[0] < 0 || draft[0] >= 6)
-      return false;
-
-    for (int position = 1; position < draft.Count; position++)
-    {
-      int rune = draft[position];
-      if (rune < position * 6 || rune >= (position + 1) * 6)
-        return false;
-
-      // The DOS symbol codes start at 96. Pack symbols left to right,
-      // with absent trailing symbols left as zero bytes.
-      recipeId |= (96 + rune) << ((3 - position) * 8);
-    }
-    return true;
-  }
-
-  private void ExecuteSpell(HeroDefinition caster, IReadOnlyList<int> draft)
+  private void ExecuteSpell(HeroDefinition caster, SpellRecipe recipe, int powerLevel)
   {
     // Spell effects and their feedback are implemented separately.
   }
@@ -287,9 +251,9 @@ public partial class ViewportLayoutEditor
     if (font == null) return;
     previewSpellDrafts.TryGetValue(caster.Name, out List<int> draft);
     int count = draft?.Count ?? 0;
-    int group = count % 4;
-    for (int rune = 0; rune < 6; rune++)
-      font.DrawRune(pixels, PreviewWidth, PreviewHeight, group * 6 + rune, left + 5 + rune * 14,
+    int group = count % SpellData.MaximumRunes;
+    for (int rune = 0; rune < SpellData.RunesPerGroup; rune++)
+      font.DrawRune(pixels, PreviewWidth, PreviewHeight, group * SpellData.RunesPerGroup + rune, left + 5 + rune * 14,
           PreviewHeight - (top + 3) - 6, cyan);
     for (int i = 0; i < count; i++)
       font.DrawRune(pixels, PreviewWidth, PreviewHeight, draft[i], 241 + i * 9,

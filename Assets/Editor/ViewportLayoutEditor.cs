@@ -678,15 +678,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   private string reincarnationFirstName = string.Empty;
   private string reincarnationTitle = string.Empty;
   // Temporary ViewEdit override for testing rune combinations. Use -1 to restore normal mana.
-  private const int PreviewSpellTestMana = 999;
+  private static readonly int PreviewSpellTestMana = 999;
   private const bool ClearInvalidSpellDraftOnCast = true;
   private const string PrefsLearnedSpellRecipesKey = "ViewportLayoutEditor.LearnedSpellRecipes";
-  private static readonly string[] SpellSymbolNames =
-  {
-    "YA", "VI", "OH", "FUL", "DES", "ZO", "VEN", "EW", "KATH", "IR", "BRO", "GOR",
-    "KU", "ROS", "DAIN", "NETA", "RA", "SAR"
-  };
-  private static readonly HashSet<int> SpellRecipes = BuildPreviewSpellRecipes();
   private string previewReadingScrollText;
   private const string PrefsSpellcasterNameKey = "ViewportLayoutEditor.SpellcasterName";
   private string previewSpellcasterName;
@@ -816,6 +810,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Temporary FOOD depletion visual test: each champion starts at 100.
   // The per-champion value persists while the editor preview session is open.
   // Restore CSBwin starting nutrition when the test is complete.
+  private readonly Dictionary<string, int> previewChampionMana =
+      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
   private readonly Dictionary<string, int> previewChampionStamina =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
   private Dictionary<string, int> previewWorldItemWeights;
