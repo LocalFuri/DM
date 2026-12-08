@@ -1225,5 +1225,10 @@
     },
     "status": "removed_at_owner_request",
     "removed_at": "2026-12-08T18:12:59+01:00"
+  },
+  "spell_rune_clicks_approval_20261208": {
+    "status": "owner_approved",
+    "date": "2026-12-08T20:18:22+01:00",
+    "scope": "Clicking spell runes in the ViewEdit spell panel works correctly."
   }
 }
