@@ -702,8 +702,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const int DosMessageAreaRowExpiryTicks = 70;
   private const int DosMessageAreaSleepingRowExpiryTicks = 700;
   private const double DosMessageAreaSecondsPerTick = 0.255; // same as DosMonsterBehaviourData.secondsPerTick
-  private readonly List<(string text, Color32 ink, double expiresAt)> dosMessageAreaLines =
-      new List<(string, Color32, double)>(DosMessageAreaCapacity);
+  private readonly List<(string text, Color32 ink, Color32 background, double expiresAt)> dosMessageAreaLines =
+      new List<(string, Color32, Color32, double)>(DosMessageAreaCapacity);
   // Legacy Stage 6P calibration constants. V17 production rendering no longer
   // uses the old 32px crop from the 141x49 FrontF3 composite.
   private const int Viewport17D3SideLockedSourceX = 64;

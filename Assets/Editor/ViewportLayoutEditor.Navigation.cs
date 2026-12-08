@@ -1056,10 +1056,9 @@ private static void HandleGameViewPointerDown(
     if (hasLogical && (window.TryClickChampionDismissIcon(logical.x, logical.y)
         || window.TryClickChampionRecruitmentCancel(logical.x, logical.y)
         || window.TryBeginPreviewScrollReading(logical.x, logical.y)
-        || (window.championSheetVisible
-            && (window.TryHandlePreviewSpellClick(logical.x, logical.y)
-                || (window.reincarnationNaming
-                    && window.TryHandleChampionSheetClick(logical.x, logical.y))))))
+        || window.TryHandlePreviewSpellClick(logical.x, logical.y)
+        || (window.championSheetVisible && window.reincarnationNaming
+            && window.TryHandleChampionSheetClick(logical.x, logical.y))))
     {
       s_lastGameViewClickTime = now;
       imguiEvent?.Use();
@@ -1092,16 +1091,6 @@ private static void HandleGameViewPointerDown(
     bool handledPartyItem = hasChampionLogical && window.HasAnyItemOnCursor()
         && !window.reincarnationNaming
         && window.TryOpenResurrectedChampionSheet(championLogical.x, championLogical.y);
-
-    if (!handledPartyItem && hasChampionLogical
-        && window.TryHandlePreviewSpellClick(championLogical.x, championLogical.y))
-    {
-      s_lastGameViewClickTime = now;
-      imguiEvent?.Use();
-      pointerEvent?.StopPropagation();
-      gameView.Repaint();
-      return true;
-    }
 
     // When holding champion equipment, target the position of the ACTUAL
     // red hotspot UI Toolkit element, rather than independently interpreting

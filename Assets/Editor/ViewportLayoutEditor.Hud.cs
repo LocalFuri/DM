@@ -16,7 +16,8 @@ using UnityEngine.UI;
 public partial class ViewportLayoutEditor
 {
 
-  private void ShowDosMessageAreaLine(string text, Color32 ink, bool partySleeping = false)
+  private void ShowDosMessageAreaLine(string text, Color32 ink, bool partySleeping = false,
+      Color32? background = null)
   {
     double now = EditorApplication.timeSinceStartup;
     dosMessageAreaLines.RemoveAll(line => line.expiresAt <= now);
@@ -26,7 +27,7 @@ public partial class ViewportLayoutEditor
     double expiresAt = now + expiryTicks * DosMessageAreaSecondsPerTick;
     if (dosMessageAreaLines.Count > 0)
       expiresAt = System.Math.Max(expiresAt, dosMessageAreaLines[dosMessageAreaLines.Count - 1].expiresAt);
-    dosMessageAreaLines.Add((text, ink, expiresAt));
+    dosMessageAreaLines.Add((text, ink, background ?? DungeonViewportLightPalettes[0][0], expiresAt));
     EditorApplication.update -= ExpireDosMessageAreaLines;
     EditorApplication.update += ExpireDosMessageAreaLines;
   }
@@ -46,8 +47,7 @@ public partial class ViewportLayoutEditor
     int top = DosMessageAreaLastRowTop - (dosMessageAreaLines.Count - 1) * DosMessageAreaRowHeight;
     foreach (var line in dosMessageAreaLines)
     {
-      FillChampionSheetRect(pixels, 0, top, PreviewWidth, DosMessageAreaRowHeight,
-          DungeonViewportLightPalettes[0][0]);
+      FillChampionSheetRect(pixels, 0, top, PreviewWidth, DosMessageAreaRowHeight, line.background);
       DrawPreviewStatusLine(pixels, glyphs, line.text, top + 1, line.ink, screenX: 0);
       top += DosMessageAreaRowHeight;
     }
@@ -134,15 +134,15 @@ public partial class ViewportLayoutEditor
         PresentEditModePreviewToGameView();
       }
     }
-    else if (y >= 62f && draft != null && draft.Count > 0)
+    else if (y >= 62f)
     {
-      if (x >= 305f)
+      if (x < 305f)
+        TryCastPreviewSpell(caster, draft);
+      else if (draft != null && draft.Count > 0)
       {
         draft.RemoveAt(draft.Count - 1);
         PresentEditModePreviewToGameView();
       }
-      else
-        TryCastPreviewSpell(caster, draft);
     }
     return true;
   }
@@ -223,17 +223,19 @@ public partial class ViewportLayoutEditor
       }
     }
 
+    else
+      ShowDosMessageAreaLine("Invalid spell.", new Color32(255, 255, 255, 255),
+          background: new Color32(255, 0, 0, 255));
+
     if (valid || ClearInvalidSpellDraftOnCast)
-    {
-      draft.Clear();
-      PresentEditModePreviewToGameView();
-    }
+      draft?.Clear();
+    PresentEditModePreviewToGameView();
   }
 
   private static bool TryGetPreviewSpellRecipeId(IReadOnlyList<int> draft, out int recipeId)
   {
     recipeId = 0;
-    if (draft.Count < 2 || draft.Count > 4 || draft[0] < 0 || draft[0] >= 6)
+    if (draft == null || draft.Count < 2 || draft.Count > 4 || draft[0] < 0 || draft[0] >= 6)
       return false;
 
     for (int position = 1; position < draft.Count; position++)
