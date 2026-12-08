@@ -605,12 +605,15 @@ public partial class ViewportLayoutEditor
       {
         char character = GetEnglishReincarnationCharacter(current);
         bool backspace = current.keyCode == KeyCode.Backspace;
+        bool confirm = current.keyCode == KeyCode.Return || current.keyCode == KeyCode.KeypadEnter;
         bool allowedCharacter = character >= 'A' && character <= 'Z'
             || character == ' ' || character == ',' || character == '.'
             || character == ';' || character == ':';
-        if (backspace || allowedCharacter)
+        if (confirm || backspace || allowedCharacter)
         {
-          if (backspace)
+          if (confirm)
+            window.ConfirmReincarnationName();
+          else if (backspace)
             window.BackspaceReincarnationName();
           else
             window.AppendReincarnationCharacter(character);

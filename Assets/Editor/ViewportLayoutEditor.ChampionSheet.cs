@@ -838,6 +838,8 @@ public partial class ViewportLayoutEditor
         if (recruitedChampionNames.Count >= 4)
           return true;
 
+        // A dismissed champion may still have a used-mirror flag in an older save.
+        resurrectedChampionNames.Remove(NormalizeChampionAssetKey(championName));
         recruitedChampionNames.Add(championName);
       }
     }
@@ -897,6 +899,7 @@ public partial class ViewportLayoutEditor
       partyFormationPositions[i] = partyFormationPositions[i + 1];
     partyFormationPositions[partyFormationPositions.Length - 1] = freedFormationPosition;
     recruitedChampionNames.RemoveAt(slot);
+    resurrectedChampionNames.Remove(NormalizeChampionAssetKey(championName));
     previewSpellDrafts.Remove(championName);
     if (string.Equals(previewSpellcasterName, championName, System.StringComparison.OrdinalIgnoreCase))
       previewSpellcasterName = null;
@@ -3425,6 +3428,21 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  private void ConfirmReincarnationName()
+  {
+    string firstName = reincarnationFirstName.Trim();
+    if (!System.Array.Exists(firstName.ToCharArray(), character => character >= 'A' && character <= 'Z')
+        || recruitedChampionNames.Exists(name => IsPreviewChampionTaken(name)
+            && string.Equals(GetPreviewChampionDisplayName(name),
+                firstName, System.StringComparison.OrdinalIgnoreCase)))
+      return;
+    string key = NormalizeChampionAssetKey(championSheetName);
+    EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, firstName);
+    EditorPrefs.SetString(PrefsReincarnatedTitlePrefix + key, reincarnationTitle.Trim());
+    PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
+    ConfirmChampionRecruitmentFromSheet(true);
+  }
+
   private bool HandleReincarnationNamingClick(int x, int y)
   {
     if (x >= 103 && x < 219 && y >= 85 && y < 106)
@@ -3434,19 +3452,9 @@ public partial class ViewportLayoutEditor
     for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
     {
       if (!GetReincarnationKeyRect(i).Contains(pointer)) continue;
-      if (i == ReincarnationKeys.Length + 1)
+      if (i == ReincarnationKeys.Length + 1 || (i < ReincarnationKeys.Length && ReincarnationKeys[i] == '\t'))
       {
-        string firstName = reincarnationFirstName.Trim();
-        if (!System.Array.Exists(firstName.ToCharArray(), character => character >= 'A' && character <= 'Z')
-            || recruitedChampionNames.Exists(name => IsPreviewChampionTaken(name)
-                && string.Equals(GetPreviewChampionDisplayName(name),
-                    firstName, System.StringComparison.OrdinalIgnoreCase)))
-          return true;
-        string key = NormalizeChampionAssetKey(championSheetName);
-        EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, firstName);
-        EditorPrefs.SetString(PrefsReincarnatedTitlePrefix + key, reincarnationTitle.Trim());
-        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
-        ConfirmChampionRecruitmentFromSheet(true);
+        ConfirmReincarnationName();
         return true;
       }
 
@@ -3454,13 +3462,6 @@ public partial class ViewportLayoutEditor
       {
         BackspaceReincarnationName();
         return true;
-      }
-
-      if (ReincarnationKeys[i] == '\t')
-      {
-        if (reincarnationFirstName.Trim().Length > 0)
-          reincarnationEditingTitle = true;
-        break;
       }
 
       AppendReincarnationCharacter(ReincarnationKeys[i]);
@@ -3495,11 +3496,11 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetTextWithInk(pixels, glyphs, 104, 98, "LAST NAME \\ TITLE", amber);
     Color32 guide = new Color32(182, 182, 182, 255);
     for (int i = reincarnationFirstName.Length; i < 7; i++)
-      FillChampionSheetRect(pixels, 176 + i * 6, 91, 4, 1,
+      FillChampionSheetRect(pixels, 176 + i * 6, 91, 5, 1,
           reincarnationCursorLit && !reincarnationEditingTitle && i == reincarnationFirstName.Length
               ? amber : guide);
     for (int i = reincarnationTitle.Length; i < 19; i++)
-      FillChampionSheetRect(pixels, 104 + i * 6, 111, 4, 1,
+      FillChampionSheetRect(pixels, 104 + i * 6, 111, 5, 1,
           reincarnationCursorLit && reincarnationEditingTitle && i == reincarnationTitle.Length
               ? amber : guide);
 
@@ -4317,7 +4318,9 @@ public partial class ViewportLayoutEditor
       return false;
 
     string key = NormalizeChampionAssetKey(championName);
-    return resurrectedChampionNames.Contains(key);
+    return resurrectedChampionNames.Contains(key)
+        && recruitedChampionNames != null
+        && recruitedChampionNames.Exists(name => NormalizeChampionAssetKey(name) == key);
   }
 
   private bool IsChampionMirrorVisibleFromPlayerSide(ChampionMirrorPlacement mirror)
