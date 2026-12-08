@@ -1470,15 +1470,19 @@ public partial class ViewportLayoutEditor
     // item contributes its original weight exactly once to its new owner.
     int loadTenths = GetChampionCurrentLoadTenths(hero);
 
-    int maxLoadTenths = hero.Attributes.Strength * 8 + 100;
-    int maxLoadKilograms = (maxLoadTenths + 9) / 10;
+    int maxLoadKilograms = (hero.Attributes.Strength * 8 + 100 + 9) / 10;
+    int maxLoadTenths = maxLoadKilograms * 10;
+    Color32 loadInk = loadTenths > maxLoadTenths
+        ? new Color32(255, 0, 0, 255)
+        : loadTenths * 8 > maxLoadTenths * 5
+            ? new Color32(255, 255, 0, 255)
+            : new Color32(182, 182, 182, 255);
 
     string healthText = $"{health,3}/{health,3}";
     string staminaText = $"{stamina,3}/{stamina,3}";
     string manaText = $"{mana,3}/{mana,3}";
     string loadText =
-        (loadTenths / 10) + "." + (loadTenths % 10)
-        + "/" + maxLoadKilograms;
+        $"{loadTenths / 10,3}.{loadTenths % 10}/{maxLoadKilograms,3} KG";
 
     // CharacterSheet_224x136.png is intentionally transparent. Therefore the
     // complete status block is runtime UI and must be painted here rather than
@@ -1491,13 +1495,12 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetText(pixels, statusGlyphs, 4, 145, "HEALTH");
     DrawChampionSheetText(pixels, statusGlyphs, 4, 153, "STAMINA");
     DrawChampionSheetText(pixels, statusGlyphs, 4, 161, "MANA");
-    DrawChampionSheetText(pixels, statusGlyphs, 104, 161, "LOAD");
+    DrawChampionSheetTextWithInk(pixels, statusGlyphs, 104, 161, "LOAD", loadInk);
 
     DrawChampionSheetText(pixels, statusGlyphs, 55, 145, healthText);
     DrawChampionSheetText(pixels, statusGlyphs, 55, 153, staminaText);
     DrawChampionSheetText(pixels, statusGlyphs, 55, 161, manaText);
-    DrawChampionSheetText(pixels, statusGlyphs, 160, 161, loadText);
-    DrawChampionSheetText(pixels, statusGlyphs, 208, 161, "KG");
+    DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);
   }
 
   private void PaintChampionEyeStatsPanel(Color32[] pixels)
