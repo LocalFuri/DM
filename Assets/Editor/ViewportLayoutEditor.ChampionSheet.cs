@@ -160,7 +160,7 @@ public partial class ViewportLayoutEditor
   /// the first champion becomes leader, "NAME RESURRECTED." is printed in
   /// the champion colour and the inventory closes.
   /// </summary>
-  private void ResurrectChampionFromSheet()
+  private void ConfirmChampionRecruitmentFromSheet(bool reincarnate)
   {
     string championName = championSheetName;
     if (string.IsNullOrEmpty(championName))
@@ -189,7 +189,7 @@ public partial class ViewportLayoutEditor
       partyLeaderIndex = 0;
 
     ShowDosMessageAreaLine(
-        championName.ToUpperInvariant() + " RESURRECTED.",
+        championName.ToUpperInvariant() + (reincarnate ? " REINCARNATED." : " RESURRECTED."),
         GetDosChampionColor(championIndex));
 
     CloseChampionSheet(false);
@@ -760,14 +760,18 @@ public partial class ViewportLayoutEditor
           logicalX >= resurrectX && logicalX < resurrectX + resurrectWidth
           && logicalY >= resurrectY && logicalY < resurrectY + resurrectHeight;
 
-      if (clickedResurrect)
+      bool clickedReincarnate = recruitmentSheet
+          && logicalX >= resurrectX + resurrectWidth && logicalX < 219f
+          && logicalY >= resurrectY && logicalY < resurrectY + resurrectHeight;
+
+      if (clickedResurrect || clickedReincarnate)
       {
         PlayChampionResurrectSound();
         if (HasAnyItemOnCursor())
           Debug.LogWarning("CHAMPION PICKUP: Return the held item to its original "
-              + "slot before resurrecting (drop/throw next stage).");
+              + "slot before confirming recruitment (drop/throw next stage).");
         else
-          ResurrectChampionFromSheet();
+          ConfirmChampionRecruitmentFromSheet(clickedReincarnate);
         return true;
       }
 

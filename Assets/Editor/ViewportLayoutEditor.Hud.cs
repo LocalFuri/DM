@@ -77,10 +77,11 @@ public partial class ViewportLayoutEditor
   private IEnumerable<(int slot, HeroDefinition hero, RectInt rect)> GetPreviewCasterTabs(int casterSlot)
   {
     int x = 233;
-    for (int slot = 0; slot < 4; slot++)
+    for (int column = 0; column < partyFormationPositions.Length; column++)
     {
+      int slot = GetPartySlotAtStatusColumn(column);
+      if (slot < 0) break;
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
-      if (hero == null) continue;
       bool active = slot == casterSlot;
       int width = active ? 45 : 12;
       yield return (slot, hero, new RectInt(x, 42, width, active ? 8 : 7));
