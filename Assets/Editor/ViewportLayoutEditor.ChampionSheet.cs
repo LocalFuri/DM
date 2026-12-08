@@ -808,7 +808,8 @@ public partial class ViewportLayoutEditor
 
     // Replace the previous unconfirmed preview candidate, keeping resurrected party members.
     if (!EditorApplication.isPlaying)
-      recruitedChampionNames.RemoveAll(name => !resurrectedChampionNames.Contains(NormalizeChampionAssetKey(name)));
+      recruitedChampionNames.RemoveAll(name => !IsPreviewChampionTaken(name)
+          || HeroDatabase.GetByName(name) == null);
 
     {
       // Recruit first, then open Character Sheet mode. This guarantees that the
@@ -821,6 +822,8 @@ public partial class ViewportLayoutEditor
         if (recruitedChampionNames.Count >= 4)
           return true;
 
+        // An older session can still mark a dismissed champion as taken.
+        resurrectedChampionNames.Remove(NormalizeChampionAssetKey(championName));
         recruitedChampionNames.Add(championName);
       }
     }
@@ -861,6 +864,7 @@ public partial class ViewportLayoutEditor
       partyFormationPositions[i] = partyFormationPositions[i + 1];
     partyFormationPositions[partyFormationPositions.Length - 1] = freedFormationPosition;
     recruitedChampionNames.RemoveAt(slot);
+    resurrectedChampionNames.Remove(NormalizeChampionAssetKey(championName));
     previewSpellDrafts.Remove(championName);
     if (string.Equals(previewSpellcasterName, championName, System.StringComparison.OrdinalIgnoreCase))
       previewSpellcasterName = null;
@@ -4072,7 +4076,9 @@ public partial class ViewportLayoutEditor
       return false;
 
     string key = NormalizeChampionAssetKey(championName);
-    return resurrectedChampionNames.Contains(key);
+    return resurrectedChampionNames.Contains(key)
+        && recruitedChampionNames != null
+        && recruitedChampionNames.Exists(name => NormalizeChampionAssetKey(name) == key);
   }
 
   private bool IsChampionMirrorVisibleFromPlayerSide(ChampionMirrorPlacement mirror)
