@@ -3378,6 +3378,20 @@ public partial class ViewportLayoutEditor
     PresentEditModePreviewToGameView();
   }
 
+  private void BackspaceReincarnationName()
+  {
+    if (reincarnationEditingTitle && reincarnationTitle.Length > 0)
+      reincarnationTitle = reincarnationTitle.Substring(0, reincarnationTitle.Length - 1);
+    else if (reincarnationFirstName.Length > 0)
+    {
+      reincarnationEditingTitle = false;
+      reincarnationFirstName = reincarnationFirstName.Substring(0, reincarnationFirstName.Length - 1);
+    }
+    ResetReincarnationCursorBlink();
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
   private bool HandleReincarnationNamingClick(int x, int y)
   {
     if (x >= 103 && x < 219 && y >= 85 && y < 106)
@@ -3390,9 +3404,10 @@ public partial class ViewportLayoutEditor
       if (i == ReincarnationKeys.Length + 1)
       {
         string firstName = reincarnationFirstName.Trim();
-        if (firstName.Length == 0 || recruitedChampionNames.Exists(name =>
-            IsPreviewChampionTaken(name) && string.Equals(GetPreviewChampionDisplayName(name),
-                firstName, System.StringComparison.OrdinalIgnoreCase)))
+        if (!System.Array.Exists(firstName.ToCharArray(), character => character >= 'A' && character <= 'Z')
+            || recruitedChampionNames.Exists(name => IsPreviewChampionTaken(name)
+                && string.Equals(GetPreviewChampionDisplayName(name),
+                    firstName, System.StringComparison.OrdinalIgnoreCase)))
           return true;
         string key = NormalizeChampionAssetKey(championSheetName);
         EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, firstName);
@@ -3402,12 +3417,14 @@ public partial class ViewportLayoutEditor
         return true;
       }
 
-      string text = reincarnationEditingTitle ? reincarnationTitle : reincarnationFirstName;
       if (i == ReincarnationKeys.Length)
       {
-        if (text.Length > 0) text = text.Substring(0, text.Length - 1);
+        BackspaceReincarnationName();
+        return true;
       }
-      else if (ReincarnationKeys[i] == '\t')
+
+      string text = reincarnationEditingTitle ? reincarnationTitle : reincarnationFirstName;
+      if (ReincarnationKeys[i] == '\t')
       {
         if (reincarnationFirstName.Trim().Length > 0)
           reincarnationEditingTitle = true;

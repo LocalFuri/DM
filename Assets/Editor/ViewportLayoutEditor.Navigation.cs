@@ -570,6 +570,18 @@ public partial class ViewportLayoutEditor
       return;
 
     Event current = Event.current;
+    if (current != null && current.type == EventType.KeyDown
+        && current.keyCode == KeyCode.Backspace && GetCurrentExecutingGameView() != null)
+    {
+      ViewportLayoutEditor window = FindOpenViewEditWindow();
+      if (window != null && window.championSheetVisible && window.reincarnationNaming)
+      {
+        window.BackspaceReincarnationName();
+        current.Use();
+        return;
+      }
+    }
+
     if (current != null
         && current.type == EventType.KeyDown
         && current.keyCode == KeyCode.Escape)
