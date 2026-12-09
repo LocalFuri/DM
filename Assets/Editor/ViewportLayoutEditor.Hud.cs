@@ -57,7 +57,8 @@ public partial class ViewportLayoutEditor
   private void PaintPartyActionIcon(Color32[] pixels, HeroDefinition hero, int left)
   {
     FillChampionSheetRect(pixels, left, 86, 20, 35, DungeonViewportLightPalettes[0][4]);
-    BlitPartyHudTexture(pixels, GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY),
+    BlitPartyHudTexture(pixels, GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
+        weaponsOnly: true),
         left + 2, 96, DungeonViewportLightPalettes[0][0]);
   }
 

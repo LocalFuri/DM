@@ -1032,18 +1032,26 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  private Texture2D GetPartyHandIcon(HeroDefinition hero, int slotX, int slotY)
+  // weaponsOnly (action icons): items that are not weapons show the empty hand.
+  private Texture2D GetPartyHandIcon(HeroDefinition hero, int slotX, int slotY,
+      bool weaponsOnly = false)
   {
     string artwork = null;
     if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
-      artwork = GetFloorItemArtworkType(weapon.originalFloor);
+    {
+      if (!weaponsOnly || IsAutomaticAttackHandWeapon(weapon.originalFloor?.type))
+        artwork = GetFloorItemArtworkType(weapon.originalFloor);
+    }
     else if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
     {
       HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
       if (origin?.StartingItems != null && received.sourceIndex >= 0
           && received.sourceIndex < origin.StartingItems.Count)
-        artwork = GetChampionItemArtworkType(origin.Name, received.sourceIndex,
-            GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]));
+      {
+        string receivedName = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
+        if (!weaponsOnly || IsAutomaticAttackHandWeapon(receivedName))
+          artwork = GetChampionItemArtworkType(origin.Name, received.sourceIndex, receivedName);
+      }
     }
     else if (hero.StartingItems != null)
     {
@@ -1057,7 +1065,8 @@ public partial class ViewportLayoutEditor
           continue;
         if (GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
           continue;
-        artwork = GetChampionItemArtworkType(hero.Name, i, name);
+        if (!weaponsOnly || IsAutomaticAttackHandWeapon(name))
+          artwork = GetChampionItemArtworkType(hero.Name, i, name);
         break;
       }
     }
