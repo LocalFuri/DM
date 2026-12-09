@@ -1073,6 +1073,17 @@ public partial class ViewportLayoutEditor
 
     if (!string.IsNullOrEmpty(artwork))
       return GetChampionInventoryItemTexture(artwork, suppressSpriteErrors: true);
+    if (weaponsOnly)
+    {
+      // DOS action-area empty hand: 14x13, drawn at box +2,+10 like 16x16 item icons.
+      Texture2D emptyHand = AssetDatabase.LoadAssetAtPath<Texture2D>(ActionEmptyHandAssetPath);
+      if ((emptyHand == null || !emptyHand.isReadable) && !actionEmptyHandMissingLogged)
+      {
+        actionEmptyHandMissingLogged = true;
+        LogMissingArtworkCyan("Action icon: missing or unreadable " + ActionEmptyHandAssetPath);
+      }
+      return emptyHand;
+    }
     return AssetDatabase.LoadAssetAtPath<Texture2D>(slotX == ChampionSheetLeftHandX
         ? "Assets/Art/Interface/Hand_right_16x16.png"
         : "Assets/Art/Interface/Hand_left_16x16.png");

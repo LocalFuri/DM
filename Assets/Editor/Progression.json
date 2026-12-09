@@ -1307,5 +1307,18 @@
     "unchanged": "The hand boxes in the party status bar still show any item held in either hand (weaponsOnly false).",
     "limitation": "Weapon = the explicit list in IsAutomaticAttackHandWeapon. Weapons missing from that list (for example Torch, Vorpal Blade, Diamond Edge, Crossbow, Speed Bow, Throwing Star, Poison Dart, Rock, Bolt Blade) currently show the empty hand in the action icon.",
     "verification": "Owner to press Play and compare the action icons for champions with and without a weapon."
+  },
+  "action_icon_dos_empty_hand_14x13_20261209": {
+    "timestamp": "2026-12-09T20:36:44+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_facts": "Action box per champion 20x35; icon top at +10 px; the empty hand is 14x13, a club is 16x16; every item silhouette in the action area is black.",
+    "geometry_check": "PaintPartyActionIcon already matched: cyan box 20x35 at x = 233 + 22 * column, y = 86; icon at box +2,+10 (y 96); all opaque pixels drawn in palette colour 0 (black).",
+    "problem": "The empty action hand used Hand_left_16x16.png (the outline hand of the status-bar hand slot, 13x13 visible). DOS uses a different, solid 14x13 hand in the action area.",
+    "new_asset": "Assets/Art/Interface/Action_Empty_Hand_14x13.png (+ .meta, readable, point filter, copied import settings of Hand_left_16x16.png with a new GUID). Pixels taken 1:1 from the owner's DOS screenshot of the four action boxes (identical in all four boxes; nothing else drawn in the box).",
+    "files": ["Assets/Editor/ViewportLayoutEditor.cs (const ActionEmptyHandAssetPath, static actionEmptyHandMissingLogged)", "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (GetPartyHandIcon weaponsOnly branch)"],
+    "change": "When GetPartyHandIcon is called with weaponsOnly and no weapon is in the slot, it returns Action_Empty_Hand_14x13.png. If the asset is missing or unreadable, a single cyan console message is logged and nothing is drawn (no fallback). Status-bar hand slots still use Hand_left/right_16x16.png.",
+    "research_20261209": "DOS object table in CSBwin_ObjectDescriptors_Original.json (graphics.dat 559): attackClass = action set. Non-zero for all 46 weapons, Armour 28-31/42/47/52, Junk 6-8/42/43/45, Potion 3/19. Proposed (not done, awaiting owner): show the item icon when attackClass != 0 instead of the IsAutomaticAttackHandWeapon name list.",
+    "verification": "Owner to press Play and compare the action boxes with DOS."
   }
 }

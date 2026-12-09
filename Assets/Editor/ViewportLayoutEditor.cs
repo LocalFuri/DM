@@ -668,6 +668,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const string PrefsReincarnatedNamePrefix = "ViewportLayoutEditor.ReincarnatedName.";
   private const string PrefsReincarnatedTitlePrefix = "ViewportLayoutEditor.ReincarnatedTitle.";
   private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ,.;: \t";
+  private const string ActionEmptyHandAssetPath = "Assets/Art/Interface/Action_Empty_Hand_14x13.png";
+  private static bool actionEmptyHandMissingLogged;
   // Top-down bit rows, with bit 7 at the left edge.
   private static readonly byte[] ReincarnationArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };
   private const double ReincarnationCursorBlinkSeconds = 0.5;
