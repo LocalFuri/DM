@@ -114,6 +114,19 @@ public partial class ViewportLayoutEditor
         if (tab.slot == casterSlot || tab.hero.Resources == null || tab.hero.Resources.Health <= 0)
           return true;
         previewSpellcasterName = tab.hero.Name;
+        // Owner rule 2026-12-09: an open party champion sheet follows the caster tab.
+        if (championSheetVisible && !reincarnationNaming && !string.IsNullOrEmpty(championSheetName)
+            && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))
+        {
+          championSheetName = tab.hero.Name;
+          championEyeMoved = false;
+          championHeldItemOverEye = false;
+          championEyeMiddle = false;
+          championEyeStatsVisible = false;
+          championEyePressed = false;
+          championMouthPressed = false;
+          Repaint();
+        }
         SaveChampionPartySession();
         PresentEditModePreviewToGameView();
         return true;

@@ -1285,5 +1285,16 @@
     ],
     "owner_statement": "Layout exactly as wanted (2026-12-09 19:19).",
     "verification": "Approved by the owner on 2026-12-09T19:22:19+01:00."
+  },
+  "caster_tab_switches_champion_sheet_20261209": {
+    "timestamp": "2026-12-09T19:32:54+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "When the caster tab in the spell panel is switched, the open champion sheet must switch to that champion.",
+    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs",
+    "method": "TryHandlePreviewSpellClick (caster tab branch)",
+    "change": "After previewSpellcasterName is set, if a champion sheet is open for a party champion (resurrectedChampionNames) and the reincarnation name entry is not active, championSheetName becomes the new caster and the eye/mouth states are reset the same way as TryOpenResurrectedChampionSheet. The existing SaveChampionPartySession call persists it.",
+    "unchanged": "Clicking the already active tab, or a tab of a dead champion, still does nothing. A sheet opened from a mirror for a not-yet-recruited champion does not switch. With an item on the cursor the spell panel ignores clicks, as before.",
+    "verification": "Owner to press Play, open a champion sheet, click another caster tab and check that the sheet shows that champion."
   }
 }
