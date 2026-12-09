@@ -676,6 +676,12 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const int PreviewActionAreaWidth = 87;
   private const int PreviewActionAreaHeight = 45;
   private static readonly string[] PreviewEmptyHandActions = { "PUNCH", "KICK", "WAR CRY" };
+  // Owner rule 2026-12-09: these actions all play Assets/Audio/Combat_Attack.wav.
+  private static readonly HashSet<string> PreviewCombatAttackSoundActions = new HashSet<string>
+  {
+    "PUNCH", "KICK", "SWING", "THROW", "BASH", "MELEE", "CHOP", "HIT",
+    "STAB", "THRUST", "JAB", "SLASH", "CLEAVE", "BERZERK", "STUN"
+  };
   private int previewActingChampionSlot = -1;
   // Top-down bit rows, with bit 7 at the left edge.
   private static readonly byte[] ReincarnationArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };

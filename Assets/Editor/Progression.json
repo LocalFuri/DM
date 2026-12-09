@@ -1345,6 +1345,17 @@
     "layout": "Action area x 233..319, y 77..121 cyan (palette 4). Header y 77..84: champion display name black at (235,79); black PASS box x 278..319, cyan PASS at (291,78). Action rows black x 234..318, 11 px high at y 86/98/110, cyan names at x 241, y 89/101/113. Simulated render matches the owner's DOS screenshot pixel for pixel (0 differing pixels).",
     "font_note": "The DOS menu K is #..#. / #.#.. / ##... / #.#.. / #..#.; the shared champion sheet font K differs (#...# / #..#. / ###.. / #..#. / #...#). The menu uses a local copy with the DOS K; the shared font is unchanged pending owner decision.",
     "behaviour": "Sheet closed and no item on the cursor: clicking a living champion's action box (20 px wide, y 86..120) with an empty action hand opens the menu; a box with a weapon consumes the click and does nothing. PASS closes the menu. Clicking an action logs 'ACTION: <NAME> <ACTION>' to the console and closes the menu; action effects are not implemented yet. The menu closes by itself if that champion is gone or dead.",
+    "war_cry_sound_20261209T205921": "Owner request: clicking WAR CRY plays Assets/Audio/War_Cry.wav via PlayEditorPreviewClip (TryHandlePreviewActionAreaClick, ViewportLayoutEditor.Hud.cs), then the menu closes as before.",
     "verification": "Owner to press Play and compare with DOS."
+  },
+  "combat_attack_sound_rule_20261209": {
+    "timestamp": "2026-12-09T21:06:57+01:00",
+    "author": "Claude (owner rule given in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "PUNCH, KICK, SWING, THROW, BASH, MELEE, CHOP, HIT, STAB, THRUST, JAB, SLASH, CLEAVE, BERZERK and STUN all share one sound: Assets/Audio/Combat_Attack.wav.",
+    "files": ["Assets/Editor/ViewportLayoutEditor.cs (HashSet PreviewCombatAttackSoundActions with these 15 names)", "Assets/Editor/ViewportLayoutEditor.Hud.cs (TryHandlePreviewActionAreaClick)"],
+    "change": "Clicking PUNCH or KICK in the empty-hand action menu plays Combat_Attack.wav; WAR CRY keeps War_Cry.wav. Future weapon action menus should use PreviewCombatAttackSoundActions for their sound.",
+    "dos_reference_20261209": "dmweb actions table: Punch skill 09 Fight (hidden Ninja), XP 8, stamina 1, hit 38, damage 32, fatigue 1, defense -10; Kick skill 09 Fight, XP 13, stamina 3, hit 28, damage 48, fatigue 5, defense -5; War Cry skill 14 Influence (hidden Priest), XP 7, stamina 1, fatigue 3, defense +4. Damage, stamina and experience are not implemented yet.",
+    "verification": "Owner to press Play, open the empty-hand menu and click PUNCH and KICK."
   }
 }

@@ -122,6 +122,10 @@ public partial class ViewportLayoutEditor
           // Action effects are not implemented yet: report the choice and close the menu.
           Debug.Log("ACTION: " + GetPreviewChampionDisplayName(acting.Name).ToUpperInvariant()
               + " " + PreviewEmptyHandActions[row]);
+          if (PreviewEmptyHandActions[row] == "WAR CRY")
+            PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
+          else if (PreviewCombatAttackSoundActions.Contains(PreviewEmptyHandActions[row]))
+            PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
           previewActingChampionSlot = -1;
           break;
         }
