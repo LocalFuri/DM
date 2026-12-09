@@ -64,9 +64,9 @@
       "See December checkpoints for outstanding verification and next_actions for the prior backlog. Check newer approvals before acting on older items."
     ]
   },
-  "date": "2026-12-02",
+  "date": "2026-12-09",
   "project": "Dungeon Master Unity",
-  "checkpoint": "2026-12-02 - DOS wall edges, Level 1 Arched Grid door, Give Key and Screamer",
+  "checkpoint": "2026-12-09 - Header refreshed. Resume pose: checkpoint_20261206_end_of_session. Newest work: session_20261208_evening_champion_reincarnation (recorded from files, details pending owner confirmation)",
   "next_actions": [
     "D24Y5: test Slime at Level 1 (1,0) West, and Level 1 (0,0) North. Moss F1–F3 approved; sides pending.",
     "Compare Level 1 (0,2) South F1 Left portcullis; test opening and Undo Key; verify opposite side and other door types.",
@@ -1230,5 +1230,45 @@
     "status": "owner_approved",
     "date": "2026-12-08T20:18:22+01:00",
     "scope": "Clicking spell runes in the ViewEdit spell panel works correctly."
+  },
+  "session_20261208_evening_champion_reincarnation": {
+    "recorded_at": "2026-12-09T18:50:00+01:00",
+    "author": "Claude (owner granted write permission for Progression.json on 2026-12-09)",
+    "status": "recorded_after_the_fact_from_file_inspection_pending_owner_confirmation",
+    "reason": "Work done on 2026-12-08 between about 19:40 and 23:11 was not recorded in Progression.json (last entry 20:18). No git diff was available, so this entry lists only what the files on disk show. The owner should add what was tested or approved.",
+    "modified_files_local_time": [
+      "DungeonAudioSettingsAutoSaveInspector.cs 08.12.2026 19:41",
+      "DungeonOriginalItemLoader.cs 08.12.2026 21:02",
+      "ViewportLayoutEditor.Navigation.cs 08.12.2026 21:13",
+      "ViewportLayoutEditor.cs 08.12.2026 21:22",
+      "ViewportLayoutEditor.Hud.cs 08.12.2026 21:41",
+      "ViewportLayoutEditor.Reincarnation.cs 08.12.2026 21:51 (new file)",
+      "ViewportLayoutEditor.ChampionSheet.cs 08.12.2026 21:57",
+      "ViewportLayoutEditor.ChampionSheetRender.cs 08.12.2026 21:57 (new file)",
+      "ViewportLayoutEditor.ChampionMirrors.cs 08.12.2026 21:57 (new file)",
+      "ViewportLayoutEditor.ChampionStats.cs 08.12.2026 22:16 (new file)",
+      "ViewportLayoutEditor.ChampionEquipment.cs 08.12.2026 23:10",
+      "Dungeon320x200.renderTexture 08.12.2026 23:11"
+    ],
+    "new_partial_files": {
+      "ViewportLayoutEditor.Reincarnation.cs": "Reincarnation name-entry panel and input",
+      "ViewportLayoutEditor.ChampionSheetRender.cs": "Champion sheet rendering: portrait, item icons, textures, overlays, food/water, eat animation, RESURRECT/REINCARNATE overlay",
+      "ViewportLayoutEditor.ChampionMirrors.cs": "Champion mirror placement, preview pose mirrors, item drop and water helpers",
+      "ViewportLayoutEditor.ChampionStats.cs": "Champion stats: load, mana, attributes, skills, ranks, eye stats panel, scroll reading"
+    },
+    "reincarnate_found_in_code": [
+      "Name entry: first name up to 7 characters, then title up to 19 characters; on-screen keys plus BACKSPACE and OK; blinking cursor (Reincarnation.cs).",
+      "ConfirmReincarnationName requires at least one letter A-Z and rejects a first name already used by a taken champion. It stores name, title and a reincarnated flag in EditorPrefs (ViewportLayoutEditor.ReincarnatedName./ReincarnatedTitle./Reincarnated. + champion key), deletes the champion's throwing-experience key, plays Harpup.wav and recruits the champion.",
+      "The champion sheet and status use GetPreviewChampionDisplayName for the new name."
+    ],
+    "not_verified": [
+      "Whether REINCARNATE clears all skills and adds 12 random stat points as in DOS (todo in champion_resurrect_dos_20261206). Only the throwing-experience reset was found.",
+      "What changed in ViewportLayoutEditor.ChampionEquipment.cs, ChampionSheet.cs, Hud.cs, Navigation.cs, ViewportLayoutEditor.cs, DungeonOriginalItemLoader.cs and DungeonAudioSettingsAutoSaveInspector.cs.",
+      "Compile state and live test in ViewEdit."
+    ],
+    "follow_up": [
+      "Add the four new part files to viewport_layout_editor_partial_split_rule_20261207 in Progression_Rules.json.",
+      "Owner: confirm or correct this entry and add any approvals from that session."
+    ]
   }
 }
