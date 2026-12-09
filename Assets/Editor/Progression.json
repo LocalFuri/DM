@@ -1270,5 +1270,20 @@
       "Done 2026-12-09 19:03: the four new part files were added to viewport_layout_editor_partial_split_rule_20261207 in Progression_Rules.json.",
       "Owner: confirm or correct this entry and add any approvals from that session."
     ]
+  },
+  "reincarnation_orig_key_20261209": {
+    "timestamp": "2026-12-09T19:17:08+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "owner_approved",
+    "owner_approval": { "status": "approved", "at": "2026-12-09T19:22:19+01:00", "scope": "ORIG key layout (blue frame, rgb(65,105,225) interior, white label, narrowed BACKSPACE) and ORIG behaviour (original given name, Harpup.wav, sheet closes)" },
+    "file": "Assets/Editor/ViewportLayoutEditor.Reincarnation.cs",
+    "changes": [
+      "GetReincarnationKeyRect: BACKSPACE narrowed from (106,146,70,11) to (106,146,59,11); new ORIG key at index ReincarnationKeys.Length + 2 = (167,146,27,11). OK unchanged at (196,146,21,11). Gaps: 2 px between BACKSPACE and ORIG, 2 px between ORIG and OK.",
+      "PaintReincarnationNamingPanel: ORIG drawn with frame (0,0,255), interior (65,105,225), white label centred like BACKSPACE and OK. Label is uppercase ORIG because the 5x5 sheet font has no lowercase glyphs.",
+      "HandleReincarnationNamingClick: loop extended to the ORIG index.",
+      "ORIG behaviour (owner request 19:19): new ApplyOriginalReincarnationName() sets the first name to the champion's original given name (HeroDefinition.Name, else championSheetName; uppercase, max 7) and calls ConfirmReincarnationName(), which plays Harpup.wav (reincarnation sound), stores the name and recruits the champion, closing the sheet with the REINCARNATED message. The typed title is kept as entered."
+    ],
+    "owner_statement": "Layout exactly as wanted (2026-12-09 19:19).",
+    "verification": "Approved by the owner on 2026-12-09T19:22:19+01:00."
   }
 }

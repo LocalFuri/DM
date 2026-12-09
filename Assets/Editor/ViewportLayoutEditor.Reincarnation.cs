@@ -16,8 +16,9 @@ public partial class ViewportLayoutEditor
 {
   private static RectInt GetReincarnationKeyRect(int index)
   {
-    if (index == ReincarnationKeys.Length) return new RectInt(106, 146, 70, 11);
+    if (index == ReincarnationKeys.Length) return new RectInt(106, 146, 59, 11);
     if (index == ReincarnationKeys.Length + 1) return new RectInt(196, 146, 21, 11);
+    if (index == ReincarnationKeys.Length + 2) return new RectInt(167, 146, 27, 11);
     return new RectInt(106 + index % 11 * 10, 114 + index / 11 * 10, 10, 10);
   }
 
@@ -89,15 +90,32 @@ public partial class ViewportLayoutEditor
     ConfirmChampionRecruitmentFromSheet(true);
   }
 
+  // ORIG key: reincarnate with the champion's original given name, then
+  // ConfirmReincarnationName plays Harpup.wav and closes the sheet.
+  private void ApplyOriginalReincarnationName()
+  {
+    HeroDefinition hero = GetPreviewChampionDefinition(championSheetName);
+    string originalName = (hero != null && !string.IsNullOrEmpty(hero.Name)
+        ? hero.Name : championSheetName ?? string.Empty).Trim().ToUpperInvariant();
+    if (originalName.Length > 7) originalName = originalName.Substring(0, 7);
+    reincarnationFirstName = originalName;
+    ConfirmReincarnationName();
+  }
+
   private bool HandleReincarnationNamingClick(int x, int y)
   {
     if (x >= 103 && x < 219 && y >= 85 && y < 106)
       reincarnationEditingTitle = y >= 95 && reincarnationFirstName.Trim().Length > 0;
 
     Vector2Int pointer = new Vector2Int(x, y);
-    for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
+    for (int i = 0; i <= ReincarnationKeys.Length + 2; i++)
     {
       if (!GetReincarnationKeyRect(i).Contains(pointer)) continue;
+      if (i == ReincarnationKeys.Length + 2)
+      {
+        ApplyOriginalReincarnationName();
+        return true;
+      }
       if (i == ReincarnationKeys.Length + 1 || (i < ReincarnationKeys.Length && ReincarnationKeys[i] == '\t'))
       {
         ConfirmReincarnationName();
@@ -160,22 +178,26 @@ public partial class ViewportLayoutEditor
     FillChampionSheetRect(pixels, lastKey.xMax, firstKey.y, 1, lastKey.yMax - firstKey.y, gridLine);
     FillChampionSheetRect(pixels, firstKey.x, lastKey.yMax, lastKey.xMax - firstKey.x + 1, 1, gridLine);
 
-    for (int i = 0; i <= ReincarnationKeys.Length + 1; i++)
+    for (int i = 0; i <= ReincarnationKeys.Length + 2; i++)
     {
       RectInt key = GetReincarnationKeyRect(i);
       bool backspace = i == ReincarnationKeys.Length;
       bool confirm = i == ReincarnationKeys.Length + 1;
+      bool original = i == ReincarnationKeys.Length + 2;
       Color32 keyColor = backspace ? new Color32(255, 0, 0, 255)
-          : confirm ? new Color32(0, 219, 0, 255) : gridLine;
+          : confirm ? new Color32(0, 219, 0, 255)
+          : original ? new Color32(0, 0, 255, 255) : gridLine;
       FillChampionSheetRect(pixels, key.x, key.y, key.width, key.height, keyColor);
-      if (backspace || confirm)
+      if (backspace || confirm || original)
       {
-        Color32 fill = backspace ? new Color32(146, 73, 0, 255) : new Color32(0, 146, 0, 255);
+        Color32 fill = backspace ? new Color32(146, 73, 0, 255)
+            : confirm ? new Color32(0, 146, 0, 255) : new Color32(65, 105, 225, 255);
         FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 2, key.height - 2, fill);
       }
       else
         FillChampionSheetRect(pixels, key.x + 1, key.y + 1, key.width - 1, key.height - 1, keyFill);
-      string label = backspace ? "BACKSPACE" : confirm ? "OK" : ReincarnationKeys[i].ToString();
+      string label = backspace ? "BACKSPACE" : confirm ? "OK" : original ? "ORIG"
+          : ReincarnationKeys[i].ToString();
       if (label == "\t")
       {
         // Return spans the two cells, with the arrow on the bottom row.
@@ -183,7 +205,7 @@ public partial class ViewportLayoutEditor
         PaintReincarnationArrow(pixels, key.x + 2, key.y + 1, amber, down: true);
         continue;
       }
-      if (backspace || confirm)
+      if (backspace || confirm || original)
       {
         int labelWidth = (label.Length - 1) * ChampionSheetGlyphAdvance + ChampionSheetGlyphWidth;
         int labelX = key.x + (key.width - labelWidth) / 2;
