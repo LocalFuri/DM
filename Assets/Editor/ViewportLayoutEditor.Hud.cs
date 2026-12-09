@@ -102,6 +102,50 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  private bool IsPreviewActionDisabled(string championName)
+  {
+    return previewActionDisabledUntil.TryGetValue(championName, out double until)
+        && EditorApplication.timeSinceStartup < until;
+  }
+
+  private void StartPreviewActionCooldown(string championName, int ticks)
+  {
+    if (ticks <= 0) return;
+    previewActionDisabledUntil[championName] =
+        EditorApplication.timeSinceStartup + ticks * PreviewDosClockTickSeconds;
+    EditorApplication.update -= UpdatePreviewActionCooldowns;
+    EditorApplication.update += UpdatePreviewActionCooldowns;
+  }
+
+  // Redraws when a cooldown ends, then unregisters once none is running.
+  private void UpdatePreviewActionCooldowns()
+  {
+    double now = EditorApplication.timeSinceStartup;
+    List<string> expired = null;
+    foreach (var entry in previewActionDisabledUntil)
+      if (now >= entry.Value)
+      {
+        if (expired == null) expired = new List<string>();
+        expired.Add(entry.Key);
+      }
+    if (expired == null) return;
+    foreach (string name in expired) previewActionDisabledUntil.Remove(name);
+    if (previewActionDisabledUntil.Count == 0)
+      EditorApplication.update -= UpdatePreviewActionCooldowns;
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
+  // Disabled action box: black checkerboard over the 20x35 box (DOS shading;
+  // exact DOS shaded area still to be compared with a screenshot).
+  private void ShadePreviewActionBox(Color32[] pixels, int left)
+  {
+    Color32 black = DungeonViewportLightPalettes[0][0];
+    for (int y = 86; y < 121; y++)
+      for (int x = left; x < left + 20; x++)
+        if (((x + y) & 1) == 0) SetChampionSheetPixel(pixels, x, y, black);
+  }
+
   private bool TryHandlePreviewActionAreaClick(float x, float y)
   {
     if (championSheetVisible || HasAnyItemOnCursor()
@@ -126,6 +170,7 @@ public partial class ViewportLayoutEditor
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
           else if (PreviewCombatAttackSoundActions.Contains(PreviewEmptyHandActions[row]))
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
+          StartPreviewActionCooldown(acting.Name, PreviewEmptyHandActionFatigueTicks[row]);
           previewActingChampionSlot = -1;
           break;
         }
@@ -140,6 +185,7 @@ public partial class ViewportLayoutEditor
     int slot = GetPartySlotAtStatusColumn(column);
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
     if (hero == null || hero.Resources == null || hero.Resources.Health <= 0) return false;
+    if (IsPreviewActionDisabled(hero.Name)) return true;
     if (!IsPreviewActionHandEmpty(hero)) return true;
     previewActingChampionSlot = slot;
     PresentEditModePreviewToGameView();
@@ -157,6 +203,7 @@ public partial class ViewportLayoutEditor
     // (16 px weapon icons at +2, the 14 px empty hand at +3); top stays at +10.
     BlitPartyHudTexture(pixels, icon, left + (20 - icon.width) / 2, 96,
         DungeonViewportLightPalettes[0][0]);
+    if (IsPreviewActionDisabled(hero.Name)) ShadePreviewActionBox(pixels, left);
   }
 
   private int GetPreviewSpellcasterSlot()

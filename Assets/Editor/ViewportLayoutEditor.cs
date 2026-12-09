@@ -683,6 +683,12 @@ public partial class ViewportLayoutEditor : EditorWindow
     "STAB", "THRUST", "JAB", "SLASH", "CLEAVE", "BERZERK", "STUN"
   };
   private int previewActingChampionSlot = -1;
+  // DOS action cooldown ("Fatigue", dmweb actions table) in clock ticks; 6 ticks = 1 s.
+  // Same order as PreviewEmptyHandActions: PUNCH 1, KICK 5, WAR CRY 3.
+  private static readonly int[] PreviewEmptyHandActionFatigueTicks = { 1, 5, 3 };
+  private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
+  private readonly Dictionary<string, double> previewActionDisabledUntil =
+      new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
   // Top-down bit rows, with bit 7 at the left edge.
   private static readonly byte[] ReincarnationArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };
   private const double ReincarnationCursorBlinkSeconds = 0.5;

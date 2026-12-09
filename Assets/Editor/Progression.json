@@ -1357,5 +1357,16 @@
     "change": "Clicking PUNCH or KICK in the empty-hand action menu plays Combat_Attack.wav; WAR CRY keeps War_Cry.wav. Future weapon action menus should use PreviewCombatAttackSoundActions for their sound.",
     "dos_reference_20261209": "dmweb actions table: Punch skill 09 Fight (hidden Ninja), XP 8, stamina 1, hit 38, damage 32, fatigue 1, defense -10; Kick skill 09 Fight, XP 13, stamina 3, hit 28, damage 48, fatigue 5, defense -5; War Cry skill 14 Influence (hidden Priest), XP 7, stamina 1, fatigue 3, defense +4. Damage, stamina and experience are not implemented yet.",
     "verification": "Owner to press Play, open the empty-hand menu and click PUNCH and KICK."
+  },
+  "action_cooldown_20261209": {
+    "timestamp": "2026-12-09T21:12:58+01:00",
+    "author": "Claude (owner approved the proposal in chat; owner commits after every change)",
+    "status": "owner_approved",
+    "owner_approval": { "status": "approved", "at": "2026-12-09T21:15:29+01:00", "scope": "Cooldown shading: black checkerboard over the whole 20x35 action box ((x + y) even pixels), as implemented in ShadePreviewActionBox; owner: perfect." },
+    "rule": "DOS action cooldown is a fixed number of clock ticks per action (dmweb 'Fatigue'); no champion attribute changes it. 6 ticks = 1 s. PUNCH 1 tick, KICK 5, WAR CRY 3. Unverified (owner-supplied list, sources unreachable): Throw 0, Jab 2, Hit/Slash 4, Stab 5, Swing/Block 6, Stun 7, Chop/Hack 8, Disrupt 9, Cleave 12, Shoot 14, Thrust 16, Parry 18, Melee/Bash 20, Berzerk 30; door attacks use 6.",
+    "files": ["Assets/Editor/ViewportLayoutEditor.cs (PreviewEmptyHandActionFatigueTicks, PreviewDosClockTickSeconds, previewActionDisabledUntil)", "Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionDisabled, StartPreviewActionCooldown, UpdatePreviewActionCooldowns, ShadePreviewActionBox; PaintPartyActionIcon; TryHandlePreviewActionAreaClick)"],
+    "change": "Choosing an action starts that champion's cooldown (keyed by champion name, real editor time). While it runs, the champion's action box gets a black checkerboard over the 20x35 box and clicks on it are ignored. An EditorApplication.update callback redraws when a cooldown ends and unregisters when none is left.",
+    "open": "None for the shading (approved). Weapon-action tick values remain unverified.",
+    "verification": "Owner to press Play: KICK should grey the box for about 0.8 s, PUNCH about 0.17 s, WAR CRY 0.5 s."
   }
 }
