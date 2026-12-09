@@ -1032,6 +1032,35 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Name of the item in the champion's action hand (right hand on screen), or null.
+  // Same lookup order as GetPartyHandIcon: world item, received item, starting item.
+  private string GetActionHandItemName(HeroDefinition hero)
+  {
+    int slotX = ChampionSheetRightHandX, slotY = ChampionSheetRightHandY;
+    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
+      return weapon.originalFloor?.type;
+    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    {
+      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+      return origin?.StartingItems != null && received.sourceIndex >= 0
+          && received.sourceIndex < origin.StartingItems.Count
+          ? GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]) : null;
+    }
+    if (hero.StartingItems == null) return null;
+    bool handUsed = false, quiverUsed = false;
+    int arrowIndex = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
+              ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
+        continue;
+      if (GetPreviewChampionItemSlot(hero.Name, i, x, y) == new Vector2Int(slotX, slotY))
+        return name;
+    }
+    return null;
+  }
+
   // weaponsOnly (action icons): items that are not weapons show the empty hand.
   private Texture2D GetPartyHandIcon(HeroDefinition hero, int slotX, int slotY,
       bool weaponsOnly = false)

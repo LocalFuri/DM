@@ -78,10 +78,20 @@ public partial class ViewportLayoutEditor
     return hero;
   }
 
+  // Actions offered for the champion's action hand: the hand menu for an empty hand
+  // (or a non-weapon), a weapon's menu from PreviewWeaponActionMenus, else none.
+  private string[] GetPreviewActionMenuActions(HeroDefinition hero)
+  {
+    if (IsPreviewActionHandEmpty(hero)) return PreviewEmptyHandActions;
+    string key = NormalizeChampionAssetKey(GetActionHandItemName(hero));
+    return PreviewWeaponActionMenus.TryGetValue(key, out string[] actions) ? actions : null;
+  }
+
   private void PaintPreviewActionMenu(Color32[] pixels)
   {
     HeroDefinition hero = GetPreviewActingChampion();
-    if (hero == null) return;
+    string[] actions = hero != null ? GetPreviewActionMenuActions(hero) : null;
+    if (actions == null) return;
     // Copy of the sheet font with the DOS action-menu K measured from the screenshot;
     // the shared sheet font K (#...# / #..#. / ###..) is left unchanged.
     var glyphs = new Dictionary<char, Color32[]>(BuildChampionSheetStatusGlyphs());
@@ -94,11 +104,12 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetTextWithInk(pixels, glyphs, 235, 79,
         GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant(), black, preserveBackground: true);
     DrawChampionSheetTextWithInk(pixels, glyphs, 291, 78, "PASS", cyan, preserveBackground: true);
-    for (int row = 0; row < PreviewEmptyHandActions.Length; row++)
+    // Only offered actions get a black row; unused rows stay cyan (DOS look unverified).
+    for (int row = 0; row < actions.Length; row++)
     {
       FillChampionSheetRect(pixels, 234, 86 + row * 12, 85, 11, black);
       DrawChampionSheetTextWithInk(pixels, glyphs, 241, 89 + row * 12,
-          PreviewEmptyHandActions[row], cyan, preserveBackground: true);
+          actions[row], cyan, preserveBackground: true);
     }
   }
 
@@ -154,23 +165,27 @@ public partial class ViewportLayoutEditor
       return false;
 
     HeroDefinition acting = GetPreviewActingChampion();
-    if (acting != null)
+    string[] actingActions = acting != null ? GetPreviewActionMenuActions(acting) : null;
+    if (acting != null && actingActions == null) previewActingChampionSlot = -1;
+    else if (acting != null)
     {
       if (x >= 278f && y < 85f)
         previewActingChampionSlot = -1;
       else
-        for (int row = 0; row < PreviewEmptyHandActions.Length; row++)
+        for (int row = 0; row < actingActions.Length; row++)
         {
           float top = 86 + row * 12;
           if (x < 234f || x >= 319f || y < top || y >= top + 11f) continue;
           // Action effects are not implemented yet: report the choice and close the menu.
+          string action = actingActions[row];
           Debug.Log("ACTION: " + GetPreviewChampionDisplayName(acting.Name).ToUpperInvariant()
-              + " " + PreviewEmptyHandActions[row]);
-          if (PreviewEmptyHandActions[row] == "WAR CRY")
+              + " " + action);
+          if (action == "WAR CRY")
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
-          else if (PreviewCombatAttackSoundActions.Contains(PreviewEmptyHandActions[row]))
+          else if (PreviewCombatAttackSoundActions.Contains(action))
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
-          StartPreviewActionCooldown(acting.Name, PreviewEmptyHandActionFatigueTicks[row]);
+          if (PreviewActionFatigueTicks.TryGetValue(action, out int ticks))
+            StartPreviewActionCooldown(acting.Name, ticks);
           previewActingChampionSlot = -1;
           break;
         }
@@ -179,6 +194,7 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
+    if (previewActingChampionSlot >= 0) return true;
     if (y < 86f || y >= 121f) return false;
     int column = ((int)x - PreviewActionAreaX) / 22;
     if (column > 3 || ((int)x - PreviewActionAreaX) % 22 >= 20) return false;
@@ -186,7 +202,7 @@ public partial class ViewportLayoutEditor
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
     if (hero == null || hero.Resources == null || hero.Resources.Health <= 0) return false;
     if (IsPreviewActionDisabled(hero.Name)) return true;
-    if (!IsPreviewActionHandEmpty(hero)) return true;
+    if (GetPreviewActionMenuActions(hero) == null) return true;
     previewActingChampionSlot = slot;
     PresentEditModePreviewToGameView();
     Repaint();

@@ -680,12 +680,22 @@ public partial class ViewportLayoutEditor : EditorWindow
   private static readonly HashSet<string> PreviewCombatAttackSoundActions = new HashSet<string>
   {
     "PUNCH", "KICK", "SWING", "THROW", "BASH", "MELEE", "CHOP", "HIT",
-    "STAB", "THRUST", "JAB", "SLASH", "CLEAVE", "BERZERK", "STUN"
+    "STAB", "THRUST", "JAB", "SLASH", "CLEAVE", "BERZERK", "STUN", "PARRY"
   };
   private int previewActingChampionSlot = -1;
   // DOS action cooldown ("Fatigue", dmweb actions table) in clock ticks; 6 ticks = 1 s.
-  // Same order as PreviewEmptyHandActions: PUNCH 1, KICK 5, WAR CRY 3.
-  private static readonly int[] PreviewEmptyHandActionFatigueTicks = { 1, 5, 3 };
+  // PUNCH 1, KICK 5, WAR CRY 3, SLASH 4 confirmed; PARRY 18 from the owner, unconfirmed.
+  private static readonly Dictionary<string, int> PreviewActionFatigueTicks = new Dictionary<string, int>
+  {
+    { "PUNCH", 1 }, { "KICK", 5 }, { "WAR CRY", 3 }, { "SLASH", 4 }, { "PARRY", 18 }
+  };
+  // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
+  // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
+  private static readonly Dictionary<string, string[]> PreviewWeaponActionMenus =
+      new Dictionary<string, string[]>
+  {
+    { "SAMURAISWORD", new[] { "SLASH", "PARRY" } }
+  };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =
       new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
