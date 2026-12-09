@@ -54,12 +54,105 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Action area menu (DOS layout measured from the owner's screenshot, 2026-12-09):
+  // area x 233..319, y 77..121 cyan; header y 77..84 with the champion name in
+  // black at (235,79) and a black PASS box x 278..319 with cyan "PASS" at (291,78);
+  // three black action rows x 234..318, 11 px high from y 86 every 12 px, with
+  // cyan action names at x 241, y 89 + 12 * row.
+  private bool IsPreviewActionHandEmpty(HeroDefinition hero)
+  {
+    Texture2D icon = GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
+        weaponsOnly: true);
+    return icon != null && AssetDatabase.GetAssetPath(icon) == ActionEmptyHandAssetPath;
+  }
+
+  private HeroDefinition GetPreviewActingChampion()
+  {
+    if (previewActingChampionSlot < 0) return null;
+    HeroDefinition hero = GetResurrectedPartyChampion(previewActingChampionSlot);
+    if (hero == null || hero.Resources == null || hero.Resources.Health <= 0)
+    {
+      previewActingChampionSlot = -1;
+      return null;
+    }
+    return hero;
+  }
+
+  private void PaintPreviewActionMenu(Color32[] pixels)
+  {
+    HeroDefinition hero = GetPreviewActingChampion();
+    if (hero == null) return;
+    // Copy of the sheet font with the DOS action-menu K measured from the screenshot;
+    // the shared sheet font K (#...# / #..#. / ###..) is left unchanged.
+    var glyphs = new Dictionary<char, Color32[]>(BuildChampionSheetStatusGlyphs());
+    AddChampionSheetPatternGlyph(glyphs, 'K', "#..#." + "#.#.." + "##..." + "#.#.." + "#..#.");
+    Color32 cyan = DungeonViewportLightPalettes[0][4];
+    Color32 black = DungeonViewportLightPalettes[0][0];
+    FillChampionSheetRect(pixels, PreviewActionAreaX, PreviewActionAreaY,
+        PreviewActionAreaWidth, PreviewActionAreaHeight, cyan);
+    FillChampionSheetRect(pixels, 278, 77, 42, 8, black);
+    DrawChampionSheetTextWithInk(pixels, glyphs, 235, 79,
+        GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant(), black, preserveBackground: true);
+    DrawChampionSheetTextWithInk(pixels, glyphs, 291, 78, "PASS", cyan, preserveBackground: true);
+    for (int row = 0; row < PreviewEmptyHandActions.Length; row++)
+    {
+      FillChampionSheetRect(pixels, 234, 86 + row * 12, 85, 11, black);
+      DrawChampionSheetTextWithInk(pixels, glyphs, 241, 89 + row * 12,
+          PreviewEmptyHandActions[row], cyan, preserveBackground: true);
+    }
+  }
+
+  private bool TryHandlePreviewActionAreaClick(float x, float y)
+  {
+    if (championSheetVisible || HasAnyItemOnCursor()
+        || x < PreviewActionAreaX || x >= PreviewActionAreaX + PreviewActionAreaWidth
+        || y < PreviewActionAreaY || y >= PreviewActionAreaY + PreviewActionAreaHeight)
+      return false;
+
+    HeroDefinition acting = GetPreviewActingChampion();
+    if (acting != null)
+    {
+      if (x >= 278f && y < 85f)
+        previewActingChampionSlot = -1;
+      else
+        for (int row = 0; row < PreviewEmptyHandActions.Length; row++)
+        {
+          float top = 86 + row * 12;
+          if (x < 234f || x >= 319f || y < top || y >= top + 11f) continue;
+          // Action effects are not implemented yet: report the choice and close the menu.
+          Debug.Log("ACTION: " + GetPreviewChampionDisplayName(acting.Name).ToUpperInvariant()
+              + " " + PreviewEmptyHandActions[row]);
+          previewActingChampionSlot = -1;
+          break;
+        }
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
+
+    if (y < 86f || y >= 121f) return false;
+    int column = ((int)x - PreviewActionAreaX) / 22;
+    if (column > 3 || ((int)x - PreviewActionAreaX) % 22 >= 20) return false;
+    int slot = GetPartySlotAtStatusColumn(column);
+    HeroDefinition hero = GetResurrectedPartyChampion(slot);
+    if (hero == null || hero.Resources == null || hero.Resources.Health <= 0) return false;
+    if (!IsPreviewActionHandEmpty(hero)) return true;
+    previewActingChampionSlot = slot;
+    PresentEditModePreviewToGameView();
+    Repaint();
+    return true;
+  }
+
   private void PaintPartyActionIcon(Color32[] pixels, HeroDefinition hero, int left)
   {
     FillChampionSheetRect(pixels, left, 86, 20, 35, DungeonViewportLightPalettes[0][4]);
-    BlitPartyHudTexture(pixels, GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
-        weaponsOnly: true),
-        left + 2, 96, DungeonViewportLightPalettes[0][0]);
+    Texture2D icon = GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
+        weaponsOnly: true);
+    if (icon == null) return;
+    // Owner rule 2026-12-09: centre every icon horizontally in the 20 px box
+    // (16 px weapon icons at +2, the 14 px empty hand at +3); top stays at +10.
+    BlitPartyHudTexture(pixels, icon, left + (20 - icon.width) / 2, 96,
+        DungeonViewportLightPalettes[0][0]);
   }
 
   private int GetPreviewSpellcasterSlot()

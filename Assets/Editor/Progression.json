@@ -1320,5 +1320,31 @@
     "change": "When GetPartyHandIcon is called with weaponsOnly and no weapon is in the slot, it returns Action_Empty_Hand_14x13.png. If the asset is missing or unreadable, a single cyan console message is logged and nothing is drawn (no fallback). Status-bar hand slots still use Hand_left/right_16x16.png.",
     "research_20261209": "DOS object table in CSBwin_ObjectDescriptors_Original.json (graphics.dat 559): attackClass = action set. Non-zero for all 46 weapons, Armour 28-31/42/47/52, Junk 6-8/42/43/45, Potion 3/19. Proposed (not done, awaiting owner): show the item icon when attackClass != 0 instead of the IsAutomaticAttackHandWeapon name list.",
     "verification": "Owner to press Play and compare the action boxes with DOS."
+  },
+  "action_icon_horizontal_centering_20261209": {
+    "timestamp": "2026-12-09T20:47:27+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_decision": "No clear DOS scheme found yet; keep it simple until the owner knows better: use the icon of every weapon (IsAutomaticAttackHandWeapon list) and the empty hand, centred horizontally in the 20 px action box. The attackClass proposal is not adopted for now.",
+    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs",
+    "method": "PaintPartyActionIcon",
+    "change": "Icon x = box left + (20 - texture width) / 2: 16 px weapon icons at +2 (unchanged), the 14 px empty hand at +3 (DOS screenshot shows +2; accepted for now). Top stays at +10 (y 96). Returns after the cyan fill when no texture is available.",
+    "verification": "Owner to press Play and check the action boxes."
+  },
+  "action_menu_empty_hand_20261209": {
+    "timestamp": "2026-12-09T20:54:41+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Clicking a champion's empty-hand action icon opens the DOS action menu with PUNCH, KICK, WAR CRY (owner DOS screenshot, champion MOPHUS).",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (constants PreviewActionAreaX/Y/Width/Height, PreviewEmptyHandActions, field previewActingChampionSlot)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionHandEmpty, GetPreviewActingChampion, PaintPreviewActionMenu, TryHandlePreviewActionAreaClick)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionSheet.cs (PaintResurrectedChampionStatus: icons hidden and menu painted while a menu is open)",
+      "Assets/Editor/ViewportLayoutEditor.Navigation.cs (click chain: TryHandlePreviewActionAreaClick after TryHandlePreviewSpellClick)"
+    ],
+    "layout": "Action area x 233..319, y 77..121 cyan (palette 4). Header y 77..84: champion display name black at (235,79); black PASS box x 278..319, cyan PASS at (291,78). Action rows black x 234..318, 11 px high at y 86/98/110, cyan names at x 241, y 89/101/113. Simulated render matches the owner's DOS screenshot pixel for pixel (0 differing pixels).",
+    "font_note": "The DOS menu K is #..#. / #.#.. / ##... / #.#.. / #..#.; the shared champion sheet font K differs (#...# / #..#. / ###.. / #..#. / #...#). The menu uses a local copy with the DOS K; the shared font is unchanged pending owner decision.",
+    "behaviour": "Sheet closed and no item on the cursor: clicking a living champion's action box (20 px wide, y 86..120) with an empty action hand opens the menu; a box with a weapon consumes the click and does nothing. PASS closes the menu. Clicking an action logs 'ACTION: <NAME> <ACTION>' to the console and closes the menu; action effects are not implemented yet. The menu closes by itself if that champion is gone or dead.",
+    "verification": "Owner to press Play and compare with DOS."
   }
 }

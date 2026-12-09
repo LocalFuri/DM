@@ -670,6 +670,13 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ,.;: \t";
   private const string ActionEmptyHandAssetPath = "Assets/Art/Interface/Action_Empty_Hand_14x13.png";
   private static bool actionEmptyHandMissingLogged;
+  // Action area menu for an empty action hand (owner request 2026-12-09, DOS screenshot).
+  private const int PreviewActionAreaX = 233;
+  private const int PreviewActionAreaY = 77;
+  private const int PreviewActionAreaWidth = 87;
+  private const int PreviewActionAreaHeight = 45;
+  private static readonly string[] PreviewEmptyHandActions = { "PUNCH", "KICK", "WAR CRY" };
+  private int previewActingChampionSlot = -1;
   // Top-down bit rows, with bit 7 at the left edge.
   private static readonly byte[] ReincarnationArrow = { 0x00, 0x08, 0x0C, 0xFE, 0x0C, 0x08, 0x00, 0x00 };
   private const double ReincarnationCursorBlinkSeconds = 0.5;

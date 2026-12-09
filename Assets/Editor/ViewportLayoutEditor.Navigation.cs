@@ -1057,6 +1057,7 @@ private static void HandleGameViewPointerDown(
         || window.TryClickChampionRecruitmentCancel(logical.x, logical.y)
         || window.TryBeginPreviewScrollReading(logical.x, logical.y)
         || window.TryHandlePreviewSpellClick(logical.x, logical.y)
+        || window.TryHandlePreviewActionAreaClick(logical.x, logical.y)
         || (window.championSheetVisible && window.reincarnationNaming
             && window.TryHandleChampionSheetClick(logical.x, logical.y))))
     {
