@@ -670,6 +670,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const string ReincarnationKeys = "ABCDEFGHIJKLMNOPQRSTU\tVWXYZ,.;: \t";
   private const string ActionEmptyHandAssetPath = "Assets/Art/Interface/Action_Empty_Hand_14x13.png";
   private static bool actionEmptyHandMissingLogged;
+  private static readonly HashSet<string> PreviewActionIconMissingLogged = new HashSet<string>();
   // Action area menu for an empty action hand (owner request 2026-12-09, DOS screenshot).
   private const int PreviewActionAreaX = 233;
   private const int PreviewActionAreaY = 77;
@@ -687,14 +688,16 @@ public partial class ViewportLayoutEditor : EditorWindow
   // PUNCH 1, KICK 5, WAR CRY 3, SLASH 4 confirmed; PARRY 18 from the owner, unconfirmed.
   private static readonly Dictionary<string, int> PreviewActionFatigueTicks = new Dictionary<string, int>
   {
-    { "PUNCH", 1 }, { "KICK", 5 }, { "WAR CRY", 3 }, { "SLASH", 4 }, { "PARRY", 18 }
+    { "PUNCH", 1 }, { "KICK", 5 }, { "WAR CRY", 3 }, { "SLASH", 4 }, { "PARRY", 18 },
+    { "THROW", 0 } // owner-supplied 2026-12-09, unconfirmed: no cooldown
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
   private static readonly Dictionary<string, string[]> PreviewWeaponActionMenus =
       new Dictionary<string, string[]>
   {
-    { "SAMURAISWORD", new[] { "SLASH", "PARRY" } }
+    { "SAMURAISWORD", new[] { "SLASH", "PARRY" } },
+    { "ROCK", new[] { "THROW" } } // owner 2026-12-09
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =

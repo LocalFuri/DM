@@ -1032,6 +1032,14 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Action box shows the item icon for weapons and for items with their own action
+  // menu (e.g. ROCK -> THROW). Auto-equip keeps using IsAutomaticAttackHandWeapon only.
+  private static bool IsActionIconItem(string name)
+  {
+    return IsAutomaticAttackHandWeapon(name)
+        || PreviewWeaponActionMenus.ContainsKey(NormalizeChampionAssetKey(name));
+  }
+
   // Name of the item in the champion's action hand (right hand on screen), or null.
   // Same lookup order as GetPartyHandIcon: world item, received item, starting item.
   private string GetActionHandItemName(HeroDefinition hero)
@@ -1068,7 +1076,7 @@ public partial class ViewportLayoutEditor
     string artwork = null;
     if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
     {
-      if (!weaponsOnly || IsAutomaticAttackHandWeapon(weapon.originalFloor?.type))
+      if (!weaponsOnly || IsActionIconItem(weapon.originalFloor?.type))
         artwork = GetFloorItemArtworkType(weapon.originalFloor);
     }
     else if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
@@ -1078,7 +1086,7 @@ public partial class ViewportLayoutEditor
           && received.sourceIndex < origin.StartingItems.Count)
       {
         string receivedName = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
-        if (!weaponsOnly || IsAutomaticAttackHandWeapon(receivedName))
+        if (!weaponsOnly || IsActionIconItem(receivedName))
           artwork = GetChampionItemArtworkType(origin.Name, received.sourceIndex, receivedName);
       }
     }
@@ -1094,7 +1102,7 @@ public partial class ViewportLayoutEditor
           continue;
         if (GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
           continue;
-        if (!weaponsOnly || IsAutomaticAttackHandWeapon(name))
+        if (!weaponsOnly || IsActionIconItem(name))
           artwork = GetChampionItemArtworkType(hero.Name, i, name);
         break;
       }

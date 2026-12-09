@@ -59,11 +59,28 @@ public partial class ViewportLayoutEditor
   // black at (235,79) and a black PASS box x 278..319 with cyan "PASS" at (291,78);
   // three black action rows x 234..318, 11 px high from y 86 every 12 px, with
   // cyan action names at x 241, y 89 + 12 * row.
+  // Owner rule 2026-12-09 (DOS manual: blank button for a non-action object):
+  // nothing in the weapon hand -> empty hand icon and the hand menu;
+  // a weapon or an item with its own menu -> its icon (and its menu);
+  // any other item (apple, ...) -> blank cyan box, not clickable.
   private bool IsPreviewActionHandEmpty(HeroDefinition hero)
   {
-    Texture2D icon = GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
+    return string.IsNullOrEmpty(GetActionHandItemName(hero));
+  }
+
+  private bool IsPreviewActionHandBlank(HeroDefinition hero, out string itemName)
+  {
+    itemName = GetActionHandItemName(hero);
+    return !string.IsNullOrEmpty(itemName) && !IsActionIconItem(itemName);
+  }
+
+  private Texture2D GetPreviewActionIcon(HeroDefinition hero, out string itemName)
+  {
+    itemName = GetActionHandItemName(hero);
+    if (string.IsNullOrEmpty(itemName))
+      return AssetDatabase.LoadAssetAtPath<Texture2D>(ActionEmptyHandAssetPath);
+    return GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
         weaponsOnly: true);
-    return icon != null && AssetDatabase.GetAssetPath(icon) == ActionEmptyHandAssetPath;
   }
 
   private HeroDefinition GetPreviewActingChampion()
@@ -212,9 +229,16 @@ public partial class ViewportLayoutEditor
   private void PaintPartyActionIcon(Color32[] pixels, HeroDefinition hero, int left)
   {
     FillChampionSheetRect(pixels, left, 86, 20, 35, DungeonViewportLightPalettes[0][4]);
-    Texture2D icon = GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
-        weaponsOnly: true);
-    if (icon == null) return;
+    if (IsPreviewActionHandBlank(hero, out _)) return;
+    Texture2D icon = GetPreviewActionIcon(hero, out string itemName);
+    if (icon == null || !icon.isReadable)
+    {
+      // No fallback art: report once per champion/item, draw nothing.
+      if (PreviewActionIconMissingLogged.Add(hero.Name + "|" + itemName))
+        LogMissingArtworkCyan("Action icon: no readable icon for " + hero.Name
+            + " holding '" + (itemName ?? "nothing") + "'");
+      return;
+    }
     // Owner rule 2026-12-09: centre every icon horizontally in the 20 px box
     // (16 px weapon icons at +2, the 14 px empty hand at +3); top stays at +10.
     BlitPartyHudTexture(pixels, icon, left + (20 - icon.width) / 2, 96,

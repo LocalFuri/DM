@@ -1382,5 +1382,28 @@
     "behaviour": "Clicking an action box opens the hand menu for an empty hand or a non-weapon, the weapon's menu when the item is in PreviewWeaponActionMenus, and nothing for other weapons. Only offered actions get a black row; unused rows stay cyan (DOS look for two-action menus unverified). SLASH plays Combat_Attack.wav (PreviewCombatAttackSoundActions); PARRY also plays Combat_Attack.wav (owner 2026-12-09T21:27:37+01:00; added to PreviewCombatAttackSoundActions). Cooldowns: SLASH 4 ticks (dmweb, confirmed), PARRY 18 ticks (owner-supplied, unconfirmed).",
     "open": "MELEE once skill levels are modelled; DOS appearance of a menu with fewer than three actions.",
     "verification": "Owner to press Play with IAIDO (Samurai Sword in the action hand) and open his action menu."
+  },
+  "action_menu_rock_throw_20261209": {
+    "timestamp": "2026-12-09T21:34:50+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "A rock (stone) in the action hand shows its icon and offers THROW. THROW cooldown 0 ticks (owner-supplied, unconfirmed).",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: ROCK -> THROW; PreviewActionFatigueTicks: THROW 0)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (IsActionIconItem = IsAutomaticAttackHandWeapon or an entry in PreviewWeaponActionMenus; used by GetPartyHandIcon weaponsOnly)"
+    ],
+    "behaviour": "Action box shows the rock icon; clicking it opens a menu with THROW. THROW plays Combat_Attack.wav (already in PreviewCombatAttackSoundActions), logs 'ACTION: <NAME> THROW', closes the menu, no cooldown. Auto-equip on pickup is unchanged (ROCK is not added to IsAutomaticAttackHandWeapon).",
+    "not_done": "The rock is not actually thrown yet: it stays in the hand. Real THROW must remove the item from the action hand and launch it through the existing suspended-throw system (TryThrowHeldItemFromViewport / suspendedThrownItems), after which the box shows the empty hand and the hand menu.",
+    "verification": "Owner to press Play with a rock in a champion's right hand and open the action menu."
+  },
+  "action_icon_non_weapon_rule_20261209": {
+    "timestamp": "2026-12-09T21:49:58+01:00",
+    "author": "Claude (owner rule clarified in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Weapon hand (right on screen) holds: nothing -> empty hand icon, opens PUNCH/KICK/WAR CRY; a weapon -> its icon (menu if defined); any other item such as an apple -> blank cyan 20x35 box, no icon, not clickable (it is not a weapon). Matches the DOS manual: the action button is blank for a non-action object.",
+    "history": "21:45 Claude misread the owner's report as a bug and made non-weapons show the empty hand; corrected 21:49 to the blank box.",
+    "files": ["Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionHandEmpty = nothing in hand; IsPreviewActionHandBlank; GetPreviewActionIcon; PaintPartyActionIcon returns after the cyan fill for blank)", "Assets/Editor/ViewportLayoutEditor.cs (PreviewActionIconMissingLogged)"],
+    "change": "Decided by GetActionHandItemName: empty -> Action_Empty_Hand_14x13.png and the hand menu; IsActionIconItem -> item icon; otherwise blank and GetPreviewActionMenuActions returns null so the click is consumed. A missing icon for a weapon or the empty hand logs one cyan line per champion and item.",
+    "verification": "Owner to press Play with nothing, a weapon and an apple in the weapon hand."
   }
 }
