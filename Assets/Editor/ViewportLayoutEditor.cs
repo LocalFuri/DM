@@ -689,7 +689,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   private static readonly Dictionary<string, int> PreviewActionFatigueTicks = new Dictionary<string, int>
   {
     { "PUNCH", 1 }, { "KICK", 5 }, { "WAR CRY", 3 }, { "SLASH", 4 }, { "PARRY", 18 },
-    { "THROW", 0 } // owner-supplied 2026-12-09, unconfirmed: no cooldown
+    { "THROW", 0 }, // owner-supplied 2026-12-09, unconfirmed: no cooldown
+    { "STAB", 5 } // owner-supplied 2026-12-09, unconfirmed
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
@@ -697,7 +698,9 @@ public partial class ViewportLayoutEditor : EditorWindow
       new Dictionary<string, string[]>
   {
     { "SAMURAISWORD", new[] { "SLASH", "PARRY" } },
-    { "ROCK", new[] { "THROW" } } // owner 2026-12-09
+    { "ROCK", new[] { "THROW" } }, // owner 2026-12-09
+    // Dagger (dmweb: Throw (0,0), Stab (48,0), Slash (16,2)); SLASH waits for skill levels.
+    { "DAGGER", new[] { "THROW", "STAB" } }
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =

@@ -115,13 +115,14 @@ public partial class ViewportLayoutEditor
     AddChampionSheetPatternGlyph(glyphs, 'K', "#..#." + "#.#.." + "##..." + "#.#.." + "#..#.");
     Color32 cyan = DungeonViewportLightPalettes[0][4];
     Color32 black = DungeonViewportLightPalettes[0][0];
+    // DOS (owner screenshot, TIGGY THROW/BASH): the cyan panel ends one line below the
+    // last offered action; rows that are not available stay black (blank).
     FillChampionSheetRect(pixels, PreviewActionAreaX, PreviewActionAreaY,
-        PreviewActionAreaWidth, PreviewActionAreaHeight, cyan);
+        PreviewActionAreaWidth, 9 + 12 * actions.Length, cyan);
     FillChampionSheetRect(pixels, 278, 77, 42, 8, black);
     DrawChampionSheetTextWithInk(pixels, glyphs, 235, 79,
         GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant(), black, preserveBackground: true);
     DrawChampionSheetTextWithInk(pixels, glyphs, 291, 78, "PASS", cyan, preserveBackground: true);
-    // Only offered actions get a black row; unused rows stay cyan (DOS look unverified).
     for (int row = 0; row < actions.Length; row++)
     {
       FillChampionSheetRect(pixels, 234, 86 + row * 12, 85, 11, black);
@@ -221,6 +222,9 @@ public partial class ViewportLayoutEditor
     if (IsPreviewActionDisabled(hero.Name)) return true;
     if (GetPreviewActionMenuActions(hero) == null) return true;
     previewActingChampionSlot = slot;
+    // Owner rule 2026-12-09: spell panel tab and action menu show the same champion.
+    previewSpellcasterName = hero.Name;
+    SaveChampionPartySession();
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
@@ -299,6 +303,10 @@ public partial class ViewportLayoutEditor
         if (tab.slot == casterSlot || tab.hero.Resources == null || tab.hero.Resources.Health <= 0)
           return true;
         previewSpellcasterName = tab.hero.Name;
+        // Owner rule 2026-12-09: spell panel tab and action menu show the same champion.
+        if (previewActingChampionSlot >= 0)
+          previewActingChampionSlot = IsPreviewActionDisabled(tab.hero.Name)
+              || GetPreviewActionMenuActions(tab.hero) == null ? -1 : tab.slot;
         // Owner rule 2026-12-09: an open party champion sheet follows the caster tab.
         if (championSheetVisible && !reincarnationNaming && !string.IsNullOrEmpty(championSheetName)
             && resurrectedChampionNames.Contains(NormalizeChampionAssetKey(championSheetName)))

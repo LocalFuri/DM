@@ -1405,5 +1405,34 @@
     "files": ["Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionHandEmpty = nothing in hand; IsPreviewActionHandBlank; GetPreviewActionIcon; PaintPartyActionIcon returns after the cyan fill for blank)", "Assets/Editor/ViewportLayoutEditor.cs (PreviewActionIconMissingLogged)"],
     "change": "Decided by GetActionHandItemName: empty -> Action_Empty_Hand_14x13.png and the hand menu; IsActionIconItem -> item icon; otherwise blank and GetPreviewActionMenuActions returns null so the click is consumed. A missing icon for a weapon or the empty hand logs one cyan line per champion and item.",
     "verification": "Owner to press Play with nothing, a weapon and an apple in the weapon hand."
+  },
+  "action_menu_dagger_20261209": {
+    "timestamp": "2026-12-09T21:58:35+01:00",
+    "author": "Claude (owner requested this change in chat; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "rule": "A dagger in the weapon hand shows its icon (DAGGER is in IsAutomaticAttackHandWeapon) and opens THROW, STAB. dmweb: Throw (0,0), Stab (48,0), Slash (16,2); SLASH (difficulty 2) is left out until skill levels are modelled, like MELEE on the Samurai Sword.",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: DAGGER -> THROW, STAB; PreviewActionFatigueTicks: STAB 5)",
+    "behaviour": "THROW and STAB play Combat_Attack.wav (PreviewCombatAttackSoundActions). Cooldowns: THROW 0, STAB 5 ticks (both owner-supplied, unconfirmed). THROW does not launch the dagger yet (same open point as action_menu_rock_throw_20261209).",
+    "verification": "Owner to press Play with a dagger in a champion's weapon hand and open the action menu."
+  },
+  "action_menu_unused_rows_blank_20261209": {
+    "timestamp": "2026-12-09T22:03:34+01:00",
+    "author": "Claude (owner rule given in chat with DOS screenshot; owner commits after every change)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Leave any action row blank if the option is not available.",
+    "dos_reference": "Owner DOS screenshot TIGGY THROW/BASH: the cyan panel ends one line below the last action row; the space of a missing row is plain black, without the cyan frame.",
+    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs (PaintPreviewActionMenu)",
+    "change": "Cyan panel height = 9 + 12 * number of actions (45 for three, 33 for two, 21 for one); below it the action area stays black. Simulated TIGGY THROW/BASH render matches the DOS screenshot pixel for pixel (0 differences); the dagger menu (AZIZI THROW/STAB) differs from the owner's Unity screenshot only in the now-black third row.",
+    "verification": "Owner to press Play and open a two-action menu (Samurai Sword or dagger)."
+  },
+  "spell_tab_and_action_menu_same_champion_20261209": {
+    "timestamp": "2026-12-09T22:07:25+01:00",
+    "author": "Claude (owner bug report in chat with screenshot; owner commits after every change)",
+    "status": "owner_approved",
+    "owner_approval": { "status": "approved", "at": "2026-12-09T22:15:04+01:00", "scope": "Spell panel caster tab and action menu always show the same champion, both directions; owner: perfect." },
+    "owner_rule": "All tabs must show the same champion: the spell panel caster tab and the action menu header (screenshot showed HAWK above, AZIZI below).",
+    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs",
+    "change": "TryHandlePreviewActionAreaClick: opening a champion's action menu also makes that champion the spell caster (previewSpellcasterName, saved with SaveChampionPartySession). TryHandlePreviewSpellClick: switching the caster tab while an action menu is open moves the menu to that champion; if that champion has no menu (blank box, weapon without menu) or is in cooldown, the menu closes. Together with caster_tab_switches_champion_sheet_20261209 the open champion sheet follows too.",
+    "verification": "Owner to press Play: open AZIZI's action menu (spell tab must show AZIZI), then click HAWK's spell tab (action menu must show HAWK or close)."
   }
 }
