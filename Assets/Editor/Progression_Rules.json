@@ -432,6 +432,10 @@
       "ViewportLayoutEditor.ChampionSheet.cs": "Champion sheet, party status, food/water, resurrect",
       "ViewportLayoutEditor.ChampionEquipment.cs": "Equipment slots, held item cursor, hands, quiver, auto-equip",
       "ViewportLayoutEditor.Hud.cs": "Message area, spell runes, caster name, action icons",
+      "ViewportLayoutEditor.ChampionSheetRender.cs": "Champion sheet rendering: portrait, item icons, textures, overlays, food/water, eat animation, RESURRECT/REINCARNATE overlay (added 2026-12-08; listed 2026-12-09)",
+      "ViewportLayoutEditor.ChampionMirrors.cs": "Champion mirror placement, preview pose mirrors, item drop and water helpers (added 2026-12-08; listed 2026-12-09)",
+      "ViewportLayoutEditor.ChampionStats.cs": "Champion stats: load, mana, attributes, skills, ranks, eye stats panel, scroll reading (added 2026-12-08; listed 2026-12-09)",
+      "ViewportLayoutEditor.Reincarnation.cs": "Reincarnation name-entry panel and input (added 2026-12-08; listed 2026-12-09)",
       "DungeonAudioSettingsAutoSaveInspector.cs": "Separate custom inspector class, formerly at the end of ViewportLayoutEditor.cs"
     },
     "origin": "Mechanical split by Claude on 2026-12-07 from commit d770b65 (2026-12-07 v 21); whole members moved unchanged, verified: every member placed once in original order, braces and #if/#endif balanced, Accepted constants and REF block only in ViewportLayoutEditor.cs. Owner granted Claude write permission for this split."
