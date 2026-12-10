@@ -583,6 +583,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   // follows the widest line currently shown. Game View: 490x200.
   private const int InfoPanelWidth = 170;
   private const int InfoPanelScreenGap = 3;
+  // Game View fixed resolution for Edit Mode (used by EditorLayoutShortcut).
+  internal const int CoderGameViewWidth = PreviewWidth + InfoPanelWidth;
+  internal const int CoderGameViewHeight = PreviewHeight;
   private const int InfoPanelLineHeight = 7;
   private const int InfoPanelChampionGap = 3;
   private const int InfoPanelMinMessageChars = 10;

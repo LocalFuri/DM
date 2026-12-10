@@ -87,7 +87,7 @@
   ],
   "developmentDefaults": {
     "gameView": {
-      "width": 320,
+      "width": 490,
       "height": 200
     }
   },
@@ -1487,6 +1487,8 @@
     "owner_rule": "Keep the custom Unity editor layout in the project so it is committed with git.",
     "layout_file": "EditorLayouts/CodeRed.wlt (project folder next to Assets; saved by the owner via Window > Layouts > Save Layout to File...). Unity's own Save Layout stores layouts in %AppData%\\Unity\\Editor-5.x\\Preferences\\Layouts, outside the repository.",
     "file": "Assets/Editor/EditorLayoutShortcut.cs (new): menu Tools > Load CodeRed Layout calls EditorUtility.LoadWindowLayout on <project>/EditorLayouts/CodeRed.wlt; logs an error if the file is missing.",
+    "game_view_size_fix_20261210T2000": "Owner report: after recompiling the Game View showed 320x200. Cause: DungeonMasterStartup ([InitializeOnLoad], every domain reload) selects developmentDefaults.gameView from this file, which was still 320x200. Fix: developmentDefaults.gameView set to 490x200 (keep it equal to ViewportLayoutEditor.CoderGameViewWidth/Height). EditorLayoutShortcut no longer selects the size at startup (removed its [InitializeOnLoad] part to avoid two competing startup selections); its menu Tools > Select Coder Game View Size still adds !Coder_View if missing and selects it, and Tools > Load CodeRed Layout still selects it after loading.",
+    "game_view_size_20261210T1956": "Owner request: the '!Coder_View' Game View size (490x200) must always be selected. Custom sizes are stored in the user's Unity preferences (GameViewSizes), not in the project. EditorLayoutShortcut is now [InitializeOnLoad]: once per editor session (SessionState), after Tools > Load CodeRed Layout, and via new menu Tools > Select Coder Game View Size, it finds a fixed resolution of ViewportLayoutEditor.CoderGameViewWidth x CoderGameViewHeight (new internal consts = PreviewWidth + InfoPanelWidth, PreviewHeight in ViewportLayoutEditor.cs), adds it as '!Coder_View' if missing (SaveToHDD) and selects it in the Game View. Internal Unity API via reflection; failures only log a warning. Not applied while entering Play Mode.",
     "verification": "Owner to commit EditorLayouts/CodeRed.wlt, then use Tools > Load CodeRed Layout."
   }
 }
