@@ -1559,8 +1559,6 @@ public partial class ViewportLayoutEditor
       return;
     }
 
-    DiagnoseHawkStartingArrows(hero);
-
     bool handUsed = false;
     bool quiverUsed = false;
     int hawkArrowIndex = 0;

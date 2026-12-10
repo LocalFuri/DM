@@ -2912,58 +2912,6 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Never suppress missing inventory artwork errors, including HALK equipment.
   private const bool SuppressHalkEquipmentSpriteErrors = false;
 
-  private string lastHawkStartingItemDiagnostic = null;
-
-  // Diagnostic only: report the authoritative starting-item list and any
-  // player-moved/removed state once per distinct state. No substitute items.
-  private void DiagnoseHawkStartingArrows(HeroDefinition hero)
-  {
-    if (hero == null || !string.Equals(hero.Name, "HAWK", System.StringComparison.OrdinalIgnoreCase)
-        || hero.StartingItems == null) return;
-    var report = new System.Text.StringBuilder();
-    report.Append("HAWK ARROW DIAG: starting items=").Append(hero.StartingItems.Count);
-    bool hand = false, quiver = false;
-    int arrowIndex = 0;
-    for (int i = 0; i < hero.StartingItems.Count; i++)
-    {
-      string itemName = GetChampionStartingItemName(hero.StartingItems[i]);
-      int before = arrowIndex;
-      bool mapped = !string.IsNullOrEmpty(itemName)
-          && TryGetChampionStartingItemSlot(hero.Name, itemName,
-              ref hand, ref quiver, ref arrowIndex, out int ignoredX, out int ignoredY);
-      // Keep the same sequential item-order accounting as the renderer.
-      if (mapped)
-      {
-        // Re-query only the saved position, never mutate the placement.
-        bool scratchHand = false, scratchQuiver = false;
-        int scratchArrowIndex = before;
-        int x, y;
-        // For non-arrow items the scratch state is not needed: slot is read
-        // from the actual sequential evaluation below.
-        bool isArrow = string.Equals(NormalizeChampionAssetKey(itemName), "ARROW",
-            System.StringComparison.Ordinal);
-        if (isArrow && TryGetChampionStartingItemSlot(hero.Name, itemName,
-            ref scratchHand, ref scratchQuiver, ref scratchArrowIndex, out x, out y))
-        {
-          Vector2Int actual = GetPreviewChampionItemSlot(hero.Name, i, x, y);
-          report.Append(" | #").Append(i).Append(" '").Append(itemName)
-              .Append("' default=").Append(x).Append(',').Append(y)
-              .Append(" actual=").Append(actual.x).Append(',').Append(actual.y)
-              .Append(" removed=").Append(IsChampionItemRemoved(hero.Name, i));
-        }
-      }
-    }
-    report.Append(" | matching Arrow count=").Append(arrowIndex);
-    string msg = report.ToString();
-    if (msg != lastHawkStartingItemDiagnostic)
-    {
-      lastHawkStartingItemDiagnostic = msg;
-      Debug.LogWarning(msg);
-    }
-  }
-
-
-
   // Original DOS Halk item artwork measured from the 320x200 Champion sheet.
   // These are item-type masks, so any Champion using the same item gets the
   // same exact inventory artwork.
