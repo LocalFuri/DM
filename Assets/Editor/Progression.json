@@ -1490,5 +1490,26 @@
     "game_view_size_fix_20261210T2000": "Owner report: after recompiling the Game View showed 320x200. Cause: DungeonMasterStartup ([InitializeOnLoad], every domain reload) selects developmentDefaults.gameView from this file, which was still 320x200. Fix: developmentDefaults.gameView set to 490x200 (keep it equal to ViewportLayoutEditor.CoderGameViewWidth/Height). EditorLayoutShortcut no longer selects the size at startup (removed its [InitializeOnLoad] part to avoid two competing startup selections); its menu Tools > Select Coder Game View Size still adds !Coder_View if missing and selects it, and Tools > Load CodeRed Layout still selects it after loading.",
     "game_view_size_20261210T1956": "Owner request: the '!Coder_View' Game View size (490x200) must always be selected. Custom sizes are stored in the user's Unity preferences (GameViewSizes), not in the project. EditorLayoutShortcut is now [InitializeOnLoad]: once per editor session (SessionState), after Tools > Load CodeRed Layout, and via new menu Tools > Select Coder Game View Size, it finds a fixed resolution of ViewportLayoutEditor.CoderGameViewWidth x CoderGameViewHeight (new internal consts = PreviewWidth + InfoPanelWidth, PreviewHeight in ViewportLayoutEditor.cs), adds it as '!Coder_View' if missing (SaveToHDD) and selects it in the Game View. Internal Unity API via reflection; failures only log a warning. Not applied while entering Play Mode.",
     "verification": "Owner to commit EditorLayouts/CodeRed.wlt, then use Tools > Load CodeRed Layout."
+  },
+  "action_menu_staff_20261210": {
+    "timestamp": "2026-12-10T20:06:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "A simple Staff in the weapon hand offers its DOS action menu.",
+    "dos_reference": "dmweb item table: Staff, weight 2.6, Actions Swing (damage 16, difficulty 0), strength 12, +2 Mana. Project data CSBwin_ObjectDescriptors_Original.json: Weapon subtype 34 attackClass 5, the same action set as Torch and Stick.",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: STAFF -> SWING; PreviewActionFatigueTicks: SWING 6)",
+    "behaviour": "Staff icon in the action box (STAFF already in IsAutomaticAttackHandWeapon); click opens a one-row menu (cyan panel 21 px, per action_menu_unused_rows_blank_20261209). SWING plays Combat_Attack.wav (already in PreviewCombatAttackSoundActions) and starts a 6-tick cooldown (about 1 s; owner-supplied list, unconfirmed). Damage not implemented yet.",
+    "not_covered": "Special staffs (Yew Staff, Staff of Claws, Staff of Manar, Snake Staff, The Firestaff) have their own action sets.",
+    "verification": "Owner to press Play with a Staff in a champion's weapon hand and open the action menu."
+  },
+  "action_menu_torch_20261210": {
+    "timestamp": "2026-12-10T20:10:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "A torch in the weapon hand offers SWING.",
+    "dos_reference": "Project data CSBwin_ObjectDescriptors_Original.json: Weapon subtype 2 (Torch) attackClass 5, the same action set as Staff and Stick. Weapon damage 8 (CRPG Addict weapon table), Staff 16.",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: TORCH -> SWING)",
+    "behaviour": "The action box shows the torch icon instead of the blank box (IsActionIconItem is true for entries in PreviewWeaponActionMenus); click opens a one-row SWING menu with Combat_Attack.wav and the 6-tick SWING cooldown. TORCH stays out of IsAutomaticAttackHandWeapon, so pickup behaviour is unchanged. Exception to action_icon_non_weapon_rule_20261209 (torch is an action object in DOS).",
+    "verification": "Owner to press Play with a torch in a champion's weapon hand: torch icon in the action box, SWING menu on click."
   }
 }

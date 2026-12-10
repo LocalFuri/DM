@@ -715,7 +715,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   {
     { "PUNCH", 1 }, { "KICK", 5 }, { "WAR CRY", 3 }, { "SLASH", 4 }, { "PARRY", 18 },
     { "THROW", 0 }, // owner-supplied 2026-12-09, unconfirmed: no cooldown
-    { "STAB", 5 } // owner-supplied 2026-12-09, unconfirmed
+    { "STAB", 5 }, // owner-supplied 2026-12-09, unconfirmed
+    { "SWING", 6 } // owner-supplied list 2026-12-09 (Swing/Block 6), unconfirmed
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
@@ -725,7 +726,11 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "SAMURAISWORD", new[] { "SLASH", "PARRY" } },
     { "ROCK", new[] { "THROW" } }, // owner 2026-12-09
     // Dagger (dmweb: Throw (0,0), Stab (48,0), Slash (16,2)); SLASH waits for skill levels.
-    { "DAGGER", new[] { "THROW", "STAB" } }
+    { "DAGGER", new[] { "THROW", "STAB" } },
+    // Staff (dmweb: Swing (16,0); action set 5 like Torch and Stick). Owner 2026-12-10.
+    { "STAFF", new[] { "SWING" } },
+    // Torch: same action set 5 as Staff and Stick (dmweb Torch damage 8). Owner 2026-12-10.
+    { "TORCH", new[] { "SWING" } }
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =
