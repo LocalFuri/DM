@@ -2423,6 +2423,278 @@ public partial class ViewportLayoutEditor
     LogCurrentViewportStateToConsole();
   }
 
+  /// <summary>
+  /// Adds a message to the ViewEdit info panel, below the skill overview
+  /// (Edit Mode only). Newest message in white, older ones in grey.
+  /// </summary>
+  public static void ShowInfo(string message)
+  {
+    if (string.IsNullOrEmpty(message))
+      return;
+    s_infoPanelMessages.Add(message);
+    while (s_infoPanelMessages.Count > InfoPanelMaxMessages)
+      s_infoPanelMessages.RemoveAt(0);
+    RedrawInfoPanel();
+  }
+
+  public static void ClearInfo()
+  {
+    s_infoPanelMessages.Clear();
+    RedrawInfoPanel();
+  }
+
+  private void EnsureInfoPanel(RawImage dungeonImage)
+  {
+    if (dungeonImage == null || dungeonImage.canvas == null)
+      return;
+
+    Transform canvasTransform = dungeonImage.canvas.transform;
+    if (s_infoPanelImage == null || s_infoPanelImage.transform.parent != canvasTransform)
+    {
+      // Reuse a panel that survived a script reload; remove any duplicates.
+      s_infoPanelImage = null;
+      for (int i = canvasTransform.childCount - 1; i >= 0; i--)
+      {
+        Transform child = canvasTransform.GetChild(i);
+        if (child.name != InfoPanelObjectName)
+          continue;
+        RawImage existing = child.GetComponent<RawImage>();
+        if (s_infoPanelImage == null && existing != null)
+          s_infoPanelImage = existing;
+        else
+          Object.DestroyImmediate(child.gameObject);
+      }
+
+      if (s_infoPanelImage == null)
+      {
+        GameObject panel = new GameObject(
+            InfoPanelObjectName, typeof(RectTransform), typeof(RawImage));
+        panel.hideFlags = HideFlags.HideAndDontSave;
+        panel.transform.SetParent(canvasTransform, false);
+        s_infoPanelImage = panel.GetComponent<RawImage>();
+      }
+    }
+
+    s_infoPanelImage.raycastTarget = false;
+    RectTransform rect = s_infoPanelImage.rectTransform;
+    rect.anchorMin = new Vector2(0.5f, 0.5f);
+    rect.anchorMax = new Vector2(0.5f, 0.5f);
+    rect.pivot = new Vector2(0.5f, 0.5f);
+    // Centre of x 0..InfoPanelWidth-1 in the centered frame: -PreviewWidth / 2.
+    rect.anchoredPosition = new Vector2(-PreviewWidth * 0.5f, 0f);
+    rect.sizeDelta = new Vector2(InfoPanelWidth, PreviewHeight);
+    rect.localScale = Vector3.one;
+    rect.localRotation = Quaternion.identity;
+    rect.SetAsLastSibling();
+    UpdateInfoPanelSkillOverview();
+  }
+
+  private static void DestroyInfoPanel()
+  {
+    if (s_infoPanelImage != null)
+      Object.DestroyImmediate(s_infoPanelImage.gameObject);
+    s_infoPanelImage = null;
+  }
+
+  // One block per party champion in slot order and slot colour:
+  // name, then FIGHTER/NINJA/PRIEST/WIZARD 'level - experience/next level'.
+  // Level 15 (Archmaster) has no next level and shows only the experience.
+  private void UpdateInfoPanelSkillOverview()
+  {
+    s_infoPanelOverviewLines.Clear();
+    s_infoPanelOverviewColors.Clear();
+    if (recruitedChampionNames != null)
+    {
+      for (int slot = 0; slot < recruitedChampionNames.Count; slot++)
+      {
+        HeroDefinition hero = GetResurrectedPartyChampion(slot);
+        if (hero == null)
+          continue;
+        Color32 color = GetDosChampionColor(slot);
+        if (s_infoPanelOverviewLines.Count > 0)
+        {
+          s_infoPanelOverviewLines.Add(null); // Gap between champions.
+          s_infoPanelOverviewColors.Add(color);
+        }
+        AddInfoPanelLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant(), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("FIGHTER", hero.Skills?.Fighter, 0), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("NINJA", hero.Skills?.Ninja,
+            EditorPrefs.GetInt(ChampionThrowingExperienceKey(hero.Name), 0)), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("PRIEST", hero.Skills?.Priest, 0), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("WIZARD", hero.Skills?.Wizard, 0), color);
+      }
+    }
+    RedrawInfoPanel();
+  }
+
+  private static void AddInfoPanelLine(string text, Color32 color)
+  {
+    s_infoPanelOverviewLines.Add(text);
+    s_infoPanelOverviewColors.Add(color);
+  }
+
+  private static string FormatInfoPanelSkillLine(string className, int[] levels, int earnedExperience)
+  {
+    // Same experience as GetChampionSkillRank: hidden starting levels
+    // (n >= 1 -> 250 * 2^(n-1) XP) plus earned experience.
+    long experience = earnedExperience;
+    if (levels != null)
+      for (int i = 0; i < levels.Length; i++)
+        if (levels[i] > 0)
+          experience += 250L << (System.Math.Min(levels[i], 15) - 1);
+
+    int level = GetChampionSkillRank(levels, earnedExperience);
+    string text = className.PadRight(7) + " " + level.ToString().PadLeft(2)
+        + " - " + FormatInfoPanelNumber(experience);
+    if (level < 15)
+      text += "/" + FormatInfoPanelNumber(500L << level);
+    return text;
+  }
+
+  private static string FormatInfoPanelNumber(long value)
+  {
+    // German thousand separator: 8.192.000.
+    return value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)
+        .Replace(',', '.');
+  }
+
+  private static void RedrawInfoPanel()
+  {
+    if (s_infoPanelTexture == null)
+    {
+      s_infoPanelTexture = new Texture2D(
+          InfoPanelWidth, PreviewHeight, TextureFormat.RGBA32, false)
+      {
+        name = "ViewEditInfoPanel",
+        filterMode = FilterMode.Point,
+        wrapMode = TextureWrapMode.Clamp,
+        hideFlags = HideFlags.HideAndDontSave
+      };
+    }
+
+    Color32 black = new Color32(0, 0, 0, 255);
+    Color32 newest = new Color32(255, 255, 255, 255);
+    Color32 older = new Color32(146, 146, 146, 255);
+    Color32[] pixels = new Color32[InfoPanelWidth * PreviewHeight];
+    for (int i = 0; i < pixels.Length; i++)
+      pixels[i] = black;
+
+    // The widest overview line sets the text width; every line starts at the
+    // same x so the columns stay aligned, and the block hugs the screen.
+    int maxChars = InfoPanelWidth / ChampionSheetGlyphAdvance;
+    int widestChars = InfoPanelMinMessageChars;
+    foreach (string line in s_infoPanelOverviewLines)
+      if (line != null)
+        widestChars = Mathf.Max(widestChars, line.Length);
+    widestChars = Mathf.Min(widestChars, maxChars);
+    int left = InfoPanelWidth - 1 - (widestChars * ChampionSheetGlyphAdvance - 1);
+
+    Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
+    int top = 1;
+    for (int l = 0; l < s_infoPanelOverviewLines.Count; l++)
+    {
+      string line = s_infoPanelOverviewLines[l];
+      if (line == null)
+      {
+        top += InfoPanelChampionGap;
+        continue;
+      }
+      DrawInfoPanelText(pixels, glyphs, left, top, line, s_infoPanelOverviewColors[l]);
+      top += InfoPanelLineHeight;
+    }
+    if (s_infoPanelOverviewLines.Count > 0)
+      top += InfoPanelChampionGap;
+
+    // Messages below the overview, word-wrapped to the same width.
+    List<string> lines = new List<string>();
+    List<bool> lineIsNewest = new List<bool>();
+    for (int m = 0; m < s_infoPanelMessages.Count; m++)
+    {
+      bool isNewest = m == s_infoPanelMessages.Count - 1;
+      string current = string.Empty;
+      string[] words = s_infoPanelMessages[m].ToUpperInvariant()
+          .Split(new[] { ' ', '\n', '\r', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
+      foreach (string word in words)
+      {
+        string rest = word;
+        while (rest.Length > 0)
+        {
+          string candidate = current.Length == 0 ? rest : current + " " + rest;
+          if (candidate.Length <= widestChars)
+          {
+            current = candidate;
+            rest = string.Empty;
+          }
+          else if (current.Length > 0)
+          {
+            lines.Add(current);
+            lineIsNewest.Add(isNewest);
+            current = string.Empty;
+          }
+          else
+          {
+            lines.Add(rest.Substring(0, widestChars));
+            lineIsNewest.Add(isNewest);
+            rest = rest.Substring(widestChars);
+          }
+        }
+      }
+      if (current.Length > 0)
+      {
+        lines.Add(current);
+        lineIsNewest.Add(isNewest);
+      }
+    }
+
+    int freeLines = Mathf.Max(0, (PreviewHeight - top) / InfoPanelLineHeight);
+    int first = Mathf.Max(0, lines.Count - freeLines);
+    for (int l = first; l < lines.Count; l++)
+    {
+      DrawInfoPanelText(pixels, glyphs, left, top, lines[l], lineIsNewest[l] ? newest : older);
+      top += InfoPanelLineHeight;
+    }
+
+    s_infoPanelTexture.SetPixels32(pixels);
+    s_infoPanelTexture.Apply(false);
+    if (s_infoPanelImage != null)
+    {
+      // Force a reference change so the RawImage picks up the new pixels.
+      s_infoPanelImage.texture = Texture2D.whiteTexture;
+      s_infoPanelImage.texture = s_infoPanelTexture;
+      Canvas.ForceUpdateCanvases();
+    }
+    RepaintGameViews();
+  }
+
+  // 5x5 sheet font, 6 px advance, top-left origin; unknown characters as '?'.
+  private static void DrawInfoPanelText(
+      Color32[] pixels, Dictionary<char, Color32[]> glyphs,
+      int left, int top, string text, Color32 ink)
+  {
+    for (int c = 0; c < text.Length; c++)
+    {
+      char ch = text[c];
+      if (ch == ' ')
+        continue;
+      if (!glyphs.TryGetValue(ch, out Color32[] glyph))
+        glyphs.TryGetValue('?', out glyph);
+      if (glyph == null)
+        continue;
+      int glyphLeft = left + c * ChampionSheetGlyphAdvance;
+      for (int gy = 0; gy < ChampionSheetGlyphHeight; gy++)
+        for (int gx = 0; gx < ChampionSheetGlyphWidth; gx++)
+        {
+          if (glyph[gy * ChampionSheetGlyphWidth + gx].r != 182)
+            continue;
+          int x = glyphLeft + gx;
+          int y = PreviewHeight - 1 - (top + gy);
+          if (x >= 0 && x < InfoPanelWidth && y >= 0 && y < PreviewHeight)
+            pixels[y * InfoPanelWidth + x] = ink;
+        }
+    }
+  }
+
+
   private void EnsureEditModePreviewTexture()
   {
     if (editModePreviewTexture != null

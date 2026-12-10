@@ -64,7 +64,7 @@
       "See December checkpoints for outstanding verification and next_actions for the prior backlog. Check newer approvals before acting on older items."
     ]
   },
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "project": "Dungeon Master Unity",
   "checkpoint": "2026-12-09 - Header refreshed. Resume pose: checkpoint_20261206_end_of_session. Newest work: session_20261208_evening_champion_reincarnation (recorded from files, details pending owner confirmation)",
   "next_actions": [
@@ -1434,5 +1434,45 @@
     "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs",
     "change": "TryHandlePreviewActionAreaClick: opening a champion's action menu also makes that champion the spell caster (previewSpellcasterName, saved with SaveChampionPartySession). TryHandlePreviewSpellClick: switching the caster tab while an action menu is open moves the menu to that champion; if that champion has no menu (blank box, weapon without menu) or is in cooldown, the menu closes. Together with caster_tab_switches_champion_sheet_20261209 the open champion sheet follows too.",
     "verification": "Owner to press Play: open AZIZI's action menu (spell tab must show AZIZI), then click HAWK's spell tab (action menu must show HAWK or close)."
+  },
+  "hawk_arrow_diag_removed_20261210": {
+    "timestamp": "2026-12-10T18:24:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Remove the 'HAWK ARROW DIAG' console warning.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (removed DiagnoseHawkStartingArrows and field lastHawkStartingItemDiagnostic)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (PaintChampionSheetEquipment: removed the DiagnoseHawkStartingArrows call)"
+    ],
+    "unchanged": "HAWK arrow slot placement (TryGetChampionStartingItemSlot) and rendering.",
+    "note": "Written before the owner's git commit; not previously logged.",
+    "verification": "Owner to compile and open HAWK's champion sheet: no warning."
+  },
+  "action_console_log_removed_20261210": {
+    "timestamp": "2026-12-10T18:26:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Remove the 'ACTION: <NAME> <ACTION>' console messages.",
+    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs (TryHandlePreviewActionAreaClick: removed the Debug.Log; comment updated)",
+    "unchanged": "Action sound, cooldown and menu closing.",
+    "note": "Written before the owner's git commit; not previously logged.",
+    "verification": "Owner to click an action: sound and cooldown as before, no console line."
+  },
+  "viewedit_info_panel_skill_overview_20261210": {
+    "timestamp": "2026-12-10T19:05:00+01:00",
+    "author": "Claude (owner design in chat; permanent write permission granted 2026-12-10 19:04)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Edit Mode info panel LEFT of the unchanged 320x200 screen. Per party champion: name, then FIGHTER/NINJA/PRIEST/WIZARD as 'level - experience/next-level experience' with German thousand separator '.', no rank words. Same 5x5 font and champion colours as the DOS messages. Panel sized for the worst case; the widest line currently shown is the reference for the others; the 320x200 screen never moves (option 1).",
+    "layout": "Panel 194x200 (worst case 'FIGHTER 14 - 8.191.999/8.192.000' = 32 chars x 6 - 1 + 2 = 193, rounded to even). Centered frame 514x200: panel x 0..193, screen x 194..513. Text block right-aligned against the screen, width = widest overview line (min 10 chars); all lines share the same left x. Line height 7, 3 px gap between champions. Level 15 shows only the experience. Owner messages (ShowInfo) below the overview: newest white, older grey (146), word-wrapped to the same width.",
+    "experience": "Same as GetChampionSkillRank: hidden starting levels (n >= 1 -> 250 * 2^(n-1)) summed, plus Ninja throwing experience from EditorPrefs. Next level at 500 << level.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (InfoPanel constants and static fields; ApplyExact320x200EditModePresentation shifts GameplayRoot/viewport by InfoPanelWidth / 2 and calls EnsureInfoPanel; RestoreEditModePresentationOverrides calls DestroyInfoPanel)",
+      "Assets/Editor/ViewportLayoutEditor.Navigation.cs (TryGetLogical320x200FromGameView: frame width PreviewWidth + InfoPanelWidth, minus InfoPanelWidth)",
+      "Assets/Editor/ViewportLayoutEditor.EditorUI.cs (ShowInfo, ClearInfo, EnsureInfoPanel, DestroyInfoPanel, UpdateInfoPanelSkillOverview, AddInfoPanelLine, FormatInfoPanelSkillLine, FormatInfoPanelNumber, RedrawInfoPanel, DrawInfoPanelText)"
+    ],
+    "implementation": "Separate RawImage 'ViewEditInfoPanel' (HideAndDontSave, raycastTarget false) on the dungeon canvas with its own 194x200 point-filtered texture. Reused after script reload, duplicates destroyed. Overview rebuilt on every Edit Mode presentation.",
+    "unchanged": "The 320x200 texture and all code drawing into it; GetChampionSkillRank.",
+    "mockup": "Owner approved the simulation (5x5 font, DOS champion colours) on 2026-12-10 18:58.",
+    "verification": "Owner to compile, add a 514x200 Game View size, and check: panel left of the screen, columns aligned, clicks on the screen still hit the right spots (action menu, champion sheet, movement arrows, held-item cursor)."
   }
 }

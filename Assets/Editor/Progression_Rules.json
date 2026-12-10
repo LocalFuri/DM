@@ -440,5 +440,15 @@
     },
     "origin": "Mechanical split by Claude on 2026-12-07 from commit d770b65 (2026-12-07 v 21); whole members moved unchanged, verified: every member placed once in original order, braces and #if/#endif balanced, Accepted constants and REF block only in ViewportLayoutEditor.cs. Owner granted Claude write permission for this split."
   },
-  "history_lookup": "Search by feature, pose, or original key before changing previously approved work. Older entries can contain task-specific constraints. Newer owner instructions and approved implementations take precedence."
+  "history_lookup": "Search by feature, pose, or original key before changing previously approved work. Older entries can contain task-specific constraints. Newer owner instructions and approved implementations take precedence.",
+  "claude_permanent_write_permission_20261210": {
+    "timestamp": "2026-12-10T19:04:00+01:00",
+    "status": "ACTIVE — permanent until the owner revokes it",
+    "supersedes": "The read-only default and the per-task 'temporary write permission' requirement in claude_fallback_write_rule_20261206.",
+    "rule": [
+      "Owner statement 2026-12-10 19:04: 'you got permanent write permission until revoked'.",
+      "Claude may write project files in C:\\Unity\\DM, including Progression.json, without asking per task.",
+      "Still applies: minimal additive edits, no unrelated refactoring, the partial split rule, every change reported and recorded in Progression.json; the owner commits and verifies in Unity."
+    ]
+  }
 }

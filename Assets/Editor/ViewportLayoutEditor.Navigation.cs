@@ -1441,10 +1441,11 @@ private static void HandleGameViewPointerDown(
       return false;
     }
 
-    // Edit Mode forces GameplayRoot to a centered 320x200 ConstantPixelSize
-    // canvas. Camera pixels therefore contain that 320x200 frame with equal
+    // Edit Mode forces a centered ConstantPixelSize frame: the info panel at
+    // x 0..InfoPanelWidth-1, the 320x200 GameplayRoot right of it, with equal
     // letterboxing; Unity's gameMouseOffset already removed toolbar/zoom.
-    logical.x = gamePixel.x - (targetSize.x - PreviewWidth) * 0.5f;
+    logical.x = gamePixel.x - (targetSize.x - (PreviewWidth + InfoPanelWidth)) * 0.5f
+        - InfoPanelWidth;
     logical.y = gamePixel.y - (targetSize.y - PreviewHeight) * 0.5f;
     return true;
   }

@@ -572,6 +572,25 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const int PreviewWidth = 320;
   private const int PreviewHeight = 200;
 
+  // ViewEdit info panel: a separate strip left of the 320x200 screen, Edit
+  // Mode only. It is not part of the DOS image; the 320x200 texture and all
+  // its drawing code are unchanged. The panel is sized for the widest
+  // possible skill line, 'FIGHTER 14 - 8.191.999/8.192.000' (32 chars x 6 px
+  // - 1 + 2 px margin = 193, rounded up to an even 194). The 320x200 screen
+  // never moves; the text hugs the screen and its width follows the widest
+  // line currently shown. Game View: 514x200.
+  private const int InfoPanelWidth = 194;
+  private const int InfoPanelLineHeight = 7;
+  private const int InfoPanelChampionGap = 3;
+  private const int InfoPanelMinMessageChars = 10;
+  private const int InfoPanelMaxMessages = 64;
+  private const string InfoPanelObjectName = "ViewEditInfoPanel";
+  private static readonly List<string> s_infoPanelMessages = new List<string>();
+  private static readonly List<string> s_infoPanelOverviewLines = new List<string>();
+  private static readonly List<Color32> s_infoPanelOverviewColors = new List<Color32>();
+  private static Texture2D s_infoPanelTexture;
+  private static RawImage s_infoPanelImage;
+
   // NORMAL-WALL REBOOT:
   // Until the new geometry renderer is built, old normal-wall rendering is
   // completely disconnected. Only the relative geometry snapshot is active.
@@ -3809,6 +3828,8 @@ public partial class ViewportLayoutEditor : EditorWindow
       }
 
       ApplyCentered320x200Rect(gameplayRoot);
+      // Centered (194 + 320) frame: info panel at x 0..193, screen at 194..513.
+      gameplayRoot.anchoredPosition = new Vector2(InfoPanelWidth * 0.5f, 0f);
     }
 
     RectTransform viewportRect = dungeonImage.rectTransform;
@@ -3819,7 +3840,10 @@ public partial class ViewportLayoutEditor : EditorWindow
     }
 
     ApplyCentered320x200Rect(viewportRect);
+    if (gameplayRoot == null || !viewportRect.IsChildOf(gameplayRoot))
+      viewportRect.anchoredPosition = new Vector2(InfoPanelWidth * 0.5f, 0f);
     presentationOverrideActive = true;
+    EnsureInfoPanel(dungeonImage);
   }
 
   private void ApplyConstantPixelCanvasScaler(RawImage dungeonImage)
@@ -3880,6 +3904,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private void RestoreEditModePresentationOverrides()
   {
     RestoreMovementArrowsOverride();
+    DestroyInfoPanel();
 
     if (!presentationOverrideActive
         && !canvasScalerStateSaved
