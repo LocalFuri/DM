@@ -175,6 +175,28 @@ public partial class ViewportLayoutEditor
         if (((x + y) & 1) == 0) SetChampionSheetPixel(pixels, x, y, black);
   }
 
+  // Action THROW (owner 2026-12-10): the item in the action hand flies forward
+  // exactly like an item thrown from the cursor (apple etc.): same flight,
+  // landing, throw sound and impact sound. Left formation side (positions 0, 3)
+  // throws on the left flight path, right side (1, 2) on the right one.
+  private bool TryThrowActionHandItem(HeroDefinition acting, int partySlot)
+  {
+    if (!TryPickActionHandItemOntoCursor(acting)) return false;
+    int position = partySlot >= 0 && partySlot < partyFormationPositions.Length
+        ? partyFormationPositions[partySlot] : 1;
+    float throwX = position == 1 || position == 2 ? 160f : 80f;
+    if (!TryThrowHeldItemFromViewport(throwX, 100f))
+    {
+      Debug.LogWarning("ACTION THROW: " + acting.Name
+          + " could not throw; the item is on the cursor.");
+      PresentEditModePreviewToGameView();
+      return false;
+    }
+    // A throw against the front wall drops silently and is already released.
+    CaptureSuspendedThrowRelease(100f);
+    return true;
+  }
+
   private bool TryHandlePreviewActionAreaClick(float x, float y)
   {
     if (championSheetVisible || HasAnyItemOnCursor()
@@ -195,8 +217,10 @@ public partial class ViewportLayoutEditor
           float top = 86 + row * 12;
           if (x < 234f || x >= 319f || y < top || y >= top + 11f) continue;
           // Action effects are not implemented yet: play the sound, start the cooldown and close the menu.
+          // THROW launches the action-hand item forward and uses the throw sound instead.
           string action = actingActions[row];
-          if (action == "WAR CRY")
+          if (action == "THROW" && TryThrowActionHandItem(acting, previewActingChampionSlot)) { }
+          else if (action == "WAR CRY")
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
           else if (PreviewCombatAttackSoundActions.Contains(action))
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));

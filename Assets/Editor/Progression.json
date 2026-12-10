@@ -1522,5 +1522,28 @@
     "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: ARROW -> THROW, STAB)",
     "behaviour": "Arrow icon in the action box (ARROW not in IsAutomaticAttackHandWeapon; icon via PreviewWeaponActionMenus), two-row menu like the dagger (cyan panel 33 px). THROW and STAB play Combat_Attack.wav; cooldowns THROW 0, STAB 5 ticks (owner-supplied, unconfirmed). THROW does not launch the arrow yet (same open point as action_menu_rock_throw_20261209). HAWK starts with an arrow in his weapon hand (61,52).",
     "verification": "Owner to press Play with HAWK and open his action menu."
+  },
+  "weapon_hero_click_log_removed_20261210": {
+    "timestamp": "2026-12-10T20:30:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Remove the 'WEAPON HERO CLICK: <item> -> <champion> hand (existing item ID preserved)' console message.",
+    "file": "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (removed the Debug.Log after BeginChampionAutoHighlight in the weapon-to-champion click handler)",
+    "unchanged": "Moving the weapon into the champion's hand, the highlight, and the 'WEAPON HERO CLICK: Missing physical item' error log.",
+    "verification": "Owner to give a weapon to a champion: weapon in hand as before, no console line."
+  },
+  "action_throw_launches_item_20261210": {
+    "timestamp": "2026-12-10T20:40:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Action menu: clicking THROW must move the item forward, like throwing the apple from the cursor.",
+    "closes_open_point": "not_done in action_menu_rock_throw_20261209 and the THROW notes in action_menu_dagger_20261209 / action_menu_arrow_20261210.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (new TryPickActionHandItemOntoCursor: takes the action-hand item onto the cursor with the same transfers as a manual pickup - world weapon in hand, received item, or starting item)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (new TryThrowActionHandItem; TryHandlePreviewActionAreaClick calls it for THROW)"
+    ],
+    "behaviour": "THROW: item leaves the action hand, then the ordinary throw path runs (TryThrowHeldItemFromViewport at display Y 100, then CaptureSuspendedThrowRelease(100)), the same calls as BeginAppleVideoComparisonThrow. Same flight, landing, throw sound and impact sound as a cursor throw; Combat_Attack.wav is not played for a successful THROW. Flight side from the party formation: positions 0/3 (left) use x 80, positions 1/2 (right) use x 160. Facing a wall: the item drops silently on the current tile (existing wall-drop rule). Afterwards the action box shows the empty hand. Cooldown THROW 0 ticks unchanged. If the throw cannot start, a warning is logged and the item stays on the cursor; Combat_Attack.wav plays as before.",
+    "open": "Throwing experience still goes to the party leader (CaptureSuspendedThrowRelease -> AwardPartyLeaderThrowingExperience), not to the champion who threw. The existing 'THROW FLIGHT START F1' and 'THROW RELEASE TEST' console lines appear as for cursor throws.",
+    "verification": "Owner to press Play: HAWK THROW (arrow), a dagger and a rock; item flies forward and lands like the apple, action box shows the empty hand."
   }
 }

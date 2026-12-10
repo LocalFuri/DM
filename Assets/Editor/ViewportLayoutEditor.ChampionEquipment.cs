@@ -262,8 +262,6 @@ public partial class ViewportLayoutEditor
     HideHeldItemPointerOverlay();
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     BeginChampionAutoHighlight(target.Name, destination);
-    Debug.Log("WEAPON HERO CLICK: " + heldName + " -> " + target.Name
-        + " hand (existing item ID preserved)");
     return true;
   }
 
@@ -991,6 +989,104 @@ public partial class ViewportLayoutEditor
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
+  }
+
+  // Action THROW: take the item from the champion's action hand (right hand
+  // on screen) onto the cursor with the same transfers as a manual pickup
+  // (world weapon, received item, starting item), so the ordinary throw path
+  // can launch it. Returns false and leaves everything unchanged on failure.
+  private bool TryPickActionHandItemOntoCursor(HeroDefinition hero)
+  {
+    if (hero == null || HasAnyItemOnCursor()) return false;
+    int slotX = ChampionSheetRightHandX, slotY = ChampionSheetRightHandY;
+
+    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out WorldWeaponInHand worldWeapon))
+    {
+      if (!previewItemInstances.TryGetValue(worldWeapon.itemId, out ItemInstance physical))
+      {
+        Debug.LogError("ACTION THROW: Missing instance " + worldWeapon.itemId);
+        return false;
+      }
+      Texture2D icon = GetChampionInventoryItemTexture(GetFloorItemArtworkType(worldWeapon.originalFloor));
+      if (icon == null || !icon.isReadable)
+      {
+        LogMissingArtworkCyan("ACTION THROW: Missing sprite for " + worldWeapon.itemId + "; item unchanged.");
+        return false;
+      }
+      MoveItemInstance(physical, "Cursor");
+      previewWorldWeaponsInHands.Remove(worldWeapon.itemId);
+      previewHeldFloorItemId = worldWeapon.itemId;
+      previewHeldFloorItem = worldWeapon.originalFloor;
+      previewHeldFloorItemCursor = icon;
+      previewFloorPickupCompleted = true;
+      return true;
+    }
+
+    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out ChampionReceivedItem received))
+    {
+      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+      if (origin == null || origin.StartingItems == null || received.sourceIndex < 0
+          || received.sourceIndex >= origin.StartingItems.Count)
+      {
+        Debug.LogError("ACTION THROW: Invalid item source; throw refused.");
+        return false;
+      }
+      string receivedName = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
+      Texture2D sprite = GetChampionInventoryItemTexture(
+          GetChampionItemArtworkType(origin.Name, received.sourceIndex, receivedName));
+      if (sprite == null || !sprite.isReadable)
+      {
+        LogMissingArtworkCyan("ACTION THROW: Missing sprite for '" + receivedName + "'; item unchanged.");
+        return false;
+      }
+      ItemInstance physical = EnsureChampionItemInstance(origin.Name,
+          received.sourceIndex, receivedName, received.slot);
+      if (physical == null) return false;
+      MoveItemInstance(physical, "Cursor");
+      previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+          received.sourceHero, received.sourceIndex));
+      previewHeldChampionName = origin.Name;
+      previewHeldChampionItemIndex = received.sourceIndex;
+      previewHeldChampionSourceSlot = received.slot;
+      previewHeldChampionCursor = sprite;
+      return true;
+    }
+
+    if (hero.StartingItems == null) return false;
+    bool handUsed = false, quiverUsed = false;
+    int arrowIndex = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (string.IsNullOrEmpty(name)
+          || !TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
+              ref arrowIndex, out int x, out int y)
+          || IsChampionItemRemoved(hero.Name, i)
+          || GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
+        continue;
+      Texture2D texture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, i, name));
+      if (texture == null || !texture.isReadable)
+      {
+        LogMissingArtworkCyan("ACTION THROW: Missing sprite for '" + name + "'; item unchanged.");
+        return false;
+      }
+      ItemInstance picked = EnsureChampionItemInstance(hero.Name, i, name,
+          new Vector2Int(slotX, slotY));
+      if (picked == null) return false;
+      if (!previewRemovedChampionItemIndexes.TryGetValue(hero.Name, out var indexes))
+      {
+        indexes = new System.Collections.Generic.HashSet<int>();
+        previewRemovedChampionItemIndexes.Add(hero.Name, indexes);
+      }
+      MoveItemInstance(picked, "Cursor");
+      indexes.Add(i);
+      previewHeldChampionName = hero.Name;
+      previewHeldChampionItemIndex = i;
+      previewHeldChampionSourceSlot = new Vector2Int(slotX, slotY);
+      previewHeldChampionCursor = texture;
+      return true;
+    }
+    return false;
   }
 
   private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
