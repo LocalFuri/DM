@@ -190,8 +190,8 @@ public partial class ViewportLayoutEditor
 
     Vector2Int destination = new Vector2Int(-1, -1);
     string launcher = NormalizeChampionAssetKey(GetActionHandItemName(target));
-    if (PreviewShootAmmunition.TryGetValue(launcher, out string[] shoots)
-        && System.Array.IndexOf(shoots, ammoKey) >= 0
+    if (LauncherOffHandFirstItems.TryGetValue(launcher, out string[] offHandFirst)
+        && System.Array.IndexOf(offHandFirst, ammoKey) >= 0
         && IsChampionHandEmpty(target.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
       destination = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
     if (destination.x < 0)

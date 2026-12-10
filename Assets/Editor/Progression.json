@@ -1661,5 +1661,26 @@
       "Assets/Editor/ViewportLayoutEditor.Hud.cs"
     ],
     "verification": "Owner to give Linflas (bow) several arrows one by one: 1st left hand, 2nd (5,72), 3rd (61,72), then (78,72), (5,89), (61,89), (78,89), then backpack."
+  },
+  "action_menu_poison_dart_20261210": {
+    "timestamp": "2026-12-10T21:54:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "The Poison Dart must behave like the Arrow.",
+    "cause": "POISONDART was in the ammo auto-placement list but had no action menu, so its action box stayed blank (non-weapon rule).",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: POISONDART and DART -> THROW, STAB)",
+    "behaviour": "Same as the Arrow: dart icon in the action box, THROW (flies forward like the arrow, Ninja throwing XP to the thrower, no cooldown) and STAB (Combat_Attack.wav, 5 ticks). Auto-placement unchanged (already listed: left hand only with a launcher that shoots it - none does - otherwise the six ammunition slots, then the backpack).",
+    "dos_reference": "dmweb training page lists Poison Dart under Ninja Stab and Throw. Exact Poison Dart action list/difficulties not checked on the dmweb item page (unreachable).",
+    "verification": "Owner to press Play with a Poison Dart in a champion's attack hand (e.g. GANDO): THROW and STAB menu."
+  },
+  "poison_dart_bow_off_hand_20261210": {
+    "timestamp": "2026-12-10T21:59:00+01:00",
+    "author": "Claude (owner report with Linflas screenshot)",
+    "status": "reverted",
+    "reverted_20261210T2200": "Owner decision after source check: keep the Poison Dart as in the original game. dmweb: bows require arrows or slayers (class 10), the sling requires rocks; Poison Dart is class 12 (Throw, Stab). POISONDART removed from the bow entries of LauncherOffHandFirstItems, so a dart never goes to a bow's off hand first; it follows the ammunition slot order (ChampionAutoAmmoSlots), then the backpack. Its THROW/STAB menu stays.",
+    "owner_rule": "A Poison Dart transferred from another champion or picked up must behave like the Arrow: the first one goes to the off (left) hand of a champion holding a bow.",
+    "cause": "The left-hand-first rule used PreviewShootAmmunition (what the launcher shoots); a bow does not shoot darts, so the dart skipped the hand and went to (5,72).",
+    "change": "New LauncherOffHandFirstItems (ViewportLayoutEditor.cs): SLING -> ROCK; BOW, CROSSBOW, SPEEDBOW -> ARROW, SLAYER, SLAYERARROW, POISONDART. TryAutoPlaceHeldAmmo (ChampionEquipment.cs) uses it for the off-hand-first step. PreviewShootAmmunition is unchanged, so SHOOT with a dart in the off hand still shows NEED AMMO, and the reload after a shot only takes arrows/slayers.",
+    "verification": "Owner to give Linflas (bow, empty left hand) a Poison Dart: it goes to the left hand; further darts follow the ammunition slot order."
   }
 }

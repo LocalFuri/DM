@@ -735,6 +735,10 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "TORCH", new[] { "SWING" } },
     // Arrow (dmweb: Throw (0,0), Stab (48,0)). Owner 2026-12-10.
     { "ARROW", new[] { "THROW", "STAB" } },
+    // Poison Dart behaves like the Arrow (owner 2026-12-10; dmweb training page
+    // lists it under Ninja Throw and Stab). Loader name 'Poison Dart'.
+    { "POISONDART", new[] { "THROW", "STAB" } },
+    { "DART", new[] { "THROW", "STAB" } },
     // Magical Box blue/green: action set 38, FREEZE LIFE only; the box is used up.
     // Floor items are named "Magical Box A" (blue) / "B" (green). Owner 2026-12-10.
     { "MAGICALBOXA", new[] { "FREEZE LIFE" } },
@@ -756,6 +760,18 @@ public partial class ViewportLayoutEditor : EditorWindow
   {
     { "SLING", new[] { "ROCK" } },
     // Bows: used by the ammo auto-placement (left hand first); no SHOOT menu yet.
+    { "BOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
+    { "CROSSBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
+    { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
+  };
+  // Ammunition that goes into the empty off (left) hand first when the attack
+  // hand holds this launcher: only what the launcher can shoot, as in the
+  // original game (bows: arrows/slayers, class 10; sling: rocks). A Poison Dart
+  // (class 12) is not bow ammunition (owner decision 2026-12-10 21:58).
+  private static readonly Dictionary<string, string[]> LauncherOffHandFirstItems =
+      new Dictionary<string, string[]>
+  {
+    { "SLING", new[] { "ROCK" } },
     { "BOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
     { "CROSSBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
     { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
