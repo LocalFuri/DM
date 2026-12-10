@@ -2313,11 +2313,6 @@ public partial class ViewportLayoutEditor
     if (!silentWallDrop)
       TraceUnityThrow("LAUNCH", suspendedThrownItems[suspendedThrownItems.Count - 1],
           "press; waiting for release");
-    if (!silentWallDrop) Debug.Log("THROW FLIGHT START F1: objectId=" + id
-        + " start=(" + previewX + "," + previewY + ")"
-        + " launchTile=(" + destX + "," + destY + ")"
-        + " waiting for mouse UP; testRange=" + TestThrowInitialRange
-        + " testDecay=" + TestThrowDecay);
     if (silentWallDrop)
     {
       // Immediately transfer the same item to the selected floor subtile.

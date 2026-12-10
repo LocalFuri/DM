@@ -342,18 +342,26 @@ public partial class ViewportLayoutEditor
 
   private void AwardPartyLeaderThrowingExperience(ThrownItemSoundCategory itemCategory)
   {
-    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
-    if (leader == null) return;
+    AwardThrowingExperience(partyLeaderIndex, itemCategory);
+  }
 
-    string key = ChampionThrowingExperienceKey(leader.Name);
+  // Throwing experience goes to the champion who threw: the party leader for
+  // a throw from the cursor, the acting champion for the action menu THROW
+  // (owner rule 2026-12-10). The level-up message uses that champion's colour.
+  private void AwardThrowingExperience(int partySlot, ThrownItemSoundCategory itemCategory)
+  {
+    HeroDefinition thrower = GetResurrectedPartyChampion(partySlot);
+    if (thrower == null) return;
+
+    string key = ChampionThrowingExperienceKey(thrower.Name);
     int previousExperience = EditorPrefs.GetInt(key, 0);
     int experienceAward = itemCategory == ThrownItemSoundCategory.Weapon ? 12 : 8;
     int earnedExperience = previousExperience + experienceAward;
     EditorPrefs.SetInt(key, earnedExperience);
-    int[] ninja = leader.Skills?.Ninja;
+    int[] ninja = thrower.Skills?.Ninja;
     if (GetChampionSkillRank(ninja, earnedExperience) > GetChampionSkillRank(ninja, previousExperience))
-      ShowDosMessageAreaLine(GetPreviewChampionDisplayName(leader.Name).ToUpperInvariant() + " JUST GAINED A NINJA LEVEL",
-          GetDosChampionColor(partyLeaderIndex));
+      ShowDosMessageAreaLine(GetPreviewChampionDisplayName(thrower.Name).ToUpperInvariant() + " JUST GAINED A NINJA LEVEL",
+          GetDosChampionColor(partySlot));
   }
 
   private static string GetChampionRankName(int level)

@@ -1705,7 +1705,9 @@ public partial class ViewportLayoutEditor
         ? ThrownItemSoundCategory.Weapon : ThrownItemSoundCategory.Other;
   }
 
-  private bool CaptureSuspendedThrowRelease(float y)
+  // throwerPartySlot: party slot of the champion who threw from his action
+  // hand (action menu THROW); -1 = a cursor throw by the party leader.
+  private bool CaptureSuspendedThrowRelease(float y, int throwerPartySlot = -1)
   {
     SuspendedThrownItem item = null;
     for (int i = suspendedThrownItems.Count - 1; i >= 0; --i)
@@ -1715,14 +1717,13 @@ public partial class ViewportLayoutEditor
     item.displayY = Mathf.Clamp(y, 0f, PreviewHeight - 1f);
     item.releaseCaptured = true;
     item.landingTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds;
-    AwardPartyLeaderThrowingExperience(item.impactCategory);
+    if (throwerPartySlot >= 0)
+      AwardThrowingExperience(throwerPartySlot, item.impactCategory);
+    else
+      AwardPartyLeaderThrowingExperience(item.impactCategory);
     TraceUnityThrow("RELEASE", item, "mouse button released");
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.
-    Debug.Log("THROW RELEASE TEST: objectId=" + item.id
-        + " releaseY=" + item.displayY.ToString("F1")
-        + " tile=(" + item.tileX + "," + item.tileY + ")"
-        + " remainingRange=" + item.remainingRange + " decay=" + item.decay);
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
@@ -1780,8 +1781,6 @@ public partial class ViewportLayoutEditor
           if (previewMiniMap == null || !PreviewTileIsOpen(nextX, nextY))
           {
             TraceUnityThrow("BLOCKED", item, "next tile=" + nextX + ":" + nextY);
-            Debug.Log("THROW BLOCKED: objectId=" + item.id
-                + " attempted tile=(" + nextX + "," + nextY + ")");
             land = true;
           }
           else
@@ -1798,10 +1797,6 @@ public partial class ViewportLayoutEditor
           item.flightStage++;
           item.landingTime = now + GenericThrowStepSeconds;
           TraceUnityThrow("STEP_END", item);
-          Debug.Log("THROW SUBTILE: objectId=" + item.id
-              + " step=" + item.flightStage + " tile=(" + item.tileX
-              + "," + item.tileY + ") corner=" + item.landingCorner
-              + " range=" + item.remainingRange);
           changed = true;
           continue;
         }

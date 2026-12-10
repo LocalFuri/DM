@@ -1545,5 +1545,33 @@
     "behaviour": "THROW: item leaves the action hand, then the ordinary throw path runs (TryThrowHeldItemFromViewport at display Y 100, then CaptureSuspendedThrowRelease(100)), the same calls as BeginAppleVideoComparisonThrow. Same flight, landing, throw sound and impact sound as a cursor throw; Combat_Attack.wav is not played for a successful THROW. Flight side from the party formation: positions 0/3 (left) use x 80, positions 1/2 (right) use x 160. Facing a wall: the item drops silently on the current tile (existing wall-drop rule). Afterwards the action box shows the empty hand. Cooldown THROW 0 ticks unchanged. If the throw cannot start, a warning is logged and the item stays on the cursor; Combat_Attack.wav plays as before.",
     "open": "Throwing experience still goes to the party leader (CaptureSuspendedThrowRelease -> AwardPartyLeaderThrowingExperience), not to the champion who threw. The existing 'THROW FLIGHT START F1' and 'THROW RELEASE TEST' console lines appear as for cursor throws.",
     "verification": "Owner to press Play: HAWK THROW (arrow), a dagger and a rock; item flies forward and lands like the apple, action box shows the empty hand."
+  },
+  "throw_console_logs_removed_20261210": {
+    "timestamp": "2026-12-10T20:38:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Remove the throw console messages.",
+    "removed": [
+      "THROW FLIGHT START F1 (ViewportLayoutEditor.ChampionEquipment.cs, TryThrowHeldItemFromViewport)",
+      "THROW RELEASE TEST (ViewportLayoutEditor.Items.cs, CaptureSuspendedThrowRelease)",
+      "THROW BLOCKED and THROW SUBTILE (ViewportLayoutEditor.Items.cs, UpdateSuspendedThrowLandings)"
+    ],
+    "kept": "Error logs (THROW LAND, UNITY THROW TRACE, APPLE VIDEO COMPARISON); the CSV trace file Unity_DOS_Flight_Trace (TraceUnityThrow) still records each flight; 'THROW MOUSE Y LIMIT' still logs only when that ViewEdit setting is changed.",
+    "unchanged": "Flight, landing, sounds and timing.",
+    "verification": "Owner to throw an item (cursor and action THROW): no console lines."
+  },
+  "throw_xp_to_thrower_20261210": {
+    "timestamp": "2026-12-10T20:41:00+01:00",
+    "author": "Claude (owner rule in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Throwing XP must go to the champion who threw the item out of his attack hand.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.ChampionStats.cs (new AwardThrowingExperience(partySlot, category) with the former body; AwardPartyLeaderThrowingExperience now calls it with partyLeaderIndex; the 'JUST GAINED A NINJA LEVEL' message uses the thrower's colour)",
+      "Assets/Editor/ViewportLayoutEditor.Items.cs (CaptureSuspendedThrowRelease: optional throwerPartySlot, default -1 = leader)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (TryThrowActionHandItem passes the acting champion's party slot)"
+    ],
+    "behaviour": "Action menu THROW: Ninja throwing XP (weapon 12, other 8, unchanged) is stored for the acting champion and can trigger his Ninja level-up message. Cursor throws: still the party leader, as before. Silent wall drops award no XP (unchanged: no release capture).",
+    "closes_open_point": "open note in action_throw_launches_item_20261210.",
+    "verification": "Owner to make a non-leader champion THROW from his action menu: his NINJA XP in the info panel rises, the leader's does not."
   }
 }

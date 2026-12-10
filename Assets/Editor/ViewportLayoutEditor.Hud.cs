@@ -193,7 +193,7 @@ public partial class ViewportLayoutEditor
       return false;
     }
     // A throw against the front wall drops silently and is already released.
-    CaptureSuspendedThrowRelease(100f);
+    CaptureSuspendedThrowRelease(100f, partySlot);
     return true;
   }
 
