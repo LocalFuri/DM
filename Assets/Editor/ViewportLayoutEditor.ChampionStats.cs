@@ -158,12 +158,16 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // ViewEdit test for HEAL: the party leader loses health (never below 1).
-  private void HurtPartyLeaderForHealTest(int amount)
+  // ViewEdit test for HEAL: every living party champion loses health (never
+  // below 1). Owner 2026-12-10: the whole party, so no leader change is needed.
+  private void HurtPartyForHealTest(int amount)
   {
-    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
-    if (leader?.Resources == null) return;
-    previewChampionHealth[leader.Name] = Mathf.Max(1, GetPreviewChampionHealth(leader) - amount);
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null || hero.Resources.Health <= 0) continue;
+      previewChampionHealth[hero.Name] = Mathf.Max(1, GetPreviewChampionHealth(hero) - amount);
+    }
     PresentEditModePreviewToGameView();
     Repaint();
   }

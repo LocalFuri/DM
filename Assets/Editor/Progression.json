@@ -66,8 +66,9 @@
   },
   "date": "2026-12-10",
   "project": "Dungeon Master Unity",
-  "checkpoint": "2026-12-09 - Header refreshed. Resume pose: checkpoint_20261206_end_of_session. Newest work: session_20261208_evening_champion_reincarnation (recorded from files, details pending owner confirmation)",
+  "checkpoint": "2026-12-10 end of day. Newest work: end_of_day_20261210 (info panel, action menus, throw/shoot, ammo placement, wand HEAL). Next: SPELLSHIELD images (first item in next_actions).",
   "next_actions": [
+    "SPELLSHIELD (postponed by the owner on 2026-12-10): import the spell shield images (blue frame around the champions), then show the shield while it lasts; one wand charge per use already works (wand_actions_heal_charges_20261210). Check duration/strength and frame placement in DOSBox.",
     "WAND actions (action_menu_wand_20261210): implement CALM (pacify creatures), SPELLSHIELD (magic shield on the party), HEAL (Priest healing), charge use, sounds, cooldowns and Priest skill gating; check the DOS row order and difficulties in DOSBox (Tiggy).",
     "ACTION ROWS BY SKILL LEVEL: offer weapon actions only from their DOS skill level (action difficulty). Sword: SWING at start, PARRY and CHOP later (action_menu_sword_20261210 shows all three for now); also MELEE for the Samurai Sword and SLASH for the Dagger, which are left out. Needs the action difficulties (dmweb item table) and the champion skill levels.",
     "ROPE CLIMB DOWN (action_menu_rope_20261210): check in DOSBox what happens with and without an open pit in front, then implement: pit tile in front -> party descends one level (pit_landing_positions_20261204) without fall damage; otherwise as DOS.",
@@ -1769,9 +1770,35 @@
       "HEAL": "Per step: 2 mana, health + min(10, Priest level, at least 1), until full health or mana 0. Nothing happens at full health or without mana. No charges.",
       "SPELLSHIELD": "Uses one charge of the wand in the action hand (15 at start, tracked per item instance). At 0 charges nothing happens. No shield effect yet.",
       "CALM": "No effect yet.",
-      "health": "Champion health is now tracked (current/maximum); the status health bar and the sheet HEALTH line show it. Nothing in the game damages champions yet; use 'Hurt Leader -20' in ViewEdit to test HEAL (makes the leader lose 20 health, never below 1)."
+      "health": "Champion health is now tracked (current/maximum); the status health bar and the sheet HEALTH line show it. Nothing in the game damages champions yet; use 'Hurt Leader -20' in ViewEdit to test HEAL (makes the leader lose 20 health, never below 1).",
+    "heal_owner_approval_20261210T2246": "Owner: heal works (HEAL turns the user's mana into his own health; tested with Hurt Party -20). SPELLSHIELD and CALM still pending.",
+    "test_button_20261210T2247": "Owner could not change the leader; the ViewEdit button is now 'Hurt Party -20' (HurtPartyForHealTest): every living party champion loses 20 health, never below 1. Leader selection itself (click the name in a status box, SelectPreviewPartyLeader) unchanged."
     },
     "not_done": "No cooldowns, sounds or Priest XP for CALM/SPELLSHIELD/HEAL; no skill gating (Heal difficulty 3, Spellshield 2); spell shield and calm effects; health and charges are not saved between editor sessions (like mana).",
-    "verification": "Owner: make Tiggy leader, press 'Hurt Leader -20', open her action menu, HEAL: health rises, mana falls. SPELLSHIELD 15 times, then it does nothing."
+    "verification": "Owner: press 'Hurt Party -20', open her action menu, HEAL: health rises, mana falls. SPELLSHIELD 15 times, then it does nothing."
+  },
+  "end_of_day_20261210": {
+    "timestamp": "2026-12-10T22:50:00+01:00",
+    "author": "Claude (owner ended the day in chat)",
+    "approved_today": [
+      "Info panel left of the screen with skill overview (layout, 170 px, name frame, XP alignment)",
+      "Arrow action THROW/STAB",
+      "Ammo placement order, auto-placement, reload after a shot, bow SHOOT",
+      "Wand HEAL"
+    ],
+    "implemented_pending_owner_check": [
+      "THROW launches the action-hand item; XP to the thrower; throw console messages removed",
+      "Staff, Torch SWING; Sling SHOOT with NEED AMMO; Club THROW/BASH; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star THROW/STAB; Rope CLIMB DOWN (menu only); Magical boxes FREEZE LIFE (Magic03.wav, box used up); Wand CALM/SPELLSHIELD/HEAL",
+      "Attack-hand reload after THROW from the six ammunition slots",
+      "Game View 490x200 via developmentDefaults.gameView; Tools > Load CodeRed Layout / Select Coder Game View Size"
+    ],
+    "removed_console_logs": [
+      "HAWK ARROW DIAG",
+      "ACTION: <NAME> <ACTION>",
+      "WEAPON HERO CLICK",
+      "THROW FLIGHT START / RELEASE TEST / SUBTILE / BLOCKED"
+    ],
+    "rules": "Progression_Rules.json: claude_permanent_write_permission_20261210 (owner granted permanent write permission until revoked).",
+    "next": "See next_actions: SPELLSHIELD images first, then ROPE CLIMB DOWN, ACTION ROWS BY SKILL LEVEL, WAND actions."
   }
 }

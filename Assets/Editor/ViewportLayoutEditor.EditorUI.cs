@@ -1815,10 +1815,10 @@ public partial class ViewportLayoutEditor
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
       // Owner 2026-12-10: test for the HEAL action until creatures can hurt champions.
-      if (GUILayout.Button(new GUIContent("Hurt Leader -20",
-              "HEAL test: the party leader loses 20 health (never below 1)."),
+      if (GUILayout.Button(new GUIContent("Hurt Party -20",
+              "HEAL test: every party champion loses 20 health (never below 1)."),
           GUILayout.Width(110f)))
-        HurtPartyLeaderForHealTest(20);
+        HurtPartyForHealTest(20);
     }
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
