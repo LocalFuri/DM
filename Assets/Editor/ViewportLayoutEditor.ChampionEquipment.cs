@@ -1245,6 +1245,39 @@ public partial class ViewportLayoutEditor
 
   // Name of the item in the champion's action hand (right hand on screen), or null.
   // Same lookup order as GetPartyHandIcon: world item, received item, starting item.
+  // Physical item instance ID of the item in a hand slot (action hand by
+  // default), creating the champion-item instance record when needed.
+  private string GetHandItemInstanceId(HeroDefinition hero,
+      int slotX = ChampionSheetRightHandX, int slotY = ChampionSheetRightHandY)
+  {
+    if (hero == null) return null;
+    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
+      return weapon.itemId;
+    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    {
+      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
+      if (origin?.StartingItems == null || received.sourceIndex < 0
+          || received.sourceIndex >= origin.StartingItems.Count) return null;
+      return EnsureChampionItemInstance(origin.Name, received.sourceIndex,
+          GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]),
+          received.slot)?.InstanceId;
+    }
+    if (hero.StartingItems == null) return null;
+    bool handUsed = false, quiverUsed = false;
+    int arrowIndex = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
+              ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
+        continue;
+      if (GetPreviewChampionItemSlot(hero.Name, i, x, y) == new Vector2Int(slotX, slotY))
+        return EnsureChampionItemInstance(hero.Name, i, name,
+            new Vector2Int(slotX, slotY))?.InstanceId;
+    }
+    return null;
+  }
+
   // slotX/slotY: the action hand by default; SHOOT asks for the ready hand.
   private string GetActionHandItemName(HeroDefinition hero,
       int slotX = ChampionSheetRightHandX, int slotY = ChampionSheetRightHandY)

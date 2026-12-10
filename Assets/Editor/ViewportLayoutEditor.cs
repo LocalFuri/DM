@@ -769,7 +769,10 @@ public partial class ViewportLayoutEditor : EditorWindow
     // Sword (Weapon subtype 10, action set 13). Owner 2026-12-10: all three rows
     // for now; in DOS a beginner sees only SWING, PARRY and CHOP unlock with skill
     // (todo in next_actions: gate the rows by skill level).
-    { "SWORD", new[] { "SWING", "PARRY", "CHOP" } }
+    { "SWORD", new[] { "SWING", "PARRY", "CHOP" } },
+    // Wand (Junk/Weapon subtype 35, action set 28). Owner 2026-12-10: all three
+    // rows; effects, charges, sounds and skill gating are todo (next_actions).
+    { "WAND", new[] { "CALM", "SPELLSHIELD", "HEAL" } }
   };
   // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
   // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.
@@ -957,6 +960,17 @@ public partial class ViewportLayoutEditor : EditorWindow
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
   private readonly Dictionary<string, int> previewChampionStamina =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  // Current health per champion (owner 2026-12-10, for HEAL). Missing = full
+  // (hero.Resources.Health is the maximum). Editor session only, like mana.
+  private readonly Dictionary<string, int> previewChampionHealth =
+      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  // Remaining charges per physical item instance ID (owner 2026-12-10).
+  private readonly Dictionary<string, int> previewItemCharges =
+      new Dictionary<string, int>(System.StringComparer.Ordinal);
+  // Starting charges by item key. dmweb item table: Wand (Tiggy's and the
+  // Level 2 wand) Charges=15.
+  private static readonly Dictionary<string, int> PreviewItemInitialCharges =
+      new Dictionary<string, int> { { "WAND", 15 } };
   private Dictionary<string, int> previewWorldItemWeights;
   private readonly Dictionary<string, int> previewChampionFood =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);

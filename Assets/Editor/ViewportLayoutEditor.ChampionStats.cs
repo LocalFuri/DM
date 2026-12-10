@@ -125,6 +125,63 @@ public partial class ViewportLayoutEditor
     return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
   }
 
+  private int GetPreviewChampionHealth(HeroDefinition hero)
+  {
+    if (hero?.Resources == null) return 0;
+    return previewChampionHealth.TryGetValue(hero.Name, out int health)
+        ? Mathf.Clamp(health, 0, hero.Resources.Health) : hero.Resources.Health;
+  }
+
+  // HEAL (wand etc., owner rule 2026-12-10): heals only the champion who uses
+  // it, turning his mana into health in steps until full health or no mana.
+  // Each step: 2 mana, heals up to min(10, Priest level) (at least 1).
+  // Step values from memory of the original code (ReDMCSB); verify in DOSBox.
+  // Returns false (nothing spent) when already at full health or without mana.
+  private bool HealChampionWithMana(HeroDefinition hero)
+  {
+    if (hero?.Resources == null) return false;
+    int maximum = hero.Resources.Health;
+    int health = GetPreviewChampionHealth(hero);
+    int mana = GetPreviewChampionMana(hero);
+    int missing = maximum - health;
+    if (missing <= 0 || mana <= 0) return false;
+    int perStep = Mathf.Clamp(GetChampionSkillRank(hero.Skills?.Priest, 0), 1, 10);
+    do
+    {
+      int step = Mathf.Min(missing, perStep);
+      health += step;
+      missing -= step;
+      mana -= 2;
+    } while (mana > 0 && missing > 0);
+    previewChampionHealth[hero.Name] = health;
+    previewChampionMana[hero.Name] = Mathf.Max(0, mana);
+    return true;
+  }
+
+  // ViewEdit test for HEAL: the party leader loses health (never below 1).
+  private void HurtPartyLeaderForHealTest(int amount)
+  {
+    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
+    if (leader?.Resources == null) return;
+    previewChampionHealth[leader.Name] = Mathf.Max(1, GetPreviewChampionHealth(leader) - amount);
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
+  // Uses one charge of the item in the champion's action hand. The first use
+  // starts from PreviewItemInitialCharges. Returns false when none are left.
+  private bool TryUseActionHandItemCharge(HeroDefinition hero)
+  {
+    string key = NormalizeChampionAssetKey(GetActionHandItemName(hero));
+    string id = GetHandItemInstanceId(hero);
+    if (string.IsNullOrEmpty(id) || !PreviewItemInitialCharges.TryGetValue(key, out int initial))
+      return false;
+    int charges = previewItemCharges.TryGetValue(id, out int left) ? left : initial;
+    if (charges <= 0) return false;
+    previewItemCharges[id] = charges - 1;
+    return true;
+  }
+
   private int GetPreviewChampionMana(HeroDefinition hero)
   {
     if (previewChampionMana.TryGetValue(hero.Name, out int mana))
@@ -157,7 +214,7 @@ public partial class ViewportLayoutEditor
     if (hero == null || hero.Resources == null || hero.Attributes == null)
       return;
 
-    int health = hero.Resources.Health;
+    int health = GetPreviewChampionHealth(hero);
     int stamina = GetChampionStaminaTenths(hero) / 10;
     int mana = GetPreviewChampionMana(hero);
     // LOAD follows physical ownership, not the immutable starting template.
@@ -189,7 +246,7 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetText(pixels, statusGlyphs, 4, 161, "MANA");
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 104, 161, "LOAD", loadInk);
 
-    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, health);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, hero.Resources.Health);
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, hero.Resources.Stamina / 10);
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 161, mana, GetPreviewChampionMaximumMana(hero));
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);

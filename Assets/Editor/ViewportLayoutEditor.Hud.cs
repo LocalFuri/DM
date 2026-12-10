@@ -338,6 +338,13 @@ public partial class ViewportLayoutEditor
           if (action == "THROW" && TryThrowActionHandItem(acting, previewActingChampionSlot)) { }
           else if (action == "SHOOT")
             performed = ShootWithActionHandWeapon(acting, previewActingChampionSlot);
+          // Wand (owner 2026-12-10): HEAL turns the user's mana into his own
+          // health (no charges); SPELLSHIELD uses one wand charge (no shield
+          // effect yet); CALM has no effect yet. Nothing spent = no cooldown.
+          else if (action == "HEAL")
+            performed = HealChampionWithMana(acting);
+          else if (action == "SPELLSHIELD")
+            performed = TryUseActionHandItemCharge(acting);
           else if (action == "FREEZE LIFE")
           {
             UseUpActionHandItem(acting);

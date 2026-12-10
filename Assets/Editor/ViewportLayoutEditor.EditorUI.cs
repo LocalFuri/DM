@@ -1814,6 +1814,14 @@ public partial class ViewportLayoutEditor
     EditorGUILayout.BeginHorizontal();
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
+      // Owner 2026-12-10: test for the HEAL action until creatures can hurt champions.
+      if (GUILayout.Button(new GUIContent("Hurt Leader -20",
+              "HEAL test: the party leader loses 20 health (never below 1)."),
+          GUILayout.Width(110f)))
+        HurtPartyLeaderForHealTest(20);
+    }
+    using (new EditorGUI.DisabledScope(Application.isPlaying))
+    {
       var testLabel = new GUIContent(monsterTestEnabled ? "Monster Test: On" : "Monster Test: Off",
           "Toggle the temporary Giant Scorpion encounter in ViewEdit.");
       var testStyle = new GUIStyle(GUI.skin.button);

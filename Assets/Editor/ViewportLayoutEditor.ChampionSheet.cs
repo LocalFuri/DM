@@ -1161,7 +1161,13 @@ public partial class ViewportLayoutEditor
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);
       }
       const int statusBarHeight = 25;
-      if (hero.Resources.Health > 0) FillChampionSheetRect(pixels, left + 45, 2, 4, statusBarHeight, ink);
+      if (hero.Resources.Health > 0)
+      {
+        int healthHeight = Mathf.CeilToInt(
+            (float)GetPreviewChampionHealth(hero) / hero.Resources.Health * statusBarHeight);
+        if (healthHeight > 0)
+          FillChampionSheetRect(pixels, left + 45, 2 + statusBarHeight - healthHeight, 4, healthHeight, ink);
+      }
       if (hero.Resources.Stamina > 0)
       {
         int staminaHeight = Mathf.CeilToInt(

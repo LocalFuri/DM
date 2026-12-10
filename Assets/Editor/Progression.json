@@ -68,6 +68,7 @@
   "project": "Dungeon Master Unity",
   "checkpoint": "2026-12-09 - Header refreshed. Resume pose: checkpoint_20261206_end_of_session. Newest work: session_20261208_evening_champion_reincarnation (recorded from files, details pending owner confirmation)",
   "next_actions": [
+    "WAND actions (action_menu_wand_20261210): implement CALM (pacify creatures), SPELLSHIELD (magic shield on the party), HEAL (Priest healing), charge use, sounds, cooldowns and Priest skill gating; check the DOS row order and difficulties in DOSBox (Tiggy).",
     "ACTION ROWS BY SKILL LEVEL: offer weapon actions only from their DOS skill level (action difficulty). Sword: SWING at start, PARRY and CHOP later (action_menu_sword_20261210 shows all three for now); also MELEE for the Samurai Sword and SLASH for the Dagger, which are left out. Needs the action difficulties (dmweb item table) and the champion skill levels.",
     "ROPE CLIMB DOWN (action_menu_rope_20261210): check in DOSBox what happens with and without an open pit in front, then implement: pit tile in front -> party descends one level (pit_landing_positions_20261204) without fall damage; otherwise as DOS.",
     "D24Y5: test Slime at Level 1 (1,0) West, and Level 1 (0,0) North. Moss F1–F3 approved; sides pending.",
@@ -1738,5 +1739,39 @@
     ],
     "behaviour": "After THROW of throwable ammunition (ChampionAutoAmmoItems: star, dart, arrow, slayer, dagger, rock) from the attack hand: if the attack hand is empty, the six ammunition slots (ChampionAutoAmmoSlots) are searched from the last slot backwards, first for the same item type, then for any throwable item; that item moves into the attack hand. Club or other non-ammunition throws do not reload. Bow/sling SHOOT keeps its own off-hand reload.",
     "verification": "Owner to THROW WU TSE's star with stars/darts in the pouches or quiver: the next one appears in the attack hand until the six slots hold no throwable item."
+  },
+  "action_menu_wand_20261210": {
+    "timestamp": "2026-12-10T22:35:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "A Wand in the attack hand offers CALM, SPELLSHIELD, HEAL.",
+    "dos_reference": "Project data: Wand (Weapon subtype 35) action set 28 (Teowand 36: set 29). dmweb training page: Wand under Priest Heal and Spellshield. Forum: wands have Calm (pacifying, like War Cry); Spellshield needs about apprentice Priest and charges. DOS row order and difficulties not verified (dmweb item page unreachable).",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: WAND -> CALM, SPELLSHIELD, HEAL)",
+    "behaviour": "Wand icon (WAND already in IsAutomaticAttackHandWeapon), three-row menu. Clicking a row closes the menu; no effect, no sound, no cooldown, no charge use yet.",
+    "todo": "Added to next_actions.",
+    "verification": "Owner to press Play with Tiggy (wand in the attack hand) and open her action menu."
+  },
+  "wand_actions_heal_charges_20261210": {
+    "timestamp": "2026-12-10T22:50:00+01:00",
+    "author": "Claude (owner approved the plan in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Implement the wand actions. HEAL heals only the champion who uses it, turning his mana into health in steps until full health or no mana; it uses no wand charges. SPELLSHIELD uses charges. Effects without a supporting system are prepared only.",
+    "dos_reference": "dmweb item table: Wand | 0.1 | Calm (0, 0) Spellshield (0, 2, Uses charges) Heal (0, 3) | +1 Mana | Tiggy Tamal (Charges=15), Level 2 wand (Charges=15). Heal step values (2 mana per step, up to min(10, Heal skill) health) from memory of ReDMCSB, not verified.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (previewChampionHealth, previewItemCharges, PreviewItemInitialCharges WAND 15)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionStats.cs (GetPreviewChampionHealth, HealChampionWithMana, HurtPartyLeaderForHealTest, TryUseActionHandItemCharge; sheet HEALTH shows current/maximum)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionSheet.cs (status health bar shows current/maximum)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (GetHandItemInstanceId)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (HEAL and SPELLSHIELD in TryHandlePreviewActionAreaClick)",
+      "Assets/Editor/ViewportLayoutEditor.EditorUI.cs (ViewEdit button 'Hurt Leader -20')"
+    ],
+    "behaviour": {
+      "HEAL": "Per step: 2 mana, health + min(10, Priest level, at least 1), until full health or mana 0. Nothing happens at full health or without mana. No charges.",
+      "SPELLSHIELD": "Uses one charge of the wand in the action hand (15 at start, tracked per item instance). At 0 charges nothing happens. No shield effect yet.",
+      "CALM": "No effect yet.",
+      "health": "Champion health is now tracked (current/maximum); the status health bar and the sheet HEALTH line show it. Nothing in the game damages champions yet; use 'Hurt Leader -20' in ViewEdit to test HEAL (makes the leader lose 20 health, never below 1)."
+    },
+    "not_done": "No cooldowns, sounds or Priest XP for CALM/SPELLSHIELD/HEAL; no skill gating (Heal difficulty 3, Spellshield 2); spell shield and calm effects; health and charges are not saved between editor sessions (like mana).",
+    "verification": "Owner: make Tiggy leader, press 'Hurt Leader -20', open her action menu, HEAL: health rises, mana falls. SPELLSHIELD 15 times, then it does nothing."
   }
 }
