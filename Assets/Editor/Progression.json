@@ -1573,5 +1573,21 @@
     "behaviour": "Action menu THROW: Ninja throwing XP (weapon 12, other 8, unchanged) is stored for the acting champion and can trigger his Ninja level-up message. Cursor throws: still the party leader, as before. Silent wall drops award no XP (unchanged: no release capture).",
     "closes_open_point": "open note in action_throw_launches_item_20261210.",
     "verification": "Owner to make a non-leader champion THROW from his action menu: his NINJA XP in the info panel rises, the leader's does not."
+  },
+  "action_menu_magical_boxes_20261210": {
+    "timestamp": "2026-12-10T20:50:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Blue and green Magical Box in the weapon hand offer FREEZE LIFE.",
+    "dos_reference": "Project data: Junk subtypes 42 (blue) and 43 (green) both attackClass 38 (Eye of Time: 43, Punch + Freeze Life). dmweb actions table: Freeze Life improves skill 14 Influence (hidden Priest), XP 22, defense -10, stamina 3, fatigue 20. dmweb training page lists both boxes under Priest Freeze Life. The box is used up (forum; ReDMCSB-based port: blue 30, green 125 ticks, total freeze up to 200 ticks). Freezes all creatures on the party's map except Lord Chaos.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: MAGICALBOXA, MAGICALBOXB (floor names 'Magical Box A/B'), BLUEMAGICALBOX, MAGICALBOXBLUE, GREENMAGICALBOX, MAGICALBOXGREEN -> FREEZE LIFE; PreviewActionFatigueTicks: FREEZE LIFE 20)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (new UseUpActionHandItem; TryHandlePreviewActionAreaClick calls it for FREEZE LIFE)"
+    ],
+    "behaviour": "Box icon in the action box; one-row FREEZE LIFE menu. Click: the box leaves the action hand and is used up (TryPickActionHandItemOntoCursor, then Location 'Consumed' like eaten food); the action box shows the empty hand; 20-tick cooldown (about 3.3 s). Sound: Magic03.wav (owner 2026-12-10 20:52).",
+    "sound": "No sound found for Freeze Life in the sources checked (dmweb actions table, forum).",
+    "sound_20261210T2052": "Owner rule: using a magical box (FREEZE LIFE) plays Assets/Audio/Magic03.wav (TryHandlePreviewActionAreaClick, ViewportLayoutEditor.Hud.cs).",
+    "not_done": "Freeze effect on creatures (blue 30 / green 125 ticks), Priest/Influence XP 22.",
+    "verification": "Owner to press Play with each box in a champion's weapon hand: FREEZE LIFE menu, box disappears after the click, action box shows the empty hand."
   }
 }

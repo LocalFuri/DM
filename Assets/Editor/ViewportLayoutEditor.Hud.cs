@@ -197,6 +197,47 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // FREEZE LIFE (magical boxes): the box in the action hand is used up, like
+  // eaten food (Location "Consumed"); the action box then shows the empty hand.
+  // The caller plays Magic03.wav (owner 2026-12-10). The freeze effect on
+  // creatures (blue 30, green 125 ticks) is not implemented yet.
+  private void UseUpActionHandItem(HeroDefinition acting)
+  {
+    if (!TryPickActionHandItemOntoCursor(acting)) return;
+    ItemInstance physical = null;
+    if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0)
+    {
+      HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+      if (source != null && source.StartingItems != null
+          && previewHeldChampionItemIndex < source.StartingItems.Count)
+        physical = EnsureChampionItemInstance(previewHeldChampionName,
+            previewHeldChampionItemIndex,
+            GetChampionStartingItemName(source.StartingItems[previewHeldChampionItemIndex]),
+            previewHeldChampionSourceSlot);
+      if (physical != null)
+        previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+            previewHeldChampionName, previewHeldChampionItemIndex));
+      previewHeldChampionName = null;
+      previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+    else if (!string.IsNullOrEmpty(previewHeldFloorItemId))
+    {
+      previewItemInstances.TryGetValue(previewHeldFloorItemId, out physical);
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+    }
+    if (physical != null)
+      MoveItemInstance(physical, "Consumed");
+    else
+      Debug.LogError("FREEZE LIFE: item instance not found; the box was removed from the hand.");
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+  }
+
   private bool TryHandlePreviewActionAreaClick(float x, float y)
   {
     if (championSheetVisible || HasAnyItemOnCursor()
@@ -220,6 +261,12 @@ public partial class ViewportLayoutEditor
           // THROW launches the action-hand item forward and uses the throw sound instead.
           string action = actingActions[row];
           if (action == "THROW" && TryThrowActionHandItem(acting, previewActingChampionSlot)) { }
+          else if (action == "FREEZE LIFE")
+          {
+            UseUpActionHandItem(acting);
+            // Owner 2026-12-10: using a magical box plays Magic03.wav.
+            PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Magic03.wav"));
+          }
           else if (action == "WAR CRY")
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
           else if (PreviewCombatAttackSoundActions.Contains(action))

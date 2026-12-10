@@ -716,7 +716,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "PUNCH", 1 }, { "KICK", 5 }, { "WAR CRY", 3 }, { "SLASH", 4 }, { "PARRY", 18 },
     { "THROW", 0 }, // owner-supplied 2026-12-09, unconfirmed: no cooldown
     { "STAB", 5 }, // owner-supplied 2026-12-09, unconfirmed
-    { "SWING", 6 } // owner-supplied list 2026-12-09 (Swing/Block 6), unconfirmed
+    { "SWING", 6 }, // owner-supplied list 2026-12-09 (Swing/Block 6), unconfirmed
+    { "FREEZE LIFE", 20 } // dmweb actions table: Fatigue 20
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
@@ -732,7 +733,15 @@ public partial class ViewportLayoutEditor : EditorWindow
     // Torch: same action set 5 as Staff and Stick (dmweb Torch damage 8). Owner 2026-12-10.
     { "TORCH", new[] { "SWING" } },
     // Arrow (dmweb: Throw (0,0), Stab (48,0)). Owner 2026-12-10.
-    { "ARROW", new[] { "THROW", "STAB" } }
+    { "ARROW", new[] { "THROW", "STAB" } },
+    // Magical Box blue/green: action set 38, FREEZE LIFE only; the box is used up.
+    // Floor items are named "Magical Box A" (blue) / "B" (green). Owner 2026-12-10.
+    { "MAGICALBOXA", new[] { "FREEZE LIFE" } },
+    { "MAGICALBOXB", new[] { "FREEZE LIFE" } },
+    { "BLUEMAGICALBOX", new[] { "FREEZE LIFE" } },
+    { "MAGICALBOXBLUE", new[] { "FREEZE LIFE" } },
+    { "GREENMAGICALBOX", new[] { "FREEZE LIFE" } },
+    { "MAGICALBOXGREEN", new[] { "FREEZE LIFE" } }
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =
