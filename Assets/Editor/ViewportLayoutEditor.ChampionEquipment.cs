@@ -168,7 +168,8 @@ public partial class ViewportLayoutEditor
   //      to right (ChampionAutoAmmoSlots);
   //   3. the first free backpack slot.
   // Returns false (nothing changed) for other items or when all are full.
-  private bool TryAutoPlaceHeldAmmo(string targetHero)
+  // forcedDestination: place into exactly this slot instead (attack-hand reload).
+  private bool TryAutoPlaceHeldAmmo(string targetHero, Vector2Int? forcedDestination = null)
   {
     HeroDefinition target = HeroDatabase.GetByName(targetHero);
     if (target == null || HasPickedUpTorchOnCursor()) return false;
@@ -188,9 +189,9 @@ public partial class ViewportLayoutEditor
     string ammoKey = NormalizeChampionAssetKey(heldName);
     if (!ChampionAutoAmmoItems.Contains(ammoKey)) return false;
 
-    Vector2Int destination = new Vector2Int(-1, -1);
+    Vector2Int destination = forcedDestination ?? new Vector2Int(-1, -1);
     string launcher = NormalizeChampionAssetKey(GetActionHandItemName(target));
-    if (LauncherOffHandFirstItems.TryGetValue(launcher, out string[] offHandFirst)
+    if (destination.x < 0 && LauncherOffHandFirstItems.TryGetValue(launcher, out string[] offHandFirst)
         && System.Array.IndexOf(offHandFirst, ammoKey) >= 0
         && IsChampionHandEmpty(target.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
       destination = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);

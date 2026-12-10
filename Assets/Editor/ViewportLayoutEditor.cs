@@ -719,7 +719,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "SWING", 6 }, // owner-supplied list 2026-12-09 (Swing/Block 6), unconfirmed
     { "FREEZE LIFE", 20 }, // dmweb actions table: Fatigue 20
     { "SHOOT", 14 }, // owner-supplied list 2026-12-09, unconfirmed
-    { "BASH", 20 } // owner-supplied list 2026-12-09 (Melee/Bash 20), unconfirmed
+    { "BASH", 20 }, // owner-supplied list 2026-12-09 (Melee/Bash 20), unconfirmed
+    { "CHOP", 8 } // owner-supplied list 2026-12-09 (Chop/Hack 8), unconfirmed
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
@@ -740,6 +741,9 @@ public partial class ViewportLayoutEditor : EditorWindow
     // lists it under Ninja Throw and Stab). Loader name 'Poison Dart'.
     { "POISONDART", new[] { "THROW", "STAB" } },
     { "DART", new[] { "THROW", "STAB" } },
+    // Throwing Star handled like the Poison Dart (owner 2026-12-10). Note: the
+    // dmweb training page lists it under Ninja Throw but not under Stab.
+    { "THROWINGSTAR", new[] { "THROW", "STAB" } },
     // Magical Box blue/green: action set 38, FREEZE LIFE only; the box is used up.
     // Floor items are named "Magical Box A" (blue) / "B" (green). Owner 2026-12-10.
     { "MAGICALBOXA", new[] { "FREEZE LIFE" } },
@@ -761,7 +765,11 @@ public partial class ViewportLayoutEditor : EditorWindow
     // Rope (Junk subtype 45, action set 39). Owner 2026-12-10: menu only; the
     // climb itself (pit in front -> party down one level, no fall damage) is a
     // todo in Progression.json next_actions.
-    { "ROPE", new[] { "CLIMB DOWN" } }
+    { "ROPE", new[] { "CLIMB DOWN" } },
+    // Sword (Weapon subtype 10, action set 13). Owner 2026-12-10: all three rows
+    // for now; in DOS a beginner sees only SWING, PARRY and CHOP unlock with skill
+    // (todo in next_actions: gate the rows by skill level).
+    { "SWORD", new[] { "SWING", "PARRY", "CHOP" } }
   };
   // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
   // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.

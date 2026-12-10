@@ -68,6 +68,7 @@
   "project": "Dungeon Master Unity",
   "checkpoint": "2026-12-09 - Header refreshed. Resume pose: checkpoint_20261206_end_of_session. Newest work: session_20261208_evening_champion_reincarnation (recorded from files, details pending owner confirmation)",
   "next_actions": [
+    "ACTION ROWS BY SKILL LEVEL: offer weapon actions only from their DOS skill level (action difficulty). Sword: SWING at start, PARRY and CHOP later (action_menu_sword_20261210 shows all three for now); also MELEE for the Samurai Sword and SLASH for the Dagger, which are left out. Needs the action difficulties (dmweb item table) and the champion skill levels.",
     "ROPE CLIMB DOWN (action_menu_rope_20261210): check in DOSBox what happens with and without an open pit in front, then implement: pit tile in front -> party descends one level (pit_landing_positions_20261204) without fall damage; otherwise as DOS.",
     "D24Y5: test Slime at Level 1 (1,0) West, and Level 1 (0,0) North. Moss F1–F3 approved; sides pending.",
     "Compare Level 1 (0,2) South F1 Left portcullis; test opening and Undo Key; verify opposite side and other door types.",
@@ -1704,5 +1705,38 @@
     "behaviour": "Rope icon in the action box, one-row CLIMB DOWN menu. Clicking closes the menu; no movement, no sound, no cooldown yet.",
     "todo": "Added to next_actions: DOSBox check, then pit-in-front check and descent via pit_landing_positions_20261204 without fall damage.",
     "verification": "Owner to press Play with Leyla (rope in the attack hand): rope icon and CLIMB DOWN menu."
+  },
+  "action_menu_sword_20261210": {
+    "timestamp": "2026-12-10T22:16:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Sword in the attack hand offers SWING, PARRY, CHOP now; later the rows are gated by skill level.",
+    "dos_reference": "Project data: Sword (Weapon subtype 10) action set 13, same as Falchion (9). DM editor manual: with a sword, parry and then chop are added to swing as the skill increases.",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: SWORD -> SWING, PARRY, CHOP; PreviewActionFatigueTicks: CHOP 8, owner-supplied, unconfirmed)",
+    "behaviour": "Sword icon, three-row menu (cyan panel 45 px). All three play Combat_Attack.wav. Cooldowns SWING 6, PARRY 18, CHOP 8 (all owner-supplied, unconfirmed). Damage not implemented.",
+    "deliberate_difference": "A beginner in DOS sees only SWING; all three rows are shown until skill gating exists (todo in next_actions). Falchion not added.",
+    "verification": "Owner to press Play with Sonja and open her action menu."
+  },
+  "action_menu_throwing_star_20261210": {
+    "timestamp": "2026-12-10T22:20:00+01:00",
+    "author": "Claude (owner request in chat, WU TSE screenshot)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "A Throwing Star in the attack hand is handled like the Poison Dart.",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: THROWINGSTAR -> THROW, STAB)",
+    "behaviour": "Star icon in the action box, two-row menu like the dart. THROW: flies forward, Ninja throwing XP to the thrower, no cooldown. STAB: Combat_Attack.wav, 5 ticks. Auto-placement already listed THROWINGSTAR (ammunition slots, then backpack; never a bow's off hand).",
+    "possible_difference": "dmweb training page lists the Throwing Star under Ninja Throw but not under Stab (Stab: Dagger, Poison Dart, Arrow, Slayer, Diamond Edge), so DOS may offer THROW only. Not changed: owner asked for dart behaviour.",
+    "verification": "Owner to press Play with WU TSE (Throwing Star in the attack hand) and open his action menu."
+  },
+  "attack_hand_reload_after_throw_20261210": {
+    "timestamp": "2026-12-10T22:30:00+01:00",
+    "author": "Claude (owner rule in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "When a throwing star has left the attack hand, any throwable item in the six ammunition slots automatically replaces it.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (new ReloadAttackHandFromAmmoSlots, called by TryThrowActionHandItem after a THROW from the attack hand)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (TryAutoPlaceHeldAmmo: optional forcedDestination)"
+    ],
+    "behaviour": "After THROW of throwable ammunition (ChampionAutoAmmoItems: star, dart, arrow, slayer, dagger, rock) from the attack hand: if the attack hand is empty, the six ammunition slots (ChampionAutoAmmoSlots) are searched from the last slot backwards, first for the same item type, then for any throwable item; that item moves into the attack hand. Club or other non-ammunition throws do not reload. Bow/sling SHOOT keeps its own off-hand reload.",
+    "verification": "Owner to THROW WU TSE's star with stars/darts in the pouches or quiver: the next one appears in the attack hand until the six slots hold no throwable item."
   }
 }

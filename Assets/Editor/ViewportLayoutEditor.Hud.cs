@@ -183,6 +183,7 @@ public partial class ViewportLayoutEditor
   private bool TryThrowActionHandItem(HeroDefinition acting, int partySlot,
       bool fromReadyHand = false)
   {
+    string thrownKey = fromReadyHand ? null : NormalizeChampionAssetKey(GetActionHandItemName(acting));
     if (!(fromReadyHand
         ? TryPickActionHandItemOntoCursor(acting, ChampionSheetLeftHandX, ChampionSheetLeftHandY)
         : TryPickActionHandItemOntoCursor(acting))) return false;
@@ -198,7 +199,33 @@ public partial class ViewportLayoutEditor
     }
     // A throw against the front wall drops silently and is already released.
     CaptureSuspendedThrowRelease(100f, partySlot);
+    if (thrownKey != null && ChampionAutoAmmoItems.Contains(thrownKey))
+      ReloadAttackHandFromAmmoSlots(acting, thrownKey);
     return true;
+  }
+
+  // Owner 2026-12-10: after throwable ammunition (star, dart, arrow, dagger,
+  // rock) has left the attack hand by THROW, the next throwable item from the
+  // six ammunition slots replaces it: the same item type first, otherwise any
+  // throwable item; last slot first (reverse of the auto-placement order).
+  private void ReloadAttackHandFromAmmoSlots(HeroDefinition thrower, string thrownKey)
+  {
+    if (thrower == null || HasAnyItemOnCursor()
+        || !IsChampionHandEmpty(thrower.Name, ChampionSheetRightHandX, ChampionSheetRightHandY))
+      return;
+    for (int pass = 0; pass < 2; pass++)
+      for (int i = ChampionAutoAmmoSlots.Length - 1; i >= 0; i--)
+      {
+        Vector2Int slot = ChampionAutoAmmoSlots[i];
+        string key = NormalizeChampionAssetKey(GetActionHandItemName(thrower, slot.x, slot.y));
+        if (!ChampionAutoAmmoItems.Contains(key) || (pass == 0 && key != thrownKey)) continue;
+        if (!TryPickActionHandItemOntoCursor(thrower, slot.x, slot.y)) return;
+        if (!TryAutoPlaceHeldAmmo(thrower.Name,
+                new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY)))
+          Debug.LogWarning("ATTACK HAND RELOAD: " + thrower.Name
+              + " could not reload; the item is on the cursor.");
+        return;
+      }
   }
 
   // SHOOT (sling, owner 2026-12-10): fires the ammunition from the ready hand
