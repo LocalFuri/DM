@@ -730,7 +730,9 @@ public partial class ViewportLayoutEditor : EditorWindow
     // Staff (dmweb: Swing (16,0); action set 5 like Torch and Stick). Owner 2026-12-10.
     { "STAFF", new[] { "SWING" } },
     // Torch: same action set 5 as Staff and Stick (dmweb Torch damage 8). Owner 2026-12-10.
-    { "TORCH", new[] { "SWING" } }
+    { "TORCH", new[] { "SWING" } },
+    // Arrow (dmweb: Throw (0,0), Stab (48,0)). Owner 2026-12-10.
+    { "ARROW", new[] { "THROW", "STAB" } }
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =

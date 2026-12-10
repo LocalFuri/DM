@@ -1511,5 +1511,16 @@
     "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: TORCH -> SWING)",
     "behaviour": "The action box shows the torch icon instead of the blank box (IsActionIconItem is true for entries in PreviewWeaponActionMenus); click opens a one-row SWING menu with Combat_Attack.wav and the 6-tick SWING cooldown. TORCH stays out of IsAutomaticAttackHandWeapon, so pickup behaviour is unchanged. Exception to action_icon_non_weapon_rule_20261209 (torch is an action object in DOS).",
     "verification": "Owner to press Play with a torch in a champion's weapon hand: torch icon in the action box, SWING menu on click."
+  },
+  "action_menu_arrow_20261210": {
+    "timestamp": "2026-12-10T20:24:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "owner_approved",
+    "owner_approval": { "status": "approved", "at": "2026-12-10T20:24:00+01:00", "scope": "Arrow in the weapon hand: arrow icon in the action box, THROW/STAB menu." },
+    "owner_rule": "An arrow in the weapon hand offers THROW, STAB.",
+    "dos_reference": "dmweb item table: Arrow, weight 0.2, Throw (0, 0), Stab (48, 0); both difficulty 0. dmweb training page lists Arrow under Ninja Stab and Throw. Project data: Arrow (Weapon subtype 27) and Slayer (28) share attackClass 26; Slayer not added (owner asked for Arrow only).",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: ARROW -> THROW, STAB)",
+    "behaviour": "Arrow icon in the action box (ARROW not in IsAutomaticAttackHandWeapon; icon via PreviewWeaponActionMenus), two-row menu like the dagger (cyan panel 33 px). THROW and STAB play Combat_Attack.wav; cooldowns THROW 0, STAB 5 ticks (owner-supplied, unconfirmed). THROW does not launch the arrow yet (same open point as action_menu_rock_throw_20261209). HAWK starts with an arrow in his weapon hand (61,52).",
+    "verification": "Owner to press Play with HAWK and open his action menu."
   }
 }
