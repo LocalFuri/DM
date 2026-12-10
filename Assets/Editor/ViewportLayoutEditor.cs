@@ -574,12 +574,14 @@ public partial class ViewportLayoutEditor : EditorWindow
 
   // ViewEdit info panel: a separate strip left of the 320x200 screen, Edit
   // Mode only. It is not part of the DOS image; the 320x200 texture and all
-  // its drawing code are unchanged. The panel is sized for the widest
-  // possible skill line, 'FIGHTER 14 - 8.191.999/8.192.000' (32 chars x 6 px
-  // - 1 + 2 px margin = 193, rounded up to an even 194). The 320x200 screen
-  // never moves; the text ends InfoPanelScreenGap px left of the screen and
-  // its width follows the widest line currently shown. Game View: 514x200.
-  private const int InfoPanelWidth = 194;
+  // its drawing code are unchanged. Owner choice 2026-12-10: the panel is
+  // sized for skill levels up to 10, 'FIGHTER 10 - 511.999/512.000'
+  // (28 chars x 6 px - 1 + 3 px screen gap = 170). From level 11 on (XP of
+  // 512.000 and more) lines get longer and are cut at the left: widen this
+  // constant then (194 covers every level). The 320x200 screen never moves;
+  // the text ends InfoPanelScreenGap px left of the screen and its width
+  // follows the widest line currently shown. Game View: 490x200.
+  private const int InfoPanelWidth = 170;
   private const int InfoPanelScreenGap = 3;
   private const int InfoPanelLineHeight = 7;
   private const int InfoPanelChampionGap = 3;

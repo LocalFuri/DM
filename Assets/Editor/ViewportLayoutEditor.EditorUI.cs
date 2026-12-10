@@ -2581,7 +2581,7 @@ public partial class ViewportLayoutEditor
 
     // The widest overview line sets the text width; every line starts at the
     // same x so the columns stay aligned, and the block ends a 3 px gap left
-    // of the screen (worst case, 32 chars: x 0..190, gap 191..193).
+    // of the screen (widest fitting line, 28 chars: x 0..166, gap 167..169).
     int maxChars = (InfoPanelWidth - InfoPanelScreenGap + 1) / ChampionSheetGlyphAdvance;
     int widestChars = InfoPanelMinMessageChars;
     foreach (string line in s_infoPanelOverviewLines)
