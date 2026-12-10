@@ -2580,27 +2580,44 @@ public partial class ViewportLayoutEditor
       pixels[i] = black;
 
     // The widest overview line sets the text width; every line starts at the
-    // same x so the columns stay aligned, and the block hugs the screen.
-    int maxChars = InfoPanelWidth / ChampionSheetGlyphAdvance;
+    // same x so the columns stay aligned, and the block ends a 3 px gap left
+    // of the screen (worst case, 32 chars: x 0..190, gap 191..193).
+    int maxChars = (InfoPanelWidth - InfoPanelScreenGap + 1) / ChampionSheetGlyphAdvance;
     int widestChars = InfoPanelMinMessageChars;
     foreach (string line in s_infoPanelOverviewLines)
       if (line != null)
         widestChars = Mathf.Max(widestChars, line.Length);
     widestChars = Mathf.Min(widestChars, maxChars);
-    int left = InfoPanelWidth - 1 - (widestChars * ChampionSheetGlyphAdvance - 1);
+    int left = InfoPanelWidth - InfoPanelScreenGap - (widestChars * ChampionSheetGlyphAdvance - 1);
 
     Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
-    int top = 1;
+    int top = 3;
     for (int l = 0; l < s_infoPanelOverviewLines.Count; l++)
     {
       string line = s_infoPanelOverviewLines[l];
       if (line == null)
       {
-        top += InfoPanelChampionGap;
+        // Gap between champions, plus room for the next name frame.
+        top += InfoPanelChampionGap + 2;
         continue;
       }
       DrawInfoPanelText(pixels, glyphs, left, top, line, s_infoPanelOverviewColors[l]);
-      top += InfoPanelLineHeight;
+      if (l == 0 || s_infoPanelOverviewLines[l - 1] == null)
+      {
+        // Champion name: white 1 px frame around the name only, 1 px space
+        // around the letters (x left-2 .. name end+1, y top-2 .. top+6).
+        int frameRight = left + line.Length * ChampionSheetGlyphAdvance;
+        for (int x = left - 2; x <= frameRight; x++)
+          for (int y = top - 2; y <= top + 6; y++)
+          {
+            bool edge = x == left - 2 || x == frameRight || y == top - 2 || y == top + 6;
+            if (edge && x >= 0 && x < InfoPanelWidth && y >= 0 && y < PreviewHeight)
+              pixels[(PreviewHeight - 1 - y) * InfoPanelWidth + x] = newest;
+          }
+        top += InfoPanelLineHeight + 2;
+      }
+      else
+        top += InfoPanelLineHeight;
     }
     if (s_infoPanelOverviewLines.Count > 0)
       top += InfoPanelChampionGap;

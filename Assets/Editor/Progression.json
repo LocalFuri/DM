@@ -1473,6 +1473,10 @@
     "implementation": "Separate RawImage 'ViewEditInfoPanel' (HideAndDontSave, raycastTarget false) on the dungeon canvas with its own 194x200 point-filtered texture. Reused after script reload, duplicates destroyed. Overview rebuilt on every Edit Mode presentation.",
     "unchanged": "The 320x200 texture and all code drawing into it; GetChampionSkillRank.",
     "mockup": "Owner approved the simulation (5x5 font, DOS champion colours) on 2026-12-10 18:58.",
+    "name_frame_20261210T1931": "Owner decision after mockups: block background reverted; text back in the slot colour on black, and a white (255,255,255) 1 px frame around the champion name only (1 px space around the letters, frame x text left - 2 .. name end + 1, y name top - 2 .. name top + 6). Skills start 9 px below the name top; 5 px between champions; first name at y 3.",
+    "block_background_20261210T1925": "Owner request: each champion block is filled with the slot colour (green/yellow/red/blue, unchanged DOS values) and the text is white (255,255,255). Fill: 1 px padding around the text, x from text left - 1 to InfoPanelWidth - InfoPanelScreenGap (2 black px gap to the screen), y from block top - 1 to the row after the last glyph; 3 black rows between champions. Owner messages below stay white/grey on black. Blue brightening was mocked up and declined (keep original).",
+    "owner_check_20261210T1913": "Owner screenshot: panel shows AZIZI, IAIDO, HAWK in slot colours with aligned columns. Text touched the screen (0 px gap).",
+    "screen_gap_20261210T1915": "Owner request: 3 px gap between text and screen (InfoPanelScreenGap = 3). The worst-case line now runs x 0..190, gap 191..193; panel width unchanged at 194.",
     "verification": "Owner to compile, add a 514x200 Game View size, and check: panel left of the screen, columns aligned, clicks on the screen still hit the right spots (action menu, champion sheet, movement arrows, held-item cursor)."
   }
 }

@@ -577,9 +577,10 @@ public partial class ViewportLayoutEditor : EditorWindow
   // its drawing code are unchanged. The panel is sized for the widest
   // possible skill line, 'FIGHTER 14 - 8.191.999/8.192.000' (32 chars x 6 px
   // - 1 + 2 px margin = 193, rounded up to an even 194). The 320x200 screen
-  // never moves; the text hugs the screen and its width follows the widest
-  // line currently shown. Game View: 514x200.
+  // never moves; the text ends InfoPanelScreenGap px left of the screen and
+  // its width follows the widest line currently shown. Game View: 514x200.
   private const int InfoPanelWidth = 194;
+  private const int InfoPanelScreenGap = 3;
   private const int InfoPanelLineHeight = 7;
   private const int InfoPanelChampionGap = 3;
   private const int InfoPanelMinMessageChars = 10;
