@@ -717,7 +717,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "THROW", 0 }, // owner-supplied 2026-12-09, unconfirmed: no cooldown
     { "STAB", 5 }, // owner-supplied 2026-12-09, unconfirmed
     { "SWING", 6 }, // owner-supplied list 2026-12-09 (Swing/Block 6), unconfirmed
-    { "FREEZE LIFE", 20 } // dmweb actions table: Fatigue 20
+    { "FREEZE LIFE", 20 }, // dmweb actions table: Fatigue 20
+    { "SHOOT", 14 } // owner-supplied list 2026-12-09, unconfirmed
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
@@ -741,7 +742,16 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "BLUEMAGICALBOX", new[] { "FREEZE LIFE" } },
     { "MAGICALBOXBLUE", new[] { "FREEZE LIFE" } },
     { "GREENMAGICALBOX", new[] { "FREEZE LIFE" } },
-    { "MAGICALBOXGREEN", new[] { "FREEZE LIFE" } }
+    { "MAGICALBOXGREEN", new[] { "FREEZE LIFE" } },
+    // Sling: action set 27 like the bows, SHOOT only (dmweb: Ninja Shoot). Owner 2026-12-10.
+    { "SLING", new[] { "SHOOT" } }
+  };
+  // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
+  // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.
+  private static readonly Dictionary<string, string[]> PreviewShootAmmunition =
+      new Dictionary<string, string[]>
+  {
+    { "SLING", new[] { "ROCK" } }
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =

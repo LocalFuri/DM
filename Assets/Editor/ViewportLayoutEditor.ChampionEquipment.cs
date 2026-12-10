@@ -995,10 +995,11 @@ public partial class ViewportLayoutEditor
   // on screen) onto the cursor with the same transfers as a manual pickup
   // (world weapon, received item, starting item), so the ordinary throw path
   // can launch it. Returns false and leaves everything unchanged on failure.
-  private bool TryPickActionHandItemOntoCursor(HeroDefinition hero)
+  // slotX/slotY: the action hand by default; SHOOT passes the ready hand.
+  private bool TryPickActionHandItemOntoCursor(HeroDefinition hero,
+      int slotX = ChampionSheetRightHandX, int slotY = ChampionSheetRightHandY)
   {
     if (hero == null || HasAnyItemOnCursor()) return false;
-    int slotX = ChampionSheetRightHandX, slotY = ChampionSheetRightHandY;
 
     if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out WorldWeaponInHand worldWeapon))
     {
@@ -1138,9 +1139,10 @@ public partial class ViewportLayoutEditor
 
   // Name of the item in the champion's action hand (right hand on screen), or null.
   // Same lookup order as GetPartyHandIcon: world item, received item, starting item.
-  private string GetActionHandItemName(HeroDefinition hero)
+  // slotX/slotY: the action hand by default; SHOOT asks for the ready hand.
+  private string GetActionHandItemName(HeroDefinition hero,
+      int slotX = ChampionSheetRightHandX, int slotY = ChampionSheetRightHandY)
   {
-    int slotX = ChampionSheetRightHandX, slotY = ChampionSheetRightHandY;
     if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
       return weapon.originalFloor?.type;
     if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))

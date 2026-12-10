@@ -1589,5 +1589,20 @@
     "sound_20261210T2052": "Owner rule: using a magical box (FREEZE LIFE) plays Assets/Audio/Magic03.wav (TryHandlePreviewActionAreaClick, ViewportLayoutEditor.Hud.cs).",
     "not_done": "Freeze effect on creatures (blue 30 / green 125 ticks), Priest/Influence XP 22.",
     "verification": "Owner to press Play with each box in a champion's weapon hand: FREEZE LIFE menu, box disappears after the click, action box shows the empty hand."
+  },
+  "action_menu_sling_shoot_20261210": {
+    "timestamp": "2026-12-10T21:02:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Sling in the attack hand offers SHOOT. A rock in the ready hand is shot forward; without ammunition the message line shows 'NEED AMMO' (owner rule, deliberate: the DOS behaviour for a missing projectile is unverified).",
+    "dos_reference": "Project data: Sling (Weapon subtype 29) action set 27, the same as Bow (25), Crossbow (26) and Speedbow (44). dmweb training page lists the Sling under Ninja Shoot. DM manual: a bow cannot shoot unless the champion has an arrow in the ready hand. CRPG Addict weapon table: Sling damage 5, distance 20, shoot 50.",
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: SLING -> SHOOT; new PreviewShootAmmunition: SLING -> ROCK; PreviewActionFatigueTicks: SHOOT 14, owner-supplied, unconfirmed)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (GetActionHandItemName and TryPickActionHandItemOntoCursor take an optional hand slot, default the action hand)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (new ShootWithActionHandWeapon; TryThrowActionHandItem gets fromReadyHand; cooldown only when the action was performed)"
+    ],
+    "behaviour": "Sling icon in the action box, one-row SHOOT menu. Rock in the ready hand (5,52): the rock leaves that hand and flies forward on the THROW flight (same flight, landing, throw sound, impact sound); Ninja throwing XP to the shooter; 14-tick cooldown. No rock: 'NEED AMMO' in the shooter's colour in the message line, nothing flies, no cooldown, no sound.",
+    "not_done": "Shoot uses the throw flight (no extra range/damage from the sling); bows/crossbow (ARROW, SLAYER) not added.",
+    "verification": "Owner to press Play: sling in the attack hand and a rock in the other hand -> SHOOT fires the rock; empty other hand -> NEED AMMO."
   }
 }

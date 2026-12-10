@@ -179,9 +179,13 @@ public partial class ViewportLayoutEditor
   // exactly like an item thrown from the cursor (apple etc.): same flight,
   // landing, throw sound and impact sound. Left formation side (positions 0, 3)
   // throws on the left flight path, right side (1, 2) on the right one.
-  private bool TryThrowActionHandItem(HeroDefinition acting, int partySlot)
+  // fromReadyHand: SHOOT launches the ammunition from the ready hand instead.
+  private bool TryThrowActionHandItem(HeroDefinition acting, int partySlot,
+      bool fromReadyHand = false)
   {
-    if (!TryPickActionHandItemOntoCursor(acting)) return false;
+    if (!(fromReadyHand
+        ? TryPickActionHandItemOntoCursor(acting, ChampionSheetLeftHandX, ChampionSheetLeftHandY)
+        : TryPickActionHandItemOntoCursor(acting))) return false;
     int position = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 1;
     float throwX = position == 1 || position == 2 ? 160f : 80f;
@@ -195,6 +199,24 @@ public partial class ViewportLayoutEditor
     // A throw against the front wall drops silently and is already released.
     CaptureSuspendedThrowRelease(100f, partySlot);
     return true;
+  }
+
+  // SHOOT (sling, owner 2026-12-10): fires the ammunition from the ready hand
+  // (left hand on screen) forward on the THROW flight; the ammunition leaves
+  // the hand. Without suitable ammunition 'NEED AMMO' appears in the message
+  // line, nothing flies and no cooldown starts (owner rule; DOS unverified).
+  private bool ShootWithActionHandWeapon(HeroDefinition acting, int partySlot)
+  {
+    string weapon = NormalizeChampionAssetKey(GetActionHandItemName(acting));
+    string ammo = NormalizeChampionAssetKey(GetActionHandItemName(acting,
+        ChampionSheetLeftHandX, ChampionSheetLeftHandY));
+    if (!PreviewShootAmmunition.TryGetValue(weapon, out string[] allowed)
+        || System.Array.IndexOf(allowed, ammo) < 0)
+    {
+      ShowDosMessageAreaLine("NEED AMMO", GetDosChampionColor(partySlot));
+      return false;
+    }
+    return TryThrowActionHandItem(acting, partySlot, fromReadyHand: true);
   }
 
   // FREEZE LIFE (magical boxes): the box in the action hand is used up, like
@@ -260,7 +282,10 @@ public partial class ViewportLayoutEditor
           // Action effects are not implemented yet: play the sound, start the cooldown and close the menu.
           // THROW launches the action-hand item forward and uses the throw sound instead.
           string action = actingActions[row];
+          bool performed = true;
           if (action == "THROW" && TryThrowActionHandItem(acting, previewActingChampionSlot)) { }
+          else if (action == "SHOOT")
+            performed = ShootWithActionHandWeapon(acting, previewActingChampionSlot);
           else if (action == "FREEZE LIFE")
           {
             UseUpActionHandItem(acting);
@@ -271,7 +296,7 @@ public partial class ViewportLayoutEditor
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
           else if (PreviewCombatAttackSoundActions.Contains(action))
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
-          if (PreviewActionFatigueTicks.TryGetValue(action, out int ticks))
+          if (performed && PreviewActionFatigueTicks.TryGetValue(action, out int ticks))
             StartPreviewActionCooldown(acting.Name, ticks);
           previewActingChampionSlot = -1;
           break;
