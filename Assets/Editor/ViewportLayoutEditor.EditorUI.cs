@@ -2524,7 +2524,37 @@ public partial class ViewportLayoutEditor
         AddInfoPanelLine(FormatInfoPanelSkillLine("WIZARD", hero.Skills?.Wizard, 0), color);
       }
     }
+    AlignInfoPanelExperienceColumn();
     RedrawInfoPanel();
+  }
+
+  // Owner 2026-12-10: both XP numbers are right-aligned in their own column:
+  // the current XP to the widest current XP, the next-level XP to the widest
+  // next-level XP of all champions, so the '/' and the last digits line up
+  // (e.g. '   48/  500' under '1.000/2.000').
+  private static void AlignInfoPanelExperienceColumn()
+  {
+    int widest = 0, widestNext = 0;
+    foreach (string line in s_infoPanelOverviewLines)
+    {
+      int dash = line != null ? line.IndexOf(" - ", System.StringComparison.Ordinal) : -1;
+      if (dash < 0) continue;
+      string experience = line.Substring(dash + 3);
+      int slash = experience.IndexOf('/');
+      widest = Mathf.Max(widest, slash >= 0 ? slash : experience.Length);
+      if (slash >= 0) widestNext = Mathf.Max(widestNext, experience.Length - slash - 1);
+    }
+    for (int i = 0; i < s_infoPanelOverviewLines.Count; i++)
+    {
+      string line = s_infoPanelOverviewLines[i];
+      int dash = line != null ? line.IndexOf(" - ", System.StringComparison.Ordinal) : -1;
+      if (dash < 0) continue;
+      string experience = line.Substring(dash + 3);
+      int slash = experience.IndexOf('/');
+      string current = slash >= 0 ? experience.Substring(0, slash) : experience;
+      string rest = slash >= 0 ? "/" + experience.Substring(slash + 1).PadLeft(widestNext) : string.Empty;
+      s_infoPanelOverviewLines[i] = line.Substring(0, dash + 3) + current.PadLeft(widest) + rest;
+    }
   }
 
   private static void AddInfoPanelLine(string text, Color32 color)
