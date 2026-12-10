@@ -194,10 +194,8 @@ public partial class ViewportLayoutEditor
         {
           float top = 86 + row * 12;
           if (x < 234f || x >= 319f || y < top || y >= top + 11f) continue;
-          // Action effects are not implemented yet: report the choice and close the menu.
+          // Action effects are not implemented yet: play the sound, start the cooldown and close the menu.
           string action = actingActions[row];
-          Debug.Log("ACTION: " + GetPreviewChampionDisplayName(acting.Name).ToUpperInvariant()
-              + " " + action);
           if (action == "WAR CRY")
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
           else if (PreviewCombatAttackSoundActions.Contains(action))
