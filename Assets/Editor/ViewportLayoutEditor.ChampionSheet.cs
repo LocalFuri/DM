@@ -900,7 +900,8 @@ public partial class ViewportLayoutEditor
       }
     }
 
-    if (!TryAutoEquipHeldWeaponOnHeroClick(championName)
+    if (!TryAutoPlaceHeldAmmo(championName)
+        && !TryAutoEquipHeldWeaponOnHeroClick(championName)
         && previewHeldChampionCursor != null)
       TryAutoEquipHeldArmor(championName);
     championSheetName = championName;
@@ -1077,7 +1078,8 @@ public partial class ViewportLayoutEditor
 
     if (HasAnyItemOnCursor())
     {
-      if (!TryAutoEquipHeldWeaponOnHeroClick(hero.Name, allowOrdinaryWorldItem: true)
+      if (!TryAutoPlaceHeldAmmo(hero.Name)
+          && !TryAutoEquipHeldWeaponOnHeroClick(hero.Name, allowOrdinaryWorldItem: true)
           && previewHeldChampionCursor != null)
         TryAutoEquipHeldArmor(hero.Name, allowBackpack: true);
       SaveSessionPrefs();

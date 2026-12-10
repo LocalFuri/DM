@@ -744,14 +744,35 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "GREENMAGICALBOX", new[] { "FREEZE LIFE" } },
     { "MAGICALBOXGREEN", new[] { "FREEZE LIFE" } },
     // Sling: action set 27 like the bows, SHOOT only (dmweb: Ninja Shoot). Owner 2026-12-10.
-    { "SLING", new[] { "SHOOT" } }
+    { "SLING", new[] { "SHOOT" } },
+    // Bow: same action set 27 as the Sling; shoots an Arrow/Slayer from the
+    // ready hand, else NEED AMMO (PreviewShootAmmunition). Owner 2026-12-10.
+    { "BOW", new[] { "SHOOT" } }
   };
   // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
   // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.
   private static readonly Dictionary<string, string[]> PreviewShootAmmunition =
       new Dictionary<string, string[]>
   {
-    { "SLING", new[] { "ROCK" } }
+    { "SLING", new[] { "ROCK" } },
+    // Bows: used by the ammo auto-placement (left hand first); no SHOOT menu yet.
+    { "BOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
+    { "CROSSBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
+    { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
+  };
+  // Owner 2026-12-10: throwable ammunition that is auto-placed when dropped on a
+  // champion (status box, mirror, open sheet outside a slot).
+  private static readonly HashSet<string> ChampionAutoAmmoItems = new HashSet<string>
+  {
+    "ARROW", "SLAYER", "SLAYERARROW", "ROCK", "POISONDART", "THROWINGSTAR", "DAGGER"
+  };
+  // Owner 2026-12-10 (Linflas screenshot): slots that take throwable ammunition,
+  // filled top to bottom, left to right: upper side pouch (5,72) and first
+  // quiver cell (61,72), then (78,72), then the lower row (5,89), (61,89), (78,89).
+  private static readonly Vector2Int[] ChampionAutoAmmoSlots =
+  {
+    new Vector2Int(5, 72), new Vector2Int(61, 72), new Vector2Int(78, 72),
+    new Vector2Int(5, 89), new Vector2Int(61, 89), new Vector2Int(78, 89)
   };
   private const double PreviewDosClockTickSeconds = 1.0 / 6.0;
   private readonly Dictionary<string, double> previewActionDisabledUntil =

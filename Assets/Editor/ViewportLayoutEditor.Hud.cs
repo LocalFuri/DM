@@ -216,7 +216,32 @@ public partial class ViewportLayoutEditor
       ShowDosMessageAreaLine("NEED AMMO", GetDosChampionColor(partySlot));
       return false;
     }
-    return TryThrowActionHandItem(acting, partySlot, fromReadyHand: true);
+    if (!TryThrowActionHandItem(acting, partySlot, fromReadyHand: true)) return false;
+    ReloadReadyHandFromPouches(acting, allowed);
+    return true;
+  }
+
+  // Owner 2026-12-10: after a shot the ready hand reloads automatically from
+  // the ammunition slots (ChampionAutoAmmoSlots) with matching ammunition,
+  // last slot first, so the slots empty in the reverse order of the
+  // auto-placement. Uses the normal pickup and the ammo auto-placement, which
+  // puts launcher ammunition into the empty ready hand first.
+  private void ReloadReadyHandFromPouches(HeroDefinition shooter, string[] allowed)
+  {
+    if (shooter == null || HasAnyItemOnCursor()
+        || !IsChampionHandEmpty(shooter.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
+      return;
+    for (int i = ChampionAutoAmmoSlots.Length - 1; i >= 0; i--)
+    {
+      Vector2Int pouch = ChampionAutoAmmoSlots[i];
+      string ammo = NormalizeChampionAssetKey(GetActionHandItemName(shooter, pouch.x, pouch.y));
+      if (System.Array.IndexOf(allowed, ammo) < 0) continue;
+      if (!TryPickActionHandItemOntoCursor(shooter, pouch.x, pouch.y)) return;
+      if (!TryAutoPlaceHeldAmmo(shooter.Name))
+        Debug.LogWarning("AMMO RELOAD: " + shooter.Name
+            + " could not reload; the ammunition is on the cursor.");
+      return;
+    }
   }
 
   // FREEZE LIFE (magical boxes): the box in the action hand is used up, like

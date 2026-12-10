@@ -160,6 +160,109 @@ public partial class ViewportLayoutEditor
     return false;
   }
 
+  // Owner rule 2026-12-10: throwable ammunition (ChampionAutoAmmoItems) dropped
+  // on a champion goes, in this order, to:
+  //   1. the ready (left) hand, if it is empty and the attack hand holds a
+  //      sling or bow that shoots this ammunition (PreviewShootAmmunition);
+  //   2. the ammunition slots (side pouches and quiver), top to bottom, left
+  //      to right (ChampionAutoAmmoSlots);
+  //   3. the first free backpack slot.
+  // Returns false (nothing changed) for other items or when all are full.
+  private bool TryAutoPlaceHeldAmmo(string targetHero)
+  {
+    HeroDefinition target = HeroDatabase.GetByName(targetHero);
+    if (target == null || HasPickedUpTorchOnCursor()) return false;
+    bool fromWorld = previewFloorPickupCompleted && previewHeldFloorItem != null
+        && !string.IsNullOrEmpty(previewHeldFloorItemId);
+    string heldName = null;
+    HeroDefinition source = null;
+    if (fromWorld) heldName = previewHeldFloorItem.type;
+    else if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0
+        && !string.IsNullOrEmpty(previewHeldChampionName))
+    {
+      source = HeroDatabase.GetByName(previewHeldChampionName);
+      if (source == null || source.StartingItems == null
+          || previewHeldChampionItemIndex >= source.StartingItems.Count) return false;
+      heldName = GetChampionStartingItemName(source.StartingItems[previewHeldChampionItemIndex]);
+    }
+    string ammoKey = NormalizeChampionAssetKey(heldName);
+    if (!ChampionAutoAmmoItems.Contains(ammoKey)) return false;
+
+    Vector2Int destination = new Vector2Int(-1, -1);
+    string launcher = NormalizeChampionAssetKey(GetActionHandItemName(target));
+    if (PreviewShootAmmunition.TryGetValue(launcher, out string[] shoots)
+        && System.Array.IndexOf(shoots, ammoKey) >= 0
+        && IsChampionHandEmpty(target.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
+      destination = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
+    if (destination.x < 0)
+      foreach (Vector2Int pouch in ChampionAutoAmmoSlots)
+        if (IsChampionHandEmpty(target.Name, pouch.x, pouch.y)) { destination = pouch; break; }
+    if (destination.x < 0 && !TryFindFreeChampionBackpackSlot(target, out destination))
+      return false;
+
+    if (fromWorld)
+    {
+      string id = previewHeldFloorItemId;
+      if (!previewItemInstances.TryGetValue(id, out ItemInstance physical))
+      {
+        Debug.LogError("AMMO AUTO PLACE: Missing physical item " + id);
+        return false;
+      }
+      previewWorldWeaponsInHands[id] = new WorldWeaponInHand {
+        itemId = id, ownerHero = target.Name, slot = destination,
+        originalFloor = previewHeldFloorItem
+      };
+      MoveItemInstance(physical, "ChampionSlot", target.Name, destination.x, destination.y);
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+    }
+    else
+    {
+      int sourceIndex = previewHeldChampionItemIndex;
+      ItemInstance physical = EnsureChampionItemInstance(source.Name, sourceIndex,
+          heldName, previewHeldChampionSourceSlot);
+      if (physical == null) return false;
+      if (string.Equals(source.Name, target.Name, System.StringComparison.OrdinalIgnoreCase))
+      {
+        // Own item: move it within the same inventory.
+        if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
+        {
+          slots = new Dictionary<int, Vector2Int>();
+          previewChampionItemSlots.Add(source.Name, slots);
+        }
+        slots[sourceIndex] = destination;
+        if (previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var restored))
+          restored.Remove(sourceIndex);
+        previewReceivedChampionItems.Remove(ChampionItemSourceKey(source.Name, sourceIndex));
+      }
+      else
+      {
+        previewReceivedChampionItems[ChampionItemSourceKey(source.Name, sourceIndex)] =
+            new ChampionReceivedItem {
+              sourceHero = source.Name, sourceIndex = sourceIndex,
+              ownerHero = target.Name, slot = destination
+            };
+        if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name, out HashSet<int> removed))
+        {
+          removed = new HashSet<int>();
+          previewRemovedChampionItemIndexes.Add(source.Name, removed);
+        }
+        removed.Add(sourceIndex);
+      }
+      MoveItemInstance(physical, "ChampionSlot", target.Name, destination.x, destination.y);
+      previewHeldChampionName = null;
+      previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    BeginChampionAutoHighlight(target.Name, destination);
+    return true;
+  }
+
   private bool TryAutoEquipHeldWeaponOnHeroClick(string targetHero, bool allowOrdinaryWorldItem = false)
   {
     HeroDefinition target = HeroDatabase.GetByName(targetHero);
@@ -725,7 +828,9 @@ public partial class ViewportLayoutEditor
       }
     }
     if (targetX < 0)
-      return false;
+      // Owner 2026-12-10: ammunition dropped on the open sheet outside a slot
+      // is placed automatically (left hand / pouches / backpack).
+      return HasAnyItemOnCursor() && TryAutoPlaceHeldAmmo(hero.Name);
 
     // Woman-only equipment (e.g. the Halter) cannot be WORN by a male champion,
     // including by dragging it onto the sheet. Worn-armor slots are x==33,
