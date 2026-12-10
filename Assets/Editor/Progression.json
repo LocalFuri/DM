@@ -68,6 +68,7 @@
   "project": "Dungeon Master Unity",
   "checkpoint": "2026-12-09 - Header refreshed. Resume pose: checkpoint_20261206_end_of_session. Newest work: session_20261208_evening_champion_reincarnation (recorded from files, details pending owner confirmation)",
   "next_actions": [
+    "ROPE CLIMB DOWN (action_menu_rope_20261210): check in DOSBox what happens with and without an open pit in front, then implement: pit tile in front -> party descends one level (pit_landing_positions_20261204) without fall damage; otherwise as DOS.",
     "D24Y5: test Slime at Level 1 (1,0) West, and Level 1 (0,0) North. Moss F1–F3 approved; sides pending.",
     "Compare Level 1 (0,2) South F1 Left portcullis; test opening and Undo Key; verify opposite side and other door types.",
     "D24X: compile and compare same-depth D2 side-stairs at Level 1 (8,25) W, Level 3 (4,9) E, Level 3 (8,14) N, Level 8 (9,10) E; preserve visible stairs when D2 center is open.",
@@ -1692,5 +1693,16 @@
     "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: CLUB, STONECLUB -> THROW, BASH; PreviewActionFatigueTicks: BASH 20, owner-supplied, unconfirmed)",
     "behaviour": "Club icon in the action box (CLUB already in IsAutomaticAttackHandWeapon), two-row menu. THROW: the club flies forward like other thrown items, Ninja throwing XP to the thrower (weapon: 12), no cooldown. BASH: Combat_Attack.wav, 20-tick cooldown; damage not implemented.",
     "verification": "Owner to press Play with HALK and open his action menu."
+  },
+  "action_menu_rope_20261210": {
+    "timestamp": "2026-12-10T22:10:00+01:00",
+    "author": "Claude (owner request in chat)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "Rope in the attack hand offers CLIMB DOWN. Whether a map tile allows climbing down is checked later (todo).",
+    "dos_reference": "Project data: Rope (Junk subtype 45) attackClass 39, an action object. In DM the rope lets the party climb down an open pit without fall damage (from memory; exact behaviour without a pit not verified).",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: ROPE -> CLIMB DOWN)",
+    "behaviour": "Rope icon in the action box, one-row CLIMB DOWN menu. Clicking closes the menu; no movement, no sound, no cooldown yet.",
+    "todo": "Added to next_actions: DOSBox check, then pit-in-front check and descent via pit_landing_positions_20261204 without fall damage.",
+    "verification": "Owner to press Play with Leyla (rope in the attack hand): rope icon and CLIMB DOWN menu."
   }
 }

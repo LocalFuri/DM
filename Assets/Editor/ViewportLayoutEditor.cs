@@ -757,7 +757,11 @@ public partial class ViewportLayoutEditor : EditorWindow
     // in the owner's DOS screenshot (TIGGY THROW/BASH); dmweb lists Club and
     // Stone Club under Ninja Throw. Owner 2026-12-10.
     { "CLUB", new[] { "THROW", "BASH" } },
-    { "STONECLUB", new[] { "THROW", "BASH" } }
+    { "STONECLUB", new[] { "THROW", "BASH" } },
+    // Rope (Junk subtype 45, action set 39). Owner 2026-12-10: menu only; the
+    // climb itself (pit in front -> party down one level, no fall damage) is a
+    // todo in Progression.json next_actions.
+    { "ROPE", new[] { "CLIMB DOWN" } }
   };
   // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
   // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.
