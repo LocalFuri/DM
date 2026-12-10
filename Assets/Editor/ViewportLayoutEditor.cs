@@ -718,7 +718,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "STAB", 5 }, // owner-supplied 2026-12-09, unconfirmed
     { "SWING", 6 }, // owner-supplied list 2026-12-09 (Swing/Block 6), unconfirmed
     { "FREEZE LIFE", 20 }, // dmweb actions table: Fatigue 20
-    { "SHOOT", 14 } // owner-supplied list 2026-12-09, unconfirmed
+    { "SHOOT", 14 }, // owner-supplied list 2026-12-09, unconfirmed
+    { "BASH", 20 } // owner-supplied list 2026-12-09 (Melee/Bash 20), unconfirmed
   };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
@@ -751,7 +752,12 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "SLING", new[] { "SHOOT" } },
     // Bow: same action set 27 as the Sling; shoots an Arrow/Slayer from the
     // ready hand, else NEED AMMO (PreviewShootAmmunition). Owner 2026-12-10.
-    { "BOW", new[] { "SHOOT" } }
+    { "BOW", new[] { "SHOOT" } },
+    // Club and Stone Club: action set 24 (project object data). THROW, BASH as
+    // in the owner's DOS screenshot (TIGGY THROW/BASH); dmweb lists Club and
+    // Stone Club under Ninja Throw. Owner 2026-12-10.
+    { "CLUB", new[] { "THROW", "BASH" } },
+    { "STONECLUB", new[] { "THROW", "BASH" } }
   };
   // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
   // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.

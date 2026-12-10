@@ -1682,5 +1682,15 @@
     "cause": "The left-hand-first rule used PreviewShootAmmunition (what the launcher shoots); a bow does not shoot darts, so the dart skipped the hand and went to (5,72).",
     "change": "New LauncherOffHandFirstItems (ViewportLayoutEditor.cs): SLING -> ROCK; BOW, CROSSBOW, SPEEDBOW -> ARROW, SLAYER, SLAYERARROW, POISONDART. TryAutoPlaceHeldAmmo (ChampionEquipment.cs) uses it for the off-hand-first step. PreviewShootAmmunition is unchanged, so SHOOT with a dart in the off hand still shows NEED AMMO, and the reload after a shot only takes arrows/slayers.",
     "verification": "Owner to give Linflas (bow, empty left hand) a Poison Dart: it goes to the left hand; further darts follow the ammunition slot order."
+  },
+  "action_menu_club_20261210": {
+    "timestamp": "2026-12-10T22:05:00+01:00",
+    "author": "Claude (owner report in chat, HALK screenshot)",
+    "status": "implemented_not_compiled_pending_owner_check",
+    "owner_rule": "HALK's club in the attack hand must have an action menu.",
+    "dos_reference": "Project data: Club (Weapon subtype 23) and Stone Club (24) share action set 24. dmweb training page lists Club and Stone Club under Ninja Throw. Menu THROW, BASH as in the owner's DOS screenshot TIGGY THROW/BASH (action_menu_unused_rows_blank_20261209). Action difficulties not verified (dmweb item page unreachable).",
+    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: CLUB, STONECLUB -> THROW, BASH; PreviewActionFatigueTicks: BASH 20, owner-supplied, unconfirmed)",
+    "behaviour": "Club icon in the action box (CLUB already in IsAutomaticAttackHandWeapon), two-row menu. THROW: the club flies forward like other thrown items, Ninja throwing XP to the thrower (weapon: 12), no cooldown. BASH: Combat_Attack.wav, 20-tick cooldown; damage not implemented.",
+    "verification": "Owner to press Play with HALK and open his action menu."
   }
 }
