@@ -1,0 +1,101 @@
+# Dungeon Master Unity – AGENTS.md
+
+Read this file first. It replaces reading the full Progression.json at session start.
+State as of 2026-12-11 (last code baseline: end of day 2026-12-10).
+
+## What this is
+A faithful remake of **Dungeon Master (DOS PC 3.4)** in Unity (URP).
+Goal: pixel-exact and behaviour-exact match with the DOS original.
+- Internal screen 320x200 (top-left origin, X right, Y down); viewport 224x136.
+- Render texture: `Assets/Dungeon320x200.renderTexture`
+- Most work happens in **Edit Mode** through the editor tool **ViewEdit**.
+
+## People and tools
+- **Owner**: direction, git commits, installs, tests in Unity, final approval.
+- **AI agents** (ChatGPT/Codex, Claude, others): research and code changes.
+- No AI can compile or run Unity. Never claim a compile or a visual check passed unless the owner confirmed it.
+
+## Reference sources (in order of trust)
+1. Original DOS game in DOSBox-X (D-Fend Reloaded, `C:\Users\Localghost\D-Fend Reloaded`): final word on visuals and behaviour
+2. ReDMCSB source (e.g. REVIVE.C, TEXT.C, DATA.C)
+3. CSBwin data in `Assets/Editor/CSBwin_*_Original.json`
+4. dmweb item/action tables
+**Never invent logic.** If DOS behaviour is unknown, say so and ask the owner. Values the owner supplies but DOS has not confirmed are marked "owner-supplied, unconfirmed".
+
+## Code map (all in `Assets/Editor/`)
+`ViewportLayoutEditor` (ViewEdit) is one partial class split over flat files. Change only the file that owns the method; new methods go into the matching file.
+| File | Contents |
+|---|---|
+| ViewportLayoutEditor.cs | Fields, constants, properties, the 16 `...Accepted` calibration constants, AppliedOrnamentReferences REF block, window/persistence. **Never rename**: the editor rewrites this exact file. |
+| .Types.cs | Nested data types |
+| .EditorUI.cs | Inspector, toolbars, pose controls, edit-mode preview, info panel |
+| .Navigation.cs | Movement, input, Game View dispatch, teleports |
+| .Viewport17.cs | V17 surface/face/render pipeline |
+| .Walls.cs | Walls, native wall blits, outer D2 walls |
+| .Stairs.cs | Stairs, pits, puddles, pressure pads |
+| .Doors.cs | Doors, frames, jambs, buttons, portcullis, keys |
+| .Ornaments.cs | Wall/floor ornaments, inscriptions, alcoves, levers |
+| .Monsters.cs | Monster preview, movement, sound, attacks |
+| .Items.cs | Floor items, pickup, throwing, missiles, torches |
+| .ChampionSheet.cs / .ChampionSheetRender.cs | Champion sheet logic / rendering |
+| .ChampionEquipment.cs | Slots, cursor item, hands, quiver, auto-equip, ammo |
+| .ChampionStats.cs | Stats, skills, XP, ranks |
+| .ChampionMirrors.cs | Champion mirrors |
+| .Hud.cs | Message area, spell runes, action icons and menus |
+| .Reincarnation.cs | Reincarnation name entry |
+Other: `DungeonFeatureEditor.cs` (map editor), `DungeonMasterStartup.cs` (startup, Game View size), `EditorLayoutShortcut.cs`, `ItemArtworkRegistry.json`, `DosMonster*`, `DosOrnament*`. Audio: `Assets/Audio/`.
+
+## Running and testing
+- ViewEdit saves pose, party, used mirrors and leader in EditorPrefs.
+- Game View 490x200 ("!Coder_View") = 170 px info panel + 320x200 screen. Tools > Load CodeRed Layout / Tools > Select Coder Game View Size.
+- Last saved pose: Level 0 (14,6) facing South, leader IAIDO.
+
+## Rules for AI agents
+1. Do not change anything listed under **Approved** without the owner asking. If a task conflicts with approved work, explain the conflict first.
+2. Minimal, additive edits. No refactoring or reformatting of unrelated code.
+3. No fallbacks: missing artwork or data → Console error / cyan diagnostic, never fake art or guessed values.
+4. Floor items: verified native DOS artwork and one generic DOS renderer only; fixes must be generic, never hardcoded per item.
+5. Left/right always means screen perspective (and relative to party facing in views).
+6. All Unity tools go directly under the top-level **Tools** menu (`Tools/<name>`), never in submenus.
+7. Remove diagnostic `Debug.Log` lines when a task is done.
+8. Report every changed file and method name (not line numbers). The owner commits before and after.
+9. Newest confirmed owner instruction wins over older ones.
+10. When delivering ZIPs: files at ZIP root, real Europe/Berlin timestamps, state each file's destination (default `C:\Unity\DM\Assets\Editor\`).
+11. Stop any playing Unity preview audio before starting a new request.
+Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
+
+## Updating this file
+Do **not** write a log entry after every code change. Update this file only:
+- **(a) immediately** when the owner approves something: move or add one line under Approved, with the date;
+- **(b)** when the owner says **"handoff"** (switching tools or near a usage limit);
+- **(c)** at end of day: refresh Pending and Next, and put full details of the day in `Assets/Editor/Progression_Archive.json`.
+Keep this file short: one line per item, no timestamps, coordinates or reasoning. Details go in the archive.
+
+## Approved – do not change
+**Walls and views**: V17 Level 0 views (6 poses, 2026-11-03); outer D2 walls (D2L2/D2R2 rule); D3 outer wall edges (L0 15,5 N; 7,11 E); L0 views 14,5 N, 4,11 S, 2,11 S (incl. F3 inner door jamb); RightF0 hides grate behind it.
+**Wall ornaments** (F1–F3, S1–S3): Hook, Manacles, Full/Empty Torch Holder, Grate, Wood Ring, Slime, Altar of Vi; wall grates S1/S2 left; Iaido champion mirror D2 left front; inscriptions HALL OF CHAMPIONS S1/S2 and altar REBIRTH; square alcove with stacked items (L1 6,3 S).
+**Doors**: black door F1–F3; wooden door F1–F3; lateral doors F3 left and right; door button (16-frame motion); iron lock F1–F3.
+**Floor**: pits F1 and S1; blue puddle (all 9 perspectives); teleporter haze (incl. S0 right).
+**Items**: gold key, bread F1–F3; scroll F1/F2; Altar of Vi scroll F1–F3; corn right S3.
+**ViewEdit / HUD**: champion sheet F1 interaction; unapplied-coordinate reset; spell rune clicks; reincarnation ORIG key; caster tab and action menu always show the same champion; action cooldown checkerboard shading; info panel with skill overview (170 px, name frame, aligned XP).
+**Actions**: Arrow THROW/STAB; Bow SHOOT and NEED AMMO; ammo auto-placement order and reload after a shot; Wand HEAL.
+
+## Implemented – waiting for owner check
+- Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
+- THROW launches the action-hand item; throwing XP to the thrower; attack hand reloads after a throw
+- Unused action rows blank; combat attack sound rule; caster tab switches the champion sheet
+- Party formation clicks (DOS) and status order follows formation
+- Floor content occluded by walls; door top frame lateral F2; monster palette reimport
+- Removed console logs (HAWK ARROW DIAG, ACTION, WEAPON HERO CLICK, THROW lines)
+- Game View 490x200 via developmentDefaults; CodeRed layout menu
+
+## Next (top 5)
+1. SPELLSHIELD: import blue frame images, show shield while active; check duration and placement in DOSBox
+2. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
+3. Action rows gated by skill level (Sword starts with SWING only; add Samurai Sword MELEE, Dagger SLASH)
+4. Remaining Wand actions: CALM effect, SPELLSHIELD effect, sounds, cooldowns, Priest gating
+5. FREEZE LIFE effect on creatures and Priest XP
+Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): search the archive for "next_actions".
+
+## History
+`Assets/Editor/Progression_Archive.json` holds all detailed entries. Search it by keyword (e.g. "door", "wand", "pit") only when working on that topic. Git log has every code change.
