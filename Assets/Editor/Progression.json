@@ -4,7 +4,7 @@
     "archive": "Assets/Editor/Progression_Archive.json",
     "latest_checkpoint_key": "checkpoint_20261206_end_of_session",
     "startup": "Read C:\\Unity\\DM\\AGENTS.md first; it is the project handoff. Do not read this file in full at startup; search it, the rules file and the archive by keyword only when a task touches that topic (rule agents_md_workflow_20261211).",
-    "note_20261211": "2026-12-11: approved and older entries moved to Progression_Archive.json (keys unchanged). This file keeps only open work, next_actions and developmentDefaults (read by DungeonMasterStartup.cs)."
+    "note_20261211": "2026-12-11: approved and older entries moved to Progression_Archive.json (keys unchanged). This file keeps only open work and next_actions. developmentDefaults removed: DungeonMasterStartup.cs was deleted by the owner; no code reads this file any more."
   },
   "date": "2026-12-10",
   "project": "Dungeon Master Unity",
@@ -31,12 +31,6 @@
     "Research original DOS Waterskin fill-state selection; no inferred state logic.",
     "Wand 530 remains blocked; verify native art."
   ],
-  "developmentDefaults": {
-    "gameView": {
-      "width": 490,
-      "height": 200
-    }
-  },
   "monster_reimport_palette_20261201": {
     "change": "Preserve verified artwork colors through the F2/F3 palette pass for Swamp Slime, Pain Rat, Ruster, Couatl, Trolin, Water Elemental, and Red Dragon. Register the reimported Red Dragon side PNG.",
     "verification": "Checked the dimensions, alpha, and level 0 distance palette conditions for all available registered poses in these families. The two registered Swamp Slime Unity PNGs are missing. Unity viewport testing is pending."

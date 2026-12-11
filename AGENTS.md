@@ -43,7 +43,7 @@ Goal: pixel-exact and behaviour-exact match with the DOS original.
 | .ChampionMirrors.cs | Champion mirrors |
 | .Hud.cs | Message area, spell runes, action icons and menus |
 | .Reincarnation.cs | Reincarnation name entry |
-Other: `DungeonFeatureEditor.cs` (map editor), `DungeonMasterStartup.cs` (startup, Game View size), `EditorLayoutShortcut.cs`, `ItemArtworkRegistry.json`, `DosMonster*`, `DosOrnament*`. Audio: `Assets/Audio/`.
+Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemArtworkRegistry.json`, `DosMonster*`, `DosOrnament*`. Audio: `Assets/Audio/`.
 
 ## Running and testing
 - ViewEdit saves pose, party, used mirrors and leader in EditorPrefs.
@@ -87,7 +87,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Party formation clicks (DOS) and status order follows formation
 - Floor content occluded by walls; door top frame lateral F2; monster palette reimport
 - Removed console logs (HAWK ARROW DIAG, ACTION, WEAPON HERO CLICK, THROW lines)
-- Game View 490x200 via developmentDefaults; CodeRed layout menu
+- CodeRed layout menu and Tools > Select Coder Game View Size (490x200)
 
 ## Next (top 5)
 1. SPELLSHIELD: import blue frame images, show shield while active; check duration and placement in DOSBox
@@ -98,5 +98,5 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): `next_actions` in `Assets/Editor/Progression.json`.
 
 ## History
-`Assets/Editor/Progression.json` holds only open work (pending entries), `next_actions` and `developmentDefaults` (read by DungeonMasterStartup.cs, keep it).
+`Assets/Editor/Progression.json` holds only open work (pending entries) and `next_actions`. No code reads it.
 `Assets/Editor/Progression_Archive.json` holds all detailed entries. Search it by keyword (e.g. "door", "wand", "pit") only when working on that topic. Git log has every code change.

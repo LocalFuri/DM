@@ -11,8 +11,8 @@ using UnityEngine;
 //
 // Also selects the '!Coder_View' fixed resolution (320x200 screen + ViewEdit
 // info panel) after loading the layout and via Tools > Select Coder Game View
-// Size. At startup and after every recompile, DungeonMasterStartup selects
-// developmentDefaults.gameView from Progression.json (keep it 490x200). Custom
+// Size. Unity keeps the selected size across recompiles (DungeonMasterStartup
+// was removed 2026-12-11). Custom
 // Game View sizes live in the user's Unity preferences, not in the project,
 // so the size is added there if it is missing. Uses Unity's internal
 // GameViewSizes/GameView API through reflection; on failure it only logs.
