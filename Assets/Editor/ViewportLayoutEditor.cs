@@ -722,6 +722,29 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "BASH", 20 }, // owner-supplied list 2026-12-09 (Melee/Bash 20), unconfirmed
     { "CHOP", 8 } // owner-supplied list 2026-12-09 (Chop/Hack 8), unconfirmed
   };
+  // DOS action experience: graphic 0x230 experienceForAttacking and SkillNumber
+  // (Research_Results/07_Combat_Mechanics.md); class = major skill of SkillNumber.
+  // WAR CRY and CALM add their WarCryEtc grant (12, 35; halved on a failed fear
+  // check, not modelled). STAB is left out until the owner confirms which DOS
+  // row (9: Ninja 15, 14: Fighter 12) the menus use. HEAL is computed in
+  // AwardPreviewActionExperience; THROW keeps AwardThrowingExperience.
+  private static readonly Dictionary<string, (string className, int amount)> PreviewActionExperience =
+      new Dictionary<string, (string className, int amount)>
+  {
+    { "PUNCH", ("NINJA", 8) },          // skill 9 Fight
+    { "KICK", ("NINJA", 13) },          // skill 9 Fight
+    { "WAR CRY", ("PRIEST", 7 + 12) },  // skill 14 Influence, table 7 + WarCryEtc 12
+    { "SWING", ("FIGHTER", 6) },        // skill 4 Swing
+    { "SLASH", ("FIGHTER", 9) },        // skill 4 Swing
+    { "PARRY", ("FIGHTER", 17) },       // skill 7 Parry
+    { "CHOP", ("FIGHTER", 10) },        // skill 6 Club
+    { "BASH", ("FIGHTER", 11) },        // skill 6 Club
+    { "SHOOT", ("NINJA", 9) },          // skill 11 Shoot
+    { "CLIMB DOWN", ("NINJA", 15) },    // skill 8 Steal
+    { "FREEZE LIFE", ("PRIEST", 22) },  // skill 14 Influence
+    { "SPELLSHIELD", ("PRIEST", 20) },  // skill 15 Defend
+    { "CALM", ("PRIEST", 35) }          // skill 14 Influence, table 0 + WarCryEtc 35
+  };
   // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
   // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
   private static readonly Dictionary<string, string[]> PreviewWeaponActionMenus =

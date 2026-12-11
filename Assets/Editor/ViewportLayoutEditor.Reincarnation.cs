@@ -85,7 +85,7 @@ public partial class ViewportLayoutEditor
     EditorPrefs.SetString(PrefsReincarnatedNamePrefix + key, firstName);
     EditorPrefs.SetString(PrefsReincarnatedTitlePrefix + key, reincarnationTitle.Trim());
     EditorPrefs.SetBool(PrefsReincarnatedFlagPrefix + key, true);
-    EditorPrefs.DeleteKey(ChampionThrowingExperienceKey(championSheetName));
+    DeleteChampionEarnedClassExperience(championSheetName);
     PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
     ConfirmChampionRecruitmentFromSheet(true);
   }

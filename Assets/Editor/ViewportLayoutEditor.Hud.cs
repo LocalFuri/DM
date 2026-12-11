@@ -181,7 +181,7 @@ public partial class ViewportLayoutEditor
   // throws on the left flight path, right side (1, 2) on the right one.
   // fromReadyHand: SHOOT launches the ammunition from the ready hand instead.
   private bool TryThrowActionHandItem(HeroDefinition acting, int partySlot,
-      bool fromReadyHand = false)
+      bool fromReadyHand = false, bool awardThrowingExperience = true)
   {
     string thrownKey = fromReadyHand ? null : NormalizeChampionAssetKey(GetActionHandItemName(acting));
     if (!(fromReadyHand
@@ -198,7 +198,7 @@ public partial class ViewportLayoutEditor
       return false;
     }
     // A throw against the front wall drops silently and is already released.
-    CaptureSuspendedThrowRelease(100f, partySlot);
+    CaptureSuspendedThrowRelease(100f, partySlot, awardThrowingExperience);
     if (thrownKey != null && ChampionAutoAmmoItems.Contains(thrownKey))
       ReloadAttackHandFromAmmoSlots(acting, thrownKey);
     return true;
@@ -243,7 +243,9 @@ public partial class ViewportLayoutEditor
       ShowDosMessageAreaLine("NEED AMMO", GetDosChampionColor(partySlot));
       return false;
     }
-    if (!TryThrowActionHandItem(acting, partySlot, fromReadyHand: true)) return false;
+    // DOS: a shot gains SHOOT experience (Hud action click), not throwing experience.
+    if (!TryThrowActionHandItem(acting, partySlot, fromReadyHand: true,
+        awardThrowingExperience: false)) return false;
     ReloadReadyHandFromPouches(acting, allowed);
     return true;
   }
@@ -335,6 +337,7 @@ public partial class ViewportLayoutEditor
           // THROW launches the action-hand item forward and uses the throw sound instead.
           string action = actingActions[row];
           bool performed = true;
+          int healedSteps = 0;
           if (action == "THROW" && TryThrowActionHandItem(acting, previewActingChampionSlot)) { }
           else if (action == "SHOOT")
             performed = ShootWithActionHandWeapon(acting, previewActingChampionSlot);
@@ -342,7 +345,7 @@ public partial class ViewportLayoutEditor
           // health (no charges); SPELLSHIELD uses one wand charge (no shield
           // effect yet); CALM has no effect yet. Nothing spent = no cooldown.
           else if (action == "HEAL")
-            performed = HealChampionWithMana(acting);
+            performed = HealChampionWithMana(acting, out healedSteps);
           else if (action == "SPELLSHIELD")
             performed = TryUseActionHandItemCharge(acting);
           else if (action == "FREEZE LIFE")
@@ -357,6 +360,9 @@ public partial class ViewportLayoutEditor
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
           if (performed && PreviewActionFatigueTicks.TryGetValue(action, out int ticks))
             StartPreviewActionCooldown(acting.Name, ticks);
+          // DOS class experience goes only to the champion who acted.
+          if (performed)
+            AwardPreviewActionExperience(previewActingChampionSlot, action, healedSteps);
           previewActingChampionSlot = -1;
           break;
         }

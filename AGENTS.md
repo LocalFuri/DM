@@ -64,6 +64,8 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 11. Stop any playing Unity preview audio before starting a new request.
 12. **Never read a whole .cs file** (some are 150-215 KB). Search for the method name and read only that method plus a few lines around it. Name file + method in requests and reports.
 13. Do not summarize or confirm these rules at the start of a session; just follow them.
+14. **Never open these in full; search them for one entry:** `Progression_Archive.json` (about 735 KB), `Progression_Rules.json`, and the data files in Assets/Editor (`DosMonsterPreviewData.json`, `CSBwin_*.json`, `ItemArtworkRegistry.json`, `*.csv` traces). Keep them: the code or the research needs them.
+15. **Keep log entries short:** at most about 8 lines per entry in Progression.json, no coordinates, no reasoning, no repeated history. One line per item in this file.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file

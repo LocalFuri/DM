@@ -139,6 +139,12 @@ public partial class ViewportLayoutEditor
   // Returns false (nothing spent) when already at full health or without mana.
   private bool HealChampionWithMana(HeroDefinition hero)
   {
+    return HealChampionWithMana(hero, out _);
+  }
+
+  private bool HealChampionWithMana(HeroDefinition hero, out int healedSteps)
+  {
+    healedSteps = 0;
     if (hero?.Resources == null) return false;
     int maximum = hero.Resources.Health;
     int health = GetPreviewChampionHealth(hero);
@@ -152,6 +158,7 @@ public partial class ViewportLayoutEditor
       health += step;
       missing -= step;
       mana -= 2;
+      healedSteps++;
     } while (mana > 0 && missing > 0);
     previewChampionHealth[hero.Name] = health;
     previewChampionMana[hero.Name] = Mathf.Max(0, mana);
@@ -335,11 +342,14 @@ public partial class ViewportLayoutEditor
     // inside the panel so LOAD remains unobstructed below its border.
     int rankY = 87;
     int ranksDrawn = 0;
-    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Fighter : null, "FIGHTER", rankY + ranksDrawn * 7);
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Fighter : null,
+        "FIGHTER", rankY + ranksDrawn * 7, GetChampionEarnedClassExperience(hero.Name, "FIGHTER"));
     ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Ninja : null,
-        "NINJA", rankY + ranksDrawn * 7, EditorPrefs.GetInt(ChampionThrowingExperienceKey(hero.Name), 0));
-    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Priest : null, "PRIEST", rankY + ranksDrawn * 7);
-    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Wizard : null, "WIZARD", rankY + ranksDrawn * 7);
+        "NINJA", rankY + ranksDrawn * 7, GetChampionEarnedClassExperience(hero.Name, "NINJA"));
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Priest : null,
+        "PRIEST", rankY + ranksDrawn * 7, GetChampionEarnedClassExperience(hero.Name, "PRIEST"));
+    ranksDrawn += DrawChampionRankLine(pixels, glyphs, hero.Skills != null ? hero.Skills.Wizard : null,
+        "WIZARD", rankY + ranksDrawn * 7, GetChampionEarnedClassExperience(hero.Name, "WIZARD"));
 
     // Attribute block. Current and maximum are identical for the initial
     // champion definitions; later gameplay can replace either side with live
@@ -411,18 +421,68 @@ public partial class ViewportLayoutEditor
   // (owner rule 2026-12-10). The level-up message uses that champion's colour.
   private void AwardThrowingExperience(int partySlot, ThrownItemSoundCategory itemCategory)
   {
-    HeroDefinition thrower = GetResurrectedPartyChampion(partySlot);
-    if (thrower == null) return;
-
-    string key = ChampionThrowingExperienceKey(thrower.Name);
-    int previousExperience = EditorPrefs.GetInt(key, 0);
     int experienceAward = itemCategory == ThrownItemSoundCategory.Weapon ? 12 : 8;
-    int earnedExperience = previousExperience + experienceAward;
+    AwardChampionClassExperience(partySlot, "NINJA", experienceAward);
+  }
+
+  // Earned class experience per champion (EditorPrefs). NINJA keeps the
+  // former throwing-experience key so existing Ninja XP is not lost.
+  private static string ChampionClassExperienceKey(string name, string className)
+  {
+    if (className == "NINJA") return ChampionThrowingExperienceKey(name);
+    return "ViewportLayoutEditor.ClassExperience." + className + "." + NormalizeChampionAssetKey(name);
+  }
+
+  private static int GetChampionEarnedClassExperience(string name, string className)
+  {
+    return EditorPrefs.GetInt(ChampionClassExperienceKey(name, className), 0);
+  }
+
+  private static void DeleteChampionEarnedClassExperience(string name)
+  {
+    foreach (string className in new[] { "FIGHTER", "NINJA", "PRIEST", "WIZARD" })
+      EditorPrefs.DeleteKey(ChampionClassExperienceKey(name, className));
+  }
+
+  // DOS: an action adds its experience to one skill and to that skill's class
+  // (major skill); a higher class rank shows "<NAME> JUST GAINED A <CLASS> LEVEL"
+  // in the champion's colour. Only the champion in partySlot gains anything.
+  private void AwardChampionClassExperience(int partySlot, string className, int amount)
+  {
+    HeroDefinition hero = GetResurrectedPartyChampion(partySlot);
+    if (hero == null || amount <= 0) return;
+    int[] levels;
+    switch (className)
+    {
+      case "FIGHTER": levels = hero.Skills?.Fighter; break;
+      case "NINJA": levels = hero.Skills?.Ninja; break;
+      case "PRIEST": levels = hero.Skills?.Priest; break;
+      case "WIZARD": levels = hero.Skills?.Wizard; break;
+      default: Debug.LogError("Class experience: unknown class '" + className + "'"); return;
+    }
+    string key = ChampionClassExperienceKey(hero.Name, className);
+    int previousExperience = EditorPrefs.GetInt(key, 0);
+    int earnedExperience = previousExperience + amount;
     EditorPrefs.SetInt(key, earnedExperience);
-    int[] ninja = thrower.Skills?.Ninja;
-    if (GetChampionSkillRank(ninja, earnedExperience) > GetChampionSkillRank(ninja, previousExperience))
-      ShowDosMessageAreaLine(GetPreviewChampionDisplayName(thrower.Name).ToUpperInvariant() + " JUST GAINED A NINJA LEVEL",
-          GetDosChampionColor(partySlot));
+    if (GetChampionSkillRank(levels, earnedExperience) > GetChampionSkillRank(levels, previousExperience))
+      ShowDosMessageAreaLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant()
+          + " JUST GAINED A " + className + " LEVEL", GetDosChampionColor(partySlot));
+  }
+
+  // DOS action experience (graphic 0x230 experienceForAttacking + SkillNumber,
+  // Research_Results/07_Combat_Mechanics.md). Flat table values only: the
+  // AdjustSkills modifiers (no monster hit, recent monster attack, level
+  // multiplier) are not applied yet. THROW is awarded by AwardThrowingExperience.
+  private void AwardPreviewActionExperience(int partySlot, string action, int healedSteps = 0)
+  {
+    if (action == "HEAL")
+    {
+      // DOS Heal case: 2, plus 2 per healed chunk; 0 when nothing was healed.
+      if (healedSteps > 0) AwardChampionClassExperience(partySlot, "PRIEST", 2 + 2 * healedSteps);
+      return;
+    }
+    if (PreviewActionExperience.TryGetValue(action, out (string className, int amount) grant))
+      AwardChampionClassExperience(partySlot, grant.className, grant.amount);
   }
 
   private static string GetChampionRankName(int level)

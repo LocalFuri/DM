@@ -16,7 +16,9 @@
     "reason": "The full Progression.json (130 KB) cost about 35-40k tokens per session and used up the owner's AI usage limits.",
     "token_saving": [
       "Never read a whole .cs file; search for the method and read only that part.",
-      "Superseded: the session_start_protocol step 'Summarize or confirm the mandatory project rules before modifying code' is dropped; AGENTS.md holds the rules."
+      "Superseded: the session_start_protocol step 'Summarize or confirm the mandatory project rules before modifying code' is dropped; AGENTS.md holds the rules.",
+      "Never open Progression_Archive.json, Progression_Rules.json or the large data files in Assets/Editor in full; search for one entry.",
+      "New log entries in Progression.json: at most about 8 lines, no coordinates or reasoning."
     ]
   },
   "session_start_protocol": {

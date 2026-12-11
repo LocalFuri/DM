@@ -2525,11 +2525,14 @@ public partial class ViewportLayoutEditor
           s_infoPanelOverviewColors.Add(color);
         }
         AddInfoPanelLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant(), color);
-        AddInfoPanelLine(FormatInfoPanelSkillLine("FIGHTER", hero.Skills?.Fighter, 0), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("FIGHTER", hero.Skills?.Fighter,
+            GetChampionEarnedClassExperience(hero.Name, "FIGHTER")), color);
         AddInfoPanelLine(FormatInfoPanelSkillLine("NINJA", hero.Skills?.Ninja,
-            EditorPrefs.GetInt(ChampionThrowingExperienceKey(hero.Name), 0)), color);
-        AddInfoPanelLine(FormatInfoPanelSkillLine("PRIEST", hero.Skills?.Priest, 0), color);
-        AddInfoPanelLine(FormatInfoPanelSkillLine("WIZARD", hero.Skills?.Wizard, 0), color);
+            GetChampionEarnedClassExperience(hero.Name, "NINJA")), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("PRIEST", hero.Skills?.Priest,
+            GetChampionEarnedClassExperience(hero.Name, "PRIEST")), color);
+        AddInfoPanelLine(FormatInfoPanelSkillLine("WIZARD", hero.Skills?.Wizard,
+            GetChampionEarnedClassExperience(hero.Name, "WIZARD")), color);
       }
     }
     AlignInfoPanelExperienceColumn();

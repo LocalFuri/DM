@@ -1707,7 +1707,8 @@ public partial class ViewportLayoutEditor
 
   // throwerPartySlot: party slot of the champion who threw from his action
   // hand (action menu THROW); -1 = a cursor throw by the party leader.
-  private bool CaptureSuspendedThrowRelease(float y, int throwerPartySlot = -1)
+  private bool CaptureSuspendedThrowRelease(float y, int throwerPartySlot = -1,
+      bool awardThrowingExperience = true)
   {
     SuspendedThrownItem item = null;
     for (int i = suspendedThrownItems.Count - 1; i >= 0; --i)
@@ -1717,7 +1718,8 @@ public partial class ViewportLayoutEditor
     item.displayY = Mathf.Clamp(y, 0f, PreviewHeight - 1f);
     item.releaseCaptured = true;
     item.landingTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds;
-    if (throwerPartySlot >= 0)
+    if (!awardThrowingExperience) { }
+    else if (throwerPartySlot >= 0)
       AwardThrowingExperience(throwerPartySlot, item.impactCategory);
     else
       AwardPartyLeaderThrowingExperience(item.impactCategory);
