@@ -499,6 +499,7 @@ public partial class ViewportLayoutEditor
   {
     foreach (string className in new[] { "FIGHTER", "NINJA", "PRIEST", "WIZARD" })
       EditorPrefs.DeleteKey(ChampionClassExperienceKey(name, className));
+    DeleteChampionSkillExperience(name);
   }
 
   // DOS: an action adds its experience to one skill and to that skill's class

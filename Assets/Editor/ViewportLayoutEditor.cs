@@ -1422,6 +1422,14 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Separate ViewEdit test. Builds F2/F3 from the 96x56 extract at the
   // engine slot sizes instead of the measured 63x37 and 42x24 slots.
   private int previewDungeonLightStage = 1;
+  // Owner 2026-12-11: "Auto" lets the DOS light model (torches in hands +
+  // magic brightness, ViewportLayoutEditor.Magic.cs) choose L1-L6; L1-L6 override it.
+  private const string PrefsDosLightAutoKey = "ViewportLayoutEditor.DosLightAuto";
+  private static bool previewDosLightAuto
+  {
+    get => EditorPrefs.GetBool(PrefsDosLightAutoKey, true);
+    set => EditorPrefs.SetBool(PrefsDosLightAutoKey, value);
+  }
   private Texture2D cachedCharacterSheetTexture;
   private Texture2D cachedChampionsBackgroundTexture;
   private Texture2D cachedChampionInventoryTexture;
@@ -2042,6 +2050,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     }
 
     RefreshViewEditIfDynamicGeometryChanged();
+    AdvancePreviewGameClock();
 
     // Dungeon Features shares level/X/Y/facing through EditorPrefs. Apply a
     // requested level first so the following pose sync runs against the correct

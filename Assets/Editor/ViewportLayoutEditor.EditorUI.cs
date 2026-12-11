@@ -1690,15 +1690,24 @@ public partial class ViewportLayoutEditor
     }
 
     GUILayout.Space(8f);
+    // Owner 2026-12-11: "Auto" = DOS light model; L1-L6 = manual override.
+    bool lightAuto = previewDosLightAuto;
     int selectedLightStage = GUILayout.Toolbar(
-        previewDungeonLightStage - 1,
-        new[] { "L1", "L2", "L3", "L4", "L5", "L6" },
-        GUILayout.Width(174f));
+        lightAuto ? 0 : previewDungeonLightStage,
+        new[] { "Auto", "L1", "L2", "L3", "L4", "L5", "L6" },
+        GUILayout.Width(203f));
     NoteContentRight();
-    int requestedLightStage = selectedLightStage + 1;
-    if (requestedLightStage != previewDungeonLightStage)
+    if (selectedLightStage == 0 && !lightAuto)
     {
-      previewDungeonLightStage = requestedLightStage;
+      previewDosLightAuto = true;
+      UpdateAutomaticLightStage();
+      Repaint();
+    }
+    else if (selectedLightStage > 0
+        && (lightAuto || selectedLightStage != previewDungeonLightStage))
+    {
+      previewDosLightAuto = false;
+      previewDungeonLightStage = selectedLightStage;
       RefreshEditModePreview();
       RepaintGameViews();
       Repaint();

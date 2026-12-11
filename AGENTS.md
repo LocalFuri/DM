@@ -44,6 +44,7 @@ Local DOS/CSBwin data: action XP/skill table in `Research_Results/07_Combat_Mech
 | .ChampionMirrors.cs | Champion mirrors |
 | .Hud.cs | Message area, spell runes, action icons and menus |
 | .Reincarnation.cs | Reincarnation name entry |
+| .Magic.cs | DOS spell casting (success check, XP, recovery), preview game clock (6 ticks/s), spell timers, DOS light model (Auto light stage) |
 Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemArtworkRegistry.json`, `DosMonster*`, `DosOrnament*`. Audio: `Assets/Audio/`.
 
 ## Running and testing
@@ -99,6 +100,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Axe menu SWING/CHOP (DOS set 20; MELEE needs level 5). Throwing Star has STAB in our menu but DOS set 42 is THROW only: owner to decide
 - ViewEdit Search Pieces row: Compare Door dropdown 10 px; Dismiss button ("Are you sure?") dismisses the whole party; DOS Spell (green) / Hard Spell (gold) dropdown
 - Game View clicks redraw a stale frame first (first mirror click after a script reload works)
+- Spells batch 1 (Light, Magic Torch, Darkness, Party Shield, Fire Shield): DOS success check + "NEEDS MORE PRACTICE", XP to skill and class, recovery; mana paid per rune; DOS light model (torches in hands, burn every 512 ticks, magic brightness, level 0 always lit) drives the new "Auto" light stage; shields have values and timers only (no frame art)
 
 ## Next (top 5)
 1. Spells: implement the working Wizard and Priest spells in batches (light/protection, then missiles, then potions); hook is ExecuteSpell in Hud.cs; values from CSBwin Magic.cpp / ReDMCSB, ask the owner which batch first

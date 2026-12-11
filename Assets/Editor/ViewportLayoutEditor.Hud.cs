@@ -497,11 +497,16 @@ public partial class ViewportLayoutEditor
       if (draft.Count < SpellData.MaximumRunes)
       {
         int rune = draft.Count * SpellData.RunesPerGroup + ((int)x - 233) / 14;
-        draft.Add(rune);
-        if (PreviewSpellTestMana >= 0)
-          previewChampionMana[caster.Name] = Mathf.Max(0,
-              GetPreviewChampionMana(caster) - SpellData.GetRuneManaCost(rune, draft[0]));
-        PresentEditModePreviewToGameView();
+        // DOS (CSBwin TAG01b990): each rune costs its mana when clicked; a rune
+        // the caster cannot pay for is ignored.
+        int cost = SpellData.GetRuneManaCost(rune, draft.Count == 0 ? rune : draft[0]);
+        int mana = GetPreviewChampionMana(caster);
+        if (cost <= mana)
+        {
+          draft.Add(rune);
+          previewChampionMana[caster.Name] = mana - cost;
+          PresentEditModePreviewToGameView();
+        }
       }
     }
     else if (y >= 62f)
@@ -554,7 +559,8 @@ public partial class ViewportLayoutEditor
 
   private void TryCastPreviewSpell(HeroDefinition caster, List<int> draft)
   {
-    bool valid = SpellData.TryGetSpell(draft, out SpellRecipe recipe, out int manaCost);
+    // Mana was already spent rune by rune (DOS); casting costs nothing more.
+    bool valid = SpellData.TryGetSpell(draft, out SpellRecipe recipe, out _);
     if (!valid)
       ShowDosMessageAreaLine("Invalid spell.", new Color32(255, 255, 255, 255),
           background: new Color32(255, 0, 0, 255));
@@ -567,14 +573,10 @@ public partial class ViewportLayoutEditor
       if (EditorPrefs.GetBool(PrefsHardSpellModeKey, false)
           && !GetLearnedPreviewSpellRecipes().Contains(recipe.Id))
         ShowDosMessageAreaLine(displayName + " HAS NOT LEARNED THIS SPELL YET.", ink);
-      else if (PreviewSpellTestMana < 0 && GetPreviewChampionMana(caster) < manaCost)
-        ShowDosMessageAreaLine(displayName + " DOES NOT HAVE ENOUGH MANA.", ink);
-      else
-      {
-        if (PreviewSpellTestMana < 0)
-          previewChampionMana[caster.Name] = GetPreviewChampionMana(caster) - manaCost;
+      // DOS success check, effect, XP and recovery (ViewportLayoutEditor.Magic.cs);
+      // spells without a DOS implementation yet fall through to ExecuteSpell.
+      else if (!CastDosSpell(caster, recipe, draft[0] + 1))
         ExecuteSpell(caster, recipe, draft[0] + 1);
-      }
     }
 
     if (valid || ClearInvalidSpellDraftOnCast)
