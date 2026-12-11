@@ -1,4 +1,20 @@
 {
+  "agents_md_workflow_20261211": {
+    "timestamp": "2026-12-11T18:15:00+01:00",
+    "author": "Claude (owner approved in chat)",
+    "status": "ACTIVE — mandatory, highest priority",
+    "supersedes": "Where they conflict: session_start_protocol (startup reading of Progression.json; recording every change), claude_fallback_write_rule_20261206 and research_partner_claude_20261129 (roles), claude_permanent_write_permission_20261210 (recording every change in Progression.json), unity_extra_tools_seven_day_progression_rule_20261117 (tools are listed in AGENTS.md instead). All other rules stay valid.",
+    "startup": "At session start read C:\\Unity\\DM\\AGENTS.md first. It is the project handoff: overview, code map, rules, Approved, Pending, Next. Do NOT read Progression.json, Progression_Archive.json or this file in full at startup; search them by keyword only when a task touches that topic.",
+    "roles": "No fixed primary coder. The owner switches to whichever AI has the most usage left (ChatGPT/Codex, Claude or another). Every AI has the same role: research and code changes, with write access to C:\\Unity\\DM. The owner commits, tests in Unity and approves.",
+    "recording": [
+      "Do not write a log entry after every code change.",
+      "Immediately when the owner approves something: one line under Approved in AGENTS.md (and a short dated entry in Progression.json).",
+      "When the owner says 'handoff' (switching AI or near a usage limit): update Pending and Next in AGENTS.md and write the day's details to Progression.json.",
+      "At end of day: same as handoff.",
+      "Keep AGENTS.md short: one line per item; details go to Progression.json / Progression_Archive.json."
+    ],
+    "reason": "The full Progression.json (130 KB) cost about 35-40k tokens per session and used up the owner's AI usage limits."
+  },
   "session_start_protocol": {
     "mandatory": true,
     "priority": "highest",

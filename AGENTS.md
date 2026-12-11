@@ -12,7 +12,7 @@ Goal: pixel-exact and behaviour-exact match with the DOS original.
 
 ## People and tools
 - **Owner**: direction, git commits, installs, tests in Unity, final approval.
-- **AI agents** (ChatGPT/Codex, Claude, others): research and code changes.
+- **AI agents** (ChatGPT/Codex, Claude, others): no fixed primary coder. The owner switches to whichever AI has the most usage left. Every AI has the same role: research and code changes, under the rules below. Assume another AI may continue your work, so leave the state in this file.
 - No AI can compile or run Unity. Never claim a compile or a visual check passed unless the owner confirmed it.
 
 ## Reference sources (in order of trust)
@@ -78,7 +78,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Floor**: pits F1 and S1; blue puddle (all 9 perspectives); teleporter haze (incl. S0 right).
 **Items**: gold key, bread F1–F3; scroll F1/F2; Altar of Vi scroll F1–F3; corn right S3.
 **ViewEdit / HUD**: champion sheet F1 interaction; unapplied-coordinate reset; spell rune clicks; reincarnation ORIG key; caster tab and action menu always show the same champion; action cooldown checkerboard shading; info panel with skill overview (170 px, name frame, aligned XP).
-**Actions**: Arrow THROW/STAB; Bow SHOOT and NEED AMMO; ammo auto-placement order and reload after a shot; Wand HEAL.
+**Actions**: Arrow THROW/STAB; Bow SHOOT and NEED AMMO; ammo auto-placement order and reload after a shot; Wand HEAL (heals only the champion who uses the wand).
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
@@ -95,7 +95,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 3. Action rows gated by skill level (Sword starts with SWING only; add Samurai Sword MELEE, Dagger SLASH)
 4. Remaining Wand actions: CALM effect, SPELLSHIELD effect, sounds, cooldowns, Priest gating
 5. FREEZE LIFE effect on creatures and Priest XP
-Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): search the archive for "next_actions".
+Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): `next_actions` in `Assets/Editor/Progression.json`.
 
 ## History
+`Assets/Editor/Progression.json` holds only open work (pending entries), `next_actions` and `developmentDefaults` (read by DungeonMasterStartup.cs, keep it).
 `Assets/Editor/Progression_Archive.json` holds all detailed entries. Search it by keyword (e.g. "door", "wand", "pit") only when working on that topic. Git log has every code change.

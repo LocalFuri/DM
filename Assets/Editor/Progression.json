@@ -3,66 +3,8 @@
     "rules": "Assets/Editor/Progression_Rules.json",
     "archive": "Assets/Editor/Progression_Archive.json",
     "latest_checkpoint_key": "checkpoint_20261206_end_of_session",
-    "startup": "Read this file and the rules file. Search the archive when older entries are relevant."
-  },
-  "checkpoint_20261206_end_of_session": {
-    "timestamp": "2026-12-06T23:00:43+01:00",
-    "resume_pose": { "level": 0, "x": 14, "y": 6, "facing": "South" },
-    "view": "Dungeon view with the champion sheet closed. An empty mirror is directly ahead.",
-    "party_in_slot_order": ["IAIDO", "ZED", "HALK", "TIGGY"],
-    "leader": "IAIDO",
-    "active_caster_shown": "IAIDO",
-    "hud": "Black background, four champion status boxes, formation icons and action icons, and the IAIDO caster tab above the six power runes.",
-    "source": "Owner's end-of-session Unity screenshot. ViewEdit saves the pose, party, used mirrors and leader in EditorPrefs.",
-    "code_baseline": "6ac622d (2026-12-06 v 38)",
-    "resume": "Reopen ViewEdit in Edit Mode and resume from this saved pose and party. Use checkpoint_20261206_current_handoff for earlier open work."
-  },
-  "champion_slot_debug_numbers_20261206": "Slot debug numbers hidden behind showChampionSlotNumbers toggle (default false); set true to show again.",
-  "champion_resurrect_dos_20261206": {
-    "timestamp": "2026-12-06T21:35:00+01:00",
-    "author": "Claude, under claude_fallback_write_rule_20261206 (temporary write permission granted by the owner for this task, after a git commit)",
-    "source": "ReDMCSB REVIVE.C F0282_CHAMPION_ProcessCommands160To162 (command C160), TEXT.C message area, DATA.C G0046 champion colours; DOS screenshot after RESURRECT",
-    "file": "Assets/Editor/ViewportLayoutEditor.cs",
-    "implemented": [
-      "RESURRECT click (X 103..159, Y 85..143) calls ResurrectChampionFromSheet(); refused with the existing warning while an item is held on the cursor.",
-      "ResurrectSnd.wav plays (PlayChampionResurrectSound), then the sheet closes via new CloseChampionSheet(false) without pop04.wav. CloseChampionSheetByPlayer() now calls CloseChampionSheet(true); CANCEL/Escape unchanged.",
-      "Champion stays in the party unchanged, with his items.",
-      "Mirror disabled: champion key added to previewTakenChampionKeys, so the F1 mirror renders the empty frame and TryGetClickedChampionMirror() rejects it. Persisted in EditorPrefs ViewportLayoutEditor.ResurrectedChampions (the ViewEdit 'Taken' toggle can still undo it).",
-      "Leader: new partyLeaderIndex = 0 when the party has one champion (F0282). Persisted in EditorPrefs ViewportLayoutEditor.PartyLeaderIndex.",
-      "Message area: '<NAME> RESURRECTED.' drawn on the bottom DOS row (black row Y 193..199, glyph ink X=0, Y=194, 5x5 sheet font, advance 6) in the champion colour (palette indices 7/11/8/14 = green/yellow/red/blue). Expires after 70 ticks x 0.255 s; checked on redraw."
-    ],
-    "verified_against_dos": "Message text position measured from the DOS screenshot: ink rows 194..198 starting at X=0, colour (0,219,0).",
-    "todo": [
-      "Champion status box (top-left: name, two hand slots, three bars).",
-      "Action/spell panel on the right.",
-      "REINCARNATE (rename, clear all skills, +12 random stat points).",
-      "CANCEL should remove the candidate from the party, as DOS does; Unity keeps him.",
-      "Message area: 4-row scrolling and timed expiry without a redraw.",
-      "DOS '.' glyph in the message is 2 pixels tall (rows 4-5, middle column); the shared 5x5 sheet font has a 1-pixel dot. Not changed, because the font is shared with the sheet."
-    ],
-    "verification": "Owner to press Play/refresh, check the console for compile errors, and compare with the DOS screenshot."
-  },
-  "square_alcove_reveal_20261206": {
-    "date": "2026-12-06",
-    "pose": { "level": 1, "x": 6, "y": 3, "facing": "South" },
-    "wall": { "x": 6, "y": 4, "face": "North" },
-    "status": "Owner confirmed the alcove displays correctly after clicking the square button.",
-    "falchion": "The map item is P00205. The F1 resolver places it at viewport X80, Y81, matching the owner's DOS reference.",
-    "stacked_items_milestone": "Owner confirmed that Unity renders the stacked items in this alcove exactly like DOS Dungeon Master PC 3.4 in the side-by-side screenshots."
-  },
-  "checkpoint_20261206_current_handoff": {
-    "date": "2026-12-06",
-    "last_discussed_positions": [
-      "Level 0 (2,11) South: approved inner jamb; right F3 wooden door at (1,14).",
-      "Level 1 (6,0) South: closed portcullis at (6,1), restless mummy patrol at (6,2) and (6,3)."
-    ],
-    "doors": "Owner approved wooden door F1/F2/F3. ViewEdit draw order is jambs, full-width panel, then button. The comparison dropdown swaps registered preview panels only. Closed DOS comparison measured F3 lateral panel origin (151,29) versus Unity (152,30); inspect saved calibration before further changes.",
-    "monsters": "Idle front sprites can mirror at F1/F2/F3. The restless mummy changes poses between timed steps and can see through the closed portcullis. Movement audio is tied to tile changes and the same level. Aggressive mode again allows eligible pursuers to follow upstairs. Repeated audio heard on Level 0 was traced to background DOSBox.",
-    "open_work": [
-      "Use the closed DOS comparison to verify F3 lateral panel placement without reopening the accepted right-jamb calibration by default.",
-      "Live-check ViewEdit door controls and Aggressive stair-following when those features are next tested.",
-      "See December checkpoints for outstanding verification and next_actions for the prior backlog. Check newer approvals before acting on older items."
-    ]
+    "startup": "Read C:\\Unity\\DM\\AGENTS.md first; it is the project handoff. Do not read this file in full at startup; search it, the rules file and the archive by keyword only when a task touches that topic (rule agents_md_workflow_20261211).",
+    "note_20261211": "2026-12-11: approved and older entries moved to Progression_Archive.json (keys unchanged). This file keeps only open work, next_actions and developmentDefaults (read by DungeonMasterStartup.cs)."
   },
   "date": "2026-12-10",
   "project": "Dungeon Master Unity",
@@ -95,825 +37,9 @@
       "height": 200
     }
   },
-  "wall_todo": [
-    {
-      "level": 0,
-      "tile": [
-        11,
-        4
-      ],
-      "direction": "West",
-      "task": "Wall at Level 0 (11,4), West — inspect/address wall",
-      "status": "verified 2026-10-27; retain working FrontF3 V17 baseline",
-      "added": "2026-10-26"
-    },
-    {
-      "level": 0,
-      "tile": [
-        10,
-        4
-      ],
-      "direction": "South",
-      "task": "Inspect and fix wall rendering at Level 0 (10,4), facing South; compare original CSBwin with Unity and verify generic V17 wall geometry; do not introduce tile-specific workaround.",
-      "status": "to-do tomorrow",
-      "added": "2026-10-27"
-    }
-  ],
-  "v17_verified_milestones_20261103": {
-    "date": "2026-11-03",
-    "status": "Six Level 0 views explicitly approved by user. Source code not included in this Progression ZIP.",
-    "approved_views": [
-      {
-        "level": 0,
-        "x": 12,
-        "y": 14,
-        "facing": "W",
-        "subject": "LeftS3 8-pixel fragment; supplemental V17 fingerprint"
-      },
-      {
-        "level": 0,
-        "x": 10,
-        "y": 4,
-        "facing": "S",
-        "subject": "Perspective and wall geometry"
-      },
-      {
-        "level": 0,
-        "x": 13,
-        "y": 12,
-        "facing": "W",
-        "subject": "WUUF LeftF2 mirror and perspective"
-      },
-      {
-        "level": 0,
-        "x": 14,
-        "y": 12,
-        "facing": "W",
-        "subject": "FrontF3 diagonal 8-pixel gap"
-      },
-      {
-        "level": 0,
-        "x": 12,
-        "y": 9,
-        "facing": "W",
-        "subject": "LeftS3 geometry and applied X=1 calibration"
-      },
-      {
-        "level": 0,
-        "x": 13,
-        "y": 9,
-        "facing": "S",
-        "subject": "SONJA Extended LeftS3 mirror and recovered applied calibration"
-      }
-    ],
-    "permanent_rules": [
-      "Derive map and rotated relative geometry from DungeonMaster_LevelXX.json (indexed Y then X); use exact tile verification table to cross-check ViewEdit and Dungeon Features.",
-      "Keep existing generic V17 geometry, visibility, clipping and occlusion authoritative. Add only verified missing wall components using rotation-independent wall/floor/dont-care supplemental fingerprints; never coordinate-specific overrides.",
-      "Normal ViewEdit Active Walls shows only wall images with actual on-screen V17 compositor draw records, not selection, Set checkboxes, sticky or manual overrides; explicit All Walls mode is distinct.",
-      "LeftS3 Apply must persist X, Y and Mirror; Refresh verifies persistence. Preserve confirmed settings on code replacement.",
-      "Recovery of Extended Left/Right F3 calibration uses both ExtendedLaneF3:Left and ExtendedLaneF3:Right keys; project-file persistence is a possible future improvement.",
-      "Orange console diagnostics identify extended V17 mirror cases without altering renderer decisions.",
-      "Do not repeat the six approved checkpoints absent a new discrepancy."
-    ],
-    "implementation_note": "Verified through user testing in Unity on 2026-11-03. Preserve current approved ViewportLayoutEditor.cs in Git. This section documents verified work, not new code changes."
-  },
-  "dosbox_x_original_dm_paths_verified_20261113": {
-    "date": "2026-11-13",
-    "recordedAtLocal": "2026-11-13T17:49:57+01:00",
-    "timezone": "Europe/Berlin",
-    "status": "verified from D-Fend Reloaded program settings and Dungeon Master profile screenshots; DOSBox-X mount not yet verified",
-    "dfendBaseFolder": "C:\\Users\\Localghost\\D-Fend Reloaded",
-    "dfendGameFolder": "C:\\Users\\Localghost\\D-Fend Reloaded\\VirtualHD",
-    "dfendGameDataFolder": "C:\\Users\\Localghost\\D-Fend Reloaded\\GameData",
-    "originalDmGameFolder": "C:\\Users\\Localghost\\D-Fend Reloaded\\VirtualHD\\Dungeon Master",
-    "originalDmExecutable": "C:\\Users\\Localghost\\D-Fend Reloaded\\VirtualHD\\Dungeon Master\\dm.exe",
-    "dosboxXMountCommand": "mount c \"C:\\Users\\Localghost\\D-Fend Reloaded\\VirtualHD\\Dungeon Master\"",
-    "dosboxXSourceRoot": "C:\\!!!Stick\\Coder\\DM\\DOSBox-X-Source\\joncampbell123-dosbox-x-b6abbd5",
-    "dosboxXExecutable": "C:\\!!!Stick\\Coder\\DM\\DOSBox-X-Source\\joncampbell123-dosbox-x-b6abbd5\\bin\\x64\\Release\\dosbox-x.exe",
-    "stage2BuildResult": "Rebuild All 8 succeeded, 0 failed, 2 skipped on 2026-11-13 at 17:33 Berlin; Stage 2 DOSBox-X opened successfully",
-    "nextStep": "In newly built DOSBox-X run mount command above and confirm it succeeds; then continue test without repeating D-Fend path discovery.",
-    "rule": "Keep these canonical Windows paths in future Progression.json checkpoints to avoid rediscovering among multiple dm.exe installations.",
-    "originalDmSaveFile": "C:\\Users\\Localghost\\D-Fend Reloaded\\VirtualHD\\Dungeon Master\\DMSave.dat",
-    "saveFileStatus": "Exact DMSave.dat path supplied by user 2026-11-13; not independently opened by assistant.",
-    "captureFolderRule": "Do not record screenshot/capture paths in Progression.json; D-Fend frontend displays captures.",
-    "updatedAtLocal": "2026-11-13T18:02:20+01:00"
-  },
-  "strict_dos_stage4m_live_approval_20261124": {
-    "timestamp": "2026-11-24T21:27:21.915233+01:00",
-    "archive": "Progression_Stage4M_Approved_20261124-212721.zip",
-    "baseline": "Latest delivered Stage 4M source and Progression.json; user reports subsequent visual tests. Local calibration JSON after user Apply not supplied; no source or calibration changes in this checkpoint.",
-    "approved_ornaments": {
-      "Hook": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "Manacles": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "FullTorchHolder": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "EmptyTorchHolder": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "Grate": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "WoodRing": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "Slime": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved"
-      },
-      "ViAltar": {
-        "perspectives": [
-          "F1",
-          "F2",
-          "F3",
-          "S1",
-          "S2",
-          "S3"
-        ],
-        "status": "user visually approved: all positions 100% perfect"
-      }
-    },
-    "counts": {
-      "registered": 8,
-      "approved": 8,
-      "approved_standard_perspectives": 48,
-      "total_standard_perspectives": 48
-    },
-    "pending_ornament": null,
-    "confirmed_interactions": [
-      "Torch pickup 100% correct per user",
-      "Return torch to original holder 100% correct per user",
-      "Full/empty holder switching and all six perspectives visually approved",
-      "ViewEdit generic Wood Ring row appears; user adjusted and applied, reports JSON entry with dx=0 and dy=0, and visual comparison correct. All Wood Ring positions later approved."
-    ],
-    "verification_limits": [
-      "Visual approval is not pixel-exact measurement; user explicitly distinguished this earlier.",
-      "Wood Ring zero offset reported by user; exact calibration file not inspected after Apply; nonzero offset persistence and close/reopen test not explicitly confirmed.",
-      "900/900 geometry regression previously passed in Unity; not rerun at this checkpoint.",
-      "Torch return to a different holder not implemented; additional DOS perspectives outside the six standard labels not certified."
-    ],
-    "rules": [
-      "Shared generic DOS renderer and 6-bit scaler only; no legacy/fallback or hardcoded ornament geometry.",
-      "Use extracted project geometry, no runtime GRAPHICS.DAT dependency.",
-      "Relative dx/dy only; missing offset equals zero; no manual mirror or absolute placement overrides.",
-      "External research read-only mode read-only unless explicitly instructed otherwise, per session rules."
-    ],
-    "next": [
-      "All eight registered ordinary wall ornaments visually approved; preserve unchanged."
-    ]
-  },
-  "strict_dos_champion_sheet_live_approval_20261124": {
-    "timestamp": "2026-11-24T23:07:51.683806+01:00",
-    "archive": "Progression_Stage4NI_Approved_20261124-230751.zip",
-    "source_baseline": "StrictDOS_ChampionSheet_Stage4NI_20261124-230420.zip",
-    "user_report": "incredible perfect☺",
-    "status": "User approved live F1 character sheet interaction after Stage 4N-I. F1 frame + portrait previously visually approved.",
-    "reference_pose": "Level 0 (14,3) North, Chani, F1",
-    "verified": [
-      "Clicking F1 champion portrait opens champion stats and starting items sheet, user reports perfect result.",
-      "Stage 4N-I usable in Unity according to user live report."
-    ],
-    "not_yet_verified": [
-      "RESURRECT recruitment confirmation and Taken state transition; last patch did not change them.",
-      "Cancel/reopen, distant and Taken mirror click rejection, all other mirror perspectives, exact DOS portrait positioning/palette, nonzero offset persistence."
-    ],
-    "protected": "Eight ordinary ornaments 48/48 visually approved, 900/900 earlier geometry regression, torch pickup and return approved. Shared DOS renderer, relative offsets only, no legacy/hardcoded/fallback geometry. External research read-only read-only mode unless explicitly authorized under project rules.",
-    "next": [
-      "Read complete latest Progression.json before work. Restore or verify RESURRECT recruitment confirmation and Taken state transition using existing champion identity and actual rendered F1 bounds, preserving existing stats/items and party rules.",
-      "Verify recruited F1 displays empty mirror, cannot reopen sheet, and party membership/items are correct; verify cancel/reopen and other standard mirror perspectives.",
-      "Confirm original DOS portrait palette/placement and nonzero calibration persistence if needed; visual approval is not pixel-exact proof.",
-      "After Champion Mirrors, reconstruct blue puddles and moss from verified DOS floor data. Preserve eight approved ordinary wall ornaments and torch pickup/return."
-    ],
-    "changes": "Progression.json only; no source or calibration changes."
-  },
-  "blue_puddle_all_perspectives_approved_20261126": {
-    "timestamp": "2026-11-26T21:14:04+01:00",
-    "status": "User explicitly confirmed puddle perfect at every viewing angle; all nine perspectives approved. Preserve implementation.",
-    "evidence": "DOS graphic 437, 9x7, 28 palette-index-14 blue pixels, 8 index-6 green pixels, 27 index-10 transparent pixels. User installed corrected PNG and pre-P6 registry. S1:Right visual match at (5,9) South. Remaining perspectives approved by user, not independently pixel-audited here.",
-    "protected": [
-      "Assets/Art/Ornaments/Flooritem Puddle_S3.png",
-      "DosFloorOrnamentPreviewData.json",
-      "Dungeon Features puddle icon",
-      "No new puddle-specific renderer or artwork substitutions."
-    ],
-    "runtime_research": "Original DOS floor executable call chain remains unverified. CSBwin C++ and binary table findings are separate reference research."
-  },
-  "black_door_all_front_approval_20261127": {
-    "timestamp": "2026-11-27T20:09:17.195210+01:00",
-    "status": "F1, F2, F3 PERFECT / APPROVED by user for gameplay",
-    "F1": "Previously approved; two protruding black pixels accepted; preserve saved Y calibration.",
-    "F2": "User approved despite one-pixel difference; no further correction.",
-    "F3": "User adjusted F3 and approved resulting appearance, described as better than DOS. Preserve local calibration; exact values not supplied or inspected.",
-    "rules": "No legacy paths, cropping, per-door exceptions or further pixel corrections. Preserve D8D generic hierarchy and Apply behavior.",
-    "next": "Check Portcullis regression, then resume D7E animation and sound timing. Generic oblique projection remains pending.",
-    "changes": "Progression.json only; local calibration not overwritten."
-  },
-  "door_lateral_right_F3_live_approval_20261127": {
-    "timestamp": "2026-11-27T21:42:00+01:00",
-    "status": "100% PERFECT / APPROVED by user for gameplay; not literal pixel identity",
-    "reference_pose": {
-      "level": 0,
-      "x": 0,
-      "y": 5,
-      "facing": "North"
-    },
-    "graphic_id": 90,
-    "native_dimensions": [
-      16,
-      43
-    ],
-    "registered_default_xy": [
-      192,
-      26
-    ],
-    "calibration": "Preserve any local saved offsets; final local values not independently inspected.",
-    "accepted_difference": "One pixel; user explicitly accepts and requests no further correction.",
-    "render_order": "Lateral frame after D3 outer walls and before nearer walls, shared left/right path.",
-    "protected": "All approved front doors, original artwork, no cropping or hardcoded exceptions, generic Apply behavior, menu flattening and existing timing.",
-    "next": "Verify left F3 lateral frame symmetry against DOS and foreground occlusion; preserve approved right F3. Do not investigate the accepted one-pixel discrepancy.",
-    "menu_audit": {
-      "scope": "18 available Editor C# files, 14 literal MenuItem declarations",
-      "nested_tools_paths": [],
-      "repeated_literal_paths": []
-    }
-  },
-  "door_left_F3_live_approval_20261127": {
-    "status": "Approved by user after 1 px X adjustment saved through Apply",
-    "calibration": "Preserve local saved values; exact final X not independently verified."
-  },
-  "wooden_door_front_approval_20261128-180700": {
-    "timestamp": "2026-11-28T18:07:00+01:00",
-    "status": "User verified all three Wooden Door front projections pixel-exact against DOS PC; approved and frozen.",
-    "render_order_approval_20261206": {
-      "status": "Owner approved the Wooden Door at F1, F2 and F3 after the ViewEdit draw order change.",
-      "draw_order": [
-        "Pillars and jambs",
-        "Door panel",
-        "Door button"
-      ]
-    },
-    "reference": {
-      "level": 1,
-      "doorTile": [
-        1,
-        0
-      ],
-      "graphicSet": 1,
-      "ornamentOrdinal": 0
-    },
-    "approvedViews": [
-      {
-        "graphicSet": 1,
-        "depth": 1,
-        "x": 64,
-        "y": 16,
-        "width": 96,
-        "height": 88,
-        "path": "Assets/Art/Doors/Door Wooden_F1_96x88.png",
-        "caption": "Door Wooden F1",
-        "verticalLiftPerStep": 22,
-        "ornamentOrdinal": 0,
-        "level": -1,
-        "sourceBottomClipRows": 2,
-        "visibleHeight": 86,
-        "verification": "User confirmed pixel-exact DOS comparison"
-      },
-      {
-        "graphicSet": 1,
-        "depth": 2,
-        "x": 80,
-        "y": 24,
-        "width": 64,
-        "height": 61,
-        "path": "Assets/Art/Doors/Door Wooden_F2_64x61.png",
-        "caption": "Door Wooden F2",
-        "verticalLiftPerStep": 15,
-        "ornamentOrdinal": 0,
-        "level": -1,
-        "sourceBottomClipRows": 2,
-        "visibleHeight": 59,
-        "verification": "User confirmed pixel-exact DOS comparison"
-      },
-      {
-        "graphicSet": 1,
-        "depth": 3,
-        "x": 90,
-        "y": 30,
-        "width": 44,
-        "height": 38,
-        "path": "Assets/Art/Doors/Door Wooden_F3_44x38.png",
-        "caption": "Door Wooden F3",
-        "verticalLiftPerStep": 10,
-        "ornamentOrdinal": 0,
-        "level": -1,
-        "visibleHeight": 38,
-        "sourceBottomClipRows": 0,
-        "verification": "User confirmed pixel-exact DOS comparison"
-      }
-    ],
-    "guardrails": [
-      "Preserve all approved Portcullis and Black Door configurations and approved ornament rendering.",
-      "Keep generic data-driven clipping per projection; do not modify native artwork or introduce universal clipping. Preserve all original palette indices on extraction.",
-      "No renderer or registry modifications in this checkpoint."
-    ],
-    "next": [
-      "Investigate Wooden Door lateral projections and missing door button, with DOS comparison.",
-      "Keep approved 16-step visual animation preference and other selectable frame counts."
-    ],
-    "limitations": [
-      "F3 needs no clipping; user reports no transparent pixels at bottom. Exact original DOS clipping mechanism remains unverified. Front-panel visual approval does not establish lateral or animation approval.",
-      "Based on latest delivered D18E Progression.json; local project edits not accessible."
-    ]
-  },
-  "door_button_D19K_approval_20261128-193321": {
-    "timestamp": "2026-11-28T19:33:21.701921+01:00",
-    "status": "User approved door switch interaction and preferred 16-frame motion; closing-specific regression not separately confirmed.",
-    "frozen": [
-      "F1 press visual and switch sound",
-      "F1-F3 released artwork, geometry and palettes",
-      "Complete motion lock, no queued clicks",
-      "Shared bidirectional door scheduler and lift renderer"
-    ],
-    "design_principle": "Faithful reconstruction, subtle refinement. Preserve original DOS artwork, 320x200 resolution, visual proportions, atmosphere and gameplay mechanics. Subtle smoother animations and interaction feedback are welcome when approved; do not modernize for its own sake.",
-    "preferred_door_frames": 16,
-    "retained_frame_options": [
-      4,
-      16,
-      24,
-      32,
-      48
-    ],
-    "next": [
-      "Confirm complete close/reopen cycle and Portcullis sensor regression if not already tested.",
-      "Continue Wooden Door lateral projections; compare against original DOS before any changes."
-    ],
-    "limitations": "Documentation-only update based on delivered D19K archive; local changes unavailable. No Unity compilation or source modification."
-  },
-  "gold_key_all_front_approval_20261129-172818": {
-    "timestamp": "2026-11-29T17:28:18.831108+01:00",
-    "status": "Owner-approved F1, F2 and F3",
-    "owner_statement": "we will postpone the palette thingy, i accept golden key f1, f2 and f3",
-    "approval_scope": "Current visual rendering; not a verification of all DOS palette indices or generic sampling rules.",
-    "preserve": "Current Gold Key artwork, geometry, sampling, offsets and reference palette. No further Gold Key changes unless explicitly authorized.",
-    "deferred": "Custom palette development and Claude floor-item palette research; retain existing D23U controls and data.",
-    "next_task": "Resume HALK at Level 0 (4,10) East; mirror (7,8) South, DOS view 0, clipped X=16 Y=37 W=15 H=15; missing verified special D3 palette. No fallback."
-  },
-  "bread_native_dos_all_front_approval_20261129-202955": {
-    "timestamp": "2026-11-29T20:29:55.157856+01:00",
-    "baseline": "D24G",
-    "status": "Owner-approved Bread F1/F2/F3 pixel-exact in Unity against original DOS",
-    "native_graphic": 524,
-    "native_dimensions": [
-      27,
-      16
-    ],
-    "artwork": "Assets/Art/Food/Bread_F1_27x16.png",
-    "renderer": "Generic native DOS floor renderer: six distance bands, shared 6-bit sampler, resource 696 zones, pile shifts, viewport origin 33.",
-    "approval": {
-      "F1": {
-        "pixel_exact": true,
-        "offset": "Zero expected by owner; actual local calibration not independently inspected."
-      },
-      "F2": {
-        "pixel_exact": true,
-        "offset": [
-          0,
-          0
-        ],
-        "test": "Level 0 (4,11) East",
-        "viewport_rect": [
-          72,
-          88,
-          18,
-          10
-        ]
-      },
-      "F3": {
-        "pixel_exact": true,
-        "offset": "Not explicitly reported."
-      }
-    },
-    "evidence": "Owner visual comparison and F2 explicit zero-offset confirmation; previous offline F2 comparison 118/118 opaque pixels recorded in D24D.",
-    "regression_rule": "Preserve Bread F1/F2/F3 as permanent regression reference. Verify native DOS artwork before investigating geometry or applying calibration. Retain X/Y controls for research; target zero offsets.",
-    "next": "Verify full Waterskin (graphic 505, 40x13) at F1/F2/F3 using original DOS artwork and generic renderer; then audit/migrate remaining items.",
-    "previous_checkpoint_summary": "Gold Key F1/F2/F3 owner-approved; palette development and Claude floor-item palette research postponed. Next: HALK outer D3 special wall-ornament palette.",
-    "previous_next_actions": [
-      "Resume HALK outer D3 special wall-ornament palette research.",
-      "Keep Gold Key F1/F2/F3 approved; postpone floor-item palette research and custom palette development.",
-      "Test blocked movement in all four directions at a closed or moving door, then verify passage once fully open.",
-      "Confirm closed door blocks movement again after closing; verify Portcullis sensor regression.",
-      "Wooden Door lateral verification deferred at user request."
-    ],
-    "delivery": "Progression.json only; no code or calibration changes. Menu audit limited to two C# files in D24G archive."
-  },
-  "iron_lock_D24M_20261130_approval": {
-    "status": "User approved F1/F2/F3 pixel-exact",
-    "side_views": "Pending",
-    "poses": {
-      "F1": [
-        0,
-        2,
-        "South"
-      ],
-      "F2": [
-        0,
-        1,
-        "South"
-      ],
-      "F3": [
-        0,
-        0,
-        "South"
-      ]
-    },
-    "level": 1
-  },
-  "demon_preview_test_20261201": {
-    "change": "Replaced the mobile Level 0 Trolin test placement at (14,4) South with Demon type 22. Uses the existing Demon artwork and behavior.",
-    "next_session": "Preview from (14,5), (14,6), and (14,7) facing North to check F1, F2, and F3."
-  },
-  "giant_scorpion_preview_test_20261201": {
-    "change": "Replaced the mobile Level 0 Demon test placement at (14,4) South with Giant Scorpion type 0 using its existing artwork, behavior, and attack cue."
-  },
   "monster_reimport_palette_20261201": {
     "change": "Preserve verified artwork colors through the F2/F3 palette pass for Swamp Slime, Pain Rat, Ruster, Couatl, Trolin, Water Elemental, and Red Dragon. Register the reimported Red Dragon side PNG.",
     "verification": "Checked the dimensions, alpha, and level 0 distance palette conditions for all available registered poses in these families. The two registered Swamp Slime Unity PNGs are missing. Unity viewport testing is pending."
-  },
-  "hall_of_champions_s1_s2_approval_20261202": {
-    "timestamp": "2026-12-02T19:18:52+01:00",
-    "approval": "Owner approved both ViewEdit inscription calibrations.",
-    "inscription": "HALL OF CHAMPIONS",
-    "level": 0,
-    "tile": [
-      8,
-      4
-    ],
-    "facing": "South",
-    "calibrations": {
-      "S2": {
-        "x": 66,
-        "y": 128
-      },
-      "S1": {
-        "x": 43,
-        "y": 129
-      }
-    }
-  },
-  "temporary_monster_test_paused_20261202": {
-    "timestamp": "2026-12-02T19:28:10+01:00",
-    "change": "Removed the temporary Giant Scorpion ViewEdit placement at Level 0 (14,4) South.",
-    "resume": "Keep temporary monster test placements disabled until the user explicitly asks to resume."
-  },
-  "temporary_monster_test_toggle_20261202": {
-    "timestamp": "2026-12-02T19:30:29+01:00",
-    "change": "Added a Monster Test On/Off button beside Monster AI in ViewEdit. The test starts Off when ViewEdit opens or scripts reload.",
-    "placement": "Giant Scorpion, Level 0 (14,4) South.",
-    "toggle_behavior": "On starts the authored encounter. Off clears the live encounter, minimap marker, movement blocking and AI state. Either switch resets the encounter at the current party pose.",
-    "verification": "Validated JSON and reviewed the ViewEdit render, minimap, collision and behavior paths. Unity testing pending."
-  },
-  "iaido_champion_mirror_d2_left_front_approval_20261202": {
-    "timestamp": "2026-12-02T19:44:04+01:00",
-    "approval": "Owner verified in Unity that Iaido's champion mirror renders pixel-exact to DOS and approved this viewpoint.",
-    "level": 0,
-    "player_tile": [
-      11,
-      5
-    ],
-    "facing": "North",
-    "mirror_wall_tile": [
-      10,
-      3
-    ],
-    "mirror_wall_face": "South",
-    "dos_view": 9
-  },
-  "right_f0_grate_occlusion_approval_20261202": {
-    "timestamp": "2026-12-02T19:50:37+01:00",
-    "approval": "Owner approved the ViewEdit correction that hides the grate behind RightF0.",
-    "level": 0,
-    "player_tile": [
-      11,
-      5
-    ],
-    "facing": "North",
-    "change": "Painted wall pixels at a strictly nearer depth mask wall ornament pixels."
-  },
-  "dos_outer_d2_wall_approval_20261202": {
-    "timestamp": "2026-12-02T20:34:17+01:00",
-    "approval": "Owner visually approved the D2L2 strip in Unity at Level 0 (14,5) South. Owner requested a proper ViewEdit wall row.",
-    "approved_geometry": "Outer-left wall at (16,7), resource 696 zone 707, DOS graphic 98 mirrored at screen X=0, Y=57, W=8, H=52.",
-    "generic_rule_approval": "Owner approved the geometry-based D2L2/D2R2 rule on 2026-12-02. At Level 0 (14,5) South, D2L2 is visible and RightF2 fully masks D2R2. Fully masked strips are omitted from ViewEdit. Visual verification at a second pose is pending.",
-    "follow_up": "Generalized the DOS outer D2 draw to solid outer tiles on both sides, using zones 707/708, native graphics 98/99 and existing wall mirror parity. Added ViewEdit cards with temporary Set, Mirror and X/Y controls. The generalized rule and cards await live verification."
-  },
-  "wall_d3_left_edge_15_5_north_approval": {
-    "timestamp": "2026-12-02T21:58:41+01:00",
-    "approval": "Owner approved the ViewEdit left-edge correction at Level 0 (15,5) North.",
-    "level": 0,
-    "player_tile": [
-      15,
-      5
-    ],
-    "facing": "North",
-    "wall": "Wall_D3L2",
-    "screen_rect": {
-      "x": 0,
-      "y": 58,
-      "width": 7,
-      "height": 49
-    }
-  },
-  "wall_d3_right_edge_7_11_east_approval": {
-    "timestamp": "2026-12-02T22:03:57+01:00",
-    "approval": "Owner approved the ViewEdit D3 wall-edge result at Level 0 (7,11) East and reconfirmed the approved Level 0 (15,5) North pose.",
-    "level": 0,
-    "player_tile": [
-      7,
-      11
-    ],
-    "facing": "East",
-    "related_approval": "wall_d3_left_edge_15_5_north_approval"
-  },
-  "dos_d3_lateral_mirror_and_outer_edges_20261202": {
-    "timestamp": "2026-12-02T22:14:07+01:00",
-    "tiggy_mirror": "Level 0 (7,12) East, wall (10,13) West. D3 lateral fronts use views 4/6, resource 696 zones 1083/1085 for mirror type 43, and F3Lateral Left/Right calibration keys. Existing DOS artwork, anchors, palette and wall masks are used.",
-    "outer_d3_rule": "For either side, draw the seven-pixel native outer D3 strip when that lane is open at D0/D1/D2 and its inner and outer tiles are solid at D3. The rule is independent of center tiles and LeftF3/RightF3 manual Set controls. Wall parity swaps and mirrors the source. It takes precedence over the same-side legacy FrontF3 gutter, preserving the legacy code and the independent center-face calculation.",
-    "evidence": [
-      {
-        "pose": "Level 0 (7,12) East",
-        "side": "Right",
-        "phase": "Even",
-        "source": "Wall_D3R2 columns 37-43 unmirrored",
-        "verification": "343/343 pixels matched the DOS screenshot."
-      },
-      {
-        "pose": "Level 0 (7,11) East",
-        "side": "Right",
-        "phase": "Odd",
-        "approval": "Owner approved the existing result.",
-        "approval_entry": "wall_d3_right_edge_7_11_east_approval"
-      },
-      {
-        "pose": "Level 0 (15,5) North",
-        "side": "Left",
-        "phase": "Even",
-        "source": "Wall_D3L2 columns 0-6 unmirrored",
-        "approval": "Owner approved the result. All 343 pixels matched the attached approved screenshot.",
-        "approval_entry": "wall_d3_left_edge_15_5_north_approval"
-      },
-      {
-        "pose": "Level 0 (12,14) East",
-        "side": "Left",
-        "phase": "Odd",
-        "source": "Wall_D3R2 columns 43-37 mirrored",
-        "verification": "343/343 pixels matched the DOS screenshot. Compositing the crop into the supplied Unity capture matched the entire DOS viewport after the two known one-step gray normalizations. Live Unity verification pending."
-      }
-    ],
-    "changed_legacy_poses": [
-      "Level 0 (6,1) West now selects the native left outer D3 edge in place of its FrontF3 gutter. Owner DOS verification pending.",
-      "Level 0 (9,4) East now selects the native right outer D3 edge in place of its FrontF3 gutter. Owner DOS verification pending."
-    ],
-    "regression_checks": "Static map evaluation preserved outer-edge selection at (7,12) East, (7,11) East, (15,5) North, (14,5) South and (11,5) North. Live compile and visual regression checks pending."
-  },
-  "wall_view_14_5_north_approval": {
-    "timestamp": "2026-12-02T22:20:16+01:00",
-    "approval": "Owner approved the ViewEdit render at Level 0 (14,5) North.",
-    "level": 0,
-    "player_tile": [
-      14,
-      5
-    ],
-    "facing": "North"
-  },
-  "end_of_day_20261202_viewedit_walls_and_level1_door": {
-    "timestamp": "2026-12-02T23:08:18+01:00",
-    "status": "End-of-day ViewEdit handoff. Preserve the approvals below and distinguish source-verified work from pending Unity visuals.",
-    "level_0": [
-      "Hall of Champions at (8,4) South approved: S2 X66 Y128 and S1 X43 Y129.",
-      "At (11,5) North, Iaido's D2 left-front mirror matches DOS pixel for pixel per owner, and RightF0 covers the grate. Both approvals are recorded separately.",
-      "At (14,5) South, owner approved the D2L2 strip and geometry-based outer D2 rule. RightF2 fully masks D2R2 there. The depth buffer stores depth + 1; nonzero values <= 3 represent painted D0-D2 pixels in the D2 strip pass.",
-      "Tiggy's D3 lateral-front mirror uses views 4/6, DOS zones 1083/1085 for mirror type 43, and F3Lateral Left/Right calibration keys.",
-      "Outer D3 edges use relative lane geometry and DOS wall parity independently of the center and inner-wall preview toggles. Existing owner approvals include (7,11) East, (15,5) North and the full view at (14,5) North. The evidence table is in dos_d3_lateral_mirror_and_outer_edges_20261202.",
-      "The Level 0 scan found legacy left gutter candidates at (9,6) East, (14,12) West, (13,13) West and (11,15) East. Keep the legacy gutter code pending DOS comparisons. The right legacy predicate is subsumed by the new rule."
-    ],
-    "viewedit_controls": [
-      "Removed the LeftS3 blit warning; ViewEdit restores edit-mode keyboard focus after a script reload when it owned focus at compile start.",
-      "Wall X, Y and Mirror drafts appear red until Apply. Standard and outer D2 changes are pose-local; LeftS3 retains its existing persisted calibration.",
-      "Monster Test defaults to Off (green) and uses red when On. The toggle controls the temporary Giant Scorpion. Authored dungeon monsters have a separate placement list."
-    ],
-    "level_1": [
-      "Resume at (2,13) East facing the closed set-1 wooden door at (3,13), ornament ordinal 1 (Arched Grid, DOS graphic 445). Registered decorated wooden panels at F1/F2/F3 and validated dimensions and import settings.",
-      "Give Key follows the front door's original lock sensor and drops an Iron Key on the northeast corner of (2,13), beside the south face of the lock tile (2,12). Owner confirmed the button works when facing the door. Native floor graphics are registered for all 16 key types; Metallic_Thud.wav now plays after a successful drop.",
-      "Added the original one-creature Screamer placement at (4,13) North to ViewEdit with Monster Test Off. Direct DUNGEON.DAT verification found allowed creature IDs 6 and 10; both use default monster distance palette entries."
-    ],
-    "resume_checks": [
-      "In Unity at Level 1 (2,13) East, check the Arched Grid door, click Give Key and listen for one metallic thud. Pick up the Iron Key and use it on the north wall lock, then verify the Screamer appears behind the open door and at F1 from (3,13) East.",
-      "Finish the DOS comparisons for the new native D3 edges at Level 0 (6,1) West and (9,4) East. Recheck (12,14) East in the live Unity viewport; the simulated crop matched the supplied DOS capture after normalization."
-    ]
-  },
-  "lever_initial_state_audit_20261204": {
-    "date": "2026-12-04",
-    "summary": "12 levers across 14 exported project levels. Eleven start Up and one starts Down.",
-    "verification": "Cross-checked the 14 map exports against DungeonFeaturePlacements.json, using the per-level wall ornament tables to resolve DOS graphics 44 (Up) and 45 (Down). Each audited wall face holds two actuator records. ViewEdit ResolveLeverStates selects the last authored lever actuator on the face as the initial graphic.",
-    "screenshot": "Level 1 wall (6,8) North starts Up. Dungeon Features lists both authored states for the same lever.",
-    "initial_states": [
-      "Level 1 (4,10) South: Up",
-      "Level 1 (6,8) North: Up",
-      "Level 1 (13,19) East: Up",
-      "Level 1 (15,28) East: Up",
-      "Level 1 (15,28) West: Up",
-      "Level 1 (23,19) West: Up",
-      "Level 3 (13,29) South: Up",
-      "Level 4 (8,22) South: Up",
-      "Level 5 (8,29) West: Up",
-      "Level 5 (12,27) East: Up",
-      "Level 8 (10,8) South: Up",
-      "Level 13 (18,5) West: Down"
-    ],
-    "live_verification": "Live DOS and Unity views were not tested."
-  },
-  "floor_pit_f1_pixel_exact_20261204": {
-    "date": "2026-12-04",
-    "status": "Owner confirmed the F1 floor pit is pixel exact against DOS.",
-    "pose": {
-      "level": 1,
-      "x": 7,
-      "y": 7,
-      "facing": "South"
-    },
-    "pit_tile": {
-      "x": 7,
-      "y": 8
-    },
-    "lever_state": "Up (default)",
-    "artwork": "Assets/Art/Walls/Pits/Floor_pit_F1_55_139x24.png",
-    "viewport_placement": {
-      "x": 42,
-      "y": 93,
-      "width": 139,
-      "height": 24
-    },
-    "scope": "F1 center open pit at this pose."
-  },
-  "floor_pit_s1_pixel_exact_20261204": {
-    "date": "2026-12-04",
-    "status": "Owner confirmed the view is pixel exact against DOS at Level 1 (6,7) South.",
-    "pose": {
-      "level": 1,
-      "x": 6,
-      "y": 7,
-      "facing": "South"
-    },
-    "pit_tile": {
-      "x": 7,
-      "y": 8
-    },
-    "projection": "S1 left",
-    "artwork": "Assets/Art/Walls/Pits/Floor_pit_S1_57x24.png"
-  },
-  "pit_landing_positions_20261204": {
-    "date": "2026-12-04",
-    "facing": "The party keeps its entry facing. Level 1 (7,8) South lands at Level 2 (2,12) South.",
-    "verification": "Calculated from all 14 original map exports. Each fall preserves global X/Y through the map offsets and continues through any open real pit on the next level. These are final landing tiles for the 31 initially open real pits.",
-    "landings_by_source_level": {
-      "level_01": [
-        "(24,5) -> Level 2 (19,9)",
-        "(7,8) -> Level 2 (2,12)",
-        "(13,15) -> Level 2 (8,19)"
-      ],
-      "level_02": [
-        "(15,3) -> Level 3 (20,13)",
-        "(16,5) -> Level 3 (21,15)",
-        "(20,13) -> Level 3 (25,23)",
-        "(6,16) -> Level 3 (11,26)"
-      ],
-      "level_03": [
-        "(7,4) -> Level 4 (2,4)",
-        "(6,13) -> Level 4 (1,13)"
-      ],
-      "level_04": [
-        "(8,25) -> Level 5 (8,20)"
-      ],
-      "level_05": [
-        "(15,27) -> Level 6 (15,27)",
-        "(17,27) -> Level 6 (17,27)"
-      ],
-      "level_07": [
-        "(1,1) -> Level 8 (9,7)",
-        "(12,13) -> Level 8 (20,19)",
-        "(14,13) -> Level 8 (22,19)",
-        "(18,15) -> Level 8 (26,21)",
-        "(19,16) -> Level 8 (27,22)",
-        "(8,17) -> Level 8 (16,23)",
-        "(19,23) -> Level 8 (27,29)",
-        "(17,24) -> Level 8 (25,30)"
-      ],
-      "level_08": [
-        "(9,6) -> Level 9 (11,1)",
-        "(18,20) -> Level 9 (20,15)"
-      ],
-      "level_11": [
-        "(15,11) -> Level 12 (10,1)",
-        "(16,11) -> Level 12 (11,1)",
-        "(15,12) -> Level 12 (10,2)",
-        "(16,12) -> Level 12 (11,2)"
-      ],
-      "level_12": [
-        "(19,9) -> Level 13 (19,7)",
-        "(16,10) -> Level 13 (16,8)",
-        "(15,11) -> Level 13 (15,9)",
-        "(19,13) -> Level 13 (19,11)",
-        "(12,14) -> Level 13 (12,12)"
-      ]
-    }
-  },
-  "teleporter_haze_csbwin_approval_20261204": {
-    "date": "2026-12-04",
-    "status": "Owner approved keeping the current ViewEdit teleporter haze implementation.",
-    "approved_settings": "F1 center haze uses Teleport_Haze_32x32.png with randomized 16-pixel block sampling, blue and cyan speckles, and a direct pattern change every 255 ms based on CSBwin Normal timing.",
-    "dos_reference": "The original DOS binary trace gives a nominal idle tick of 219.70 ms. This was not measured in a live DOSBox capture."
-  },
-  "teleporter_haze_s0_right_approval_20261204": {
-    "date": "2026-12-04",
-    "status": "Owner approved the ViewEdit S0-right teleporter haze.",
-    "pose": {
-      "level": 2,
-      "x": 2,
-      "y": 12,
-      "facing": "West"
-    },
-    "teleporter": {
-      "x": 2,
-      "y": 11,
-      "projection": "S0 right"
-    },
-    "approved_settings": "Mirrored DOS side mask (graphic 75) in viewport columns 192–223, using Teleport_Haze_32x32.png and the previously approved 255 ms cadence.",
-    "scope": "Teleporter haze at this pose."
-  },
-  "viewedit_unapplied_coordinates_reset_approval_20261204": {
-    "date": "2026-12-04",
-    "status": "Owner confirmed the ViewEdit coordinate reset works.",
-    "behavior": "Moving to another tile discards unapplied X/Y adjustments and restores the last applied or default reference coordinates and normal font colors.",
-    "scope": "ViewEdit calibration rows, including walls, ornaments, doors, pits, stairs, monsters and floor items. Applied wall adjustments are pose-specific within the current editor session."
   },
   "viewedit_floor_content_wall_occlusion_20261204": {
     "date": "2026-12-04",
@@ -922,179 +48,6 @@
     "occlusion": "Loose items, dropped torches, puddles, moss, pressure pads and pits respect wall and opaque lateral-door coverage pixel by pixel. Loose-item click checks use the same wall and lateral-door depth masks. Uncovered edge pixels and transparent door gaps can remain visible.",
     "reference_case": "Level 1 (17,2) East. The S3-left puddle at (20,1), placement O00126, is genuine. The D1 front wall covers all 26 opaque puddle pixels at the default projection. The fully occluded calibration row is hidden unless an offset draft needs to remain editable.",
     "remaining_check": "Center door panels use their separate layering pass. Verify floor content and pickup behavior live in Unity."
-  },
-  "scroll_f1_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the view is pixel-perfect against DOS at Level 0 (4,14) facing South after registering Scroll F1.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 14,
-      "facing": "South"
-    },
-    "scroll_tile": {
-      "x": 4,
-      "y": 15
-    },
-    "artwork": "Assets/Scroll_F1_39x8.png",
-    "dos_graphic": 500
-  },
-  "scroll_f2_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the view is pixel-perfect at Level 0 (4,13) facing South, with the Scroll in F2.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 13,
-      "facing": "South"
-    },
-    "scroll_tile": {
-      "x": 4,
-      "y": 15
-    }
-  },
-  "level_0_4_11_south_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the view is pixel-perfect at Level 0 (4,11) facing South.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 11,
-      "facing": "South"
-    }
-  },
-  "altar_of_vi_scroll_f1_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the Altar of Vi view is pixel-exact at Level 0 (4,17) facing South.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 17,
-      "facing": "South"
-    },
-    "scroll": {
-      "text": "New lives for old bones",
-      "placement_id": "P00020",
-      "tile_x": 4,
-      "tile_y": 18
-    },
-    "viewport_rect": {
-      "x": 94,
-      "y": 81,
-      "width": 33,
-      "height": 7
-    },
-    "dos_reference": "Maps/4,17 south altar of vi.png"
-  },
-  "altar_of_vi_scroll_f2_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the Altar of Vi Scroll is pixel-exact in F2 at Level 0 (4,16) facing South.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 16,
-      "facing": "South"
-    },
-    "scroll": {
-      "text": "New lives for old bones",
-      "placement_id": "P00020",
-      "tile_x": 4,
-      "tile_y": 18
-    },
-    "viewport_rect": {
-      "x": 101,
-      "y": 69,
-      "width": 22,
-      "height": 4
-    },
-    "dos_reference": "Maps/4,16 south Altar_of_Vi_F2.png"
-  },
-  "altar_of_vi_scroll_f3_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the Altar of Vi Scroll is pixel-exact in F3 at Level 0 (4,15) facing South.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 15,
-      "facing": "South"
-    },
-    "scroll": {
-      "text": "New lives for old bones",
-      "placement_id": "P00020",
-      "tile_x": 4,
-      "tile_y": 18
-    },
-    "viewport_rect": {
-      "x": 105,
-      "y": 57,
-      "width": 14,
-      "height": 3
-    },
-    "calibration": {
-      "view": "DOS_NATIVE_OFFSET_500_2548",
-      "x": -1,
-      "y": -3
-    }
-  },
-  "corn_right_s3_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the Corn is pixel-exact at Level 0 (2,17) facing West.",
-    "pose": {
-      "level": 0,
-      "x": 2,
-      "y": 17,
-      "facing": "West"
-    },
-    "corn": {
-      "placement_id": "P00000",
-      "tile_x": 0,
-      "tile_y": 16,
-      "dos_graphic": 527
-    },
-    "dos_reference": "Maps/2,17 west.png"
-  },
-  "wall_grate_s2_left_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the left S2 wall grate is pixel-exact at Level 0 (1,15) facing North.",
-    "pose": {
-      "level": 0,
-      "x": 1,
-      "y": 15,
-      "facing": "North"
-    },
-    "grate": {
-      "placement_id": "O00048",
-      "tile_x": 0,
-      "tile_y": 13,
-      "face": "East"
-    },
-    "viewport_rect": {
-      "x": 66,
-      "y": 72,
-      "width": 10,
-      "height": 12
-    },
-    "calibration": {
-      "key": "OrnamentProjection:Grate:S2:Left",
-      "dx": 0,
-      "dy": 0
-    }
-  },
-  "wall_grate_s1_left_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the left S1 wall grate is pixel-exact at Level 0 (1,14) facing North.",
-    "pose": {
-      "level": 0,
-      "x": 1,
-      "y": 14,
-      "facing": "North"
-    },
-    "grate": {
-      "placement_id": "O00048",
-      "tile_x": 0,
-      "tile_y": 13,
-      "face": "East"
-    }
   },
   "door_top_frame_lateral_F2_restore_20261205": {
     "date": "2026-12-05",
@@ -1110,65 +63,6 @@
     "preserved": "Approved F1 lateral track, centre top frames, panels, jambs, calibration keys, animation and occlusion order unchanged. No MenuItem changes.",
     "test": "Level 0 (2,12) South: the 3 px track should sit directly above the wooden panel (X161-223, Y20-22). Adjust via the Door Top Frame F2 R row if DOS differs. Also check Level 0 (7,10) West (portcullis F2 R) and any F2 Left door.",
     "limitations": "Right offset inferred from the panel calibration, which itself has no recorded pixel-exact approval. F2 Left has no calibration for panel or track."
-  },
-  "altar_inscription_rebirth_pixel_exact_20261205": {
-    "date": "2026-12-05",
-    "status": "Owner confirmed the REBIRTH line is pixel-exact at Level 0 (4,17) facing East.",
-    "pose": {
-      "level": 0,
-      "x": 4,
-      "y": 17,
-      "facing": "East"
-    },
-    "inscription": {
-      "text_data_word_offset": 1548,
-      "line": "REBIRTH",
-      "projection": "F1",
-      "reference_x": 80,
-      "reference_y": 118
-    },
-    "mortar_correction": {
-      "viewport_x": 110,
-      "viewport_y": 65,
-      "width": 4,
-      "height": 26
-    }
-  },
-  "level_0_2_11_south_adjustment_pending_20261205": {
-    "date": "2026-12-05",
-    "status": "Closed by owner approval of the view on 2026-12-06. See door_lateral_inner_jamb_F3_D25A_20261206 for the jamb fix.",
-    "pose": {
-      "level": 0,
-      "x": 2,
-      "y": 11,
-      "facing": "South"
-    },
-    "issue": "RightD3 wall alignment differs from the DOS reference.",
-    "current_calibration": {
-      "piece": "RightD3",
-      "x": 180,
-      "y": 58,
-      "mirror": true
-    }
-  },
-  "door_lateral_inner_jamb_F3_D25A_20261206": {
-    "date": "2026-12-06",
-    "status": "Owner approved the Level 0 (2,11) South view on 2026-12-06 after the inner jamb fix in ViewportLayoutEditor.cs. The editor project built with zero errors.",
-    "reference": "Level 0 (2,11) South. Door at (1,14) is the F3 Right lateral door (right lane, depth 3). Owner DOS screenshot shows the door's inner (left) jamb as a 4 px strip at viewport X147-150, Y27-69; Unity drew black there.",
-    "root_cause": "BlitDosDoorLateralFramesAtDepth drew only the outer D3 lateral jamb per side (registry X16 / X192). The inner jamb, facing the centre lane, was never drawn.",
-    "dos_evidence": "Exhaustive placement search: Door_Lateral_Frame_F3_16x43.png (graphic 90), unmirrored, at X141 Y27 matches all 172 DOS pixels in X147-150. DOS shows only source columns 6-9. ScummVM DM drawSquareD3R also draws the DoorFrameLeftD3L bitmap twice: once as the inner jamb, once flipped as doorFrameRightD3R.",
-    "implementation_on_disk": [
-      "BlitDosDoorFrameProjection gets optional firstColumn/endColumn. Defaults keep every existing caller unchanged.",
-      "BlitDosDoorLateralFramesAtDepth: for D3 Lane 1 Right, when the outer feature is enabled and the centre D3 cell is solid, draw graphic 90 unmirrored at (141,27), columns 6-9. Key DoorLateralFrameProjection:D3:Lane1:Right:Inner, row 'Door Inner Jamb F3 R'."
-    ],
-    "simulation": "Inner jamb composited onto the owner's Unity screenshot: zero differences from DOS in X141-156. Only remaining differences are at X191-207, the approved one-pixel offset of the Right F3 Side outer jamb (door_lateral_right_F3_live_approval_20261127; do not investigate).",
-    "claude_change_withdrawn": "Claude prepared an equivalent registry-driven version (D25A) in parallel. It was not applied to ViewportLayoutEditor.cs. Its temporary inner* fields in DosDoorLateralFramePreviewData.json were reverted to the original content; file content is unchanged but its modification time is now 2026-12-06.",
-    "preserved": "Approved outer F3 lateral jambs and their calibration, F3 door button, render order, front door hierarchy. No MenuItem changes. No OrnamentCalibration.json changes.",
-    "test": "Level 0 (2,11) South: strip at X147-150, Y27-69 should match DOS.",
-    "open_points": [
-      "Left-lane F3 inner jamb (mirror: X67, visible X73-76) is not drawn; needs a DOS reference with a left-lane F3 door.",
-      "Inner jamb is drawn only when the centre D3 cell is solid. Behaviour with an open centre lane is unverified against DOS."
-    ]
   },
   "party_formation_dos_20261207": {
     "date": "2026-12-07",
@@ -1217,24 +111,6 @@
     ],
     "verification": "Standalone test of extracted status mapping verified reading order after each of five consecutive swaps and packed order after an empty-cell move."
   },
-  "test_pop04_sound_20261208": {
-    "date": "2026-12-08",
-    "menu_path": "Tools/Test Pop04 Sound",
-    "purpose": "Play Assets/Audio/Pop04.wav once at full volume via the champion exit editor playback path, without changing audio settings.",
-    "retention_until": "2026-12-15",
-    "owner_approval": {
-      "sound": "Pop04.wav",
-      "status": "approved",
-      "at": "2026-12-08T18:06:34+01:00"
-    },
-    "status": "removed_at_owner_request",
-    "removed_at": "2026-12-08T18:12:59+01:00"
-  },
-  "spell_rune_clicks_approval_20261208": {
-    "status": "owner_approved",
-    "date": "2026-12-08T20:18:22+01:00",
-    "scope": "Clicking spell runes in the ViewEdit spell panel works correctly."
-  },
   "session_20261208_evening_champion_reincarnation": {
     "recorded_at": "2026-12-09T18:50:00+01:00",
     "author": "Claude (owner granted write permission for Progression.json on 2026-12-09)",
@@ -1275,21 +151,6 @@
       "Owner: confirm or correct this entry and add any approvals from that session."
     ]
   },
-  "reincarnation_orig_key_20261209": {
-    "timestamp": "2026-12-09T19:17:08+01:00",
-    "author": "Claude (owner requested this change in chat; owner commits after every change)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-09T19:22:19+01:00", "scope": "ORIG key layout (blue frame, rgb(65,105,225) interior, white label, narrowed BACKSPACE) and ORIG behaviour (original given name, Harpup.wav, sheet closes)" },
-    "file": "Assets/Editor/ViewportLayoutEditor.Reincarnation.cs",
-    "changes": [
-      "GetReincarnationKeyRect: BACKSPACE narrowed from (106,146,70,11) to (106,146,59,11); new ORIG key at index ReincarnationKeys.Length + 2 = (167,146,27,11). OK unchanged at (196,146,21,11). Gaps: 2 px between BACKSPACE and ORIG, 2 px between ORIG and OK.",
-      "PaintReincarnationNamingPanel: ORIG drawn with frame (0,0,255), interior (65,105,225), white label centred like BACKSPACE and OK. Label is uppercase ORIG because the 5x5 sheet font has no lowercase glyphs.",
-      "HandleReincarnationNamingClick: loop extended to the ORIG index.",
-      "ORIG behaviour (owner request 19:19): new ApplyOriginalReincarnationName() sets the first name to the champion's original given name (HeroDefinition.Name, else championSheetName; uppercase, max 7) and calls ConfirmReincarnationName(), which plays Harpup.wav (reincarnation sound), stores the name and recruits the champion, closing the sheet with the REINCARNATED message. The typed title is kept as entered."
-    ],
-    "owner_statement": "Layout exactly as wanted (2026-12-09 19:19).",
-    "verification": "Approved by the owner on 2026-12-09T19:22:19+01:00."
-  },
   "caster_tab_switches_champion_sheet_20261209": {
     "timestamp": "2026-12-09T19:32:54+01:00",
     "author": "Claude (owner requested this change in chat; owner commits after every change)",
@@ -1306,7 +167,10 @@
     "author": "Claude (owner requested this change in chat; owner commits after every change)",
     "status": "implemented_not_compiled_pending_owner_check",
     "owner_rule": "If a champion has no weapon in the weapon hand (the right hand as seen on the monitor, ChampionSheetRightHandX/Y = 61/52), the action icon shows only the empty hand symbol.",
-    "files": ["Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs", "Assets/Editor/ViewportLayoutEditor.Hud.cs"],
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs"
+    ],
     "change": "GetPartyHandIcon got an optional weaponsOnly parameter (default false). With weaponsOnly, an item in the slot is shown only when IsAutomaticAttackHandWeapon(name) is true; otherwise Hand_left_16x16.png is used. Checked in all three branches: world weapon in hand (originalFloor.type), received item, starting item. PaintPartyActionIcon passes weaponsOnly: true.",
     "unchanged": "The hand boxes in the party status bar still show any item held in either hand (weaponsOnly false).",
     "limitation": "Weapon = the explicit list in IsAutomaticAttackHandWeapon. Weapons missing from that list (for example Torch, Vorpal Blade, Diamond Edge, Crossbow, Speed Bow, Throwing Star, Poison Dart, Rock, Bolt Blade) currently show the empty hand in the action icon.",
@@ -1320,7 +184,10 @@
     "geometry_check": "PaintPartyActionIcon already matched: cyan box 20x35 at x = 233 + 22 * column, y = 86; icon at box +2,+10 (y 96); all opaque pixels drawn in palette colour 0 (black).",
     "problem": "The empty action hand used Hand_left_16x16.png (the outline hand of the status-bar hand slot, 13x13 visible). DOS uses a different, solid 14x13 hand in the action area.",
     "new_asset": "Assets/Art/Interface/Action_Empty_Hand_14x13.png (+ .meta, readable, point filter, copied import settings of Hand_left_16x16.png with a new GUID). Pixels taken 1:1 from the owner's DOS screenshot of the four action boxes (identical in all four boxes; nothing else drawn in the box).",
-    "files": ["Assets/Editor/ViewportLayoutEditor.cs (const ActionEmptyHandAssetPath, static actionEmptyHandMissingLogged)", "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (GetPartyHandIcon weaponsOnly branch)"],
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (const ActionEmptyHandAssetPath, static actionEmptyHandMissingLogged)",
+      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (GetPartyHandIcon weaponsOnly branch)"
+    ],
     "change": "When GetPartyHandIcon is called with weaponsOnly and no weapon is in the slot, it returns Action_Empty_Hand_14x13.png. If the asset is missing or unreadable, a single cyan console message is logged and nothing is drawn (no fallback). Status-bar hand slots still use Hand_left/right_16x16.png.",
     "research_20261209": "DOS object table in CSBwin_ObjectDescriptors_Original.json (graphics.dat 559): attackClass = action set. Non-zero for all 46 weapons, Armour 28-31/42/47/52, Junk 6-8/42/43/45, Potion 3/19. Proposed (not done, awaiting owner): show the item icon when attackClass != 0 instead of the IsAutomaticAttackHandWeapon name list.",
     "verification": "Owner to press Play and compare the action boxes with DOS."
@@ -1357,21 +224,13 @@
     "author": "Claude (owner rule given in chat; owner commits after every change)",
     "status": "implemented_not_compiled_pending_owner_check",
     "owner_rule": "PUNCH, KICK, SWING, THROW, BASH, MELEE, CHOP, HIT, STAB, THRUST, JAB, SLASH, CLEAVE, BERZERK, STUN and PARRY (added 2026-12-09T21:27:37+01:00) all share one sound: Assets/Audio/Combat_Attack.wav.",
-    "files": ["Assets/Editor/ViewportLayoutEditor.cs (HashSet PreviewCombatAttackSoundActions with these 15 names)", "Assets/Editor/ViewportLayoutEditor.Hud.cs (TryHandlePreviewActionAreaClick)"],
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.cs (HashSet PreviewCombatAttackSoundActions with these 15 names)",
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (TryHandlePreviewActionAreaClick)"
+    ],
     "change": "Clicking PUNCH or KICK in the empty-hand action menu plays Combat_Attack.wav; WAR CRY keeps War_Cry.wav. Future weapon action menus should use PreviewCombatAttackSoundActions for their sound.",
     "dos_reference_20261209": "dmweb actions table: Punch skill 09 Fight (hidden Ninja), XP 8, stamina 1, hit 38, damage 32, fatigue 1, defense -10; Kick skill 09 Fight, XP 13, stamina 3, hit 28, damage 48, fatigue 5, defense -5; War Cry skill 14 Influence (hidden Priest), XP 7, stamina 1, fatigue 3, defense +4. Damage, stamina and experience are not implemented yet.",
     "verification": "Owner to press Play, open the empty-hand menu and click PUNCH and KICK."
-  },
-  "action_cooldown_20261209": {
-    "timestamp": "2026-12-09T21:12:58+01:00",
-    "author": "Claude (owner approved the proposal in chat; owner commits after every change)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-09T21:15:29+01:00", "scope": "Cooldown shading: black checkerboard over the whole 20x35 action box ((x + y) even pixels), as implemented in ShadePreviewActionBox; owner: perfect." },
-    "rule": "DOS action cooldown is a fixed number of clock ticks per action (dmweb 'Fatigue'); no champion attribute changes it. 6 ticks = 1 s. PUNCH 1 tick, KICK 5, WAR CRY 3. Unverified (owner-supplied list, sources unreachable): Throw 0, Jab 2, Hit/Slash 4, Stab 5, Swing/Block 6, Stun 7, Chop/Hack 8, Disrupt 9, Cleave 12, Shoot 14, Thrust 16, Parry 18, Melee/Bash 20, Berzerk 30; door attacks use 6.",
-    "files": ["Assets/Editor/ViewportLayoutEditor.cs (PreviewEmptyHandActionFatigueTicks, PreviewDosClockTickSeconds, previewActionDisabledUntil)", "Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionDisabled, StartPreviewActionCooldown, UpdatePreviewActionCooldowns, ShadePreviewActionBox; PaintPartyActionIcon; TryHandlePreviewActionAreaClick)"],
-    "change": "Choosing an action starts that champion's cooldown (keyed by champion name, real editor time). While it runs, the champion's action box gets a black checkerboard over the 20x35 box and clicks on it are ignored. An EditorApplication.update callback redraws when a cooldown ends and unregisters when none is left.",
-    "open": "None for the shading (approved). Weapon-action tick values remain unverified.",
-    "verification": "Owner to press Play: KICK should grey the box for about 0.8 s, PUNCH about 0.17 s, WAR CRY 0.5 s."
   },
   "action_menu_samurai_sword_20261209": {
     "timestamp": "2026-12-09T21:24:40+01:00",
@@ -1406,7 +265,10 @@
     "status": "implemented_not_compiled_pending_owner_check",
     "owner_rule": "Weapon hand (right on screen) holds: nothing -> empty hand icon, opens PUNCH/KICK/WAR CRY; a weapon -> its icon (menu if defined); any other item such as an apple -> blank cyan 20x35 box, no icon, not clickable (it is not a weapon). Matches the DOS manual: the action button is blank for a non-action object.",
     "history": "21:45 Claude misread the owner's report as a bug and made non-weapons show the empty hand; corrected 21:49 to the blank box.",
-    "files": ["Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionHandEmpty = nothing in hand; IsPreviewActionHandBlank; GetPreviewActionIcon; PaintPartyActionIcon returns after the cyan fill for blank)", "Assets/Editor/ViewportLayoutEditor.cs (PreviewActionIconMissingLogged)"],
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.Hud.cs (IsPreviewActionHandEmpty = nothing in hand; IsPreviewActionHandBlank; GetPreviewActionIcon; PaintPartyActionIcon returns after the cyan fill for blank)",
+      "Assets/Editor/ViewportLayoutEditor.cs (PreviewActionIconMissingLogged)"
+    ],
     "change": "Decided by GetActionHandItemName: empty -> Action_Empty_Hand_14x13.png and the hand menu; IsActionIconItem -> item icon; otherwise blank and GetPreviewActionMenuActions returns null so the click is consumed. A missing icon for a weapon or the empty hand logs one cyan line per champion and item.",
     "verification": "Owner to press Play with nothing, a weapon and an apple in the weapon hand."
   },
@@ -1428,16 +290,6 @@
     "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs (PaintPreviewActionMenu)",
     "change": "Cyan panel height = 9 + 12 * number of actions (45 for three, 33 for two, 21 for one); below it the action area stays black. Simulated TIGGY THROW/BASH render matches the DOS screenshot pixel for pixel (0 differences); the dagger menu (AZIZI THROW/STAB) differs from the owner's Unity screenshot only in the now-black third row.",
     "verification": "Owner to press Play and open a two-action menu (Samurai Sword or dagger)."
-  },
-  "spell_tab_and_action_menu_same_champion_20261209": {
-    "timestamp": "2026-12-09T22:07:25+01:00",
-    "author": "Claude (owner bug report in chat with screenshot; owner commits after every change)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-09T22:15:04+01:00", "scope": "Spell panel caster tab and action menu always show the same champion, both directions; owner: perfect." },
-    "owner_rule": "All tabs must show the same champion: the spell panel caster tab and the action menu header (screenshot showed HAWK above, AZIZI below).",
-    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs",
-    "change": "TryHandlePreviewActionAreaClick: opening a champion's action menu also makes that champion the spell caster (previewSpellcasterName, saved with SaveChampionPartySession). TryHandlePreviewSpellClick: switching the caster tab while an action menu is open moves the menu to that champion; if that champion has no menu (blank box, weapon without menu) or is in cooldown, the menu closes. Together with caster_tab_switches_champion_sheet_20261209 the open champion sheet follows too.",
-    "verification": "Owner to press Play: open AZIZI's action menu (spell tab must show AZIZI), then click HAWK's spell tab (action menu must show HAWK or close)."
   },
   "hawk_arrow_diag_removed_20261210": {
     "timestamp": "2026-12-10T18:24:00+01:00",
@@ -1461,30 +313,6 @@
     "unchanged": "Action sound, cooldown and menu closing.",
     "note": "Written before the owner's git commit; not previously logged.",
     "verification": "Owner to click an action: sound and cooldown as before, no console line."
-  },
-  "viewedit_info_panel_skill_overview_20261210": {
-    "timestamp": "2026-12-10T19:05:00+01:00",
-    "author": "Claude (owner design in chat; permanent write permission granted 2026-12-10 19:04)",
-    "status": "implemented_not_compiled_pending_owner_check",
-    "owner_rule": "Edit Mode info panel LEFT of the unchanged 320x200 screen. Per party champion: name, then FIGHTER/NINJA/PRIEST/WIZARD as 'level - experience/next-level experience' with German thousand separator '.', no rank words. Same 5x5 font and champion colours as the DOS messages. Panel sized for the worst case; the widest line currently shown is the reference for the others; the 320x200 screen never moves (option 1).",
-    "layout": "Panel 194x200 (worst case 'FIGHTER 14 - 8.191.999/8.192.000' = 32 chars x 6 - 1 + 2 = 193, rounded to even). Centered frame 514x200: panel x 0..193, screen x 194..513. Text block right-aligned against the screen, width = widest overview line (min 10 chars); all lines share the same left x. Line height 7, 3 px gap between champions. Level 15 shows only the experience. Owner messages (ShowInfo) below the overview: newest white, older grey (146), word-wrapped to the same width.",
-    "experience": "Same as GetChampionSkillRank: hidden starting levels (n >= 1 -> 250 * 2^(n-1)) summed, plus Ninja throwing experience from EditorPrefs. Next level at 500 << level.",
-    "files": [
-      "Assets/Editor/ViewportLayoutEditor.cs (InfoPanel constants and static fields; ApplyExact320x200EditModePresentation shifts GameplayRoot/viewport by InfoPanelWidth / 2 and calls EnsureInfoPanel; RestoreEditModePresentationOverrides calls DestroyInfoPanel)",
-      "Assets/Editor/ViewportLayoutEditor.Navigation.cs (TryGetLogical320x200FromGameView: frame width PreviewWidth + InfoPanelWidth, minus InfoPanelWidth)",
-      "Assets/Editor/ViewportLayoutEditor.EditorUI.cs (ShowInfo, ClearInfo, EnsureInfoPanel, DestroyInfoPanel, UpdateInfoPanelSkillOverview, AddInfoPanelLine, FormatInfoPanelSkillLine, FormatInfoPanelNumber, RedrawInfoPanel, DrawInfoPanelText)"
-    ],
-    "implementation": "Separate RawImage 'ViewEditInfoPanel' (HideAndDontSave, raycastTarget false) on the dungeon canvas with its own 194x200 point-filtered texture. Reused after script reload, duplicates destroyed. Overview rebuilt on every Edit Mode presentation.",
-    "unchanged": "The 320x200 texture and all code drawing into it; GetChampionSkillRank.",
-    "mockup": "Owner approved the simulation (5x5 font, DOS champion colours) on 2026-12-10 18:58.",
-    "panel_width_170_20261210T1940": "Owner decision: InfoPanelWidth 194 -> 170 to balance skill info and game view. Covers skill levels 0-10 (lines up to 28 chars, 'FIGHTER 10 - 511.999/512.000'); from level 11 on, lines are cut at the left and the width must be raised again (194 covers all). Game View size now 490x200 (frame: panel x 0..169, screen x 170..489).",
-    "xp_column_alignment_20261210T2106": "Owner correction: the next-level XP is right-aligned too (padded to the widest next-level XP), so '   48/  500' sits under '1.000/2.000' with the last digits aligned.",
-    "xp_column_alignment_20261210T2104": "Owner report: the XP numbers were ragged. New AlignInfoPanelExperienceColumn (EditorUI.cs): current XP right-aligned to the widest current XP of all shown champions, so all '/' line up and the next-level XP starts in one column. Level 15 lines (no '/') are right-aligned to the same column. The widest line can grow by a few characters (still within the 170 px panel up to level 10).",
-    "name_frame_20261210T1931": "Owner decision after mockups: block background reverted; text back in the slot colour on black, and a white (255,255,255) 1 px frame around the champion name only (1 px space around the letters, frame x text left - 2 .. name end + 1, y name top - 2 .. name top + 6). Skills start 9 px below the name top; 5 px between champions; first name at y 3.",
-    "block_background_20261210T1925": "Owner request: each champion block is filled with the slot colour (green/yellow/red/blue, unchanged DOS values) and the text is white (255,255,255). Fill: 1 px padding around the text, x from text left - 1 to InfoPanelWidth - InfoPanelScreenGap (2 black px gap to the screen), y from block top - 1 to the row after the last glyph; 3 black rows between champions. Owner messages below stay white/grey on black. Blue brightening was mocked up and declined (keep original).",
-    "owner_check_20261210T1913": "Owner screenshot: panel shows AZIZI, IAIDO, HAWK in slot colours with aligned columns. Text touched the screen (0 px gap).",
-    "screen_gap_20261210T1915": "Owner request: 3 px gap between text and screen (InfoPanelScreenGap = 3). The worst-case line now runs x 0..190, gap 191..193; panel width unchanged at 194.",
-    "verification": "Owner to compile, add a 514x200 Game View size, and check: panel left of the screen, columns aligned, clicks on the screen still hit the right spots (action menu, champion sheet, movement arrows, held-item cursor)."
   },
   "editor_layout_codered_20261210": {
     "timestamp": "2026-12-10T19:52:00+01:00",
@@ -1517,17 +345,6 @@
     "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: TORCH -> SWING)",
     "behaviour": "The action box shows the torch icon instead of the blank box (IsActionIconItem is true for entries in PreviewWeaponActionMenus); click opens a one-row SWING menu with Combat_Attack.wav and the 6-tick SWING cooldown. TORCH stays out of IsAutomaticAttackHandWeapon, so pickup behaviour is unchanged. Exception to action_icon_non_weapon_rule_20261209 (torch is an action object in DOS).",
     "verification": "Owner to press Play with a torch in a champion's weapon hand: torch icon in the action box, SWING menu on click."
-  },
-  "action_menu_arrow_20261210": {
-    "timestamp": "2026-12-10T20:24:00+01:00",
-    "author": "Claude (owner request in chat)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-10T20:24:00+01:00", "scope": "Arrow in the weapon hand: arrow icon in the action box, THROW/STAB menu." },
-    "owner_rule": "An arrow in the weapon hand offers THROW, STAB.",
-    "dos_reference": "dmweb item table: Arrow, weight 0.2, Throw (0, 0), Stab (48, 0); both difficulty 0. dmweb training page lists Arrow under Ninja Stab and Throw. Project data: Arrow (Weapon subtype 27) and Slayer (28) share attackClass 26; Slayer not added (owner asked for Arrow only).",
-    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: ARROW -> THROW, STAB)",
-    "behaviour": "Arrow icon in the action box (ARROW not in IsAutomaticAttackHandWeapon; icon via PreviewWeaponActionMenus), two-row menu like the dagger (cyan panel 33 px). THROW and STAB play Combat_Attack.wav; cooldowns THROW 0, STAB 5 ticks (owner-supplied, unconfirmed). THROW does not launch the arrow yet (same open point as action_menu_rock_throw_20261209). HAWK starts with an arrow in his weapon hand (61,52).",
-    "verification": "Owner to press Play with HAWK and open his action menu."
   },
   "weapon_hero_click_log_removed_20261210": {
     "timestamp": "2026-12-10T20:30:00+01:00",
@@ -1611,61 +428,6 @@
     "not_done": "Shoot uses the throw flight (no extra range/damage from the sling); bows/crossbow (ARROW, SLAYER) not added.",
     "verification": "Owner to press Play: sling in the attack hand and a rock in the other hand -> SHOOT fires the rock; empty other hand -> NEED AMMO."
   },
-  "ammo_auto_placement_20261210": {
-    "timestamp": "2026-12-10T21:25:00+01:00",
-    "author": "Claude (owner rule in chat, with answers to clarifying questions)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-10T21:47:00+01:00", "scope": "Ammo placement order (left hand, top row, bottom row, backpack), reload after a shot, bow SHOOT; owner: works perfect." },
-    "owner_rule": "Throwable ammunition dropped on a champion goes automatically to: 1. the left (ready) hand if it is empty and the attack hand holds a sling or bow that shoots it; 2. the two side pouches marked by the owner, bottom to top; 3. the first free backpack slot.",
-    "ammo_items": "ARROW, SLAYER (SLAYERARROW), ROCK, POISONDART, THROWINGSTAR, DAGGER (ChampionAutoAmmoItems). Note: a Dagger dropped on a champion now goes to the pouches/backpack instead of the attack hand.",
-    "slots": "Side pouches (5,89) bottom then (5,72) top (ChampionAutoAmmoPouchSlots; the slots marked red in the owner's screenshot). Launcher ammo: SLING -> ROCK; BOW, CROSSBOW, SPEEDBOW -> ARROW, SLAYER (PreviewShootAmmunition; bows still have no SHOOT menu).",
-    "triggers": "Item on the cursor (from the floor or from another champion) dropped on: a party status box, a champion mirror, or the open champion sheet outside any slot. A drop exactly on a slot still uses that slot. Ground pickup itself still puts the item on the cursor (existing rule 'Ground pickup itself NEVER auto-equips').",
-    "files": [
-      "Assets/Editor/ViewportLayoutEditor.cs (ChampionAutoAmmoItems, ChampionAutoAmmoPouchSlots, bows added to PreviewShootAmmunition)",
-      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs (new TryAutoPlaceHeldAmmo; TryHandleChampionEquipmentClick calls it when no slot is hit)",
-      "Assets/Editor/ViewportLayoutEditor.ChampionSheet.cs (both auto-equip call sites try TryAutoPlaceHeldAmmo first)"
-    ],
-    "not_changed": "Manual placement rules (IsPermittedChampionItemSlot) for the pouches are unchanged: placing an arrow by hand into the top pouch (5,72) is still refused.",
-    "verification": "Owner to drop arrows/rocks on a champion's status box: pouch bottom, then top, then backpack; with a sling in the attack hand and an empty left hand, a rock goes into the left hand first."
-  },
-  "action_menu_bow_shoot_20261210": {
-    "timestamp": "2026-12-10T21:25:00+01:00",
-    "author": "Claude (owner request in chat)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-10T21:47:00+01:00", "scope": "Ammo placement order (left hand, top row, bottom row, backpack), reload after a shot, bow SHOOT; owner: works perfect." },
-    "owner_rule": "Bow in the attack hand offers SHOOT, both with ammunition in the left hand (shot) and without (NEED AMMO), like the sling.",
-    "dos_reference": "Project data: Bow (Weapon subtype 25) action set 27, the same as Sling. dmweb training page: Bow under Ninja Shoot. DM manual: a bow cannot shoot unless the champion has an arrow in the ready hand.",
-    "file": "Assets/Editor/ViewportLayoutEditor.cs (PreviewWeaponActionMenus: BOW -> SHOOT; PreviewShootAmmunition already had BOW -> ARROW, SLAYER, SLAYERARROW)",
-    "behaviour": "Bow icon in the action box, one-row SHOOT menu. Arrow or Slayer in the left hand (5,52): it flies forward on the THROW flight and leaves the hand; Ninja throwing XP to the shooter; SHOOT cooldown 14 ticks (owner-supplied, unconfirmed). Otherwise 'NEED AMMO' in the shooter's colour, no shot, no cooldown (ShootWithActionHandWeapon).",
-    "not_done": "Crossbow and Speedbow (same action set, ammunition entries already present) have no SHOOT menu yet. The arrow flies like a thrown item (no extra bow range/damage).",
-    "verification": "Owner to press Play with Linflas: bow in the attack hand; with an arrow in the left hand SHOOT fires it, with an empty left hand NEED AMMO."
-  },
-  "ammo_auto_reload_after_shot_20261210": {
-    "timestamp": "2026-12-10T21:31:00+01:00",
-    "author": "Claude (owner bug report in chat)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-10T21:47:00+01:00", "scope": "Ammo placement order (left hand, top row, bottom row, backpack), reload after a shot, bow SHOOT; owner: works perfect." },
-    "owner_rule": "After a shot, the champion's left (ready) hand must reload automatically from the ammunition in the red-marked pouches.",
-    "file": "Assets/Editor/ViewportLayoutEditor.Hud.cs (new ReloadReadyHandFromPouches, called by ShootWithActionHandWeapon after a successful shot)",
-    "behaviour": "After SHOOT (sling or bow): if the left hand is empty, the first matching ammunition (PreviewShootAmmunition for the launcher) is taken from the top pouch (5,72), else the bottom pouch (5,89), and placed in the left hand via TryPickActionHandItemOntoCursor + TryAutoPlaceHeldAmmo. Pouches empty in reverse order of the auto-placement (filled bottom to top). Nothing happens when no matching ammunition is in the pouches.",
-    "not_done": "No reload from the quiver slots (61/78, 72/89) or the backpack; no reload after an action-hand THROW.",
-    "verification": "Owner to SHOOT with Linflas with arrows in the pouches: after each shot the next arrow appears in the left hand until the pouches are empty, then NEED AMMO."
-  },
-  "ammo_slot_order_top_to_bottom_20261210": {
-    "timestamp": "2026-12-10T21:40:00+01:00",
-    "author": "Claude (owner correction in chat, Linflas screenshot)",
-    "status": "owner_approved",
-    "owner_approval": { "status": "approved", "at": "2026-12-10T21:47:00+01:00", "scope": "Ammo placement order (left hand, top row, bottom row, backpack), reload after a shot, bow SHOOT; owner: works perfect." },
-    "owner_rule": "First ammunition stays where it goes now (left hand with a bow/sling). The 2nd goes to the upper side pouch (5,72) or the first quiver cell (61,72) (red marks). More ammunition fills the throwable slots from top to bottom where free; when all are occupied it goes to an all-purpose (backpack) slot.",
-    "change": "ChampionAutoAmmoPouchSlots (bottom-to-top pouches) replaced by ChampionAutoAmmoSlots: (5,72), (61,72), (78,72), (5,89), (61,89), (78,89) - top row left to right, then bottom row. Used by TryAutoPlaceHeldAmmo (ChampionEquipment.cs) and ReloadReadyHandFromPouches (Hud.cs, reloads from the last slot backwards, now including the quiver cells).",
-    "supersedes": "slot order in ammo_auto_placement_20261210 and ammo_auto_reload_after_shot_20261210.",
-    "files": [
-      "Assets/Editor/ViewportLayoutEditor.cs",
-      "Assets/Editor/ViewportLayoutEditor.ChampionEquipment.cs",
-      "Assets/Editor/ViewportLayoutEditor.Hud.cs"
-    ],
-    "verification": "Owner to give Linflas (bow) several arrows one by one: 1st left hand, 2nd (5,72), 3rd (61,72), then (78,72), (5,89), (61,89), (78,89), then backpack."
-  },
   "action_menu_poison_dart_20261210": {
     "timestamp": "2026-12-10T21:54:00+01:00",
     "author": "Claude (owner request in chat)",
@@ -1676,16 +438,6 @@
     "behaviour": "Same as the Arrow: dart icon in the action box, THROW (flies forward like the arrow, Ninja throwing XP to the thrower, no cooldown) and STAB (Combat_Attack.wav, 5 ticks). Auto-placement unchanged (already listed: left hand only with a launcher that shoots it - none does - otherwise the six ammunition slots, then the backpack).",
     "dos_reference": "dmweb training page lists Poison Dart under Ninja Stab and Throw. Exact Poison Dart action list/difficulties not checked on the dmweb item page (unreachable).",
     "verification": "Owner to press Play with a Poison Dart in a champion's attack hand (e.g. GANDO): THROW and STAB menu."
-  },
-  "poison_dart_bow_off_hand_20261210": {
-    "timestamp": "2026-12-10T21:59:00+01:00",
-    "author": "Claude (owner report with Linflas screenshot)",
-    "status": "reverted",
-    "reverted_20261210T2200": "Owner decision after source check: keep the Poison Dart as in the original game. dmweb: bows require arrows or slayers (class 10), the sling requires rocks; Poison Dart is class 12 (Throw, Stab). POISONDART removed from the bow entries of LauncherOffHandFirstItems, so a dart never goes to a bow's off hand first; it follows the ammunition slot order (ChampionAutoAmmoSlots), then the backpack. Its THROW/STAB menu stays.",
-    "owner_rule": "A Poison Dart transferred from another champion or picked up must behave like the Arrow: the first one goes to the off (left) hand of a champion holding a bow.",
-    "cause": "The left-hand-first rule used PreviewShootAmmunition (what the launcher shoots); a bow does not shoot darts, so the dart skipped the hand and went to (5,72).",
-    "change": "New LauncherOffHandFirstItems (ViewportLayoutEditor.cs): SLING -> ROCK; BOW, CROSSBOW, SPEEDBOW -> ARROW, SLAYER, SLAYERARROW, POISONDART. TryAutoPlaceHeldAmmo (ChampionEquipment.cs) uses it for the off-hand-first step. PreviewShootAmmunition is unchanged, so SHOOT with a dart in the off hand still shows NEED AMMO, and the reload after a shot only takes arrows/slayers.",
-    "verification": "Owner to give Linflas (bow, empty left hand) a Poison Dart: it goes to the left hand; further darts follow the ammunition slot order."
   },
   "action_menu_club_20261210": {
     "timestamp": "2026-12-10T22:05:00+01:00",
@@ -1771,11 +523,16 @@
       "SPELLSHIELD": "Uses one charge of the wand in the action hand (15 at start, tracked per item instance). At 0 charges nothing happens. No shield effect yet.",
       "CALM": "No effect yet.",
       "health": "Champion health is now tracked (current/maximum); the status health bar and the sheet HEALTH line show it. Nothing in the game damages champions yet; use 'Hurt Leader -20' in ViewEdit to test HEAL (makes the leader lose 20 health, never below 1).",
-    "heal_owner_approval_20261210T2246": "Owner: heal works (HEAL turns the user's mana into his own health; tested with Hurt Party -20). SPELLSHIELD and CALM still pending.",
-    "test_button_20261210T2247": "Owner could not change the leader; the ViewEdit button is now 'Hurt Party -20' (HurtPartyForHealTest): every living party champion loses 20 health, never below 1. Leader selection itself (click the name in a status box, SelectPreviewPartyLeader) unchanged."
+      "heal_owner_approval_20261210T2246": "Owner: heal works (HEAL turns the user's mana into his own health; tested with Hurt Party -20). SPELLSHIELD and CALM still pending.",
+      "test_button_20261210T2247": "Owner could not change the leader; the ViewEdit button is now 'Hurt Party -20' (HurtPartyForHealTest): every living party champion loses 20 health, never below 1. Leader selection itself (click the name in a status box, SelectPreviewPartyLeader) unchanged."
     },
     "not_done": "No cooldowns, sounds or Priest XP for CALM/SPELLSHIELD/HEAL; no skill gating (Heal difficulty 3, Spellshield 2); spell shield and calm effects; health and charges are not saved between editor sessions (like mana).",
-    "verification": "Owner: press 'Hurt Party -20', open her action menu, HEAL: health rises, mana falls. SPELLSHIELD 15 times, then it does nothing."
+    "verification": "Owner: press 'Hurt Party -20', open her action menu, HEAL: health rises, mana falls. SPELLSHIELD 15 times, then it does nothing.",
+    "owner_approval_heal": {
+      "status": "approved",
+      "at": "2026-12-11T18:09:00+01:00",
+      "scope": "Wand HEAL: heals only the champion who uses the wand. CALM and SPELLSHIELD still pending."
+    }
   },
   "end_of_day_20261210": {
     "timestamp": "2026-12-10T22:50:00+01:00",
