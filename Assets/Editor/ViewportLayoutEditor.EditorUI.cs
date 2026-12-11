@@ -1691,13 +1691,29 @@ public partial class ViewportLayoutEditor
 
     GUILayout.Space(8f);
     // Owner 2026-12-11: "Auto" = DOS light model; L1-L6 = manual override.
+    // Owner 2026-12-11: "Auto" is 3 px wider than the L buttons (32 vs 29).
     bool lightAuto = previewDosLightAuto;
-    int selectedLightStage = GUILayout.Toolbar(
-        lightAuto ? 0 : previewDungeonLightStage,
-        new[] { "Auto", "L1", "L2", "L3", "L4", "L5", "L6" },
-        GUILayout.Width(203f));
+    // Owner 2026-12-11: Auto is a toggle switch; green text when on, white when off.
+    GUIStyle autoStyle = new GUIStyle("ButtonLeft");
+    Color autoInk = lightAuto ? Color.green : Color.white;
+    autoStyle.normal.textColor = autoStyle.hover.textColor = autoStyle.active.textColor =
+        autoStyle.focused.textColor = autoStyle.onNormal.textColor = autoStyle.onHover.textColor =
+        autoStyle.onActive.textColor = autoStyle.onFocused.textColor = autoInk;
+    bool autoPressed = GUILayout.Toggle(lightAuto, "Auto", autoStyle, GUILayout.Width(32f));
+    int pickedStage = GUILayout.Toolbar(
+        lightAuto ? -1 : previewDungeonLightStage - 1,
+        new[] { "L1", "L2", "L3", "L4", "L5", "L6" },
+        GUILayout.Width(174f));
     NoteContentRight();
-    if (selectedLightStage == 0 && !lightAuto)
+    int selectedLightStage = pickedStage >= 0 && (lightAuto || pickedStage + 1 != previewDungeonLightStage)
+        ? pickedStage + 1 : (autoPressed != lightAuto ? (autoPressed ? 0 : -2) : -1);
+    if (selectedLightStage == -2)
+    {
+      // Auto switched off: keep the current stage as the manual stage.
+      previewDosLightAuto = false;
+      Repaint();
+    }
+    else if (selectedLightStage == 0 && !lightAuto)
     {
       previewDosLightAuto = true;
       UpdateAutomaticLightStage();
