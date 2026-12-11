@@ -62,6 +62,8 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 9. Newest confirmed owner instruction wins over older ones.
 10. When delivering ZIPs: files at ZIP root, real Europe/Berlin timestamps, state each file's destination (default `C:\Unity\DM\Assets\Editor\`).
 11. Stop any playing Unity preview audio before starting a new request.
+12. **Never read a whole .cs file** (some are 150-215 KB). Search for the method name and read only that method plus a few lines around it. Name file + method in requests and reports.
+13. Do not summarize or confirm these rules at the start of a session; just follow them.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file
