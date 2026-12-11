@@ -84,10 +84,11 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Items**: gold key, bread F1–F3; scroll F1/F2; Altar of Vi scroll F1–F3; corn right S3.
 **ViewEdit / HUD**: champion sheet F1 interaction; unapplied-coordinate reset; spell rune clicks; reincarnation ORIG key; caster tab and action menu always show the same champion; action cooldown checkerboard shading; info panel with skill overview (170 px, name frame, aligned XP).
 **Actions**: Arrow THROW/STAB; Bow SHOOT and NEED AMMO; ammo auto-placement order and reload after a shot; Wand HEAL (heals only the champion who uses the wand).
+**Experience**: throwing XP to the thrower, CSBwin ThrowByCharacter formula (8; weapon +4; class <= 12 + kinetic energy / 4) with DOS weapon data; menu THROW +5 (2026-12-11).
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
-- THROW launches the action-hand item; throwing XP to the thrower; attack hand reloads after a throw
+- THROW launches the action-hand item; attack hand reloads after a throw
 - Unused action rows blank; combat attack sound rule; caster tab switches the champion sheet
 - Party formation clicks (DOS) and status order follows formation
 - Floor content occluded by walls; door top frame lateral F2; monster palette reimport

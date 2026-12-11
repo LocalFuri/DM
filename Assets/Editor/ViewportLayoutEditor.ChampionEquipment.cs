@@ -2447,6 +2447,7 @@ public partial class ViewportLayoutEditor
       flightStage = 0, remainingRange = TestThrowInitialRange,
       decay = TestThrowDecay, direction = previewFacing,
       impactCategory = ThrowImpactCategoryForItem(physical.ItemType),
+      itemType = physical.ItemType,
       forwardX = fx, forwardY = fy
     });
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);

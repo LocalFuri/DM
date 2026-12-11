@@ -1720,9 +1720,9 @@ public partial class ViewportLayoutEditor
     item.landingTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds;
     if (!awardThrowingExperience) { }
     else if (throwerPartySlot >= 0)
-      AwardThrowingExperience(throwerPartySlot, item.impactCategory);
+      AwardThrowingExperience(throwerPartySlot, item.itemType, fromActionMenu: true);
     else
-      AwardPartyLeaderThrowingExperience(item.impactCategory);
+      AwardPartyLeaderThrowingExperience(item.itemType);
     TraceUnityThrow("RELEASE", item, "mouse button released");
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.

@@ -411,18 +411,75 @@ public partial class ViewportLayoutEditor
     return "ViewportLayoutEditor.ThrowingExperience." + NormalizeChampionAssetKey(name);
   }
 
-  private void AwardPartyLeaderThrowingExperience(ThrownItemSoundCategory itemCategory)
+  private void AwardPartyLeaderThrowingExperience(string itemType)
   {
-    AwardThrowingExperience(partyLeaderIndex, itemCategory);
+    AwardThrowingExperience(partyLeaderIndex, itemType, fromActionMenu: false);
   }
 
   // Throwing experience goes to the champion who threw: the party leader for
   // a throw from the cursor, the acting champion for the action menu THROW
   // (owner rule 2026-12-10). The level-up message uses that champion's colour.
-  private void AwardThrowingExperience(int partySlot, ThrownItemSoundCategory itemCategory)
+  // Amount (CSBwin Mouse.cpp ThrowByCharacter, skill 10 Throw): 8; a weapon
+  // +4, and a weapon of class <= 12 also + kinetic energy / 4. The action menu
+  // THROW adds the action table grant 5 (Attack.cpp, experienceForAttacking[42]).
+  // Weapon class and kinetic energy: DungeonMasterItems-with-slot-rules.json,
+  // identical to the DOS 3.4 weapon table (FIRES_UNPACKED.EXE offset 162776).
+  private void AwardThrowingExperience(int partySlot, string itemType, bool fromActionMenu)
   {
-    int experienceAward = itemCategory == ThrownItemSoundCategory.Weapon ? 12 : 8;
+    if (!TryGetPreviewItemThrowInfo(itemType, out bool isWeapon, out int itemClass, out int kineticEnergy))
+    {
+      Debug.LogError("Throw experience: no item data for '" + itemType + "'; no experience awarded.");
+      return;
+    }
+    int experienceAward = 8;
+    if (isWeapon)
+    {
+      experienceAward += 4;
+      if (itemClass <= 12)
+        experienceAward += kineticEnergy / 4;
+    }
+    if (fromActionMenu)
+      experienceAward += 5;
     AwardChampionClassExperience(partySlot, "NINJA", experienceAward);
+  }
+
+  // Category, weapon class and kinetic energy per item name (name, sprite key,
+  // variants, and the name without a "(...)" state suffix such as "Torch (Lit)").
+  private bool TryGetPreviewItemThrowInfo(string itemType, out bool isWeapon,
+      out int itemClass, out int kineticEnergy)
+  {
+    if (previewItemThrowInfo == null)
+    {
+      previewItemThrowInfo = new Dictionary<string, (bool, int, int)>(System.StringComparer.OrdinalIgnoreCase);
+      TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(
+          "Assets/Art/Items/DungeonMasterItems-with-slot-rules.json");
+      var rows = asset != null ? JsonUtility.FromJson<PreviewItemWeightTable>(asset.text)?.items : null;
+      if (rows == null)
+        Debug.LogError("Throw experience: could not read Assets/Art/Items/DungeonMasterItems-with-slot-rules.json");
+      else
+        foreach (var row in rows)
+        {
+          bool weapon = row.category == "Weapon";
+          var info = (weapon, weapon && row.weapon != null ? row.weapon.itemClass : 0,
+              weapon && row.weapon != null ? row.weapon.kineticEnergy : 0);
+          var names = new List<string> { row.name, row.spriteKey };
+          if (row.variants != null) names.AddRange(row.variants);
+          foreach (string name in names)
+          {
+            if (string.IsNullOrEmpty(name)) continue;
+            previewItemThrowInfo.TryAdd(NormalizeChampionAssetKey(name), info);
+            int bracket = name.IndexOf(" (", System.StringComparison.Ordinal);
+            if (bracket > 0)
+              previewItemThrowInfo.TryAdd(NormalizeChampionAssetKey(name.Substring(0, bracket)), info);
+          }
+        }
+    }
+    isWeapon = false; itemClass = 0; kineticEnergy = 0;
+    if (string.IsNullOrEmpty(itemType)
+        || !previewItemThrowInfo.TryGetValue(NormalizeChampionAssetKey(itemType), out var found))
+      return false;
+    (isWeapon, itemClass, kineticEnergy) = found;
+    return true;
   }
 
   // Earned class experience per champion (EditorPrefs). NINJA keeps the

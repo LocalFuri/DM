@@ -729,7 +729,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   // offset 165228, 44 x 6 bytes) give Dagger (set 12), Arrow/Slayer (26) and
   // Poison Dart (40) action 9 (STAB, skill 9 Fight), not action 14 (STAB,
   // skill 5 Thrust). HEAL is computed in AwardPreviewActionExperience; THROW
-  // keeps AwardThrowingExperience.
+  // uses AwardThrowingExperience (ThrowByCharacter amount + table 5).
   private static readonly Dictionary<string, (string className, int amount)> PreviewActionExperience =
       new Dictionary<string, (string className, int amount)>
   {
@@ -796,6 +796,11 @@ public partial class ViewportLayoutEditor : EditorWindow
     // for now; in DOS a beginner sees only SWING, PARRY and CHOP unlock with skill
     // (todo in next_actions: gate the rows by skill level).
     { "SWORD", new[] { "SWING", "PARRY", "CHOP" } },
+    // Axe (Weapon subtype 18, action set 20). DOS 3.4 action sets
+    // (FIRES_UNPACKED.EXE offset 165228): SWING, CHOP, MELEE with level bytes
+    // 0 and 5. MELEE (level 5) waits for the skill gating like the Samurai
+    // Sword's MELEE. Owner 2026-12-11.
+    { "AXE", new[] { "SWING", "CHOP" } },
     // Wand (Junk/Weapon subtype 35, action set 28). Owner 2026-12-10: all three
     // rows; effects, charges, sounds and skill gating are todo (next_actions).
     { "WAND", new[] { "CALM", "SPELLSHIELD", "HEAL" } }
@@ -998,6 +1003,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   private static readonly Dictionary<string, int> PreviewItemInitialCharges =
       new Dictionary<string, int> { { "WAND", 15 } };
   private Dictionary<string, int> previewWorldItemWeights;
+  // Throw experience data per item key: weapon?, weapon class, kinetic energy.
+  private Dictionary<string, (bool isWeapon, int itemClass, int kineticEnergy)> previewItemThrowInfo;
   private readonly Dictionary<string, int> previewChampionFood =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
   // Nutrition foundation: WATER is independent from FOOD, just as in CSBwin.

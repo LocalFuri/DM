@@ -269,6 +269,15 @@ public partial class ViewportLayoutEditor
     public string spriteKey = null;
     public string[] variants = null;
     public float weight = 0f;
+    public string category = null;
+    public PreviewItemWeaponData weapon = null;
+  }
+
+  [System.Serializable]
+  private sealed class PreviewItemWeaponData
+  {
+    public int itemClass = 0;
+    public int kineticEnergy = 0;
   }
 
   // Central item-category sound rule. Every weapon makes a metallic landing
@@ -755,6 +764,7 @@ public partial class ViewportLayoutEditor
     internal int remainingRange, decay;
     internal DungeonFacing direction;
     internal ThrownItemSoundCategory impactCategory;
+    internal string itemType; // for the throwing experience
     internal int forwardX, forwardY;
     internal bool torch;
     internal string championName;
