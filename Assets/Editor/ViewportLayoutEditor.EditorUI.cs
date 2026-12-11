@@ -1699,7 +1699,10 @@ public partial class ViewportLayoutEditor
     autoStyle.normal.textColor = autoStyle.hover.textColor = autoStyle.active.textColor =
         autoStyle.focused.textColor = autoStyle.onNormal.textColor = autoStyle.onHover.textColor =
         autoStyle.onActive.textColor = autoStyle.onFocused.textColor = autoInk;
-    bool autoPressed = GUILayout.Toggle(lightAuto, "Auto", autoStyle, GUILayout.Width(32f));
+    // Wide enough for the whole word (32 px clipped it to "Autc").
+    // Owner 2026-12-11: double width (64 px) so the button is easy to see.
+    float autoWidth = Mathf.Max(64f, Mathf.Ceil(autoStyle.CalcSize(new GUIContent("Auto")).x));
+    bool autoPressed = GUILayout.Toggle(lightAuto, "Auto", autoStyle, GUILayout.Width(autoWidth));
     // The L button of the current stage is always highlighted, also the one
     // Auto has chosen, so the automatic light level is visible.
     int shownStage = previewDungeonLightStage - 1;
