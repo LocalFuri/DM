@@ -253,6 +253,9 @@ public partial class ViewportLayoutEditor : EditorWindow
       new List<RenderedDosWallOrnament>();
   private int renderedDosLevel, renderedDosX, renderedDosY;
   private DungeonFacing renderedDosFacing;
+  // Not serialized: false after every script reload until the next compose,
+  // so Game View hit tests never use an empty or stale rendered frame.
+  [System.NonSerialized] private bool renderedDosComposed;
 
   // Dungeon viewport is X=0..223. Every left/right wall-ornament pair is the
   // same sprite mirrored around that width: rightX = 224 - leftX - spriteWidth.

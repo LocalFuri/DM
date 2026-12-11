@@ -947,6 +947,21 @@ private static void HandleGameViewPointerDown(
         evt);
   }
 
+  // After a script reload (or any pose change not yet drawn) the Game View
+  // still shows the old picture, but the per-frame hit data (mirrors, holders,
+  // locks, switches) is empty or belongs to another pose. Redraw first, so the
+  // first click works without clicking ViewEdit (owner report 2026-12-11).
+  private void EnsureRenderedFrameCurrentForClick()
+  {
+    if (Application.isPlaying || championSheetVisible)
+      return;
+    if (renderedDosComposed && editModePreviewTexture != null
+        && renderedDosLevel == previewDungeonLevel && renderedDosX == previewX
+        && renderedDosY == previewY && renderedDosFacing == previewFacing)
+      return;
+    RefreshEditModePreview();
+  }
+
   // TEMPORARY diagnostic (2026-12-11, mirror click after map teleport): remove
   // when the cause is found. One Console line per left click in the Game View.
   private static void LogMirrorClickDiagnostic(ViewportLayoutEditor window,
@@ -1039,6 +1054,7 @@ private static void HandleGameViewPointerDown(
     LogMirrorClickDiagnostic(window, gameView, windowMouse, imguiEvent != null);
     if (window == null || window.layout == null)
       return false;
+    window.EnsureRenderedFrameCurrentForClick();
 
     bool hasLogical = window.TryGetLogical320x200FromGameView(
         gameView,

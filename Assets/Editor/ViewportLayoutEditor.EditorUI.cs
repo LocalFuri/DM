@@ -2861,6 +2861,7 @@ public partial class ViewportLayoutEditor
     renderedDosX = previewX;
     renderedDosY = previewY;
     renderedDosFacing = previewFacing;
+    renderedDosComposed = true;
     v17DrawnWalls.Clear();
     coveredOuterD2Walls.Clear();
     System.Array.Clear(paintedWallDepths, 0, paintedWallDepths.Length);
