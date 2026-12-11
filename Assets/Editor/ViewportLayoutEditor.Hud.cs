@@ -563,7 +563,9 @@ public partial class ViewportLayoutEditor
       int slot = recruitedChampionNames?.IndexOf(caster.Name) ?? -1;
       Color32 ink = GetDosChampionColor(slot);
       string displayName = GetPreviewChampionDisplayName(caster.Name);
-      if (!GetLearnedPreviewSpellRecipes().Contains(recipe.Id))
+      // "Hard Spell" mode only: the spell must have been learned from a scroll.
+      if (EditorPrefs.GetBool(PrefsHardSpellModeKey, false)
+          && !GetLearnedPreviewSpellRecipes().Contains(recipe.Id))
         ShowDosMessageAreaLine(displayName + " HAS NOT LEARNED THIS SPELL YET.", ink);
       else if (PreviewSpellTestMana < 0 && GetPreviewChampionMana(caster) < manaCost)
         ShowDosMessageAreaLine(displayName + " DOES NOT HAVE ENOUGH MANA.", ink);

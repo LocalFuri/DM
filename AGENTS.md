@@ -1,7 +1,7 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-11 (last code baseline: end of day 2026-12-10).
+State as of 2026-12-11 (handoff 20:41; code baseline: 2026-12-11 evening).
 
 ## What this is
 A faithful remake of **Dungeon Master (DOS PC 3.4)** in Unity (URP).
@@ -20,6 +20,7 @@ Goal: pixel-exact and behaviour-exact match with the DOS original.
 2. ReDMCSB source (e.g. REVIVE.C, TEXT.C, DATA.C)
 3. CSBwin data in `Assets/Editor/CSBwin_*_Original.json`
 4. dmweb item/action tables
+Local DOS/CSBwin data: action XP/skill table in `Research_Results/07_Combat_Mechanics.md`; DOS 3.4 engine `Research_Results/FIRES_UNPACKED.EXE` (action sets at file offset 165228, 44 x 6 bytes; weapon table at 162776, matches `Assets/Art/Items/DungeonMasterItems-with-slot-rules.json`). CSBwin source: `git clone https://github.com/BeipDev/CSBWin` (Attack.cpp, Mouse.cpp, Magic.cpp). Spell table, rune mana costs and classes: `Research_Results/12_DOS_Spell_Table.md` (from the DOS exe; SpellData.cs matches it).
 **Never invent logic.** If DOS behaviour is unknown, say so and ask the owner. Values the owner supplies but DOS has not confirmed are marked "owner-supplied, unconfirmed".
 
 ## Code map (all in `Assets/Editor/`)
@@ -94,13 +95,17 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Floor content occluded by walls; door top frame lateral F2; monster palette reimport
 - Removed console logs (HAWK ARROW DIAG, ACTION, WEAPON HERO CLICK, THROW lines)
 - CodeRed layout menu and Tools > Select Coder Game View Size (490x200)
+- Class XP per menu action, flat DOS table values (PreviewActionExperience); STAB = DOS action 9 (Ninja 15); HEAL 2 + 2 per step; level-up message in the champion's colour; SHOOT gives shoot XP, not throw XP; reincarnation clears all earned class XP
+- Axe menu SWING/CHOP (DOS set 20; MELEE needs level 5). Throwing Star has STAB in our menu but DOS set 42 is THROW only: owner to decide
+- ViewEdit Search Pieces row: Compare Door dropdown 10 px; Dismiss button ("Are you sure?") dismisses the whole party; DOS Spell (green) / Hard Spell (gold) dropdown
+- Game View clicks redraw a stale frame first (first mirror click after a script reload works)
 
 ## Next (top 5)
-1. SPELLSHIELD: import blue frame images, show shield while active; check duration and placement in DOSBox
-2. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
-3. Action rows gated by skill level (Sword starts with SWING only; add Samurai Sword MELEE, Dagger SLASH)
-4. Remaining Wand actions: CALM effect, SPELLSHIELD effect, sounds, cooldowns, Priest gating
-5. FREEZE LIFE effect on creatures and Priest XP
+1. Spells: implement the working Wizard and Priest spells in batches (light/protection, then missiles, then potions); hook is ExecuteSpell in Hud.cs; values from CSBwin Magic.cpp / ReDMCSB, ask the owner which batch first
+2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
+3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
+4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
+5. Wand CALM/SPELLSHIELD effects (blue frame images, duration), FREEZE LIFE effect on creatures
 Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): `next_actions` in `Assets/Editor/Progression.json`.
 
 ## History

@@ -93,7 +93,7 @@ namespace DM.Magic
       new(SpellClass.Wizard, "Light", SpellEffect.Light, SpellRune.Oh, SpellRune.Ir, SpellRune.Ra),
       new(SpellClass.Wizard, "Magic Torch", SpellEffect.MagicTorch, SpellRune.Ful),
       new(SpellClass.Wizard, "Fireball", SpellEffect.Fireball, SpellRune.Ful, SpellRune.Ir),
-      new(SpellClass.Wizard, "Fire Shield", SpellEffect.FireShield, SpellRune.Ful, SpellRune.Bro, SpellRune.Neta),
+      new(SpellClass.Priest, "Fire Shield", SpellEffect.FireShield, SpellRune.Ful, SpellRune.Bro, SpellRune.Neta), // DOS skill 15 (Research_Results/12_DOS_Spell_Table.md)
       new(SpellClass.Wizard, "Poison Missile", SpellEffect.PoisonMissile, SpellRune.Des, SpellRune.Ven),
       new(SpellClass.Wizard, "Weaken Nonmaterial Beings", SpellEffect.WeakenNonmaterial, SpellRune.Des, SpellRune.Ew),
       new(SpellClass.Wizard, "Open Door", SpellEffect.OpenDoor, SpellRune.Zo),

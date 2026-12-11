@@ -2576,6 +2576,36 @@ public partial class ViewportLayoutEditor
       };
   }
 
+  // Owner 2026-12-11: dropdown right of "Dismiss": "DOS Spell" (green) casts
+  // every valid spell; "Hard Spell" (gold) casts only spells learned from a
+  // scroll. Saved in EditorPrefs; not a layout change.
+  private void DrawSpellModeDropdown()
+  {
+    bool hard = EditorPrefs.GetBool(PrefsHardSpellModeKey, false);
+    Color ink = hard ? new Color(1f, 0.84f, 0f) : Color.green;
+    GUIStyle style = new GUIStyle(EditorStyles.popup);
+    style.normal.textColor = ink;
+    style.hover.textColor = ink;
+    style.focused.textColor = ink;
+    style.active.textColor = ink;
+    var label = new GUIContent(hard ? "Hard Spell" : "DOS Spell");
+    float width = Mathf.Ceil(Mathf.Max(style.CalcSize(new GUIContent("DOS Spell")).x,
+        style.CalcSize(new GUIContent("Hard Spell")).x));
+    Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
+    bool guiChangedBefore = GUI.changed;
+    bool previousEnabled = GUI.enabled;
+    GUI.enabled = true;
+    if (EditorGUI.DropdownButton(rect, label, FocusType.Passive, style))
+    {
+      var menu = new GenericMenu();
+      menu.AddItem(new GUIContent("DOS Spell"), !hard, () => EditorPrefs.SetBool(PrefsHardSpellModeKey, false));
+      menu.AddItem(new GUIContent("Hard Spell"), hard, () => EditorPrefs.SetBool(PrefsHardSpellModeKey, true));
+      menu.DropDown(rect);
+    }
+    GUI.enabled = previousEnabled;
+    GUI.changed = guiChangedBefore;
+  }
+
   private static void AlignInfoPanelExperienceColumn()
   {
     int widest = 0, widestNext = 0;

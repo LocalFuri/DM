@@ -861,6 +861,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   private static readonly int PreviewSpellTestMana = 999;
   private const bool ClearInvalidSpellDraftOnCast = true;
   private const string PrefsLearnedSpellRecipesKey = "ViewportLayoutEditor.LearnedSpellRecipes";
+  // Owner 2026-12-11: false = "DOS Spell" (every valid spell is cast),
+  // true = "Hard Spell" (only spells learned from a scroll are cast).
+  private const string PrefsHardSpellModeKey = "ViewportLayoutEditor.HardSpellMode";
   private string previewReadingScrollText;
   private const string PrefsSpellcasterNameKey = "ViewportLayoutEditor.SpellcasterName";
   private string previewSpellcasterName;
@@ -2303,6 +2306,7 @@ public partial class ViewportLayoutEditor : EditorWindow
 
       // Owner 2026-12-11: "Dismiss" directly right of the last entry in this row.
       DrawDismissPartyToggle();
+      DrawSpellModeDropdown();
 
       EditorGUILayout.EndHorizontal();
 

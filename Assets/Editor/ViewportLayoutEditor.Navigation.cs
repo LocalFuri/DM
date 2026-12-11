@@ -962,37 +962,6 @@ private static void HandleGameViewPointerDown(
     RefreshEditModePreview();
   }
 
-  // TEMPORARY diagnostic (2026-12-11, mirror click after map teleport): remove
-  // when the cause is found. One Console line per left click in the Game View.
-  private static void LogMirrorClickDiagnostic(ViewportLayoutEditor window,
-      EditorWindow gameView, Vector2 windowMouse, bool imgui)
-  {
-    ViewportLayoutEditor[] viewEdits = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
-    int gameViews = 0;
-    foreach (EditorWindow w in Resources.FindObjectsOfTypeAll<EditorWindow>())
-      if (w != null && w.GetType().FullName == "UnityEditor.GameView") gameViews++;
-    string text = "MIRROR CLICK DIAG: path=" + (imgui ? "IMGUI" : "UITK")
-        + " viewEdits=" + viewEdits.Length + " gameViews=" + gameViews
-        + " gameView=" + (gameView != null ? gameView.GetInstanceID().ToString() : "null")
-        + " hooked=" + (s_hookedGameView != null ? s_hookedGameView.GetInstanceID().ToString() : "null")
-        + " focused=" + (focusedWindow != null ? focusedWindow.GetType().Name : "null");
-    if (window == null) { Debug.Log(text + " window=null"); return; }
-    bool hasLogical = window.TryGetLogical320x200FromGameView(gameView, windowMouse, out Vector2 logical);
-    int mirrors = 0;
-    foreach (var o in window.renderedDosWallOrnaments)
-      if (string.Equals(o.family, "ChampionMirror", System.StringComparison.OrdinalIgnoreCase)) mirrors++;
-    Debug.Log(text + " window=" + window.GetInstanceID()
-        + " layout=" + (window.layout != null)
-        + " logical=" + (hasLogical ? logical.ToString() : "none")
-        + " sheet=" + window.championSheetVisible
-        + " texture=" + (window.editModePreviewTexture != null)
-        + " pose=" + window.previewDungeonLevel + "/" + window.previewX + "," + window.previewY + " " + window.previewFacing
-        + " rendered=" + window.renderedDosLevel + "/" + window.renderedDosX + "," + window.renderedDosY + " " + window.renderedDosFacing
-        + " ornaments=" + window.renderedDosWallOrnaments.Count + " mirrors=" + mirrors
-        + " cursorItem=" + window.HasAnyItemOnCursor()
-        + " formationCursor=" + (window.partyFormationCursor != null));
-  }
-
   private static bool DispatchGameViewRightClick(EditorWindow gameView, Vector2 windowMouse,
       Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
@@ -1051,7 +1020,6 @@ private static void HandleGameViewPointerDown(
       UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
     ViewportLayoutEditor window = FindOpenViewEditWindow();
-    LogMirrorClickDiagnostic(window, gameView, windowMouse, imguiEvent != null);
     if (window == null || window.layout == null)
       return false;
     window.EnsureRenderedFrameCurrentForClick();
