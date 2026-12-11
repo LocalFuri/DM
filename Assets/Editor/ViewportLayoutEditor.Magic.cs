@@ -297,7 +297,8 @@ public partial class ViewportLayoutEditor
     int experience = Random.Range(0, 8) + 16 * required
         + 8 * (power - 1) * spell.difficulty + required * required;
     int mastery = GetDosSkillMastery(caster, spell.skill);
-    if (mastery < required)
+    // "Test Spell" mode: no success check, the spell always works.
+    if (mastery < required && !EditorPrefs.GetBool(PrefsTestSpellModeKey, false))
     {
       int wisdomLimit = Mathf.Min(caster.Attributes.Wisdom + 15, 115);
       for (int missing = required - mastery; missing-- > 0;)

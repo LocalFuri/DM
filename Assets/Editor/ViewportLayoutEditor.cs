@@ -864,6 +864,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Owner 2026-12-11: false = "DOS Spell" (every valid spell is cast),
   // true = "Hard Spell" (only spells learned from a scroll are cast).
   private const string PrefsHardSpellModeKey = "ViewportLayoutEditor.HardSpellMode";
+  // Owner 2026-12-11: "Test Spell" (cyan) casts every valid spell, whatever the
+  // champion's skill: no learned check and no DOS success check.
+  private const string PrefsTestSpellModeKey = "ViewportLayoutEditor.TestSpellMode";
   private string previewReadingScrollText;
   private const string PrefsSpellcasterNameKey = "ViewportLayoutEditor.SpellcasterName";
   private string previewSpellcasterName;

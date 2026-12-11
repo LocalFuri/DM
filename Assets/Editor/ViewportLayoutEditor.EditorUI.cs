@@ -1700,12 +1700,15 @@ public partial class ViewportLayoutEditor
         autoStyle.focused.textColor = autoStyle.onNormal.textColor = autoStyle.onHover.textColor =
         autoStyle.onActive.textColor = autoStyle.onFocused.textColor = autoInk;
     bool autoPressed = GUILayout.Toggle(lightAuto, "Auto", autoStyle, GUILayout.Width(32f));
+    // The L button of the current stage is always highlighted, also the one
+    // Auto has chosen, so the automatic light level is visible.
+    int shownStage = previewDungeonLightStage - 1;
     int pickedStage = GUILayout.Toolbar(
-        lightAuto ? -1 : previewDungeonLightStage - 1,
+        shownStage,
         new[] { "L1", "L2", "L3", "L4", "L5", "L6" },
         GUILayout.Width(174f));
     NoteContentRight();
-    int selectedLightStage = pickedStage >= 0 && (lightAuto || pickedStage + 1 != previewDungeonLightStage)
+    int selectedLightStage = pickedStage != shownStage
         ? pickedStage + 1 : (autoPressed != lightAuto ? (autoPressed ? 0 : -2) : -1);
     if (selectedLightStage == -2)
     {
@@ -2606,16 +2609,18 @@ public partial class ViewportLayoutEditor
   // scroll. Saved in EditorPrefs; not a layout change.
   private void DrawSpellModeDropdown()
   {
-    bool hard = EditorPrefs.GetBool(PrefsHardSpellModeKey, false);
-    Color ink = hard ? new Color(1f, 0.84f, 0f) : Color.green;
+    bool test = EditorPrefs.GetBool(PrefsTestSpellModeKey, false);
+    bool hard = !test && EditorPrefs.GetBool(PrefsHardSpellModeKey, false);
+    Color ink = test ? Color.cyan : hard ? new Color(1f, 0.84f, 0f) : Color.green;
     GUIStyle style = new GUIStyle(EditorStyles.popup);
     style.normal.textColor = ink;
     style.hover.textColor = ink;
     style.focused.textColor = ink;
     style.active.textColor = ink;
-    var label = new GUIContent(hard ? "Hard Spell" : "DOS Spell");
+    var label = new GUIContent(test ? "Test Spell" : hard ? "Hard Spell" : "DOS Spell");
     float width = Mathf.Ceil(Mathf.Max(style.CalcSize(new GUIContent("DOS Spell")).x,
-        style.CalcSize(new GUIContent("Hard Spell")).x));
+        Mathf.Max(style.CalcSize(new GUIContent("Hard Spell")).x,
+            style.CalcSize(new GUIContent("Test Spell")).x)));
     Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
     bool guiChangedBefore = GUI.changed;
     bool previousEnabled = GUI.enabled;
@@ -2623,8 +2628,12 @@ public partial class ViewportLayoutEditor
     if (EditorGUI.DropdownButton(rect, label, FocusType.Passive, style))
     {
       var menu = new GenericMenu();
-      menu.AddItem(new GUIContent("DOS Spell"), !hard, () => EditorPrefs.SetBool(PrefsHardSpellModeKey, false));
-      menu.AddItem(new GUIContent("Hard Spell"), hard, () => EditorPrefs.SetBool(PrefsHardSpellModeKey, true));
+      menu.AddItem(new GUIContent("DOS Spell"), !hard && !test, () =>
+        { EditorPrefs.SetBool(PrefsHardSpellModeKey, false); EditorPrefs.SetBool(PrefsTestSpellModeKey, false); });
+      menu.AddItem(new GUIContent("Hard Spell"), hard, () =>
+        { EditorPrefs.SetBool(PrefsHardSpellModeKey, true); EditorPrefs.SetBool(PrefsTestSpellModeKey, false); });
+      menu.AddItem(new GUIContent("Test Spell"), test, () =>
+        { EditorPrefs.SetBool(PrefsHardSpellModeKey, false); EditorPrefs.SetBool(PrefsTestSpellModeKey, true); });
       menu.DropDown(rect);
     }
     GUI.enabled = previousEnabled;
