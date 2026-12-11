@@ -457,8 +457,9 @@ public partial class ViewportLayoutEditor
     previewPotionPower.Remove(physical.InstanceId);
     item.ObjectType = "Empty Flask";
     physical.ItemType = "Empty Flask";
-    Texture2D flaskCursor = GetChampionInventoryItemTexture("Empty Flask");
-    if (flaskCursor != null) previewHeldChampionCursor = flaskCursor;
+    // The held cursor image is not swapped here: replacing it broke the red
+    // hotspot measurement (CHAMPION RED HOTSPOT error). It shows the empty
+    // flask once the item is put down and picked up again.
     DungeonAudioSettings audio = GetDungeonAudioSettings();
     if (audio != null && audio.swallowEatingSound != null)
       PlayEditorPreviewClip(audio.swallowEatingSound);
