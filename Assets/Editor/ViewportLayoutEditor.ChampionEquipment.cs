@@ -1943,6 +1943,10 @@ public partial class ViewportLayoutEditor
       string heroName, string itemName, ref bool handUsed, ref bool quiverUsed, ref int hawkArrowIndex,
       out int localX, out int localY)
   {
+    // A potion made by a spell is the champion's former Empty Flask: keep the
+    // flask's starting slot so the item stays where the flask was (2026-12-11).
+    if (IsDosSpellPotionName(itemName))
+      itemName = "Empty Flask";
     // LEYLA: original Rope starts in numbered inventory slot #1.
     // This is a starting placement only; player transfers remain authoritative.
     if (string.Equals(heroName, "LEYLA", System.StringComparison.OrdinalIgnoreCase)

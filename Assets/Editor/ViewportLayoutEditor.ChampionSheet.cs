@@ -762,6 +762,7 @@ public partial class ViewportLayoutEditor
           && logicalY >= heldMouthY && logicalY < heldMouthY + 16f;
       if (mouthHit && HasAnyItemOnCursor())
       {
+        if (TryDrinkHeldPotion()) return true;
         if (TryDrinkHeldWater()) return true;
         string heldFoodName = null;
         if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0

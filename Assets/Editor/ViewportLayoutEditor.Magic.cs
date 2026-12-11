@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using DM.Dungeon;
 using DM.Heroes;
 using DM.Magic;
 using UnityEditor;
@@ -20,7 +21,7 @@ public partial class ViewportLayoutEditor
   private const string DungeonDatPath = "Assets/Data/Extraction/DUNGEON.DAT";
   private const int DosTorchBurnIntervalTicks = 512;
 
-  private enum PreviewSpellTimerKind { Light, PartyShield, FireShield }
+  private enum PreviewSpellTimerKind { Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints }
 
   private sealed class PreviewSpellTimer
   {
@@ -84,6 +85,9 @@ public partial class ViewportLayoutEditor
         case PreviewSpellTimerKind.Light: ProcessPreviewLightTimer(timer.value); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; break;
+        case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
+        case PreviewSpellTimerKind.Invisibility: previewInvisible -= timer.value; break;
+        case PreviewSpellTimerKind.MagicFootprints: previewMagicFootprints -= timer.value; break;
       }
     }
   }
@@ -275,24 +279,213 @@ public partial class ViewportLayoutEditor
       EditorPrefs.DeleteKey(ChampionSkillExperienceKey(name, skill));
   }
 
-  // DOS spell table (Research_Results/12_DOS_Spell_Table.md): difficulty, skill,
-  // subtype (bits 4-9) and recovery ticks for the spells implemented so far.
-  private static readonly Dictionary<SpellEffect, (int difficulty, int skill, int recovery)> DosSpellTable =
-      new Dictionary<SpellEffect, (int, int, int)>
+  // DOS spell table (Research_Results/12_DOS_Spell_Table.md): difficulty,
+  // skill, recovery ticks, type (1 potion, 2 missile, 3 other) and subtype.
+  private static readonly Dictionary<SpellEffect, (int difficulty, int skill, int recovery, int type, int subtype)> DosSpellTable =
+      new Dictionary<SpellEffect, (int, int, int, int, int)>
   {
-    { SpellEffect.Light, (4, 17, 22) },
-    { SpellEffect.MagicTorch, (1, 16, 15) },
-    { SpellEffect.Darkness, (1, 15, 12) },
-    { SpellEffect.ShieldParty, (2, 15, 30) },
-    { SpellEffect.FireShield, (4, 15, 28) },
+    { SpellEffect.ShieldParty, (2, 15, 30, 3, 4) },
+    { SpellEffect.MagicFootprints, (1, 18, 18, 3, 6) },
+    { SpellEffect.Invisibility, (3, 17, 45, 3, 3) },
+    { SpellEffect.PoisonCloud, (3, 19, 27, 2, 7) },
+    { SpellEffect.MagicVision, (3, 18, 33, 3, 2) },
+    { SpellEffect.LightningBolt, (4, 17, 30, 2, 2) },
+    { SpellEffect.Light, (4, 17, 22, 3, 0) },
+    { SpellEffect.MagicTorch, (1, 16, 15, 3, 5) },
+    { SpellEffect.Fireball, (3, 16, 42, 2, 0) },
+    { SpellEffect.StrengthPotion, (4, 13, 15, 1, 7) },
+    { SpellEffect.FireShield, (4, 15, 28, 3, 8) },
+    { SpellEffect.WeakenNonmaterial, (1, 18, 20, 2, 3) },
+    { SpellEffect.PoisonMissile, (1, 19, 16, 2, 6) },
+    { SpellEffect.Darkness, (1, 15, 12, 3, 1) },
+    { SpellEffect.OpenDoor, (1, 17, 15, 2, 4) },
+    { SpellEffect.ShieldPotion, (2, 15, 25, 1, 12) },
+    { SpellEffect.StaminaPotion, (2, 13, 15, 1, 11) },
+    { SpellEffect.WisdomPotion, (4, 13, 15, 1, 8) },
+    { SpellEffect.VitalityPotion, (4, 13, 15, 1, 9) },
+    { SpellEffect.HealthPotion, (1, 13, 32, 1, 14) },
+    { SpellEffect.CurePoisonPotion, (1, 13, 26, 1, 10) },
+    { SpellEffect.DexterityPotion, (4, 13, 15, 1, 6) },
+    { SpellEffect.ManaPotion, (3, 2, 63, 1, 13) },
+    { SpellEffect.PoisonPotion, (2, 19, 30, 1, 3) },
+    { SpellEffect.Zokathra, (0, 3, 15, 3, 7) },
   };
 
-  // CSBwin CastSpell: success check, effect, experience, recovery.
-  // Returns false when the spell has no DOS implementation yet.
+  [System.NonSerialized] private int previewSeeThruWalls;
+  [System.NonSerialized] private int previewInvisible;
+  [System.NonSerialized] private int previewMagicFootprints;
+
+  private bool HasEmptyFlaskInHand(HeroDefinition hero)
+  {
+    foreach (Vector2Int hand in new[] {
+        new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY),
+        new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY) })
+    {
+      string key = NormalizeChampionAssetKey(GetActionHandItemName(hero, hand.x, hand.y));
+      if (key == "EMPTYFLASK" || key == "POTIONEMPTY" || key == "EMPTYPOTION" || key == "EMPTYPOTIONFLASK")
+        return true;
+    }
+    return false;
+  }
+
+  // Potion item names; their inventory art is Assets/Art/Potions/<Name>_16x16.png.
+  private static readonly Dictionary<SpellEffect, string> DosPotionItemNames =
+      new Dictionary<SpellEffect, string>
+  {
+    { SpellEffect.HealthPotion, "Vi Potion" },
+    { SpellEffect.StaminaPotion, "Ma Potion" }, // DOS Mon Potion (type 11); art file Ma_Potion
+    { SpellEffect.ManaPotion, "Ee Potion" },
+    { SpellEffect.StrengthPotion, "Ku Potion" },
+    { SpellEffect.DexterityPotion, "Ros Potion" },
+    { SpellEffect.WisdomPotion, "Dane Potion" },
+    { SpellEffect.VitalityPotion, "Neta Potion" },
+    { SpellEffect.CurePoisonPotion, "Bro Potion" },
+    { SpellEffect.ShieldPotion, "Ya Potion" }, // DOS type 12
+    { SpellEffect.PoisonPotion, "Ven Potion" },
+  };
+
+  private static bool IsDosSpellPotionName(string itemName)
+  {
+    if (string.IsNullOrEmpty(itemName)) return false;
+    foreach (string potion in DosPotionItemNames.Values)
+      if (string.Equals(potion, itemName.Trim(), System.StringComparison.OrdinalIgnoreCase))
+        return true;
+    return false;
+  }
+
+  // DOS potion names (CSBwin Objects.h POTIONTYPE; spell subtype = potion type).
+  private static readonly Dictionary<SpellEffect, string> DosPotionDisplayNames =
+      new Dictionary<SpellEffect, string>
+  {
+    { SpellEffect.HealthPotion, "VI POTION" },          // 14
+    { SpellEffect.StaminaPotion, "MON POTION" },        // 11
+    { SpellEffect.ManaPotion, "EE POTION" },            // 13
+    { SpellEffect.StrengthPotion, "KU POTION" },        // 7
+    { SpellEffect.DexterityPotion, "ROS POTION" },      // 6
+    { SpellEffect.WisdomPotion, "DANE POTION" },        // 8
+    { SpellEffect.VitalityPotion, "NETA POTION" },      // 9
+    { SpellEffect.CurePoisonPotion, "ANTI-VENIN" },     // 10
+    { SpellEffect.ShieldPotion, "YA POTION" },          // 12
+    { SpellEffect.PoisonPotion, "VEN POTION" },         // 3
+  };
+
+  // DOS GetFlaskInHand: action hand first, then ready hand. The flask item in
+  // that hand becomes the potion (same item, same slot). Not saved: a script
+  // reload turns it back into an empty flask.
+  // Potion power per item instance (DOS DB8 strength). Not saved.
+  [System.NonSerialized] private Dictionary<string, int> previewPotionPower;
+
+  private bool TryTurnFlaskIntoPotion(HeroDefinition hero, string potionName, int power = -1)
+  {
+    foreach (Vector2Int hand in new[] {
+        new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY),
+        new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY) })
+    {
+      string key = NormalizeChampionAssetKey(GetActionHandItemName(hero, hand.x, hand.y));
+      if (key != "EMPTYFLASK" && key != "POTIONEMPTY" && key != "EMPTYPOTION" && key != "EMPTYPOTIONFLASK")
+        continue;
+      string id = GetHandItemInstanceId(hero, hand.x, hand.y);
+      if (string.IsNullOrEmpty(id) || !previewItemInstances.TryGetValue(id, out ItemInstance flask))
+      {
+        Debug.LogError("Potion spell: no item instance for the flask in " + hero.Name + "'s hand.");
+        return false;
+      }
+      HeroDefinition source = HeroDatabase.GetByName(flask.SourceChampion);
+      if (source?.StartingItems == null || flask.SourceIndex < 0
+          || flask.SourceIndex >= source.StartingItems.Count)
+      {
+        Debug.LogError("Potion spell: flask " + id + " is not a champion item (floor flasks are not supported yet).");
+        return false;
+      }
+      // Keep the item where it is: its starting slot is derived from its name.
+      if (string.Equals(source.Name, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+      {
+        if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
+        {
+          slots = new Dictionary<int, Vector2Int>();
+          previewChampionItemSlots[source.Name] = slots;
+        }
+        if (!slots.ContainsKey(flask.SourceIndex)) slots[flask.SourceIndex] = hand;
+      }
+      source.StartingItems[flask.SourceIndex].ObjectType = potionName;
+      flask.ItemType = potionName;
+      if (power >= 0)
+      {
+        previewPotionPower ??= new Dictionary<string, int>();
+        previewPotionPower[flask.InstanceId] = power;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Drinking a held potion at the champion sheet mouth (CSBwin Character.cpp
+  // potion branch). Vi Potion: HP += MaxHP / w, w = ((511 - power) / (32 +
+  // (power + 1) / 8)) / 2, capped at MaxHP. The potion becomes an Empty Flask
+  // and stays on the cursor. Other potions are not built yet.
+  private bool TryDrinkHeldPotion()
+  {
+    if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
+        || string.IsNullOrEmpty(previewHeldChampionName) || string.IsNullOrEmpty(championSheetName))
+      return false;
+    HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+    if (source?.StartingItems == null || previewHeldChampionItemIndex >= source.StartingItems.Count)
+      return false;
+    HeroStartingItem item = source.StartingItems[previewHeldChampionItemIndex];
+    string name = GetChampionStartingItemName(item);
+    if (!IsDosSpellPotionName(name)) return false;
+    if (!string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
+    {
+      ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
+      return true;
+    }
+    ItemInstance physical = EnsureChampionItemInstance(previewHeldChampionName,
+        previewHeldChampionItemIndex, name, previewHeldChampionSourceSlot);
+    if (physical == null || previewPotionPower == null
+        || !previewPotionPower.TryGetValue(physical.InstanceId, out int power))
+    {
+      Debug.LogError("Potion: no power stored for the held Vi Potion; not drunk.");
+      return true;
+    }
+    HeroDefinition drinker = GetPreviewChampionDefinition(championSheetName);
+    if (drinker?.Resources == null) return true;
+    int maximum = drinker.Resources.Health;
+    int health = GetPreviewChampionHealth(drinker);
+    int divisor = Mathf.Max(1, ((511 - power) / (32 + (power + 1) / 8)) / 2);
+    int healed = Mathf.Min(maximum, health + maximum / divisor);
+    previewChampionHealth[drinker.Name] = healed;
+    previewPotionPower.Remove(physical.InstanceId);
+    item.ObjectType = "Empty Flask";
+    physical.ItemType = "Empty Flask";
+    Texture2D flaskCursor = GetChampionInventoryItemTexture("Empty Flask");
+    if (flaskCursor != null) previewHeldChampionCursor = flaskCursor;
+    DungeonAudioSettings audio = GetDungeonAudioSettings();
+    if (audio != null && audio.swallowEatingSound != null)
+      PlayEditorPreviewClip(audio.swallowEatingSound);
+    championMouthPressed = true;
+    championEatAnimationStarted = EditorApplication.timeSinceStartup;
+    ShowInfo(GetPreviewChampionDisplayName(drinker.Name).ToUpperInvariant() + " HEALTH "
+        + health + " -> " + healed + " / " + maximum);
+    PresentEditModePreviewToGameView();
+    Repaint();
+    return true;
+  }
+
+  // CSBwin CastSpell for all 25 spells: success check, effect, experience,
+  // recovery. Effects that need systems the preview does not have yet
+  // (missile flight, potion items, see-through/invisible/footprint rendering,
+  // Zokathra item) keep their DOS state where possible and report in the
+  // info panel what is missing.
   private bool CastDosSpell(HeroDefinition caster, SpellRecipe recipe, int power)
   {
-    if (!DosSpellTable.TryGetValue(recipe.EffectId, out var spell)) return false;
+    if (!DosSpellTable.TryGetValue(recipe.EffectId, out var spell))
+    {
+      Debug.LogError("DOS spell table: no entry for " + recipe.EffectId);
+      return false;
+    }
     int slot = recruitedChampionNames?.IndexOf(caster.Name) ?? -1;
+    string casterName = GetPreviewChampionDisplayName(caster.Name).ToUpperInvariant();
+    Color32 spellInk = DungeonViewportLightPalettes[0][4];
     int required = spell.difficulty + power;
     int experience = Random.Range(0, 8) + 16 * required
         + 8 * (power - 1) * spell.difficulty + required * required;
@@ -306,60 +499,112 @@ public partial class ViewportLayoutEditor
         if (Random.Range(0, 128) > wisdomLimit)
         {
           AwardChampionSkillExperience(slot, spell.skill, experience >> (required - mastery));
-          ShowDosMessageAreaLine(GetPreviewChampionDisplayName(caster.Name).ToUpperInvariant()
-              + " NEEDS MORE PRACTICE WITH THIS " + SkillClassNames[GetSkillClassIndex(spell.skill)]
-              + " SPELL.", DungeonViewportLightPalettes[0][4]);
+          ShowDosMessageAreaLine(casterName + " NEEDS MORE PRACTICE WITH THIS "
+              + SkillClassNames[GetSkillClassIndex(spell.skill)] + " SPELL.", spellInk);
           return true;
         }
       }
     }
 
     int strength = 4 * (power + 1);
-    switch (recipe.EffectId)
+    switch (spell.type)
     {
-      case SpellEffect.Light:
+      case 1: // potion: needs an empty flask in a hand
       {
-        int delay = 10000 + (strength - 8) * 512;
-        int steps = strength / 2 - 1;
-        previewMagicBrightness += DosLightPowerToLightAmount[steps];
-        AddPreviewSpellTimer(PreviewSpellTimerKind.Light, -steps, delay);
+        if (!HasEmptyFlaskInHand(caster))
+        {
+          ShowDosMessageAreaLine(casterName + " NEEDS AN EMPTY FLASK IN HAND FOR POTION.", spellInk);
+          return true; // DOS: no experience, no recovery
+        }
+        int potionStrength = (40 * power + Random.Range(0, 16)) & 255;
+        if (DosPotionItemNames.TryGetValue(recipe.EffectId, out string potionName)
+            && TryTurnFlaskIntoPotion(caster, potionName, potionStrength))
+          // Owner 2026-12-11: name the potion's kind, not "strength" (DOS potion power).
+          ShowInfo(DosPotionDisplayNames[recipe.EffectId] + " = " + recipe.Name.ToUpperInvariant()
+              + ", POWER " + potionStrength + " (drinking not built yet)");
         break;
       }
-      case SpellEffect.MagicTorch:
+      case 2: // missile
       {
-        int delay = 4000 + 128 * (strength - 3);
-        int steps = strength / 4 + 1;
-        previewMagicBrightness += DosLightPowerToLightAmount[steps];
-        AddPreviewSpellTimer(PreviewSpellTimerKind.Light, -steps, delay);
+        int missileMastery = recipe.EffectId == SpellEffect.OpenDoor ? mastery * 2 : mastery;
+        int range = Mathf.Clamp((2 * missileMastery + 4) * (power + 2), 21, 255);
+        ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
+            + ": spell missile flight not built yet");
         break;
       }
-      case SpellEffect.Darkness:
-      {
-        int steps = strength / 4;
-        previewMagicBrightness -= DosLightPowerToLightAmount[steps];
-        AddPreviewSpellTimer(PreviewSpellTimerKind.Light, steps, 98);
+      default:
+        switch (recipe.EffectId)
+        {
+          case SpellEffect.Light:
+          {
+            int delay = 10000 + (strength - 8) * 512;
+            int steps = strength / 2 - 1;
+            previewMagicBrightness += DosLightPowerToLightAmount[steps];
+            AddPreviewSpellTimer(PreviewSpellTimerKind.Light, -steps, delay);
+            break;
+          }
+          case SpellEffect.MagicTorch:
+          {
+            int delay = 4000 + 128 * (strength - 3);
+            int steps = strength / 4 + 1;
+            previewMagicBrightness += DosLightPowerToLightAmount[steps];
+            AddPreviewSpellTimer(PreviewSpellTimerKind.Light, -steps, delay);
+            break;
+          }
+          case SpellEffect.Darkness:
+          {
+            int steps = strength / 4;
+            previewMagicBrightness -= DosLightPowerToLightAmount[steps];
+            AddPreviewSpellTimer(PreviewSpellTimerKind.Light, steps, 98);
+            break;
+          }
+          case SpellEffect.MagicVision:
+          {
+            int duration = (strength / 2) * (strength / 2);
+            previewSeeThruWalls++;
+            AddPreviewSpellTimer(PreviewSpellTimerKind.SeeThruWalls, 1, duration);
+            ShowInfo("SEE THROUGH WALLS for " + duration + " ticks (rendering not built yet)");
+            break;
+          }
+          case SpellEffect.Invisibility:
+          {
+            previewInvisible++;
+            AddPreviewSpellTimer(PreviewSpellTimerKind.Invisibility, 1, strength);
+            ShowInfo("INVISIBILITY for " + strength + " ticks (monsters ignore it yet)");
+            break;
+          }
+          case SpellEffect.MagicFootprints:
+          {
+            previewMagicFootprints++;
+            AddPreviewSpellTimer(PreviewSpellTimerKind.MagicFootprints, 1, strength * strength);
+            ShowInfo("MAGIC FOOTPRINTS for " + strength * strength + " ticks (footprints not drawn yet)");
+            break;
+          }
+          case SpellEffect.ShieldParty:
+          {
+            int value = previewPartyShield > 50 ? strength >> 2 : strength;
+            previewPartyShield += value;
+            AddPreviewSpellTimer(PreviewSpellTimerKind.PartyShield, value, strength * strength);
+            ShowInfo("PARTY SHIELD +" + value + " = " + previewPartyShield
+                + " for " + strength * strength + " ticks (no frame art yet)");
+            break;
+          }
+          case SpellEffect.FireShield:
+          {
+            int shieldStrength = strength * strength + 100;
+            int value = shieldStrength / 32;
+            if (previewFireShield > 50) value /= 4;
+            previewFireShield += value;
+            AddPreviewSpellTimer(PreviewSpellTimerKind.FireShield, value, shieldStrength);
+            ShowInfo("FIRE SHIELD +" + value + " = " + previewFireShield
+                + " for " + shieldStrength + " ticks (no frame art yet)");
+            break;
+          }
+          case SpellEffect.Zokathra:
+            ShowInfo("ZOKATHRA: creating the Zokathra item is not built yet");
+            break;
+        }
         break;
-      }
-      case SpellEffect.ShieldParty:
-      {
-        int value = previewPartyShield > 50 ? strength >> 2 : strength;
-        previewPartyShield += value;
-        AddPreviewSpellTimer(PreviewSpellTimerKind.PartyShield, value, strength * strength);
-        ShowInfo("PARTY SHIELD +" + value + " = " + previewPartyShield
-            + " for " + strength * strength + " ticks (no frame art yet)");
-        break;
-      }
-      case SpellEffect.FireShield:
-      {
-        int shieldStrength = strength * strength + 100;
-        int value = shieldStrength / 32;
-        if (previewFireShield > 50) value /= 4;
-        previewFireShield += value;
-        AddPreviewSpellTimer(PreviewSpellTimerKind.FireShield, value, shieldStrength);
-        ShowInfo("FIRE SHIELD +" + value + " = " + previewFireShield
-            + " for " + shieldStrength + " ticks (no frame art yet)");
-        break;
-      }
     }
     UpdateAutomaticLightStage();
     AwardChampionSkillExperience(slot, spell.skill, experience);
