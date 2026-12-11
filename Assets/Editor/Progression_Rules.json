@@ -472,5 +472,13 @@
       "Claude may write project files in C:\\Unity\\DM, including Progression.json, without asking per task.",
       "Still applies: minimal additive edits, no unrelated refactoring, the partial split rule, every change reported and recorded in Progression.json; the owner commits and verifies in Unity."
     ]
+  },
+  "viewedit_toolbar_append_right_of_last_entry_rule_20261211": {
+    "timestamp": "2026-12-11T19:37:00+01:00",
+    "author": "Claude (owner rule in chat)",
+    "status": "ACTIVE — mandatory",
+    "instruction": "When a control is added to an existing ViewEdit toolbar row, place it directly right of the row's last entry. Never push it to the right edge of the row (no GUILayout.FlexibleSpace before it).",
+    "example": "Search Pieces row: 'Dismiss' checkbox directly after the Compare Door dropdown.",
+    "precedence": "Newest confirmed instruction wins on conflicts."
   }
 }

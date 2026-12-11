@@ -1271,6 +1271,39 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // Owner 2026-12-11 (toolbar "Dismiss"): every champion leaves the party and
+  // his mirror becomes recruitable again (no longer in resurrectedChampionNames).
+  // Formation, leader and spell caster are reset. Refused while an item is held,
+  // as for the single-champion dismiss.
+  private void DismissWholeParty()
+  {
+    if (this == null || recruitedChampionNames == null || recruitedChampionNames.Count == 0)
+      return;
+    if (HasAnyItemOnCursor())
+    {
+      EditorUtility.DisplayDialog("Dismiss party",
+          "Put down the held item before dismissing the party.", "OK");
+      return;
+    }
+    if (championSheetVisible)
+      CloseChampionSheet(playExitSound: false);
+    ClearPartyFormationCursor();
+    foreach (string name in recruitedChampionNames)
+    {
+      resurrectedChampionNames.Remove(NormalizeChampionAssetKey(name));
+      previewSpellDrafts.Remove(name);
+    }
+    recruitedChampionNames.Clear();
+    for (int i = 0; i < partyFormationPositions.Length; i++)
+      partyFormationPositions[i] = i;
+    partyLeaderIndex = -1;
+    previewSpellcasterName = null;
+    previewActingChampionSlot = -1;
+    SaveChampionPartySession();
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
   private void ClearPartyFormationCursor()
   {
     if (partyFormationCursor == null) return;

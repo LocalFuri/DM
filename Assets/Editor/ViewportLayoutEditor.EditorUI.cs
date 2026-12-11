@@ -2543,6 +2543,35 @@ public partial class ViewportLayoutEditor
   // the current XP to the widest current XP, the next-level XP to the widest
   // next-level XP of all champions, so the '/' and the last digits line up
   // (e.g. '   48/  500' under '1.000/2.000').
+  // Owner 2026-12-11: checkbox "Dismiss" (red text on white) at the right end
+  // of the Search Pieces row. Ticking it dismisses the whole party; the box
+  // clears itself again. Not a layout change, so GUI.changed is restored.
+  private void DrawDismissPartyToggle()
+  {
+    GUIStyle style = new GUIStyle(EditorStyles.label);
+    style.normal.textColor = Color.red;
+    style.hover.textColor = Color.red;
+    style.focused.textColor = Color.red;
+    style.active.textColor = Color.red;
+    style.onNormal.textColor = Color.red;
+    style.onHover.textColor = Color.red;
+    style.onFocused.textColor = Color.red;
+    style.onActive.textColor = Color.red;
+    var label = new GUIContent("Dismiss");
+    float width = Mathf.Ceil(style.CalcSize(label).x) + 20f;
+    Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
+    EditorGUI.DrawRect(rect, Color.white);
+    bool guiChangedBefore = GUI.changed;
+    bool previousEnabled = GUI.enabled;
+    GUI.enabled = true;
+    bool ticked = EditorGUI.ToggleLeft(new Rect(rect.x + 2f, rect.y, rect.width - 2f, rect.height),
+        label, false, style);
+    GUI.enabled = previousEnabled;
+    GUI.changed = guiChangedBefore;
+    if (ticked)
+      EditorApplication.delayCall += DismissWholeParty;
+  }
+
   private static void AlignInfoPanelExperienceColumn()
   {
     int widest = 0, widestNext = 0;

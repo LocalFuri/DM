@@ -725,14 +725,17 @@ public partial class ViewportLayoutEditor : EditorWindow
   // DOS action experience: graphic 0x230 experienceForAttacking and SkillNumber
   // (Research_Results/07_Combat_Mechanics.md); class = major skill of SkillNumber.
   // WAR CRY and CALM add their WarCryEtc grant (12, 35; halved on a failed fear
-  // check, not modelled). STAB is left out until the owner confirms which DOS
-  // row (9: Ninja 15, 14: Fighter 12) the menus use. HEAL is computed in
-  // AwardPreviewActionExperience; THROW keeps AwardThrowingExperience.
+  // check, not modelled). STAB: the DOS 3.4 action sets (FIRES_UNPACKED.EXE,
+  // offset 165228, 44 x 6 bytes) give Dagger (set 12), Arrow/Slayer (26) and
+  // Poison Dart (40) action 9 (STAB, skill 9 Fight), not action 14 (STAB,
+  // skill 5 Thrust). HEAL is computed in AwardPreviewActionExperience; THROW
+  // keeps AwardThrowingExperience.
   private static readonly Dictionary<string, (string className, int amount)> PreviewActionExperience =
       new Dictionary<string, (string className, int amount)>
   {
     { "PUNCH", ("NINJA", 8) },          // skill 9 Fight
     { "KICK", ("NINJA", 13) },          // skill 9 Fight
+    { "STAB", ("NINJA", 15) },          // action 9, skill 9 Fight
     { "WAR CRY", ("PRIEST", 7 + 12) },  // skill 14 Influence, table 7 + WarCryEtc 12
     { "SWING", ("FIGHTER", 6) },        // skill 4 Swing
     { "SLASH", ("FIGHTER", 9) },        // skill 4 Swing
@@ -2282,11 +2285,14 @@ public partial class ViewportLayoutEditor : EditorWindow
         GUI.enabled = previousEnabled;
       }
 
-      Rect doorMenuRect = EditorGUILayout.GetControlRect(GUILayout.Width(138f), GUILayout.ExpandWidth(false));
+      Rect doorMenuRect = EditorGUILayout.GetControlRect(GUILayout.Width(10f), GUILayout.ExpandWidth(false));
       string doorMenuLabel = comparisonDoor == null || comparisonLevel != previewDungeonLevel
           ? "Compare Door" : DoorComparisonLabel(comparisonDoor);
       if (EditorGUI.DropdownButton(doorMenuRect, new GUIContent(doorMenuLabel), FocusType.Keyboard))
         ShowDoorComparisonMenu(doorMenuRect);
+
+      // Owner 2026-12-11: "Dismiss" directly right of the last entry in this row.
+      DrawDismissPartyToggle();
 
       EditorGUILayout.EndHorizontal();
 
