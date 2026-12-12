@@ -451,6 +451,23 @@ public partial class ViewportLayoutEditor
         ? ((int)x - 233) / 14 : -1;
   }
 
+  // Hover uses the same position, conversion and hit test as a rune click.
+  private void UpdateSpellRuneHover(EditorWindow gameView, Vector2 windowMouse)
+  {
+    int button = -1;
+    if (!HasAnyItemOnCursor()
+        && TryGetLogical320x200FromGameView(gameView, windowMouse, out Vector2 logical))
+      button = GetPreviewSpellRuneButton(logical.x, logical.y);
+    SetHoveredSpellRune(button);
+  }
+
+  private void SetHoveredSpellRune(int button)
+  {
+    if (hoveredSpellRuneButton == button) return;
+    hoveredSpellRuneButton = button;
+    PresentEditModePreviewToGameView();
+  }
+
   private bool TryHandlePreviewSpellClick(float x, float y)
   {
     if (HasAnyItemOnCursor()
@@ -634,6 +651,17 @@ public partial class ViewportLayoutEditor
     for (int i = 0; i < count; i++)
       font.DrawRune(pixels, PreviewWidth, PreviewHeight, draft[i], 241 + i * 9,
           PreviewHeight - 65 - 6, cyan);
+
+    // Names for rune groups 2-4; power runes stay unlabeled.
+    if (group != 0 && hoveredSpellRuneButton >= 0)
+    {
+      string name = ((SpellRune)(group * SpellData.RunesPerGroup + hoveredSpellRuneButton))
+          .ToString().ToUpperInvariant();
+      int width = name.Length * 6 + 4;
+      int tooltipLeft = left + (panel.width - width) / 2;
+      FillChampionSheetRect(pixels, tooltipLeft, 76, width, 9, cyan);
+      PaintDosCasterName(pixels, name, tooltipLeft + 2, 77);
+    }
 
   }
 

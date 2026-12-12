@@ -954,6 +954,8 @@ public partial class ViewportLayoutEditor : EditorWindow
       GameViewPointerUpHandler = HandleGameViewPointerUp;
   private static EditorWindow s_hookedGameView;
   private static bool s_gameViewPointerCallbackAdded;
+  private int hoveredSpellRuneButton = -1;
+  private static Vector2 s_nativePointerCorrection; // click position minus polled position
   private static bool s_gameViewPointerUpdateAdded;
   private static double s_lastGameViewClickTime;
 

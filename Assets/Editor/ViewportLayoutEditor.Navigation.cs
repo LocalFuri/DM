@@ -848,6 +848,7 @@ public partial class ViewportLayoutEditor
     if (gameView == s_hookedGameView && s_gameViewPointerCallbackAdded)
     {
       PollHeldItemPointerPosition();
+      PollSpellRuneHover(gameView);
       return;
     }
 
@@ -897,6 +898,20 @@ public partial class ViewportLayoutEditor
     s_gameViewPointerCallbackAdded = false;
   }
 
+  // Unity can swallow Game View move events, so hover polls the pointer.
+  private static void PollSpellRuneHover(EditorWindow gameView)
+  {
+#if UNITY_EDITOR_WIN
+    ViewportLayoutEditor owner = FindOpenViewEditWindow();
+    if (owner == null) return;
+    if (IsHeldItemCursorApplicationActive() && mouseOverWindow == gameView
+        && TryGetHeldItemWindowPointer(gameView, out Vector2 polled))
+      owner.UpdateSpellRuneHover(gameView, polled + s_nativePointerCorrection);
+    else
+      owner.SetHoveredSpellRune(-1);
+#endif
+  }
+
     private static void HandleGameViewPointerUp(
       UnityEngine.UIElements.PointerUpEvent evt)
   {
@@ -939,6 +954,11 @@ private static void HandleGameViewPointerDown(
       DispatchGameViewRightClick(gameView, evt.position, null, evt);
       return;
     }
+
+#if UNITY_EDITOR_WIN
+    if (TryGetHeldItemWindowPointer(gameView, out Vector2 polled))
+      s_nativePointerCorrection = (Vector2)evt.position - polled;
+#endif
 
     DispatchGameViewMovementClick(
         gameView,
