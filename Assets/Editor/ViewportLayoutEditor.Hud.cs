@@ -603,8 +603,9 @@ public partial class ViewportLayoutEditor
         ExecuteSpell(caster, recipe, draft[0] + 1);
     }
 
-    if (valid || ClearInvalidSpellDraftOnCast)
+    if (!keepSpellDraftAfterCast && (valid || ClearInvalidSpellDraftOnCast))
       draft?.Clear();
+    keepSpellDraftAfterCast = false;
     PresentEditModePreviewToGameView();
   }
 

@@ -174,7 +174,8 @@ public partial class ViewportLayoutEditor
       previewChampionHealth[hero.Name] = 1;
       previewChampionStamina[hero.Name] = 10; // Stamina is stored in tenths.
       previewChampionMana[hero.Name] = 1;
-      previewPoisonedChampions.Add(hero.Name);
+      CurePreviewPoison(hero.Name); // pressing Hurt again does not stack
+      PoisonPreviewChampion(hero.Name, PreviewPoisonFullBar);
     }
     PresentEditModePreviewToGameView();
     Repaint();
@@ -205,7 +206,7 @@ public partial class ViewportLayoutEditor
       if (health) previewChampionHealth.Remove(hero.Name);
       if (stamina) previewChampionStamina.Remove(hero.Name);
       if (mana) previewChampionMana.Remove(hero.Name);
-      if (poison) previewPoisonedChampions.Remove(hero.Name);
+      if (poison) CurePreviewPoison(hero.Name);
     }
     PresentEditModePreviewToGameView();
     Repaint();

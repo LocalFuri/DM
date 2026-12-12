@@ -21,13 +21,14 @@ public partial class ViewportLayoutEditor
   private const string DungeonDatPath = "Assets/Data/Extraction/DUNGEON.DAT";
   private const int DosTorchBurnIntervalTicks = 512;
 
-  private enum PreviewSpellTimerKind { Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints }
+  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints }
 
   private sealed class PreviewSpellTimer
   {
     internal long dueTick;
     internal PreviewSpellTimerKind kind;
     internal int value;
+    internal string champion; // poison timers only
   }
 
   // Not serialized: a script reload clears running spell effects.
@@ -83,6 +84,7 @@ public partial class ViewportLayoutEditor
       switch (timer.kind)
       {
         case PreviewSpellTimerKind.Light: ProcessPreviewLightTimer(timer.value); break;
+        case PreviewSpellTimerKind.Poison: PoisonPreviewChampion(timer.champion, timer.value); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; break;
         case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
@@ -105,6 +107,74 @@ public partial class ViewportLayoutEditor
     if (negative) { change = -change; newSteps = -newSteps; }
     previewMagicBrightness += change;
     if (newSteps != 0) AddPreviewSpellTimer(PreviewSpellTimerKind.Light, newSteps, 4);
+  }
+
+  // ---------------------------------------------------------------- poison
+
+  // Full bar = strongest creature poison, Giant Scorpion 240 (dmweb).
+  private const int PreviewPoisonFullBar = 240;
+  // Owner rule 2026-12-12 (differs from DOS): each cure potion power level
+  // removes this much poison strength.
+  private const int PoisonCuredPerPowerLevel = 40;
+  private const int DosPoisonIntervalTicks = 36; // 6 seconds
+
+  // CSBwin PoisonCharacter: damage max(1, strength / 64), strength drops by 1,
+  // repeats every 36 ticks. Poisonings run side by side. The preview has no
+  // champion death, so health stops at 1.
+  private void PoisonPreviewChampion(string championName, int strength)
+  {
+    HeroDefinition hero = GetPreviewChampionDefinition(championName);
+    if (hero?.Resources == null || strength <= 0) return;
+    int health = GetPreviewChampionHealth(hero);
+    if (health <= 0) return;
+    previewChampionHealth[hero.Name] = Mathf.Max(1, health - Mathf.Max(1, strength / 64));
+    previewPoisonedChampions.Add(hero.Name);
+    if (strength > 1)
+    {
+      AddPreviewSpellTimer(PreviewSpellTimerKind.Poison, strength - 1, DosPoisonIntervalTicks);
+      previewSpellTimers[previewSpellTimers.Count - 1].champion = hero.Name;
+    }
+    else if (GetPreviewPoisonStrength(hero.Name) == 0)
+      previewPoisonedChampions.Remove(hero.Name);
+    PresentEditModePreviewToGameView();
+  }
+
+  private int GetPreviewPoisonStrength(string championName)
+  {
+    int total = 0;
+    if (previewSpellTimers == null) return total;
+    foreach (PreviewSpellTimer timer in previewSpellTimers)
+      if (timer.kind == PreviewSpellTimerKind.Poison
+          && string.Equals(timer.champion, championName, System.StringComparison.OrdinalIgnoreCase))
+        total += timer.value;
+    return total;
+  }
+
+  // Returns the poison strength still left after a partial cure.
+  private int ReducePreviewPoison(string championName, int amount)
+  {
+    if (previewSpellTimers != null)
+      for (int i = previewSpellTimers.Count - 1; i >= 0 && amount > 0; i--)
+      {
+        PreviewSpellTimer timer = previewSpellTimers[i];
+        if (timer.kind != PreviewSpellTimerKind.Poison
+            || !string.Equals(timer.champion, championName, System.StringComparison.OrdinalIgnoreCase))
+          continue;
+        int taken = Mathf.Min(amount, timer.value);
+        timer.value -= taken;
+        amount -= taken;
+        if (timer.value == 0) previewSpellTimers.RemoveAt(i);
+      }
+    int left = GetPreviewPoisonStrength(championName);
+    if (left == 0) previewPoisonedChampions.Remove(championName);
+    return left;
+  }
+
+  private bool CurePreviewPoison(string championName)
+  {
+    previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Poison
+        && string.Equals(timer.champion, championName, System.StringComparison.OrdinalIgnoreCase));
+    return previewPoisonedChampions.Remove(championName);
   }
 
   // ---------------------------------------------------------------- light model
@@ -423,7 +493,8 @@ public partial class ViewportLayoutEditor
   // potion branch). Vi Potion: HP += MaxHP / w, w = ((511 - power) / (32 +
   // (power + 1) / 8)) / 2, capped at MaxHP. The potion becomes an Empty Flask
   // and stays on the cursor. Stamina (Ma) Potion: stamina += min(missing,
-  // maximum / w), same w. Other potions are not built yet.
+  // maximum / w), same w. Cure Poison (Bro): removes 40 poison per power level.
+  // Other potions are not built yet.
   private bool TryDrinkHeldPotionAtMouth(float x, float y)
   {
     if (!championSheetVisible || reincarnationNaming
@@ -440,7 +511,9 @@ public partial class ViewportLayoutEditor
     string name = GetChampionStartingItemName(item);
     if (!IsDosSpellPotionName(name)) return false;
     bool isStamina = string.Equals(name, "Ma Potion", System.StringComparison.OrdinalIgnoreCase);
-    if (!isStamina && !string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
+    bool isCurePoison = string.Equals(name, "Bro Potion", System.StringComparison.OrdinalIgnoreCase);
+    if (!isStamina && !isCurePoison
+        && !string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
     {
       ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
       return true;
@@ -459,7 +532,14 @@ public partial class ViewportLayoutEditor
     if (emptyFlaskCursor == null) return true;
 
     int divisor = Mathf.Max(1, ((511 - power) / (32 + (power + 1) / 8)) / 2);
-    if (isStamina)
+    if (isCurePoison)
+    {
+      int level = Mathf.Clamp(power / 40, 1, 6);
+      int before = GetPreviewPoisonStrength(drinker.Name);
+      int left = ReducePreviewPoison(drinker.Name, level * PoisonCuredPerPowerLevel);
+      Debug.Log($"POTION {drinker.Name}: {name} (power {power}) poison {before} -> {left}");
+    }
+    else if (isStamina)
     {
       // Stamina is stored in tenths, as in DOS.
       int maximumStamina = drinker.Resources.Stamina;
@@ -498,6 +578,9 @@ public partial class ViewportLayoutEditor
   // (missile flight, potion items, see-through/invisible/footprint rendering,
   // Zokathra item) keep their DOS state where possible and report in the
   // info panel what is missing.
+  // Set when a cast must leave its runes in place (no empty flask in hand).
+  [System.NonSerialized] private bool keepSpellDraftAfterCast;
+
   private bool CastDosSpell(HeroDefinition caster, SpellRecipe recipe, int power)
   {
     if (!DosSpellTable.TryGetValue(recipe.EffectId, out var spell))
@@ -536,6 +619,7 @@ public partial class ViewportLayoutEditor
         if (!HasEmptyFlaskInHand(caster))
         {
           ShowDosMessageAreaLine(casterName + " NEEDS AN EMPTY FLASK IN HAND FOR POTION.", spellInk);
+          keepSpellDraftAfterCast = true; // owner 2026-12-12: runes remain
           return true; // DOS: no experience, no recovery
         }
         int potionStrength = (40 * power + Random.Range(0, 16)) & 255;
@@ -545,6 +629,7 @@ public partial class ViewportLayoutEditor
           ShowInfo(DosPotionDisplayNames[recipe.EffectId] + " = " + recipe.Name.ToUpperInvariant()
               + ", POWER " + potionStrength
               + (recipe.EffectId == SpellEffect.HealthPotion || recipe.EffectId == SpellEffect.StaminaPotion
+                  || recipe.EffectId == SpellEffect.CurePoisonPotion
                   ? string.Empty : " (drinking not built yet)"));
         break;
       }

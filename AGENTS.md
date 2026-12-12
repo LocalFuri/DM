@@ -90,6 +90,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Experience**: throwing XP to the thrower, CSBwin ThrowByCharacter formula (8; weapon +4; class <= 12 + kinetic energy / 4) with DOS weapon data; menu THROW +5 (2026-12-11).
 **Potions**: Vi Potion drinking, Swallow.wav playback, and empty flask on the cursor (2026-12-12).
 **Spell runes**: hover tooltip with rune name (groups 2-4) at all Game View scales (2026-12-12).
+**Champion sheet**: food / water / POISONED panel layout with poison bar (look approved 2026-12-12).
+**Poison** (owner rule, differs from DOS): bar full at 240 (Giant Scorpion); Cure Poison removes 40 strength per power level, partial cures add up; damage per CSBwin PoisonCharacter. Approved 2026-12-12; fine-tune when poison creatures are met.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

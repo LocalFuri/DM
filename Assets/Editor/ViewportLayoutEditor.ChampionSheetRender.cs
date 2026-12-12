@@ -1232,24 +1232,24 @@ public partial class ViewportLayoutEditor
       foodColour = new Color32(255, 0, 0, 255);
     int foodFillWidth = Mathf.Clamp(Mathf.RoundToInt(fullBarWidth
         * Mathf.Clamp01((float)currentFood / ChampionMaximumFood)), 0, fullBarWidth);
-    FillChampionSheetRect(pixels, 111, 102, foodFillWidth, barHeight, foodColour);
-    FillChampionSheetRect(pixels, 111, 108, foodFillWidth, shadowHeight, shadowColour);
+    FillChampionSheetRect(pixels, 111, 99, foodFillWidth, barHeight, foodColour);
+    FillChampionSheetRect(pixels, 111, 105, foodFillWidth, shadowHeight, shadowColour);
 
     // WATER: independently tracked value; shadow follows its fill width.
     int currentWater = GetChampionWater(championSheetName);
     int waterFillWidth = Mathf.Clamp(Mathf.RoundToInt(fullBarWidth
         * Mathf.Clamp01((float)currentWater / ChampionMaximumWater)), 0, fullBarWidth);
-    FillChampionSheetRect(pixels, 111, 125, waterFillWidth, barHeight, waterColour);
-    FillChampionSheetRect(pixels, 111, 131, waterFillWidth, shadowHeight, shadowColour);
+    FillChampionSheetRect(pixels, 111, 120, waterFillWidth, barHeight, waterColour);
+    FillChampionSheetRect(pixels, 111, 126, waterFillWidth, shadowHeight, shadowColour);
 
     // The FOOD and WATER captions remain the original 48x9 PNGs placed
     // pixel-exact at their calibrated screen coordinates.
     Texture2D foodTexture = GetChampionFoodLabelTexture();
     Texture2D waterTexture = GetChampionWaterLabelTexture();
     if (foodTexture != null)
-      PaintChampionSheetOverlayTexture(pixels, foodTexture, 110, 92, foodTexture.width, foodTexture.height);
+      PaintChampionSheetOverlayTexture(pixels, foodTexture, 110, 89, foodTexture.width, foodTexture.height);
     if (waterTexture != null)
-      PaintChampionSheetOverlayTexture(pixels, waterTexture, 110, 115, waterTexture.width, waterTexture.height);
+      PaintChampionSheetOverlayTexture(pixels, waterTexture, 110, 110, waterTexture.width, waterTexture.height);
 
     if (previewPoisonedChampions.Contains(championSheetName))
     {
@@ -1258,7 +1258,13 @@ public partial class ViewportLayoutEditor
       if (poisonLabel == null || !poisonLabel.isReadable || poisonLabel.width != 96 || poisonLabel.height != 15)
         LogMissingArtworkCyan("Champion Sheet ERROR: expected a readable 96x15 asset at " + poisonLabelPath);
       else
-        PaintChampionSheetOverlayTexture(pixels, poisonLabel, 110, 138, 96, 15);
+        PaintChampionSheetOverlayTexture(pixels, poisonLabel, 105, 131, 96, 15);
+      // Poison bar (owner 2026-12-12): remaining strength, full at 128.
+      // Colour not confirmed against DOS.
+      int poisonFillWidth = Mathf.CeilToInt(fullBarWidth * Mathf.Clamp01(
+          (float)GetPreviewPoisonStrength(championSheetName) / PreviewPoisonFullBar));
+      FillChampionSheetRect(pixels, 111, 147, poisonFillWidth, barHeight, new Color32(0, 146, 0, 255));
+      FillChampionSheetRect(pixels, 111, 153, poisonFillWidth, shadowHeight, shadowColour);
     }
   }
 
