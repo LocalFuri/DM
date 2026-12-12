@@ -470,8 +470,6 @@ public partial class ViewportLayoutEditor
       PlayEditorPreviewClip(audio.swallowEatingSound, audio.swallowEatingVolume);
     championMouthPressed = true;
     championEatAnimationStarted = EditorApplication.timeSinceStartup;
-    ShowInfo(GetPreviewChampionDisplayName(drinker.Name).ToUpperInvariant() + " HEALTH "
-        + health + " -> " + healed + " / " + maximum);
     PresentEditModePreviewToGameView();
     Repaint();
     return true;
