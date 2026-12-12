@@ -358,7 +358,7 @@ public partial class ViewportLayoutEditor
       new Dictionary<SpellEffect, string>
   {
     { SpellEffect.HealthPotion, "VI POTION" },          // 14
-    { SpellEffect.StaminaPotion, "MON POTION" },        // 11
+    { SpellEffect.StaminaPotion, "MA POTION" },         // 11, DOS name (owner 2026-12-12)
     { SpellEffect.ManaPotion, "EE POTION" },            // 13
     { SpellEffect.StrengthPotion, "KU POTION" },        // 7
     { SpellEffect.DexterityPotion, "ROS POTION" },      // 6
@@ -422,7 +422,8 @@ public partial class ViewportLayoutEditor
   // Drinking a held potion at the champion sheet mouth (CSBwin Character.cpp
   // potion branch). Vi Potion: HP += MaxHP / w, w = ((511 - power) / (32 +
   // (power + 1) / 8)) / 2, capped at MaxHP. The potion becomes an Empty Flask
-  // and stays on the cursor. Other potions are not built yet.
+  // and stays on the cursor. Stamina (Ma) Potion: stamina += min(missing,
+  // maximum / w), same w. Other potions are not built yet.
   private bool TryDrinkHeldPotionAtMouth(float x, float y)
   {
     if (!championSheetVisible || reincarnationNaming
@@ -438,7 +439,8 @@ public partial class ViewportLayoutEditor
     HeroStartingItem item = source.StartingItems[previewHeldChampionItemIndex];
     string name = GetChampionStartingItemName(item);
     if (!IsDosSpellPotionName(name)) return false;
-    if (!string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
+    bool isStamina = string.Equals(name, "Ma Potion", System.StringComparison.OrdinalIgnoreCase);
+    if (!isStamina && !string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
     {
       ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
       return true;
@@ -448,7 +450,7 @@ public partial class ViewportLayoutEditor
     if (physical == null || previewPotionPower == null
         || !previewPotionPower.TryGetValue(physical.InstanceId, out int power))
     {
-      Debug.LogError("Potion: no power stored for the held Vi Potion; not drunk.");
+      Debug.LogError("Potion: no power stored for the held " + name + "; not drunk.");
       return true;
     }
     HeroDefinition drinker = GetPreviewChampionDefinition(championSheetName);
@@ -456,11 +458,21 @@ public partial class ViewportLayoutEditor
     Texture2D emptyFlaskCursor = GetChampionInventoryItemTexture("Empty Flask");
     if (emptyFlaskCursor == null) return true;
 
-    int maximum = drinker.Resources.Health;
-    int health = GetPreviewChampionHealth(drinker);
     int divisor = Mathf.Max(1, ((511 - power) / (32 + (power + 1) / 8)) / 2);
-    int healed = Mathf.Min(maximum, health + maximum / divisor);
-    previewChampionHealth[drinker.Name] = healed;
+    if (isStamina)
+    {
+      // Stamina is stored in tenths, as in DOS.
+      int maximumStamina = drinker.Resources.Stamina;
+      int stamina = GetChampionStaminaTenths(drinker);
+      previewChampionStamina[drinker.Name] =
+          stamina + Mathf.Min(maximumStamina - stamina, maximumStamina / divisor);
+    }
+    else
+    {
+      int maximum = drinker.Resources.Health;
+      int health = GetPreviewChampionHealth(drinker);
+      previewChampionHealth[drinker.Name] = Mathf.Min(maximum, health + maximum / divisor);
+    }
     previewPotionPower.Remove(physical.InstanceId);
     item.ObjectType = "Empty Flask";
     physical.ItemType = "Empty Flask";
@@ -526,7 +538,8 @@ public partial class ViewportLayoutEditor
           // Owner 2026-12-11: name the potion's kind, not "strength" (DOS potion power).
           ShowInfo(DosPotionDisplayNames[recipe.EffectId] + " = " + recipe.Name.ToUpperInvariant()
               + ", POWER " + potionStrength
-              + (recipe.EffectId == SpellEffect.HealthPotion ? string.Empty : " (drinking not built yet)"));
+              + (recipe.EffectId == SpellEffect.HealthPotion || recipe.EffectId == SpellEffect.StaminaPotion
+                  ? string.Empty : " (drinking not built yet)"));
         break;
       }
       case 2: // missile
