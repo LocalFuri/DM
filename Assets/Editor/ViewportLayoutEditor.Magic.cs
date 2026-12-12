@@ -473,6 +473,10 @@ public partial class ViewportLayoutEditor
   private const string FireballExplosionArtPath = "Assets/Art/Spells/Fireball_Explosion_145x111.png";
   private const string FireballExplosionSoundPath = "Assets/Audio/Explosion.wav";
   private const double FireballExplosionSeconds = 0.5; // by eye, not measured
+  // An explosion on the party's own square fills the whole view (owner's
+  // CSBwin recording, 2026-12-12: a still pattern for about 0.3 s).
+  private const string FireballFireTileArtPath = "Assets/Art/Spells/Fire_effect_tile_489_48x31.png";
+  private const double FireballOwnSquareSeconds = 0.3;
 
   // Apple flight widths, with the last step made smaller so that no two
   // steps draw the ball in the same place (it looked stalled). The last
@@ -490,6 +494,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private List<SpellMissile> spellMissiles;
   [System.NonSerialized] private Texture2D fireballArt;
   [System.NonSerialized] private Texture2D fireballExplosionArt;
+  [System.NonSerialized] private Texture2D fireballFireTileArt;
 
   private void LaunchFireball(int partySlot, int range, int maximumMana)
   {
@@ -542,10 +547,13 @@ public partial class ViewportLayoutEditor
       if (hit)
       {
         missile.exploding = true;
-        missile.nextTime = now + FireballExplosionSeconds;
+        missile.nextTime = now + (IsOnPartySquare(missile)
+            ? FireballOwnSquareSeconds : FireballExplosionSeconds);
         // CSBwin CreateCloud: energy above 80 gives the strong explosion sound;
         // weaker ones use another sound, which the owner does not hear in CSBwin.
-        if (missile.range > 80)
+        // The owner's CSBwin recording has Explosion.wav for a power 1 hit on
+        // the own square, so that one always sounds.
+        if (missile.range > 80 || IsOnPartySquare(missile))
           PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
         continue;
       }
@@ -569,13 +577,41 @@ public partial class ViewportLayoutEditor
         && (door.CurrentState == 0 || door.CurrentState == 5);
   }
 
+  private bool IsOnPartySquare(SpellMissile missile)
+  {
+    DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+    return missile.originX + fx * (missile.halfSteps / 2) == previewX
+        && missile.originY + fy * (missile.halfSteps / 2) == previewY;
+  }
+
+  private void PaintOwnSquareFire(Color32[] pixels)
+  {
+    Texture2D tile = LoadSpellArt(ref fireballFireTileArt, FireballFireTileArtPath);
+    if (tile == null) return;
+    Color32[] source = tile.GetPixels32();
+    for (int y = 0; y < 136; y++)
+      for (int x = 0; x < 224; x++)
+      {
+        // Tiled from the top left of the view (screen row 33).
+        Color32 color = source[(tile.height - 1 - y % tile.height) * tile.width + x % tile.width];
+        if (color.a != 0)
+          pixels[(PreviewHeight - 1 - 33 - y) * PreviewWidth + x] = color;
+      }
+  }
+
   // Drawn only when the party looks along the missile's own line.
   private void BlitSpellMissiles(Color32[] pixels)
   {
     if (spellMissiles == null) return;
     foreach (SpellMissile missile in spellMissiles)
     {
-      if (missile.level != previewDungeonLevel || missile.direction != previewFacing) continue;
+      if (missile.level != previewDungeonLevel) continue;
+      if (missile.exploding && IsOnPartySquare(missile))
+      {
+        PaintOwnSquareFire(pixels);
+        continue;
+      }
+      if (missile.direction != previewFacing) continue;
       DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
       int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
       int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
