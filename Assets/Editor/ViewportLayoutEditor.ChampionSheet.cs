@@ -754,6 +754,9 @@ public partial class ViewportLayoutEditor
         return true;
       }
 
+      if (TryDrinkHeldPotionAtMouth(logicalX, logicalY))
+        return true;
+
       // The mouth must take precedence over nearby inventory slots when the
       // player is holding an item. Only explicitly supported edible items may
       // activate the mouth interaction; anything else stays on the cursor.
@@ -762,7 +765,6 @@ public partial class ViewportLayoutEditor
           && logicalY >= heldMouthY && logicalY < heldMouthY + 16f;
       if (mouthHit && HasAnyItemOnCursor())
       {
-        if (TryDrinkHeldPotion()) return true;
         if (TryDrinkHeldWater()) return true;
         string heldFoodName = null;
         if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0

@@ -1146,7 +1146,7 @@ public partial class ViewportLayoutEditor
     return texture;
   }
 
-  // Mouth sprite calibration: X=54, Y=46 (16x16, unscaled).
+  // The mouth sprite uses the same screen bounds as potion clicks.
   // Diagnostic slot 32 frame remains fixed at (52,45).
   private static int GetChampionMouthFrame(double elapsed, double duration)
   {
@@ -1160,10 +1160,6 @@ public partial class ViewportLayoutEditor
         || pixels.Length != PreviewWidth * PreviewHeight)
       return;
 
-    const int mouthX = 56;
-    const int mouthY = 46;
-    const int mouthSize = 16;
-
     int frameIndex = 2; // Wide-open mouth is the resting frame.
     if (championEatAnimationStarted >= 0)
     {
@@ -1175,7 +1171,7 @@ public partial class ViewportLayoutEditor
     if (frame == null)
       return; // GetChampionEatingFrame logs the missing/invalid asset.
 
-    if (frame.width != mouthSize || frame.height != mouthSize)
+    if (frame.width != ChampionMouthSize || frame.height != ChampionMouthSize)
     {
       LogMissingArtworkCyan("Champion eating animation ERROR: frame must be exactly 16x16: "
           + frame.name);
@@ -1184,17 +1180,17 @@ public partial class ViewportLayoutEditor
 
     Color32[] source = frame.GetPixels32();
     // PNG pixels are bottom-up; the screen's Y origin is top-left.
-    for (int sourceY = 0; sourceY < mouthSize; sourceY++)
+    for (int sourceY = 0; sourceY < ChampionMouthSize; sourceY++)
     {
-      int screenY = mouthY + (mouthSize - 1 - sourceY);
+      int screenY = ChampionMouthY + (ChampionMouthSize - 1 - sourceY);
       int destinationRow = (PreviewHeight - 1 - screenY) * PreviewWidth;
-      int sourceRow = sourceY * mouthSize;
-      for (int sourceX = 0; sourceX < mouthSize; sourceX++)
+      int sourceRow = sourceY * ChampionMouthSize;
+      for (int sourceX = 0; sourceX < ChampionMouthSize; sourceX++)
       {
         Color32 colour = source[sourceRow + sourceX];
         if (colour.a == 0)
           continue;
-        pixels[destinationRow + mouthX + sourceX] = colour;
+        pixels[destinationRow + ChampionMouthX + sourceX] = colour;
       }
     }
   }

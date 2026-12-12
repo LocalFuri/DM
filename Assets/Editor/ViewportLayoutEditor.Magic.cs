@@ -423,8 +423,12 @@ public partial class ViewportLayoutEditor
   // potion branch). Vi Potion: HP += MaxHP / w, w = ((511 - power) / (32 +
   // (power + 1) / 8)) / 2, capped at MaxHP. The potion becomes an Empty Flask
   // and stays on the cursor. Other potions are not built yet.
-  private bool TryDrinkHeldPotion()
+  private bool TryDrinkHeldPotionAtMouth(float x, float y)
   {
+    if (!championSheetVisible || reincarnationNaming
+        || x < ChampionMouthX || x >= ChampionMouthX + ChampionMouthSize
+        || y < ChampionMouthY || y >= ChampionMouthY + ChampionMouthSize)
+      return false;
     if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
         || string.IsNullOrEmpty(previewHeldChampionName) || string.IsNullOrEmpty(championSheetName))
       return false;
@@ -449,6 +453,9 @@ public partial class ViewportLayoutEditor
     }
     HeroDefinition drinker = GetPreviewChampionDefinition(championSheetName);
     if (drinker?.Resources == null) return true;
+    Texture2D emptyFlaskCursor = GetChampionInventoryItemTexture("Empty Flask");
+    if (emptyFlaskCursor == null) return true;
+
     int maximum = drinker.Resources.Health;
     int health = GetPreviewChampionHealth(drinker);
     int divisor = Mathf.Max(1, ((511 - power) / (32 + (power + 1) / 8)) / 2);
@@ -457,12 +464,10 @@ public partial class ViewportLayoutEditor
     previewPotionPower.Remove(physical.InstanceId);
     item.ObjectType = "Empty Flask";
     physical.ItemType = "Empty Flask";
-    // The held cursor image is not swapped here: replacing it broke the red
-    // hotspot measurement (CHAMPION RED HOTSPOT error). It shows the empty
-    // flask once the item is put down and picked up again.
+    previewHeldChampionCursor = emptyFlaskCursor;
     DungeonAudioSettings audio = GetDungeonAudioSettings();
     if (audio != null && audio.swallowEatingSound != null)
-      PlayEditorPreviewClip(audio.swallowEatingSound);
+      PlayEditorPreviewClip(audio.swallowEatingSound, audio.swallowEatingVolume);
     championMouthPressed = true;
     championEatAnimationStarted = EditorApplication.timeSinceStartup;
     ShowInfo(GetPreviewChampionDisplayName(drinker.Name).ToUpperInvariant() + " HEALTH "
@@ -522,7 +527,8 @@ public partial class ViewportLayoutEditor
             && TryTurnFlaskIntoPotion(caster, potionName, potionStrength))
           // Owner 2026-12-11: name the potion's kind, not "strength" (DOS potion power).
           ShowInfo(DosPotionDisplayNames[recipe.EffectId] + " = " + recipe.Name.ToUpperInvariant()
-              + ", POWER " + potionStrength + " (drinking not built yet)");
+              + ", POWER " + potionStrength
+              + (recipe.EffectId == SpellEffect.HealthPotion ? string.Empty : " (drinking not built yet)"));
         break;
       }
       case 2: // missile

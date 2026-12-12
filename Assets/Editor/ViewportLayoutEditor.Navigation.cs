@@ -1067,6 +1067,18 @@ private static void HandleGameViewPointerDown(
     if (now - s_lastGameViewClickTime < 0.05)
       return false;
 
+    // Drinking uses the Mouth button hitbox before inventory-slot placement
+    // attempts to measure the cursor's red marker.
+    if (hasLogical && window.TryDrinkHeldPotionAtMouth(logical.x, logical.y))
+    {
+      s_lastGameViewClickTime = now;
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      UpdateHeldItemPointerOverlay(gameView, windowMouse);
+      gameView.Repaint();
+      return true;
+    }
+
     // Sheet buttons use the Game View event position before applying the
     // held-item overlay conversion, which can move the click out of a button.
     if (hasLogical && (window.TryClickChampionDismissIcon(logical.x, logical.y)

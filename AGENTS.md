@@ -20,7 +20,7 @@ Goal: pixel-exact and behaviour-exact match with the DOS original.
 2. ReDMCSB source (e.g. REVIVE.C, TEXT.C, DATA.C)
 3. CSBwin data in `Assets/Editor/CSBwin_*_Original.json`
 4. dmweb item/action tables
-Local DOS/CSBwin data: action XP/skill table in `Research_Results/07_Combat_Mechanics.md`; DOS 3.4 engine `Research_Results/FIRES_UNPACKED.EXE` (action sets at file offset 165228, 44 x 6 bytes; weapon table at 162776, matches `Assets/Art/Items/DungeonMasterItems-with-slot-rules.json`). CSBwin source: `git clone https://github.com/BeipDev/CSBWin` (Attack.cpp, Mouse.cpp, Magic.cpp). Spell table, rune mana costs and classes: `Research_Results/12_DOS_Spell_Table.md` (from the DOS exe; SpellData.cs matches it).
+Local DOS/CSBwin data: action XP/skill table in `Research_Results/07_Combat_Mechanics.md`; DOS 3.4 engine `Research_Results/FIRES_UNPACKED.EXE` (action sets at file offset 165228, 44 x 6 bytes; weapon table at 162776, matches `Assets/Art/Items/DungeonMasterItems-with-slot-rules.json`). CSBwin source: local copy in `CSBWin_Code/` (Attack.cpp, Mouse.cpp, Magic.cpp). Spell table, rune mana costs and classes: `Research_Results/12_DOS_Spell_Table.md` (from the DOS exe; SpellData.cs matches it).
 **Never invent logic.** If DOS behaviour is unknown, say so and ask the owner. Values the owner supplies but DOS has not confirmed are marked "owner-supplied, unconfirmed".
 
 ## Code map (all in `Assets/Editor/`)
@@ -69,6 +69,7 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 14. **Never open these in full; search them for one entry:** `Progression_Archive.json` (about 735 KB), `Progression_Rules.json`, and the data files in Assets/Editor (`DosMonsterPreviewData.json`, `CSBwin_*.json`, `ItemArtworkRegistry.json`, `*.csv` traces). Keep them: the code or the research needs them.
 15. **Keep log entries short:** at most about 8 lines per entry in Progression.json, no coordinates, no reasoning, no repeated history. One line per item in this file.
 16. **ViewEdit toolbar rows:** a new control in an existing row goes directly right of that row's last entry, never pushed to the row's right edge (no FlexibleSpace before it).
+17. **No GitHub (owner rule, 2026-12-12):** never send or store anything on GitHub (no push, upload, pull request, issue or gist), and never fetch, pull, clone or restore files from GitHub. Never restore or overwrite a file from any source, including local Git history, without asking the owner first.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file

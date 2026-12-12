@@ -986,6 +986,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   private bool championEyeMiddle;
   private bool championEyePressed;
   private bool championEyeStatsVisible;
+  private const int ChampionMouthX = 56;
+  private const int ChampionMouthY = 46;
+  private const int ChampionMouthSize = 16;
   private bool championMouthPressed;
   // Eating animation is independent of the mouse-button state.
   private double championEatAnimationStarted = -1;
