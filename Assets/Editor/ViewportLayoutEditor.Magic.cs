@@ -492,7 +492,8 @@ public partial class ViewportLayoutEditor
   // Drinking a held potion at the champion sheet mouth (CSBwin Character.cpp
   // potion branch). Vi Potion: HP += MaxHP / w, w = ((511 - power) / (32 +
   // (power + 1) / 8)) / 2, capped at MaxHP. The potion becomes an Empty Flask
-  // and stays on the cursor. Stamina (Ma) Potion: stamina += min(missing,
+  // and stays on the cursor. Mana (Ee) Potion: mana + 2 * (power / 25 + 8) - 8,
+  // half of the excess over maximum is lost, cap 900. Stamina (Ma) Potion: stamina += min(missing,
   // maximum / w), same w. Cure Poison (Bro): removes 40 poison per power level.
   // Other potions are not built yet.
   private bool TryDrinkHeldPotionAtMouth(float x, float y)
@@ -512,7 +513,8 @@ public partial class ViewportLayoutEditor
     if (!IsDosSpellPotionName(name)) return false;
     bool isStamina = string.Equals(name, "Ma Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isCurePoison = string.Equals(name, "Bro Potion", System.StringComparison.OrdinalIgnoreCase);
-    if (!isStamina && !isCurePoison
+    bool isMana = string.Equals(name, "Ee Potion", System.StringComparison.OrdinalIgnoreCase);
+    if (!isStamina && !isCurePoison && !isMana
         && !string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
     {
       ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
@@ -538,6 +540,19 @@ public partial class ViewportLayoutEditor
       int before = GetPreviewPoisonStrength(drinker.Name);
       int left = ReducePreviewPoison(drinker.Name, level * PoisonCuredPerPowerLevel);
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) poison {before} -> {left}");
+    }
+    else if (isMana)
+    {
+      // CSBwin Character.cpp potion_EEPotion.
+      int maximumMana = GetPreviewChampionMaximumMana(drinker);
+      int mana = GetPreviewChampionMana(drinker);
+      int gain = power / 25 + 8;
+      int newMana = Mathf.Min(900, mana + gain + gain - 8);
+      if (newMana > maximumMana)
+        newMana -= (newMana - Mathf.Max(mana, maximumMana)) / 2;
+      previewChampionMana[drinker.Name] = newMana;
+      Debug.Log($"POTION {drinker.Name}: {name} (power {power}) mana +{newMana - mana}, "
+          + $"{mana} -> {newMana} of {maximumMana}");
     }
     else if (isStamina)
     {
@@ -630,6 +645,7 @@ public partial class ViewportLayoutEditor
               + ", POWER " + potionStrength
               + (recipe.EffectId == SpellEffect.HealthPotion || recipe.EffectId == SpellEffect.StaminaPotion
                   || recipe.EffectId == SpellEffect.CurePoisonPotion
+                  || recipe.EffectId == SpellEffect.ManaPotion
                   ? string.Empty : " (drinking not built yet)"));
         break;
       }
