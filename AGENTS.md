@@ -95,7 +95,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Poison** (owner rule, differs from DOS): bar full at 240 (Giant Scorpion); Cure Poison removes 40 strength per power level, partial cures add up; damage per CSBwin PoisonCharacter. Approved 2026-12-12; fine-tune when poison creatures are met.
 **Potion inspection (eye)**: grey power rune, space, name; (CONSUMABLE) above WEIGHS, both one line lower (2026-12-12).
 **Potion drinking** approved 2026-12-12: Health (Vi), Stamina (Ma), Mana (Ee, cap 900), Strength (Ku), Dexterity (Ros), Wisdom (Dane), Vitality (Neta), Cure Poison (Bro). Owner rule: each attribute boost drops 1 point every 60 s.
-**Poison bomb** (owner rule, differs from DOS, 2026-12-12): ZO VEN needs an empty hand, no flask; Ven Potion can only be thrown and is gone on impact. Cloud and damage not built yet.
+**Poison bomb** (owner rule, differs from DOS, 2026-12-12): ZO VEN needs no flask, the bomb goes to the first free all-purpose slot; Ven Potion can only be thrown and is gone on impact. Cloud and damage not built yet. Creating it approved 2026-12-12.
 **Automatic backpack placement**: counts floor and wall items as occupying their slot (2026-12-12).
 **Eye on floor and wall items**: shows name, weight and torch light power (owner-checked 2026-12-12).
 **Floor items on a champion box**: only weapons go to a hand, everything else to the next free all-purpose slot; a picked-up torch weighs 1.1 kg (2026-12-12).

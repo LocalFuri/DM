@@ -446,31 +446,25 @@ public partial class ViewportLayoutEditor
     { SpellEffect.PoisonPotion, "VEN POTION" },         // 3
   };
 
-  // Poison bomb (owner rule 2026-12-12): a Ven Potion appears in an empty hand,
-  // action hand first. It can only be thrown and is gone on impact.
+  // Poison bomb (owner rule 2026-12-12): a Ven Potion appears in the caster's
+  // first free all-purpose slot. It can only be thrown and is gone on impact.
   private bool TryCreatePoisonBomb(HeroDefinition hero, int power)
   {
-    foreach (Vector2Int hand in new[] {
-        new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY),
-        new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY) })
-    {
-      if (!IsChampionHandEmpty(hero.Name, hand.x, hand.y)) continue;
-      string id = "poison-bomb:" + (++previewItemInstanceSerial);
-      ItemInstance bomb = EnsureWorldItemInstance(id, "Ven Potion", "Floor",
-          previewDungeonLevel, previewX, previewY, "N");
-      if (bomb == null) return false;
-      itemState.PlaceWorldItem(id, hero.Name, hand, new FloorItemPlacement {
-        level = previewDungeonLevel, type = "Ven Potion", x = previewX,
-        y = previewY, cell = "N", instanceId = id
-      });
-      MoveItemInstance(bomb, "ChampionSlot", hero.Name, hand.x, hand.y);
-      previewPotionPower ??= new Dictionary<string, int>();
-      previewPotionPower[id] = power;
-      ShowInfo("VEN POTION = POISON BOMB, POWER " + power);
-      PresentEditModePreviewToGameView();
-      return true;
-    }
-    return false;
+    if (!TryFindFreeChampionBackpackSlot(hero, out Vector2Int slot)) return false;
+    string id = "poison-bomb:" + (++previewItemInstanceSerial);
+    ItemInstance bomb = EnsureWorldItemInstance(id, "Ven Potion", "Floor",
+        previewDungeonLevel, previewX, previewY, "N");
+    if (bomb == null) return false;
+    itemState.PlaceWorldItem(id, hero.Name, slot, new FloorItemPlacement {
+      level = previewDungeonLevel, type = "Ven Potion", x = previewX,
+      y = previewY, cell = "N", instanceId = id
+    });
+    MoveItemInstance(bomb, "ChampionSlot", hero.Name, slot.x, slot.y);
+    previewPotionPower ??= new Dictionary<string, int>();
+    previewPotionPower[id] = power;
+    ShowInfo("VEN POTION = POISON BOMB, POWER " + power);
+    PresentEditModePreviewToGameView();
+    return true;
   }
 
   // DOS GetFlaskInHand: action hand first, then ready hand. The flask item in
@@ -689,12 +683,12 @@ public partial class ViewportLayoutEditor
     {
       case 1: // potion: needs an empty flask in a hand
       {
-        // Owner rule 2026-12-12: the poison bomb needs no flask, only an empty hand.
+        // Owner rule 2026-12-12: the poison bomb needs no flask, only a free slot.
         if (recipe.EffectId == SpellEffect.PoisonPotion)
         {
           if (!TryCreatePoisonBomb(caster, PotionRules.NewPotionPower(power, Random.Range(0, 16))))
           {
-            ShowDosMessageAreaLine(casterName + " NEEDS AN EMPTY HAND FOR POISON BOMB.", spellInk);
+            ShowDosMessageAreaLine(casterName + " NEEDS A FREE SLOT FOR POISON BOMB.", spellInk);
             keepSpellDraftAfterCast = true;
             return true;
           }
