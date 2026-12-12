@@ -474,9 +474,13 @@ public partial class ViewportLayoutEditor
   private const string FireballExplosionSoundPath = "Assets/Audio/Explosion.wav";
   private const double FireballExplosionSeconds = 0.5; // by eye, not measured
 
+  // Apple flight widths, with the last step made smaller so that no two
+  // steps draw the ball in the same place (it looked stalled).
+  private static readonly int[] FireballPathW = { 15, 13, 10, 8, 6, 5 };
+
   private sealed class SpellMissile
   {
-    internal int level, originX, originY, halfSteps, range, power;
+    internal int level, originX, originY, halfSteps, range, decay;
     internal DungeonFacing direction;
     internal bool right, exploding;
     internal double nextTime;
@@ -486,14 +490,21 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D fireballArt;
   [System.NonSerialized] private Texture2D fireballExplosionArt;
 
-  private void LaunchFireball(int partySlot, int range, int power)
+  private void LaunchFireball(int partySlot, int range, int maximumMana)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
+    // CSBwin CharacterThrowsSpell: energy lost per step depends on maximum mana.
+    int decay = 10 - Mathf.Min(8, maximumMana / 8);
+    if (range < 4 * decay)
+    {
+      range += 3;
+      decay -= 1;
+    }
     spellMissiles ??= new List<SpellMissile>();
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
-      direction = previewFacing, range = range, power = power,
+      direction = previewFacing, range = range, decay = decay,
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -523,8 +534,7 @@ public partial class ViewportLayoutEditor
       }
       DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
       int next = missile.halfSteps + 1;
-      // Energy loss per step: same value as thrown items until DOS is checked.
-      bool hit = missile.range <= TestThrowDecay;
+      bool hit = missile.range <= missile.decay;
       if (!hit && next / 2 != missile.halfSteps / 2)
         hit = !IsOpenForSpellMissile(missile.originX + fx * (next / 2),
             missile.originY + fy * (next / 2));
@@ -535,7 +545,7 @@ public partial class ViewportLayoutEditor
         PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
         continue;
       }
-      missile.range -= TestThrowDecay;
+      missile.range -= missile.decay;
       missile.halfSteps = next;
       missile.nextTime = now + GenericThrowStepSeconds;
     }
@@ -567,27 +577,35 @@ public partial class ViewportLayoutEditor
       int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
       if (dx * fy - dy * fx != 0) continue; // other lane
       int stage = (dx * fx + dy * fy) * 2 + missile.halfSteps % 2;
-      if (stage < 0 || stage > 7) continue;
+      // The path has six visible steps; after that the ball is out of sight.
+      if (stage < 0 || stage > (missile.exploding ? 7 : FireballPathW.Length - 1)) continue;
 
       Texture2D art = missile.exploding
           ? LoadSpellArt(ref fireballExplosionArt, FireballExplosionArtPath)
           : LoadSpellArt(ref fireballArt, FireballArtPath);
       if (art == null) continue;
-      float scale = DosAppleFlightW[Mathf.Min(stage, DosAppleFlightW.Length - 1)]
-          / (float)DosAppleFlightW[0];
+      float scale = FireballPathW[Mathf.Min(stage, FireballPathW.Length - 1)]
+          / (float)FireballPathW[0];
       float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * scale;
       float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * scale;
       if (!missile.right) centerX = 224f - centerX;
 
-      // Owner 2026-12-12: the ball is full size at power 6, 10% smaller per
-      // level below (50% at power 1). The explosion is not reduced.
+      // Original rule (from memory of ReDMCSB, not verified): the ball's size
+      // follows its remaining energy, never below 96/256. Owner 2026-12-12.
       if (!missile.exploding)
-        scale *= (4 + Mathf.Clamp(missile.power, 1, 6)) / 10f;
+        scale *= Mathf.Max(96, missile.range + 1) / 256f;
       int width = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
       int height = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
       int left = Mathf.RoundToInt(centerX - width * 0.5f);
       int top = Mathf.RoundToInt(centerY - height * 0.5f);
       Color32[] source = art.GetPixels32();
+      // Darker with distance (DOS object palettes): half tiles 2-3 medium,
+      // 4 and farther dark. The explosion keeps its colours.
+      int[] depthMap = missile.exploding || stage < 2 ? null
+          : GetFloorDepthPalette(stage >= 4, allowCustom: false);
+      if (depthMap != null)
+        for (int i = 0; i < source.Length; i++)
+          source[i] = MapSpellColor(source[i], depthMap);
       for (int y = 0; y < height; y++)
       {
         int screenY = top + height - 1 - y;
@@ -602,6 +620,16 @@ public partial class ViewportLayoutEditor
         }
       }
     }
+  }
+
+  private static Color32 MapSpellColor(Color32 color, int[] depthMap)
+  {
+    if (color.a == 0) return color;
+    Color32[] palette = DungeonViewportLightPalettes[0];
+    for (int i = 0; i < depthMap.Length; i++)
+      if (palette[i].r == color.r && palette[i].g == color.g && palette[i].b == color.b)
+        return palette[depthMap[i]];
+    return color;
   }
 
   private static Texture2D LoadSpellArt(ref Texture2D art, string path)
@@ -949,7 +977,7 @@ public partial class ViewportLayoutEditor
         ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
             + (recipe.EffectId == SpellEffect.Fireball ? "" : ": spell missile flight not built yet"));
         if (recipe.EffectId == SpellEffect.Fireball)
-          LaunchFireball(slot, range, power);
+          LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster));
         break;
       }
       default:
