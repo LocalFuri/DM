@@ -165,15 +165,47 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // ViewEdit test for HEAL: every living party champion loses health (never
-  // below 1). Owner 2026-12-10: the whole party, so no leader change is needed.
-  private void HurtPartyForHealTest(int amount)
+  private void HurtPreviewParty()
   {
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
       if (hero?.Resources == null || hero.Resources.Health <= 0) continue;
-      previewChampionHealth[hero.Name] = Mathf.Max(1, GetPreviewChampionHealth(hero) - amount);
+      previewChampionHealth[hero.Name] = 1;
+      previewChampionStamina[hero.Name] = 10; // Stamina is stored in tenths.
+      previewChampionMana[hero.Name] = 1;
+      previewPoisonedChampions.Add(hero.Name);
+    }
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
+  private void ShowRefillMenu()
+  {
+    var menu = new GenericMenu();
+    void Add(string label, bool health, bool stamina, bool mana, bool poison) =>
+        menu.AddItem(new GUIContent(label), false,
+            () => RefillPreviewParty(health, stamina, mana, poison));
+    Add("All", true, true, true, true);
+    menu.AddSeparator(string.Empty);
+    Add("Health", true, false, false, false);
+    Add("Stamina", false, true, false, false);
+    Add("Mana", false, false, true, false);
+    Add("Cure Poison", false, false, false, true);
+    menu.ShowAsContext();
+  }
+
+  // A missing entry means full, so removing it refills the value.
+  private void RefillPreviewParty(bool health, bool stamina, bool mana, bool poison)
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null || GetPreviewChampionHealth(hero) <= 0) continue;
+      if (health) previewChampionHealth.Remove(hero.Name);
+      if (stamina) previewChampionStamina.Remove(hero.Name);
+      if (mana) previewChampionMana.Remove(hero.Name);
+      if (poison) previewPoisonedChampions.Remove(hero.Name);
     }
     PresentEditModePreviewToGameView();
     Repaint();

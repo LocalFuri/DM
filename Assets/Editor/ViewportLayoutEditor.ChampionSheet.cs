@@ -191,6 +191,7 @@ public partial class ViewportLayoutEditor
     previewChampionWater[championName] = ChampionMaximumWater;
     previewChampionStamina.Remove(championName);
     previewChampionMana.Remove(championName);
+    previewPoisonedChampions.Remove(championName);
 
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);

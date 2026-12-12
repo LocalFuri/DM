@@ -1009,6 +1009,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   // (hero.Resources.Health is the maximum). Editor session only, like mana.
   private readonly Dictionary<string, int> previewChampionHealth =
       new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  private readonly HashSet<string> previewPoisonedChampions =
+      new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
   // Remaining charges per physical item instance ID (owner 2026-12-10).
   private readonly Dictionary<string, int> previewItemCharges =
       new Dictionary<string, int>(System.StringComparer.Ordinal);

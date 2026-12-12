@@ -1845,11 +1845,17 @@ public partial class ViewportLayoutEditor
     EditorGUILayout.BeginHorizontal();
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
-      // Owner 2026-12-10: test for the HEAL action until creatures can hurt champions.
-      if (GUILayout.Button(new GUIContent("Hurt Party -20",
-              "HEAL test: every party champion loses 20 health (never below 1)."),
-          GUILayout.Width(110f)))
-        HurtPartyForHealTest(20);
+      if (GUILayout.Button(new GUIContent("Hurt",
+              "Set the party's health, stamina and mana to 1 and poison each champion."),
+          GUILayout.Width(48f)))
+        HurtPreviewParty();
+    }
+    using (new EditorGUI.DisabledScope(Application.isPlaying))
+    {
+      if (EditorGUILayout.DropdownButton(new GUIContent("Refill",
+              "Refill the party's health, stamina or mana, or cure poison."),
+          FocusType.Passive, GUILayout.Width(60f)))
+        ShowRefillMenu();
     }
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {

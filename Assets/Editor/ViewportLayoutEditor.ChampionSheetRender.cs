@@ -1251,6 +1251,15 @@ public partial class ViewportLayoutEditor
     if (waterTexture != null)
       PaintChampionSheetOverlayTexture(pixels, waterTexture, 110, 115, waterTexture.width, waterTexture.height);
 
+    if (previewPoisonedChampions.Contains(championSheetName))
+    {
+      const string poisonLabelPath = "Assets/Art/Interface/Poisoned_label_96x15.png";
+      Texture2D poisonLabel = AssetDatabase.LoadAssetAtPath<Texture2D>(poisonLabelPath);
+      if (poisonLabel == null || !poisonLabel.isReadable || poisonLabel.width != 96 || poisonLabel.height != 15)
+        LogMissingArtworkCyan("Champion Sheet ERROR: expected a readable 96x15 asset at " + poisonLabelPath);
+      else
+        PaintChampionSheetOverlayTexture(pixels, poisonLabel, 110, 138, 96, 15);
+    }
   }
 
   private void PaintChampionSheetOverlayTexture(

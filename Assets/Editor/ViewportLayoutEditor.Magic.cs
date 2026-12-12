@@ -464,14 +464,20 @@ public partial class ViewportLayoutEditor
       // Stamina is stored in tenths, as in DOS.
       int maximumStamina = drinker.Resources.Stamina;
       int stamina = GetChampionStaminaTenths(drinker);
-      previewChampionStamina[drinker.Name] =
-          stamina + Mathf.Min(maximumStamina - stamina, maximumStamina / divisor);
+      int restored = Mathf.Min(maximumStamina - stamina, maximumStamina / divisor);
+      previewChampionStamina[drinker.Name] = stamina + restored;
+      // Owner 2026-12-12: report what a potion gives. Shown values are tenths / 10.
+      Debug.Log($"POTION {drinker.Name}: {name} (power {power}) stamina +{restored / 10}, "
+          + $"{stamina / 10} -> {(stamina + restored) / 10} of {maximumStamina / 10}");
     }
     else
     {
       int maximum = drinker.Resources.Health;
       int health = GetPreviewChampionHealth(drinker);
-      previewChampionHealth[drinker.Name] = Mathf.Min(maximum, health + maximum / divisor);
+      int healed = Mathf.Min(maximum, health + maximum / divisor);
+      previewChampionHealth[drinker.Name] = healed;
+      Debug.Log($"POTION {drinker.Name}: {name} (power {power}) health +{healed - health}, "
+          + $"{health} -> {healed} of {maximum}");
     }
     previewPotionPower.Remove(physical.InstanceId);
     item.ObjectType = "Empty Flask";
