@@ -4,6 +4,14 @@ using DM.Heroes;
 
 namespace DM.Champions
 {
+  // What a slot holds: at most one of the three is set (none: empty).
+  public struct SlotItem
+  {
+    public WorldWeaponInHand World;
+    public ChampionReceivedItem Received;
+    public int StartingIndex; // -1 when not a starting item
+  }
+
   // Who carries which item, placing, taking and load (move steps 4c, 4d).
   // Not saved yet.
   public sealed class ChampionItemState
@@ -93,6 +101,48 @@ namespace DM.Champions
       if (string.Equals(item.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
         total += worldWeightTenths(item.originalFloor.type);
       return total;
+    }
+
+    // Filled slots of a champion: starting items still carried (at their moved
+    // slot, if any), items received from others, and items from the dungeon.
+    public HashSet<Vector2Int> OccupiedSlots(string heroName,
+        IEnumerable<KeyValuePair<int, Vector2Int>> defaultStartingSlots)
+    {
+      var occupied = new HashSet<Vector2Int>();
+      StartingItemSlots.TryGetValue(heroName, out var moved);
+      foreach (var starting in defaultStartingSlots)
+        if (!IsStartingItemRemoved(heroName, starting.Key))
+          occupied.Add(moved != null && moved.TryGetValue(starting.Key, out var slot)
+              ? slot : starting.Value);
+      foreach (var received in ReceivedItems.Values)
+        if (string.Equals(received.ownerHero, heroName, System.StringComparison.OrdinalIgnoreCase))
+          occupied.Add(received.slot);
+      foreach (var world in WorldItems.Values)
+        if (string.Equals(world.ownerHero, heroName, System.StringComparison.OrdinalIgnoreCase))
+          occupied.Add(world.slot);
+      return occupied;
+    }
+
+    // The item in one slot. Same order everywhere: dungeon item, received
+    // item, then starting item.
+    public SlotItem ItemAt(string heroName, Vector2Int slot,
+        IEnumerable<KeyValuePair<int, Vector2Int>> defaultStartingSlots)
+    {
+      foreach (var world in WorldItems.Values)
+        if (world.slot == slot
+            && string.Equals(world.ownerHero, heroName, System.StringComparison.OrdinalIgnoreCase))
+          return new SlotItem { World = world, StartingIndex = -1 };
+      foreach (var received in ReceivedItems.Values)
+        if (received.slot == slot
+            && string.Equals(received.ownerHero, heroName, System.StringComparison.OrdinalIgnoreCase))
+          return new SlotItem { Received = received, StartingIndex = -1 };
+      StartingItemSlots.TryGetValue(heroName, out var moved);
+      foreach (var starting in defaultStartingSlots)
+        if (!IsStartingItemRemoved(heroName, starting.Key)
+            && (moved != null && moved.TryGetValue(starting.Key, out var changed)
+                ? changed : starting.Value) == slot)
+          return new SlotItem { StartingIndex = starting.Key };
+      return new SlotItem { StartingIndex = -1 };
     }
 
     // Taking an item out of a slot: from the dungeon, received, or starting.

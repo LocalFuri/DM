@@ -110,21 +110,33 @@ public partial class ViewportLayoutEditor
   {
     HeroDefinition hero = HeroDatabase.GetByName(name);
     if (hero == null || hero.StartingItems == null) return false;
-    if (TryGetReceivedItemAt(hero.Name, x, y, out _)
-        || TryGetWorldWeaponInHand(hero.Name, x, y, out _)) return false;
+    return !GetOccupiedChampionSlots(hero).Contains(new Vector2Int(x, y));
+  }
+
+  // Every filled slot of a champion, whatever the item's origin. Ask here
+  // instead of reading the item lists again (one list, step 1).
+  private HashSet<Vector2Int> GetOccupiedChampionSlots(HeroDefinition hero) =>
+      itemState.OccupiedSlots(hero.Name, GetDefaultStartingSlots(hero));
+
+  // What is in one slot of a champion (one list, step 2).
+  private SlotItem GetChampionSlotItem(HeroDefinition hero, int x, int y) =>
+      itemState.ItemAt(hero.Name, new Vector2Int(x, y), GetDefaultStartingSlots(hero));
+
+  // Where each starting item sits before the player moves it.
+  private List<KeyValuePair<int, Vector2Int>> GetDefaultStartingSlots(HeroDefinition hero)
+  {
+    var startingSlots = new List<KeyValuePair<int, Vector2Int>>();
+    if (hero.StartingItems == null) return startingSlots;
     bool hand = false, quiver = false;
     int arrow = 0;
     for (int i = 0; i < hero.StartingItems.Count; i++)
     {
-      string itemName = GetChampionStartingItemName(hero.StartingItems[i]);
-      if (string.IsNullOrEmpty(itemName)
-          || !TryGetChampionStartingItemSlot(hero.Name, itemName,
-              ref hand, ref quiver, ref arrow, out int sx, out int sy)) continue;
-      if (IsChampionItemRemoved(hero.Name, i)) continue;
-      Vector2Int current = GetPreviewChampionItemSlot(hero.Name, i, sx, sy);
-      if (current.x == x && current.y == y) return false;
+      string name = GetChampionStartingItemName(hero.StartingItems[i]);
+      if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(
+              hero.Name, name, ref hand, ref quiver, ref arrow, out int x, out int y)) continue;
+      startingSlots.Add(new KeyValuePair<int, Vector2Int>(i, new Vector2Int(x, y)));
     }
-    return true;
+    return startingSlots;
   }
 
   // ONLY called when the player clicks a hero's image with an item already
@@ -135,22 +147,7 @@ public partial class ViewportLayoutEditor
   {
     slot = default;
     if (target == null || target.StartingItems == null) return false;
-    var occupied = new HashSet<Vector2Int>();
-    bool hand = false, quiver = false; int arrow = 0;
-    for (int i = 0; i < target.StartingItems.Count; i++)
-    {
-      string name = GetChampionStartingItemName(target.StartingItems[i]);
-      if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(
-              target.Name, name, ref hand, ref quiver, ref arrow, out int sx, out int sy)) continue;
-      if (!IsChampionItemRemoved(target.Name, i))
-        occupied.Add(GetPreviewChampionItemSlot(target.Name, i, sx, sy));
-    }
-    foreach (var received in previewReceivedChampionItems.Values)
-      if (string.Equals(received.ownerHero, target.Name, System.StringComparison.OrdinalIgnoreCase))
-        occupied.Add(received.slot);
-    foreach (var world in previewWorldWeaponsInHands.Values)
-      if (string.Equals(world.ownerHero, target.Name, System.StringComparison.OrdinalIgnoreCase))
-        occupied.Add(world.slot);
+    HashSet<Vector2Int> occupied = GetOccupiedChampionSlots(target);
     for (int row = 0; row < 2; row++)
       for (int col = 0; col < 8; col++)
       {
@@ -392,23 +389,7 @@ public partial class ViewportLayoutEditor
     }
     // Only allow known armor or the explicitly approved Rope carry item.
     if (string.IsNullOrEmpty(normalized)) return;
-    var occupied = new HashSet<Vector2Int>();
-    hand = false; quiver = false;
-    int hawkArrowIndex = 0;
-    for (int i = 0; i < target.StartingItems.Count; i++)
-    {
-      string name = GetChampionStartingItemName(target.StartingItems[i]);
-      if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(
-              target.Name, name, ref hand, ref quiver, ref hawkArrowIndex, out int sx, out int sy)) continue;
-      if (!IsChampionItemRemoved(target.Name, i))
-        occupied.Add(GetPreviewChampionItemSlot(target.Name, i, sx, sy));
-    }
-    foreach (var received in previewReceivedChampionItems.Values)
-      if (string.Equals(received.ownerHero, target.Name,
-              System.StringComparison.OrdinalIgnoreCase)) occupied.Add(received.slot);
-    foreach (var world in previewWorldWeaponsInHands.Values) // floor and wall items occupy slots too
-      if (string.Equals(world.ownerHero, target.Name,
-              System.StringComparison.OrdinalIgnoreCase)) occupied.Add(world.slot);
+    HashSet<Vector2Int> occupied = GetOccupiedChampionSlots(target);
     Vector2Int destination = new Vector2Int(equipmentX, equipmentY);
     if ((!isArmor && !isRope) || occupied.Contains(destination) || womanOnlyOnMale)
     {
@@ -1073,59 +1054,38 @@ public partial class ViewportLayoutEditor
       int slotX = ChampionSheetRightHandX, int slotY = ChampionSheetRightHandY)
   {
     if (hero == null) return null;
-    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
-      return weapon.itemId;
-    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    SlotItem item = GetChampionSlotItem(hero, slotX, slotY);
+    if (item.World != null) return item.World.itemId;
+    if (item.Received != null)
     {
-      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
-      if (origin?.StartingItems == null || received.sourceIndex < 0
-          || received.sourceIndex >= origin.StartingItems.Count) return null;
-      return EnsureChampionItemInstance(origin.Name, received.sourceIndex,
-          GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]),
-          received.slot)?.InstanceId;
+      HeroDefinition origin = HeroDatabase.GetByName(item.Received.sourceHero);
+      if (origin?.StartingItems == null || item.Received.sourceIndex < 0
+          || item.Received.sourceIndex >= origin.StartingItems.Count) return null;
+      return EnsureChampionItemInstance(origin.Name, item.Received.sourceIndex,
+          GetChampionStartingItemName(origin.StartingItems[item.Received.sourceIndex]),
+          item.Received.slot)?.InstanceId;
     }
-    if (hero.StartingItems == null) return null;
-    bool handUsed = false, quiverUsed = false;
-    int arrowIndex = 0;
-    for (int i = 0; i < hero.StartingItems.Count; i++)
-    {
-      string name = GetChampionStartingItemName(hero.StartingItems[i]);
-      if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
-              ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
-        continue;
-      if (GetPreviewChampionItemSlot(hero.Name, i, x, y) == new Vector2Int(slotX, slotY))
-        return EnsureChampionItemInstance(hero.Name, i, name,
-            new Vector2Int(slotX, slotY))?.InstanceId;
-    }
-    return null;
+    if (item.StartingIndex < 0) return null;
+    return EnsureChampionItemInstance(hero.Name, item.StartingIndex,
+        GetChampionStartingItemName(hero.StartingItems[item.StartingIndex]),
+        new Vector2Int(slotX, slotY))?.InstanceId;
   }
 
   // slotX/slotY: the action hand by default; SHOOT asks for the ready hand.
   private string GetActionHandItemName(HeroDefinition hero,
       int slotX = ChampionSheetRightHandX, int slotY = ChampionSheetRightHandY)
   {
-    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
-      return weapon.originalFloor?.type;
-    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    SlotItem item = GetChampionSlotItem(hero, slotX, slotY);
+    if (item.World != null) return item.World.originalFloor?.type;
+    if (item.Received != null)
     {
-      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
-      return origin?.StartingItems != null && received.sourceIndex >= 0
-          && received.sourceIndex < origin.StartingItems.Count
-          ? GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]) : null;
+      HeroDefinition origin = HeroDatabase.GetByName(item.Received.sourceHero);
+      return origin?.StartingItems != null && item.Received.sourceIndex >= 0
+          && item.Received.sourceIndex < origin.StartingItems.Count
+          ? GetChampionStartingItemName(origin.StartingItems[item.Received.sourceIndex]) : null;
     }
-    if (hero.StartingItems == null) return null;
-    bool handUsed = false, quiverUsed = false;
-    int arrowIndex = 0;
-    for (int i = 0; i < hero.StartingItems.Count; i++)
-    {
-      string name = GetChampionStartingItemName(hero.StartingItems[i]);
-      if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
-              ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
-        continue;
-      if (GetPreviewChampionItemSlot(hero.Name, i, x, y) == new Vector2Int(slotX, slotY))
-        return name;
-    }
-    return null;
+    return item.StartingIndex < 0 ? null
+        : GetChampionStartingItemName(hero.StartingItems[item.StartingIndex]);
   }
 
   // weaponsOnly (action icons): items that are not weapons show the empty hand.
@@ -1133,38 +1093,29 @@ public partial class ViewportLayoutEditor
       bool weaponsOnly = false)
   {
     string artwork = null;
-    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out var weapon))
+    SlotItem item = GetChampionSlotItem(hero, slotX, slotY);
+    if (item.World != null)
     {
-      if (!weaponsOnly || IsActionIconItem(weapon.originalFloor?.type))
-        artwork = GetFloorItemArtworkType(weapon.originalFloor);
+      if (!weaponsOnly || IsActionIconItem(item.World.originalFloor?.type))
+        artwork = GetFloorItemArtworkType(item.World.originalFloor);
     }
-    else if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out var received))
+    else if (item.Received != null)
     {
-      HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
-      if (origin?.StartingItems != null && received.sourceIndex >= 0
-          && received.sourceIndex < origin.StartingItems.Count)
+      HeroDefinition origin = HeroDatabase.GetByName(item.Received.sourceHero);
+      if (origin?.StartingItems != null && item.Received.sourceIndex >= 0
+          && item.Received.sourceIndex < origin.StartingItems.Count)
       {
-        string receivedName = GetChampionStartingItemName(origin.StartingItems[received.sourceIndex]);
+        string receivedName = GetChampionStartingItemName(
+            origin.StartingItems[item.Received.sourceIndex]);
         if (!weaponsOnly || IsActionIconItem(receivedName))
-          artwork = GetChampionItemArtworkType(origin.Name, received.sourceIndex, receivedName);
+          artwork = GetChampionItemArtworkType(origin.Name, item.Received.sourceIndex, receivedName);
       }
     }
-    else if (hero.StartingItems != null)
+    else if (item.StartingIndex >= 0)
     {
-      bool handUsed = false, quiverUsed = false;
-      int arrowIndex = 0;
-      for (int i = 0; i < hero.StartingItems.Count; i++)
-      {
-        string name = GetChampionStartingItemName(hero.StartingItems[i]);
-        if (!TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
-                ref arrowIndex, out int x, out int y) || IsChampionItemRemoved(hero.Name, i))
-          continue;
-        if (GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
-          continue;
-        if (!weaponsOnly || IsActionIconItem(name))
-          artwork = GetChampionItemArtworkType(hero.Name, i, name);
-        break;
-      }
+      string name = GetChampionStartingItemName(hero.StartingItems[item.StartingIndex]);
+      if (!weaponsOnly || IsActionIconItem(name))
+        artwork = GetChampionItemArtworkType(hero.Name, item.StartingIndex, name);
     }
 
     if (!string.IsNullOrEmpty(artwork))
