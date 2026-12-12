@@ -686,10 +686,10 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    if (!HasAnyItemOnCursor()
-        && TryGetWorldWeaponInHand(hero.Name, targetX, targetY,
-            out WorldWeaponInHand worldWeapon))
+    SlotItem target = GetChampionSlotItem(hero, targetX, targetY);
+    if (!HasAnyItemOnCursor() && target.World != null)
     {
+      WorldWeaponInHand worldWeapon = target.World;
       if (!previewItemInstances.TryGetValue(worldWeapon.itemId,
               out ItemInstance physical))
       {
@@ -716,7 +716,7 @@ public partial class ViewportLayoutEditor
     bool handUsed = false;
     bool quiverUsed = false;
     int hawkArrowIndex = 0;
-    int occupiedIndex = -1;
+    int occupiedIndex = target.StartingIndex;
     int heldOriginalX = -1, heldOriginalY = -1;
     for (int i = 0; i < hero.StartingItems.Count; i++)
     {
@@ -732,12 +732,6 @@ public partial class ViewportLayoutEditor
         heldOriginalX = originalX;
         heldOriginalY = originalY;
       }
-      if (IsChampionItemRemoved(hero.Name, i))
-        continue;
-      Vector2Int current = GetPreviewChampionItemSlot(
-          hero.Name, i, originalX, originalY);
-      if (current.x == targetX && current.y == targetY)
-        occupiedIndex = i;
     }
 
     // Holding an item over a slot (owner 2026-12-12): any champion's item or a
@@ -774,9 +768,9 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    if (occupiedIndex < 0 && !HasAnyItemOnCursor()
-        && TryGetReceivedItemAt(hero.Name, targetX, targetY, out var received))
+    if (!HasAnyItemOnCursor() && target.Received != null)
     {
+      ChampionReceivedItem received = target.Received;
       HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
       if (origin == null || origin.StartingItems == null
           || received.sourceIndex < 0
@@ -844,8 +838,10 @@ public partial class ViewportLayoutEditor
   {
     if (hero == null || HasAnyItemOnCursor()) return false;
 
-    if (TryGetWorldWeaponInHand(hero.Name, slotX, slotY, out WorldWeaponInHand worldWeapon))
+    SlotItem held = GetChampionSlotItem(hero, slotX, slotY);
+    if (held.World != null)
     {
+      WorldWeaponInHand worldWeapon = held.World;
       if (!previewItemInstances.TryGetValue(worldWeapon.itemId, out ItemInstance physical))
       {
         Debug.LogError("ACTION THROW: Missing instance " + worldWeapon.itemId);
@@ -866,8 +862,9 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    if (TryGetReceivedItemAt(hero.Name, slotX, slotY, out ChampionReceivedItem received))
+    if (held.Received != null)
     {
+      ChampionReceivedItem received = held.Received;
       HeroDefinition origin = HeroDatabase.GetByName(received.sourceHero);
       if (origin == null || origin.StartingItems == null || received.sourceIndex < 0
           || received.sourceIndex >= origin.StartingItems.Count)
@@ -896,36 +893,25 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    if (hero.StartingItems == null) return false;
-    bool handUsed = false, quiverUsed = false;
-    int arrowIndex = 0;
-    for (int i = 0; i < hero.StartingItems.Count; i++)
+    int i = held.StartingIndex;
+    if (i < 0) return false;
+    string name = GetChampionStartingItemName(hero.StartingItems[i]);
+    Texture2D texture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, i, name));
+    if (texture == null || !texture.isReadable)
     {
-      string name = GetChampionStartingItemName(hero.StartingItems[i]);
-      if (string.IsNullOrEmpty(name)
-          || !TryGetChampionStartingItemSlot(hero.Name, name, ref handUsed, ref quiverUsed,
-              ref arrowIndex, out int x, out int y)
-          || IsChampionItemRemoved(hero.Name, i)
-          || GetPreviewChampionItemSlot(hero.Name, i, x, y) != new Vector2Int(slotX, slotY))
-        continue;
-      Texture2D texture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, i, name));
-      if (texture == null || !texture.isReadable)
-      {
-        LogMissingArtworkCyan("ACTION THROW: Missing sprite for '" + name + "'; item unchanged.");
-        return false;
-      }
-      ItemInstance picked = EnsureChampionItemInstance(hero.Name, i, name,
-          new Vector2Int(slotX, slotY));
-      if (picked == null) return false;
-      MoveItemInstance(picked, "Cursor");
-      itemState.TakeStartingItem(hero.Name, i);
-      previewHeldChampionName = hero.Name;
-      previewHeldChampionItemIndex = i;
-      previewHeldChampionSourceSlot = new Vector2Int(slotX, slotY);
-      previewHeldChampionCursor = texture;
-      return true;
+      LogMissingArtworkCyan("ACTION THROW: Missing sprite for '" + name + "'; item unchanged.");
+      return false;
     }
-    return false;
+    ItemInstance picked = EnsureChampionItemInstance(hero.Name, i, name,
+        new Vector2Int(slotX, slotY));
+    if (picked == null) return false;
+    MoveItemInstance(picked, "Cursor");
+    itemState.TakeStartingItem(hero.Name, i);
+    previewHeldChampionName = hero.Name;
+    previewHeldChampionItemIndex = i;
+    previewHeldChampionSourceSlot = new Vector2Int(slotX, slotY);
+    previewHeldChampionCursor = texture;
+    return true;
   }
 
   // Click on a slot or status-box hand while holding an item (owner 2026-12-12): place it in
