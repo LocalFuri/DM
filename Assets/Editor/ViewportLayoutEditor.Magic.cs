@@ -21,14 +21,14 @@ public partial class ViewportLayoutEditor
   private const string DungeonDatPath = "Assets/Data/Extraction/DUNGEON.DAT";
   private const int DosTorchBurnIntervalTicks = 512;
 
-  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints, AttributeBoost }
+  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints, AttributeBoost, ChampionShield }
 
   private sealed class PreviewSpellTimer
   {
     internal long dueTick;
     internal PreviewSpellTimerKind kind;
     internal int value;
-    internal string champion; // poison and attribute boost timers
+    internal string champion; // poison, attribute boost and shield timers
   }
 
   // Not serialized: a script reload clears running spell effects.
@@ -87,13 +87,27 @@ public partial class ViewportLayoutEditor
         case PreviewSpellTimerKind.Poison: PoisonPreviewChampion(timer.champion, timer.value); break;
         case PreviewSpellTimerKind.AttributeBoost:
           DropPreviewAttributeBoost(timer.champion, (PreviewAttribute)timer.value); break;
-        case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; break;
+        case PreviewSpellTimerKind.ChampionShield:
+          previewChampionShield[timer.champion] -= timer.value;
+          PresentEditModePreviewToGameView(); break;
+        case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; break;
         case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
         case PreviewSpellTimerKind.Invisibility: previewInvisible -= timer.value; break;
         case PreviewSpellTimerKind.MagicFootprints: previewMagicFootprints -= timer.value; break;
       }
     }
+  }
+
+  // Ya Potion shield per champion (CSBwin shieldStrength). Not saved.
+  [System.NonSerialized] private Dictionary<string, int> previewChampionShield;
+
+  // CSBwin: the frame shows while the party shield or the own shield is up.
+  private bool HasPreviewShieldFrame(HeroDefinition hero)
+  {
+    if (previewPartyShield > 0) return true;
+    return previewChampionShield != null
+        && previewChampionShield.TryGetValue(hero.Name, out int shield) && shield > 0;
   }
 
   // CSBwin ProcessLightLevelTimer: one table step every 4 ticks back to 0.
@@ -516,6 +530,7 @@ public partial class ViewportLayoutEditor
     bool isStamina = string.Equals(name, "Ma Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isCurePoison = string.Equals(name, "Bro Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isMana = string.Equals(name, "Ee Potion", System.StringComparison.OrdinalIgnoreCase);
+    bool isShield = string.Equals(name, "Ya Potion", System.StringComparison.OrdinalIgnoreCase);
     PreviewAttribute? boost = null;
     switch (name.ToUpperInvariant())
     {
@@ -524,7 +539,7 @@ public partial class ViewportLayoutEditor
       case "DANE POTION": boost = PreviewAttribute.Wisdom; break;
       case "NETA POTION": boost = PreviewAttribute.Vitality; break;
     }
-    if (!isStamina && !isCurePoison && !isMana && boost == null
+    if (!isStamina && !isCurePoison && !isMana && !isShield && boost == null
         && !string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
     {
       ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
@@ -560,6 +575,21 @@ public partial class ViewportLayoutEditor
       int after = BoostPreviewChampionAttribute(drinker, attribute, gain);
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) {attribute} +{after - before}, "
           + $"{before} -> {after} of {GetChampionBaseAttribute(drinker, attribute)}");
+    }
+    else if (isShield)
+    {
+      // CSBwin potion_YaPotion: w = power / 25 + 8, w += w / 2, quartered when
+      // the shield is above 50; lasts w * w ticks.
+      int gain = power / 25 + 8;
+      gain += gain / 2;
+      previewChampionShield ??= new Dictionary<string, int>();
+      previewChampionShield.TryGetValue(drinker.Name, out int shield);
+      if (shield > 50) gain /= 4;
+      previewChampionShield[drinker.Name] = shield + gain;
+      AddPreviewSpellTimer(PreviewSpellTimerKind.ChampionShield, gain, gain * gain);
+      previewSpellTimers[previewSpellTimers.Count - 1].champion = drinker.Name;
+      Debug.Log($"POTION {drinker.Name}: {name} (power {power}) shield +{gain}, "
+          + $"{shield} -> {shield + gain} for {gain * gain} ticks");
     }
     else if (isMana)
     {
@@ -670,6 +700,7 @@ public partial class ViewportLayoutEditor
                   || recipe.EffectId == SpellEffect.DexterityPotion
                   || recipe.EffectId == SpellEffect.WisdomPotion
                   || recipe.EffectId == SpellEffect.VitalityPotion
+                  || recipe.EffectId == SpellEffect.ShieldPotion
                   ? string.Empty : " (drinking not built yet)"));
         break;
       }

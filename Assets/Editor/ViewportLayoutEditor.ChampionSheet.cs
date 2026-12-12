@@ -1149,10 +1149,12 @@ public partial class ViewportLayoutEditor
       if (selected)
       {
         BlitPartyHudTexture(pixels, GetChampionsBackgroundTexture(), left, 0);
+        if (HasPreviewShieldFrame(hero)) PaintPartyShieldFrame(pixels, left);
         PaintChampionSheetPortrait(pixels, hero, left);
       }
       else
       {
+        if (HasPreviewShieldFrame(hero)) PaintPartyShieldFrame(pixels, left);
         const int leftHandInset = 3;
         string statusName = GetPreviewChampionDisplayName(hero.Name);
         if (statusName.Length > 7) statusName = statusName.Substring(0, 7);
@@ -1337,6 +1339,26 @@ public partial class ViewportLayoutEditor
         icon[y * width + x] = pixel.Equals(key) ? colour : pixel;
       }
     return icon;
+  }
+
+  // Shield frame of a status box (DOS graphic 37), measured from the owner's
+  // CSBwin screenshot (2026-12-12): 1 px blue dashes, 2 on 2 off. Drawn before
+  // the box contents so the portrait lies over it.
+  private void PaintPartyShieldFrame(Color32[] pixels, int left)
+  {
+    Color32 blue = DungeonViewportLightPalettes[0][14];
+    for (int x = 0; x < PartyStatusWidth; x++)
+    {
+      if (x != 0 && x % 4 != 1 && x % 4 != 2) continue;
+      FillChampionSheetRect(pixels, left + x, 0, 1, 1, blue);
+      FillChampionSheetRect(pixels, left + x, PartyStatusHeight - 1, 1, 1, blue);
+    }
+    for (int y = 0; y < PartyStatusHeight; y++)
+    {
+      if (y != 0 && (y < 4 || y % 4 > 1)) continue;
+      FillChampionSheetRect(pixels, left, y, 1, 1, blue);
+      FillChampionSheetRect(pixels, left + PartyStatusWidth - 1, y, 1, 1, blue);
+    }
   }
 
   private void PaintPartyFormationIcon(Color32[] pixels, int slot, Color32 colour)
