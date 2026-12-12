@@ -2380,8 +2380,13 @@ public partial class ViewportLayoutEditor
     return false;
   }
 
+  // "Wuuf Bones" and the like share the art and weight of "Bones".
+  private static bool IsChampionBones(string type) =>
+      type != null && type.EndsWith(" Bones", System.StringComparison.Ordinal);
+
   private string GetPhysicalItemArtworkType(string id, string authoredType)
   {
+    if (IsChampionBones(authoredType)) return "Bones";
     if (id != null && previewItemInstances.TryGetValue(id, out ItemInstance item)
         && item.WaterServings >= 0)
       return WaterContainerArtworkType(WaterContainerCapacity(item.ItemType), item.WaterServings);

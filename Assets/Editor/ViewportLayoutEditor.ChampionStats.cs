@@ -86,6 +86,7 @@ public partial class ViewportLayoutEditor
         }
       }
     }
+    if (IsChampionBones(name)) name = "Bones";
     // A torch is just "Torch" once picked up; the table lists it by state.
     if (NormalizeChampionAssetKey(name) == "TORCH") name = "Torch (Unlit)";
     // A filled potion weighs what its flask did.
@@ -148,7 +149,7 @@ public partial class ViewportLayoutEditor
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
-      if (hero?.Resources == null || hero.Resources.Health <= 0) continue;
+      if (hero?.Resources == null || GetPreviewChampionHealth(hero) <= 0) continue;
       previewChampionHealth[hero.Name] = 1;
       previewChampionStamina[hero.Name] = 10; // Stamina is stored in tenths.
       CurePreviewPoison(hero.Name); // pressing Hurt again does not stack

@@ -828,6 +828,74 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // A dead champion's items fall onto the front half of the party square, on
+  // the champion's side (owner 2026-12-13). Uses the ordinary pickup and floor
+  // drop. Whatever is on the mouse pointer stays there.
+  private void DropDeadChampionItems(HeroDefinition hero, int partySlot)
+  {
+    var floorId = previewHeldFloorItemId;
+    var floorItem = previewHeldFloorItem;
+    var floorCursor = previewHeldFloorItemCursor;
+    var pickupDone = previewFloorPickupCompleted;
+    var torchId = previewHeldTorchId;
+    var torchCursor = previewHeldTorchCursor;
+    var championName = previewHeldChampionName;
+    var championIndex = previewHeldChampionItemIndex;
+    var championCursor = previewHeldChampionCursor;
+    var championSlot = previewHeldChampionSourceSlot;
+    void ClearHeld()
+    {
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+      previewHeldTorchId = null;
+      previewHeldTorchCursor = null;
+      previewHeldChampionName = null;
+      previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+
+    int position = partyFormationPositions[partySlot];
+    string corner = FloorCornerForFacing(previewFacing, position == 1 || position == 2);
+    foreach (Vector2Int slot in new List<Vector2Int>(GetOccupiedChampionSlots(hero)))
+    {
+      ClearHeld();
+      if (!TryPickActionHandItemOntoCursor(hero, slot.x, slot.y)) continue;
+      if (previewHeldFloorItem != null)
+        DropHeldWorldItemAt(previewX, previewY, corner, false);
+      else
+        DropHeldChampionItemAt(previewX, previewY, corner, false);
+      // No floor art: the item goes back to its slot (already logged).
+      if (HasAnyItemOnCursor()) TrySwapHeldItemWithSlot(hero, slot.x, slot.y);
+    }
+
+    // The champion's bones land on top, in the same corner.
+    string bonesId = "bones:" + (++previewItemInstanceSerial);
+    string bonesType = hero.Name + " Bones";
+    if (EnsureWorldItemInstance(bonesId, bonesType, "Floor", previewDungeonLevel,
+            previewX, previewY, corner) != null)
+    {
+      previewMovedFloorItems.Add(bonesId, new FloorItemPlacement {
+        level = previewDungeonLevel, type = bonesType, x = previewX, y = previewY,
+        cell = corner, instanceId = bonesId
+      });
+      previewMovedFloorItemOrder.Add(bonesId);
+    }
+
+    previewHeldFloorItemId = floorId;
+    previewHeldFloorItem = floorItem;
+    previewHeldFloorItemCursor = floorCursor;
+    previewFloorPickupCompleted = pickupDone;
+    previewHeldTorchId = torchId;
+    previewHeldTorchCursor = torchCursor;
+    previewHeldChampionName = championName;
+    previewHeldChampionItemIndex = championIndex;
+    previewHeldChampionCursor = championCursor;
+    previewHeldChampionSourceSlot = championSlot;
+  }
+
   // Action THROW: take the item from the champion's action hand (right hand
   // on screen) onto the cursor with the same transfers as a manual pickup
   // (world weapon, received item, starting item), so the ordinary throw path

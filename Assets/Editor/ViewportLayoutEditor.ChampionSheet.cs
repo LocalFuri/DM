@@ -1172,9 +1172,27 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  // A dead leader hands over to the first living champion in the party.
+  private void PassLeadershipFromDeadChampion()
+  {
+    HeroDefinition leader = partyLeaderIndex < 0 ? null
+        : GetResurrectedPartyChampion(partyLeaderIndex);
+    if (leader == null || GetPreviewChampionHealth(leader) > 0) return;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero == null || GetPreviewChampionHealth(hero) <= 0) continue;
+      partyLeaderIndex = slot;
+      SaveSessionPrefs();
+      return;
+    }
+  }
+
   private void SelectPreviewPartyLeader(int slot)
   {
     if (partyLeaderIndex == slot) return;
+    HeroDefinition chosen = GetResurrectedPartyChampion(slot);
+    if (chosen != null && GetPreviewChampionHealth(chosen) <= 0) return;
     partyLeaderIndex = slot;
     PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
     SaveSessionPrefs();

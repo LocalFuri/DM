@@ -72,7 +72,7 @@ public partial class ViewportLayoutEditor
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
-      if (hero?.Resources == null || hero.Attributes == null || hero.Resources.Health <= 0)
+      if (hero?.Resources == null || hero.Attributes == null || GetPreviewChampionHealth(hero) <= 0)
         continue;
 
       hasChampion = true;

@@ -575,6 +575,7 @@ public partial class ViewportLayoutEditor
   {
     System.Func<int, int> random = limit => UnityEngine.Random.Range(0, limit);
     int damage = FireDamageRules.ExplosionDamage(energy, random);
+    bool anyoneDied = false;
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
@@ -588,7 +589,16 @@ public partial class ViewportLayoutEditor
       previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
       Debug.Log(hero.Name + " hurt by " + lost + " fire damage (health " + health + " -> "
           + previewChampionHealth[hero.Name] + ", fireball energy " + energy + ")");
+      if (previewChampionHealth[hero.Name] == 0)
+      {
+        anyoneDied = true;
+        DropDeadChampionItems(hero, slot);
+      }
     }
+    // One scream per explosion, however many champions it killed.
+    if (anyoneDied)
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
+    PassLeadershipFromDeadChampion();
   }
 
   private bool IsOpenForSpellMissile(int x, int y)

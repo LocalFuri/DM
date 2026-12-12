@@ -88,7 +88,7 @@ public partial class ViewportLayoutEditor
   {
     if (previewActingChampionSlot < 0) return null;
     HeroDefinition hero = GetResurrectedPartyChampion(previewActingChampionSlot);
-    if (hero == null || hero.Resources == null || hero.Resources.Health <= 0)
+    if (hero == null || hero.Resources == null || GetPreviewChampionHealth(hero) <= 0)
     {
       previewActingChampionSlot = -1;
       return null;
@@ -378,7 +378,7 @@ public partial class ViewportLayoutEditor
     if (column > 3 || ((int)x - PreviewActionAreaX) % 22 >= 20) return false;
     int slot = GetPartySlotAtStatusColumn(column);
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
-    if (hero == null || hero.Resources == null || hero.Resources.Health <= 0) return false;
+    if (hero == null || hero.Resources == null || GetPreviewChampionHealth(hero) <= 0) return false;
     if (IsPreviewActionDisabled(hero.Name)) return true;
     if (GetPreviewActionMenuActions(hero) == null) return true;
     previewActingChampionSlot = slot;
@@ -416,7 +416,7 @@ public partial class ViewportLayoutEditor
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
-      if (hero?.Resources == null || hero.Resources.Health <= 0) continue;
+      if (hero?.Resources == null || GetPreviewChampionHealth(hero) <= 0) continue;
       if (firstLiving < 0) firstLiving = slot;
       if (string.Equals(hero.Name, previewSpellcasterName, System.StringComparison.OrdinalIgnoreCase))
         return slot;
@@ -483,7 +483,7 @@ public partial class ViewportLayoutEditor
       foreach (var tab in GetPreviewCasterTabs(casterSlot))
       {
         if (!tab.rect.Contains(new Vector2Int((int)x, (int)y))) continue;
-        if (tab.slot == casterSlot || tab.hero.Resources == null || tab.hero.Resources.Health <= 0)
+        if (tab.slot == casterSlot || tab.hero.Resources == null || GetPreviewChampionHealth(tab.hero) <= 0)
           return true;
         previewSpellcasterName = tab.hero.Name;
         // Owner rule 2026-12-09: spell panel tab and action menu show the same champion.
@@ -636,7 +636,7 @@ public partial class ViewportLayoutEditor
 
     foreach (var tab in GetPreviewCasterTabs(casterSlot))
     {
-      if (tab.hero.Resources == null || tab.hero.Resources.Health <= 0) continue;
+      if (tab.hero.Resources == null || GetPreviewChampionHealth(tab.hero) <= 0) continue;
       FillChampionSheetRect(pixels, tab.rect.x, tab.rect.y, tab.rect.width, tab.rect.height, cyan);
       if (tab.slot == casterSlot)
         PaintDosCasterName(pixels, GetPreviewChampionDisplayName(tab.hero.Name), tab.rect.x + 2, tab.rect.y + 2);

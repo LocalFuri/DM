@@ -802,6 +802,15 @@
             "dosNativeGraphic": 501,
             "dosFlipOnRight": false,
             "dosCoordinateSet": 1
+        },
+        {
+            "itemType": "Bones",
+            "groundF1Path": "Assets/Art/Misc/Bones_80x20.png",
+            "width": 80,
+            "height": 20,
+            "dosNativeGraphic": 540,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0
         }
     ]
 }
