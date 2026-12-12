@@ -13760,5 +13760,33 @@
     "cause": "The left-hand-first rule used PreviewShootAmmunition (what the launcher shoots); a bow does not shoot darts, so the dart skipped the hand and went to (5,72).",
     "change": "New LauncherOffHandFirstItems (ViewportLayoutEditor.cs): SLING -> ROCK; BOW, CROSSBOW, SPEEDBOW -> ARROW, SLAYER, SLAYERARROW, POISONDART. TryAutoPlaceHeldAmmo (ChampionEquipment.cs) uses it for the off-hand-first step. PreviewShootAmmunition is unchanged, so SHOOT with a dart in the off hand still shows NEED AMMO, and the reload after a shot only takes arrows/slayers.",
     "verification": "Owner to give Linflas (bow, empty left hand) a Poison Dart: it goes to the left hand; further darts follow the ammunition slot order."
+  },
+  "daily_progress_20261212": {
+    "ai": "Claude (lead coder)",
+    "done": [
+      "Potions drinking approved (8 kinds), shields, owner poison rules.",
+      "Game rules moved to Assets/Scripts/Champions (PotionRules, ChampionLiveState, ChampionRules, ItemRecords, ChampionItemState, ItemSlotRules): steps 1-4d.",
+      "One list steps 1-3: ChampionItemState.OccupiedSlots and ItemAt.",
+      "Status-box hands and right-click inventory as DOS; item transfer between champions; torch test button.",
+      "Game View mouse offset fixed via s_nativePointerCorrection.",
+      "Eye shows floor/wall items; floor torch weighs 1.1 kg; only weapons auto-go to a hand.",
+      "Poison bomb owner rule: ZO VEN, no flask, goes to free backpack slot, throw only."
+    ],
+    "bugs_fixed": [
+      "Armour auto placement ignored floor/wall items and stacked two items in one slot."
+    ],
+    "not_confirmed": [
+      "Bottle button",
+      "Ven Potion/Ful Bomb floor art",
+      "poison bomb throw disappearance",
+      "narrow Torch button"
+    ],
+    "open": [
+      "Merge the three item lists",
+      "Fill floor flasks",
+      "Poison cloud position and damage",
+      "Grey instead of white walls at L6 (low priority)"
+    ],
+    "next": "Wizard spells, starting with spell missile flight (new chat)."
   }
 }

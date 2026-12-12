@@ -118,6 +118,9 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - ViewEdit Search Pieces row: Compare Door dropdown 10 px; Dismiss button ("Are you sure?") dismisses the whole party; DOS Spell (green) / Hard Spell (gold) dropdown
 - Game View clicks redraw a stale frame first (first mirror click after a script reload works)
 - Spells batch 1 (Light, Magic Torch, Darkness, Party Shield, Fire Shield): DOS success check + "NEEDS MORE PRACTICE", XP to skill and class, recovery; mana paid per rune; DOS light model (torches in hands, burn every 512 ticks, magic brightness, level 0 always lit) drives the new "Auto" light stage; shields have values and timers only (no frame art)
+- Bottle button (empty flask on the floor); spells cannot yet fill a floor flask
+- Ven Potion and Ful Bomb floor art registered (DOS graphics 566 / 567, pixel-matched)
+- Poison bomb throw: bursts and disappears (only creating it is approved)
 
 ## Move to runtime code (rule 18; owner commits before each step)
 1. Potion, poison and shield formulas in `Assets/Scripts/Champions/PotionRules.cs`, called by ViewEdit: done 2026-12-12, waiting for owner check
@@ -132,12 +135,13 @@ Later, low priority (owner 2026-12-12): at light level L6, change the pure white
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
-1. Spells: implement the working Wizard and Priest spells in batches (light/protection, then missiles, then potions); hook is ExecuteSpell in Hud.cs; values from CSBwin Magic.cpp / ReDMCSB, ask the owner which batch first
+1. Wizard spells (owner, next session): build the spell missile flight first (Fireball, Lightning Bolt, Poison Bolt share it), then Poison Cloud; hook is ExecuteSpell; values from CSBwin Magic.cpp / ReDMCSB local copies, never fetched from GitHub; do not guess damage or screen positions
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
 5. Wand CALM/SPELLSHIELD effects (blue frame images, duration), FREEZE LIFE effect on creatures
 Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): `next_actions` in `Assets/Editor/Progression.json`.
+Also open: merge the three item lists into one; fillable floor flasks; poison bomb cloud (needs DOS screenshots or ViewEdit alignment controls) and damage.
 
 ## History
 `Assets/Editor/Progression.json` holds only open work (pending entries) and `next_actions`. No code reads it.
