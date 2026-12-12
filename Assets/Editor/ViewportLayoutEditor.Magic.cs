@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using DM.Champions;
+using PreviewAttribute = DM.Champions.ChampionAttribute;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Magic;
@@ -102,7 +103,7 @@ public partial class ViewportLayoutEditor
   }
 
   // Ya Potion shield per champion (CSBwin shieldStrength). Not saved.
-  [System.NonSerialized] private Dictionary<string, int> previewChampionShield;
+  private Dictionary<string, int> previewChampionShield => championState.Shield;
 
   // CSBwin: the frame shows while the party, own or fire shield is up.
   private bool HasPreviewShieldFrame(HeroDefinition hero)
@@ -603,7 +604,6 @@ public partial class ViewportLayoutEditor
     {
       // CSBwin potion_YaPotion: w = power / 25 + 8, w += w / 2, quartered when
       // the shield is above 50; lasts w * w ticks.
-      previewChampionShield ??= new Dictionary<string, int>();
       previewChampionShield.TryGetValue(drinker.Name, out int shield);
       int gain = PotionRules.ShieldGain(power, shield);
       previewChampionShield[drinker.Name] = shield + gain;

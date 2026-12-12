@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -1001,16 +1002,14 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Temporary FOOD depletion visual test: each champion starts at 100.
   // The per-champion value persists while the editor preview session is open.
   // Restore CSBwin starting nutrition when the test is complete.
-  private readonly Dictionary<string, int> previewChampionMana =
-      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
-  private readonly Dictionary<string, int> previewChampionStamina =
-      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  // Live champion values (rule 18). The names below forward to it.
+  private readonly ChampionLiveState championState = new ChampionLiveState();
+  private Dictionary<string, int> previewChampionMana => championState.Mana;
+  private Dictionary<string, int> previewChampionStamina => championState.Stamina;
   // Current health per champion (owner 2026-12-10, for HEAL). Missing = full
   // (hero.Resources.Health is the maximum). Editor session only, like mana.
-  private readonly Dictionary<string, int> previewChampionHealth =
-      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
-  private readonly HashSet<string> previewPoisonedChampions =
-      new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+  private Dictionary<string, int> previewChampionHealth => championState.Health;
+  private HashSet<string> previewPoisonedChampions => championState.Poisoned;
   // Remaining charges per physical item instance ID (owner 2026-12-10).
   private readonly Dictionary<string, int> previewItemCharges =
       new Dictionary<string, int>(System.StringComparer.Ordinal);
@@ -1021,13 +1020,11 @@ public partial class ViewportLayoutEditor : EditorWindow
   private Dictionary<string, int> previewWorldItemWeights;
   // Throw experience data per item key: weapon?, weapon class, kinetic energy.
   private Dictionary<string, (bool isWeapon, int itemClass, int kineticEnergy)> previewItemThrowInfo;
-  private readonly Dictionary<string, int> previewChampionFood =
-      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  private Dictionary<string, int> previewChampionFood => championState.Food;
   // Nutrition foundation: WATER is independent from FOOD, just as in CSBwin.
   // Do not decrement either bar until a real gameplay tick and mutable
   // champion stamina state are available for TenSecondUpdate parity.
-  private readonly Dictionary<string, int> previewChampionWater =
-      new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+  private Dictionary<string, int> previewChampionWater => championState.Water;
   private const int ChampionMaximumFood = 2048;
   private const int ChampionWaterStart = 1500;
   private const int ChampionMaximumWater = 2048;
