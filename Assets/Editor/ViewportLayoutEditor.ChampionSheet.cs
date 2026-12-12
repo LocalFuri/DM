@@ -1093,7 +1093,7 @@ public partial class ViewportLayoutEditor
       return false;
     int slot = GetPartySlotAtStatusColumn((int)x / PartyStatusPitch);
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
-    if (hero == null) return false;
+    if (hero == null || GetPreviewChampionHealth(hero) <= 0) return false;
 
     ConvertHeldTorchToItem();
 
@@ -1182,6 +1182,22 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  [System.NonSerialized] private Texture2D deadChampionPanel;
+
+  // Dead champion: the panel with the skull, only the name on it.
+  private void PaintDeadChampionStatus(Color32[] pixels,
+      Dictionary<char, Color32[]> glyphs,
+      HeroDefinition hero, int slot, int left)
+  {
+    BlitPartyHudTexture(pixels,
+        LoadSpellArt(ref deadChampionPanel, "Assets/Art/UI/Dead_champion_status_panel_67x29.png"),
+        left, 0);
+    string name = GetPreviewChampionDisplayName(hero.Name);
+    if (name.Length > 7) name = name.Substring(0, 7);
+    DrawPreviewStatusLine(pixels, glyphs, name, 1,
+        DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9], screenX: left + 1);
+  }
+
   private void PaintResurrectedChampionStatus(Color32[] pixels, bool inventoryOpen = false)
   {
     int casterSlot = GetPreviewSpellcasterSlot();
@@ -1204,6 +1220,11 @@ public partial class ViewportLayoutEditor
       int column = GetPartyStatusColumn(slot);
       int left = column * PartyStatusPitch;
       Color32 ink = GetDosChampionColor(slot);
+      if (!selected && GetPreviewChampionHealth(hero) <= 0)
+      {
+        PaintDeadChampionStatus(pixels, glyphs, hero, slot, left);
+        continue;
+      }
       FillChampionSheetRect(pixels, left, 0, PartyStatusWidth, PartyStatusHeight, panel);
       if (selected)
       {

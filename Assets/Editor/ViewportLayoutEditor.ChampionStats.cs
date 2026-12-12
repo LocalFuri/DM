@@ -179,7 +179,8 @@ public partial class ViewportLayoutEditor
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
-      if (hero?.Resources == null || GetPreviewChampionHealth(hero) <= 0) continue;
+      // Refilling health also brings a dead champion back (testing tool).
+      if (hero?.Resources == null || (!health && GetPreviewChampionHealth(hero) <= 0)) continue;
       if (health) previewChampionHealth.Remove(hero.Name);
       if (stamina) previewChampionStamina.Remove(hero.Name);
       if (mana) previewChampionMana.Remove(hero.Name);

@@ -569,8 +569,8 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  // A fireball exploding on the party square hits every champion. There is no
-  // champion death yet, so health stops at 1 (as with poison).
+  // A fireball exploding on the party square hits every champion. At health 0
+  // the champion is dead.
   private void DamagePreviewPartyByFire(int energy)
   {
     System.Func<int, int> random = limit => UnityEngine.Random.Range(0, limit);
@@ -585,7 +585,7 @@ public partial class ViewportLayoutEditor
       int lost = FireDamageRules.ChampionDamage(damage, hero.Attributes.AntiFire,
           GetPreviewChampionAttribute(hero, PreviewAttribute.Vitality),
           shield + previewPartyShield, previewFireShield, random);
-      previewChampionHealth[hero.Name] = Mathf.Max(1, health - lost);
+      previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
       Debug.Log(hero.Name + " hurt by " + lost + " fire damage (health " + health + " -> "
           + previewChampionHealth[hero.Name] + ", fireball energy " + energy + ")");
     }
