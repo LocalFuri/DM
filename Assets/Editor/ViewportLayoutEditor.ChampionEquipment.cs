@@ -1724,11 +1724,12 @@ public partial class ViewportLayoutEditor
       {
         int powerRune = Mathf.Clamp(potionPower / 40, 1, 6) - 1;
         runeFont.DrawRune(pixels, PreviewWidth, PreviewHeight, powerRune, itemNameX,
-            PreviewHeight - itemNameY - 6, new Color32(219, 219, 219, 255));
-        itemNameX += 8;
+            PreviewHeight - itemNameY - 6, new Color32(182, 182, 182, 255));
+        // Rune width plus one empty character before the name.
+        itemNameX += 8 + ChampionSheetGlyphAdvance;
       }
       // 115 = second letter position of the WEIGHS line.
-      DrawChampionSheetText(pixels, glyphs, 109, 111, "(CONSUMABLE)");
+      DrawChampionSheetText(pixels, glyphs, 109, 119, "(CONSUMABLE)");
     }
     DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY, name.ToUpperInvariant());
     // WeightTenths is stored in tenths of a kilogram in champion JSON.
@@ -1736,7 +1737,8 @@ public partial class ViewportLayoutEditor
     string weightText = "WEIGHS " + (weight / 10).ToString()
         + "." + Mathf.Abs(weight % 10).ToString() + " KG.";
     const int weightX = 109;
-    const int weightY = 119;
+    // Potions: one line lower, below (CONSUMABLE).
+    int weightY = IsDosSpellPotionName(name) ? 127 : 119;
     DrawChampionSheetText(pixels, glyphs, weightX, weightY, weightText);
     // Moonstone bonus starts at the same X as WEIGHS, below the weight line.
     if (string.Equals(name.Trim(), "Moonstone", System.StringComparison.OrdinalIgnoreCase))
