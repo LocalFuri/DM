@@ -555,6 +555,7 @@ public partial class ViewportLayoutEditor
         // the own square, so that one always sounds.
         if (missile.range > 80 || IsOnPartySquare(missile))
           PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
+        if (IsOnPartySquare(missile)) DamagePreviewPartyByFire(missile.range);
         continue;
       }
       missile.range -= missile.decay;
@@ -565,6 +566,28 @@ public partial class ViewportLayoutEditor
     {
       PresentEditModePreviewToGameView();
       RepaintGameViews();
+    }
+  }
+
+  // A fireball exploding on the party square hits every champion. There is no
+  // champion death yet, so health stops at 1 (as with poison).
+  private void DamagePreviewPartyByFire(int energy)
+  {
+    System.Func<int, int> random = limit => UnityEngine.Random.Range(0, limit);
+    int damage = FireDamageRules.ExplosionDamage(energy, random);
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null) continue;
+      int health = GetPreviewChampionHealth(hero);
+      if (health <= 0) continue;
+      previewChampionShield.TryGetValue(hero.Name, out int shield);
+      int lost = FireDamageRules.ChampionDamage(damage, hero.Attributes.AntiFire,
+          GetPreviewChampionAttribute(hero, PreviewAttribute.Vitality),
+          shield + previewPartyShield, previewFireShield, random);
+      previewChampionHealth[hero.Name] = Mathf.Max(1, health - lost);
+      Debug.Log(hero.Name + " hurt by " + lost + " fire damage (health " + health + " -> "
+          + previewChampionHealth[hero.Name] + ", fireball energy " + energy + ")");
     }
   }
 
