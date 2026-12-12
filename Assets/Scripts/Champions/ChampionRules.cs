@@ -17,6 +17,18 @@ namespace DM.Champions
       return (capacity + 9) / 10 * 10;
     }
 
+    // Item table weight in kilograms to tenths.
+    public static int WeightTenths(float kilograms)
+    {
+      return (int)System.Math.Round(kilograms * 10f);
+    }
+
+    // A stack weighs one item times its charges; no charges counts as one.
+    public static int ItemLoadTenths(int weightTenths, int chargeCount)
+    {
+      return weightTenths * (chargeCount > 0 ? chargeCount : 1);
+    }
+
     // Starting experience of a hidden skill level: 0 -> 0, n -> 250 * 2^(n-1).
     public static long HiddenLevelExperience(int level)
     {

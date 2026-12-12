@@ -77,7 +77,7 @@ public partial class ViewportLayoutEditor
       {
         foreach (var row in rows)
         {
-          int weight = Mathf.RoundToInt(row.weight * 10f);
+          int weight = ChampionRules.WeightTenths(row.weight);
           previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.name), weight);
           previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.spriteKey), weight);
           if (row.variants != null)
@@ -112,8 +112,7 @@ public partial class ViewportLayoutEditor
       }
       // An untouched starting item may not yet have an ItemInstance; it is
       // still carried until an actual pickup/transfer removes it.
-      int count = item.ChargeCount > 0 ? item.ChargeCount : 1;
-      total += item.WeightTenths * count;
+      total += ChampionRules.ItemLoadTenths(item.WeightTenths, item.ChargeCount);
     }
     foreach (ChampionReceivedItem received in previewReceivedChampionItems.Values)
     {
@@ -143,8 +142,7 @@ public partial class ViewportLayoutEditor
         Debug.LogError("CHAMPION LOAD: Null transferred item " + key);
         continue;
       }
-      int count = item.ChargeCount > 0 ? item.ChargeCount : 1;
-      total += item.WeightTenths * count;
+      total += ChampionRules.ItemLoadTenths(item.WeightTenths, item.ChargeCount);
     }
     foreach (var item in previewWorldWeaponsInHands.Values)
       if (string.Equals(item.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
