@@ -1080,6 +1080,25 @@ public partial class ViewportLayoutEditor
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
     if (hero == null) return false;
 
+    // Hand boxes in the status area, positions as in PaintPartyStatusHand
+    // (owner 2026-12-12): holding an item places or swaps it in that hand; with
+    // the sheet closed, an empty cursor picks up the hand's item.
+    float local = x % PartyStatusPitch;
+    bool leftHand = y >= 8f && y < 27f && local >= 3f && local < 21f;
+    bool rightHand = y >= 8f && y < 27f && local >= 23f && local < 41f;
+    int handX = leftHand ? ChampionSheetLeftHandX : ChampionSheetRightHandX;
+    int handY = leftHand ? ChampionSheetLeftHandY : ChampionSheetRightHandY;
+    if ((leftHand || rightHand)
+        && (HasAnyItemOnCursor()
+            ? TrySwapHeldItemWithSlot(hero, handX, handY)
+            : !championSheetVisible && TryPickActionHandItemOntoCursor(hero, handX, handY)))
+    {
+      SaveSessionPrefs();
+      PresentEditModePreviewToGameView();
+      Repaint();
+      return true;
+    }
+
     if (HasAnyItemOnCursor())
     {
       if (!TryAutoPlaceHeldAmmo(hero.Name)

@@ -97,6 +97,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Potion drinking** approved 2026-12-12: Health (Vi), Stamina (Ma), Mana (Ee, cap 900), Strength (Ku), Dexterity (Ros), Wisdom (Dane), Vitality (Neta), Cure Poison (Bro). Owner rule: each attribute boost drops 1 point every 60 s.
 **Shields**: Ya potion (drinker only) and party shield spell, blue dashed status box frame (2026-12-12). Fire shield frame green; both: blue and green dashes alternate, gaps kept (approved). Spell shield frame not drawn yet.
 **Held item outside 320x200**: cursor sprite hidden, click ignored without error (2026-12-12).
+**Status-box hands**: inventory closed, click on a filled hand picks the item up (empty hand opens inventory); holding an item, click on any champion's hand places it there or swaps (2026-12-12).
+**Item transfer between champions**: on the open sheet any champion's item or a floor item goes into any slot that accepts it, filled slot swaps; refusal logs `SLOT REFUSED` (2026-12-12).
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

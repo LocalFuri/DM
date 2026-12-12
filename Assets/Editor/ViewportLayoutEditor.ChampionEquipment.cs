@@ -903,132 +903,37 @@ public partial class ViewportLayoutEditor
         occupiedIndex = i;
     }
 
-    if (previewFloorPickupCompleted && previewHeldFloorItem != null
-        && !string.IsNullOrEmpty(previewHeldFloorItemId)
-        && !HasPickedUpTorchOnCursor())
+    // Holding an item over a slot (owner 2026-12-12): any champion's item or a
+    // floor item goes into any slot that accepts it; a filled slot swaps.
+    if (TryGetHeldEquipItemName(out string placedName) && !HasPickedUpTorchOnCursor())
     {
-      if (occupiedIndex >= 0 || TryGetReceivedItemAt(hero.Name, targetX, targetY, out _)
-          || TryGetWorldWeaponInHand(hero.Name, targetX, targetY, out _)) return true;
-      if (!previewItemInstances.TryGetValue(previewHeldFloorItemId,
-              out ItemInstance physical))
-      {
-        Debug.LogError("WORLD ITEM TRANSFER: Missing physical ID " + previewHeldFloorItemId);
-        return true;
-      }
-      // Either hand is permitted for every item; other slot restrictions
-      // are not generalized for world-origin items here.
-      if (!IsChampionHandSlot(targetX, targetY)) return true;
-      string id = previewHeldFloorItemId;
-      previewWorldWeaponsInHands[id] = new WorldWeaponInHand {
-        itemId = id, ownerHero = hero.Name,
-        slot = new Vector2Int(targetX, targetY),
-        originalFloor = previewHeldFloorItem
-      };
-      MoveItemInstance(physical, "ChampionSlot", hero.Name, targetX, targetY);
-      previewHeldFloorItemId = null;
-      previewHeldFloorItem = null;
-      previewHeldFloorItemCursor = null;
-      previewFloorPickupCompleted = false;
-      HideHeldItemPointerOverlay();
-      Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-      PresentEditModePreviewToGameView();
-      Repaint();
-      return true;
-    }
-
-    if (previewHeldChampionCursor != null)
-    {
-      if (TryGetReceivedItemAt(hero.Name, targetX, targetY, out var occupiedTransfer)
-          || TryGetWorldWeaponInHand(hero.Name, targetX, targetY, out _))
-      {
-        Debug.LogWarning("CHAMPION EQUIPMENT: Target contains a transferred item; "
-            + "pick it up first. Held item unchanged.");
-        return true;
-      }
-      if (!string.Equals(previewHeldChampionName, hero.Name,
+      bool returningToPickedSlot = previewHeldChampionCursor != null
+          && string.Equals(previewHeldChampionName, hero.Name,
               System.StringComparison.OrdinalIgnoreCase)
-          || previewHeldChampionItemIndex < 0)
-        return true;
-      bool returningToPickedSlot =
-          previewHeldChampionSourceSlot.x == targetX
+          && previewHeldChampionSourceSlot.x == targetX
           && previewHeldChampionSourceSlot.y == targetY;
-      string heldItemName = GetChampionStartingItemName(
-          hero.StartingItems[previewHeldChampionItemIndex]);
-      // Permission rules are keyed by item identity, not by the slot where
-      // an item happened to start. The picked source remains returnable.
-      bool permitted = returningToPickedSlot
-          || IsPermittedChampionItemSlot(
-              heldItemName, heldOriginalX, heldOriginalY, targetX, targetY);
-      if (!permitted)
+      // Body slots (x 33) take the armour made for them, as auto equip does.
+      bool hand = false, quiver = false;
+      bool fitsBody = targetX == 33
+          && TryGetChampionSheetEquipSlot(placedName, ref hand, ref quiver,
+              out int bodyX, out int bodyY)
+          && bodyX == targetX && bodyY == targetY;
+      if (!returningToPickedSlot && !fitsBody && !IsPermittedChampionItemSlot(
+              placedName, heldOriginalX, heldOriginalY, targetX, targetY))
       {
+        Debug.Log("SLOT REFUSED: '" + placedName + "' does not go in " + hero.Name
+            + " slot (" + targetX + "," + targetY + ").");
         return true;
       }
-      if (!previewChampionItemSlots.TryGetValue(hero.Name, out var slots))
+      if (TrySwapHeldItemWithSlot(hero, targetX, targetY))
       {
-        slots = new System.Collections.Generic.Dictionary<int, Vector2Int>();
-        previewChampionItemSlots.Add(hero.Name, slots);
-      }
-      // Validate the displaced sprite BEFORE changing either item. A swap
-      // must never discard an item because its asset is missing or invalid.
-      Texture2D displacedTexture = null;
-      string displacedName = null;
-      if (occupiedIndex >= 0)
-      {
-        displacedName = GetChampionStartingItemName(
-            hero.StartingItems[occupiedIndex]);
-        displacedTexture = GetChampionInventoryItemTexture(GetChampionItemArtworkType(hero.Name, occupiedIndex, displacedName));
-        if (displacedTexture == null || !displacedTexture.isReadable
-            || displacedTexture.width != ChampionSheetItemSize
-            || displacedTexture.height != ChampionSheetItemSize)
-        {
-          LogMissingArtworkCyan("CHAMPION SWAP: Missing/unreadable or invalid 16x16 "
-              + "sprite for displaced item '" + displacedName
-              + "'. Inventory unchanged; no fallback.");
-          return true;
-        }
-      }
-      if (!previewRemovedChampionItemIndexes.TryGetValue(hero.Name,
-              out var removedIndexes))
-      {
-        removedIndexes = new System.Collections.Generic.HashSet<int>();
-        previewRemovedChampionItemIndexes.Add(hero.Name, removedIndexes);
-      }
-      ItemInstance placedInstance = EnsureChampionItemInstance(
-          previewHeldChampionName, previewHeldChampionItemIndex,
-          heldItemName, previewHeldChampionSourceSlot);
-      if (placedInstance == null) return true;
-      ItemInstance displacedInstance = null;
-      if (occupiedIndex >= 0)
-      {
-        displacedInstance = EnsureChampionItemInstance(hero.Name,
-            occupiedIndex, displacedName, new Vector2Int(targetX, targetY));
-        if (displacedInstance == null) return true;
-      }
-      MoveItemInstance(placedInstance, "ChampionSlot", hero.Name, targetX, targetY);
-      if (displacedInstance != null) MoveItemInstance(displacedInstance, "Cursor");
-      slots[previewHeldChampionItemIndex] = new Vector2Int(targetX, targetY);
-      removedIndexes.Remove(previewHeldChampionItemIndex);
-      if (occupiedIndex >= 0)
-      {
-        // The displaced item retains its own index/identity; it is now held
-        // and can be placed in any destination permitted for that item.
-        removedIndexes.Add(occupiedIndex);
-        previewHeldChampionName = hero.Name;
-        previewHeldChampionItemIndex = occupiedIndex;
-        previewHeldChampionCursor = displacedTexture;
-        previewHeldChampionSourceSlot = new Vector2Int(targetX, targetY);
+        SaveSessionPrefs();
+        PresentEditModePreviewToGameView();
+        Repaint();
       }
       else
-      {
-        previewHeldChampionName = null;
-        previewHeldChampionItemIndex = -1;
-        previewHeldChampionCursor = null;
-        previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
-        HideHeldItemPointerOverlay();
-        Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-      }
-      PresentEditModePreviewToGameView();
-      Repaint();
+        Debug.LogWarning("SLOT REFUSED: could not move '" + placedName + "' to "
+            + hero.Name + " slot (" + targetX + "," + targetY + "); item stays on cursor.");
       return true;
     }
 
@@ -1195,6 +1100,103 @@ public partial class ViewportLayoutEditor
       return true;
     }
     return false;
+  }
+
+  // Click on a slot or status-box hand while holding an item (owner 2026-12-12): place it in
+  // that exact slot; a filled slot swaps its item onto the cursor. Returns false
+  // and leaves everything unchanged if it cannot.
+  private bool TrySwapHeldItemWithSlot(HeroDefinition hero, int slotX, int slotY)
+  {
+    if (hero == null || !HasAnyItemOnCursor() || HasPickedUpTorchOnCursor()) return false;
+    string floorId = previewHeldFloorItemId;
+    FloorItemPlacement floorItem = previewHeldFloorItem;
+    Texture2D floorCursor = previewHeldFloorItemCursor;
+    bool floorCompleted = previewFloorPickupCompleted;
+    string championName = previewHeldChampionName;
+    int championIndex = previewHeldChampionItemIndex;
+    Texture2D championCursor = previewHeldChampionCursor;
+    Vector2Int championSlot = previewHeldChampionSourceSlot;
+    bool fromChampion = championCursor != null;
+
+    ItemInstance held = null;
+    HeroDefinition source = null;
+    if (fromChampion)
+    {
+      source = HeroDatabase.GetByName(championName);
+      if (source == null || source.StartingItems == null || championIndex < 0
+          || championIndex >= source.StartingItems.Count) return false;
+      held = EnsureChampionItemInstance(source.Name, championIndex,
+          GetChampionStartingItemName(source.StartingItems[championIndex]), championSlot);
+    }
+    else previewItemInstances.TryGetValue(floorId, out held);
+    if (held == null)
+    {
+      Debug.LogError("HAND SWAP: Held item has no instance record; nothing changed.");
+      return false;
+    }
+
+    // Empty the cursor so the ordinary pickup can take the hand's item.
+    previewHeldFloorItemId = null;
+    previewHeldFloorItem = null;
+    previewHeldFloorItemCursor = null;
+    previewFloorPickupCompleted = false;
+    previewHeldChampionName = null;
+    previewHeldChampionItemIndex = -1;
+    previewHeldChampionCursor = null;
+    previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    if (!IsChampionHandEmpty(hero.Name, slotX, slotY)
+        && !TryPickActionHandItemOntoCursor(hero, slotX, slotY))
+    {
+      previewHeldFloorItemId = floorId;
+      previewHeldFloorItem = floorItem;
+      previewHeldFloorItemCursor = floorCursor;
+      previewFloorPickupCompleted = floorCompleted;
+      previewHeldChampionName = championName;
+      previewHeldChampionItemIndex = championIndex;
+      previewHeldChampionCursor = championCursor;
+      previewHeldChampionSourceSlot = championSlot;
+      return false;
+    }
+
+    Vector2Int destination = new Vector2Int(slotX, slotY);
+    if (!fromChampion)
+      previewWorldWeaponsInHands[floorId] = new WorldWeaponInHand {
+        itemId = floorId, ownerHero = hero.Name, slot = destination,
+        originalFloor = floorItem
+      };
+    else if (string.Equals(source.Name, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+    {
+      if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
+      {
+        slots = new Dictionary<int, Vector2Int>();
+        previewChampionItemSlots.Add(source.Name, slots);
+      }
+      slots[championIndex] = destination;
+      if (previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var restored))
+        restored.Remove(championIndex);
+      previewReceivedChampionItems.Remove(ChampionItemSourceKey(source.Name, championIndex));
+    }
+    else
+    {
+      previewReceivedChampionItems[ChampionItemSourceKey(source.Name, championIndex)] =
+          new ChampionReceivedItem {
+            sourceHero = source.Name, sourceIndex = championIndex,
+            ownerHero = hero.Name, slot = destination
+          };
+      if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name, out HashSet<int> removed))
+      {
+        removed = new HashSet<int>();
+        previewRemovedChampionItemIndexes.Add(source.Name, removed);
+      }
+      removed.Add(championIndex);
+    }
+    MoveItemInstance(held, "ChampionSlot", hero.Name, slotX, slotY);
+    if (!HasAnyItemOnCursor())
+    {
+      HideHeldItemPointerOverlay();
+      Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    }
+    return true;
   }
 
   private void PaintPartyStatusHand(Color32[] pixels, HeroDefinition hero, int left,
