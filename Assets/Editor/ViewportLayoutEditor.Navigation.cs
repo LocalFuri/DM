@@ -1149,12 +1149,32 @@ private static void HandleGameViewPointerDown(
     // the incoming click's mouse coordinates. The marker is the visual truth.
     if (!handledPartyItem && window.championSheetVisible && window.previewHeldChampionCursor != null)
     {
+      // Outside the 320x200 area the cursor overlay is hidden: nothing to
+      // measure and nothing to place there, so ignore the click silently.
+      if (hasChampionLogical && (championLogical.x < 0f || championLogical.x >= PreviewWidth
+          || championLogical.y < 0f || championLogical.y >= PreviewHeight))
+        return false;
+      // Mouse not over the Game View (e.g. a click in another window, seen by
+      // the global event hook): the overlay is hidden, so ignore silently.
+      if (mouseOverWindow != gameView)
+        return false;
       Vector2 redPixelLogical;
       if (!TryGetRenderedHeldItemHotspotLogical(
               window, gameView, windowMouse, out redPixelLogical))
       {
         Debug.LogError("CHAMPION RED HOTSPOT: Rendered red marker position "
-            + "could not be measured; inventory placement aborted.");
+            + "could not be measured; inventory placement aborted."
+            // Trace data for the rare failure (2026-12-12).
+            + " click320x200=" + (hasChampionLogical ? championLogical.ToString() : "none")
+            + " windowMouse=" + windowMouse
+            + " overlay=" + (s_heldItemPointerOverlay == null ? "none"
+                : s_heldItemPointerOverlay.style.display.value.ToString())
+            + " dotBounds=" + (s_heldItemHotspotOverlay == null ? "none"
+                : s_heldItemHotspotOverlay.worldBound.ToString())
+            + " mouseOverGameView=" + (mouseOverWindow == gameView)
+            + " unityActive=" + IsHeldItemCursorApplicationActive()
+            + " event=" + (pointerEvent != null ? "UITK" : "IMGUI")
+            + " item=" + window.previewHeldChampionCursor.name);
         return false;
       }
       logical = championLogical = redPixelLogical;
