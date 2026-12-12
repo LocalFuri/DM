@@ -96,6 +96,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Potion inspection (eye)**: grey power rune, space, name; (CONSUMABLE) above WEIGHS, both one line lower (2026-12-12).
 **Potion drinking** approved 2026-12-12: Health (Vi), Stamina (Ma), Mana (Ee, cap 900), Strength (Ku), Dexterity (Ros), Wisdom (Dane), Vitality (Neta), Cure Poison (Bro). Owner rule: each attribute boost drops 1 point every 60 s.
 **Automatic backpack placement**: counts floor and wall items as occupying their slot (2026-12-12).
+**Eye on floor and wall items**: shows name, weight and torch light power (owner-checked 2026-12-12).
+**Floor items on a champion box**: only weapons go to a hand, everything else to the next free all-purpose slot; a picked-up torch weighs 1.1 kg (2026-12-12).
 **Shields**: Ya potion (drinker only) and party shield spell, blue dashed status box frame (2026-12-12). Fire shield frame green; both: blue and green dashes alternate, gaps kept (approved). Spell shield frame not drawn yet.
 **Held item outside 320x200**: cursor sprite hidden, click ignored without error (2026-12-12).
 **Status-box hands and inventory (as DOS)**: left click on a hand takes, places or swaps (inventory open or closed), never opens it. Right click on a champion's box opens/closes his inventory; right click elsewhere closes it or opens the leader's. A torch dropped on a champion's box goes to the backpack (2026-12-12). Hand boxes checked at every Game View scale; empty-cursor status clicks use the event position, not the polled one.

@@ -257,8 +257,11 @@ public partial class ViewportLayoutEditor
     // male champion's hand via quick-equip, even if the worn slot is free. A floor-picked
     // one is carried instead: silently drop it into a free all-purpose (backpack) slot.
     if (fromWorld && !string.IsNullOrEmpty(heldName)
-        && IsWomanOnlyItem(NormalizeChampionAssetKey(heldName))
-        && target.Gender != HeroGender.Female)
+        && ((IsWomanOnlyItem(NormalizeChampionAssetKey(heldName))
+                && target.Gender != HeroGender.Female)
+            // Owner 2026-12-12: only weapons go to a hand; anything else from
+            // the floor goes to the next free all-purpose slot.
+            || (allowOrdinaryWorldItem && !IsAutomaticAttackHandWeapon(heldName))))
     {
       if (!TryFindFreeChampionBackpackSlot(target, out Vector2Int packSlot))
         return true;
