@@ -828,10 +828,28 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // A dead champion's items fall onto the front half of the party square, on
-  // the champion's side (owner 2026-12-13). Uses the ordinary pickup and floor
-  // drop. Whatever is on the mouse pointer stays there.
-  private void DropDeadChampionItems(HeroDefinition hero, int partySlot)
+  // What each dead champion dropped and where, for Revive. Not saved.
+  private readonly Dictionary<string, List<(string id, Vector2Int slot)>> deadChampionDrops =
+      new Dictionary<string, List<(string, Vector2Int)>>();
+  private readonly Dictionary<string, Vector3Int> deadChampionDropPlace =
+      new Dictionary<string, Vector3Int>(); // x, y, level
+
+  private void ClearPointerItem()
+  {
+    previewHeldFloorItemId = null;
+    previewHeldFloorItem = null;
+    previewHeldFloorItemCursor = null;
+    previewFloorPickupCompleted = false;
+    previewHeldTorchId = null;
+    previewHeldTorchCursor = null;
+    previewHeldChampionName = null;
+    previewHeldChampionItemIndex = -1;
+    previewHeldChampionCursor = null;
+    previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+  }
+
+  // Remembers what is on the mouse pointer; the returned action puts it back.
+  private System.Action KeepPointerItem()
   {
     var floorId = previewHeldFloorItemId;
     var floorItem = previewHeldFloorItem;
@@ -843,25 +861,88 @@ public partial class ViewportLayoutEditor
     var championIndex = previewHeldChampionItemIndex;
     var championCursor = previewHeldChampionCursor;
     var championSlot = previewHeldChampionSourceSlot;
-    void ClearHeld()
+    return () =>
     {
-      previewHeldFloorItemId = null;
-      previewHeldFloorItem = null;
-      previewHeldFloorItemCursor = null;
-      previewFloorPickupCompleted = false;
-      previewHeldTorchId = null;
-      previewHeldTorchCursor = null;
-      previewHeldChampionName = null;
-      previewHeldChampionItemIndex = -1;
-      previewHeldChampionCursor = null;
-      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+      previewHeldFloorItemId = floorId;
+      previewHeldFloorItem = floorItem;
+      previewHeldFloorItemCursor = floorCursor;
+      previewFloorPickupCompleted = pickupDone;
+      previewHeldTorchId = torchId;
+      previewHeldTorchCursor = torchCursor;
+      previewHeldChampionName = championName;
+      previewHeldChampionItemIndex = championIndex;
+      previewHeldChampionCursor = championCursor;
+      previewHeldChampionSourceSlot = championSlot;
+    };
+  }
+
+  // Revive: what still lies where the champion died goes back into its slot,
+  // and the bones disappear. Items taken or moved away stay where they are.
+  private void ReturnDeadChampionItems(HeroDefinition hero)
+  {
+    if (!deadChampionDrops.TryGetValue(hero.Name, out var dropped)) return;
+    Vector3Int place = deadChampionDropPlace[hero.Name];
+    System.Action restorePointer = KeepPointerItem();
+    foreach (var (id, slot) in dropped)
+    {
+      if (!previewMovedFloorItems.TryGetValue(id, out FloorItemPlacement item)
+          || item.x != place.x || item.y != place.y || item.level != place.z) continue;
+      if (slot.x < 0) // the bones
+      {
+        previewMovedFloorItems.Remove(id);
+        previewMovedFloorItemOrder.Remove(id);
+        previewItemInstances.Remove(id);
+        continue;
+      }
+      ClearPointerItem();
+      bool fromChampion = previewChampionFloorIds.TryGetValue(id,
+          out ChampionFloorIdentity identity);
+      if (fromChampion)
+      {
+        HeroDefinition source = HeroDatabase.GetByName(identity.heroName);
+        string name = GetChampionStartingItemName(source.StartingItems[identity.itemIndex]);
+        previewHeldChampionName = identity.heroName;
+        previewHeldChampionItemIndex = identity.itemIndex;
+        previewHeldChampionSourceSlot = identity.previousSlot;
+        previewHeldChampionCursor = GetChampionInventoryItemTexture(
+            GetChampionItemArtworkType(identity.heroName, identity.itemIndex, name));
+      }
+      else
+      {
+        previewHeldFloorItemId = id;
+        previewHeldFloorItem = item;
+        previewHeldFloorItemCursor = GetChampionInventoryItemTexture(GetFloorItemArtworkType(item));
+        previewFloorPickupCompleted = true;
+      }
+      if (!TrySwapHeldItemWithSlot(hero, slot.x, slot.y))
+      {
+        Debug.LogWarning("REVIVE: could not return an item to " + hero.Name + "; it stays on the floor.");
+        continue;
+      }
+      previewMovedFloorItems.Remove(id);
+      previewMovedFloorItemOrder.Remove(id);
+      previewChampionFloorIds.Remove(id);
     }
+    deadChampionDrops.Remove(hero.Name);
+    deadChampionDropPlace.Remove(hero.Name);
+    restorePointer();
+  }
+
+  // A dead champion's items fall onto the front half of the party square, on
+  // the champion's side (owner 2026-12-13). Uses the ordinary pickup and floor
+  // drop. Whatever is on the mouse pointer stays there.
+  private void DropDeadChampionItems(HeroDefinition hero, int partySlot)
+  {
+    System.Action restorePointer = KeepPointerItem();
+    var dropped = new List<(string id, Vector2Int slot)>();
+    deadChampionDrops[hero.Name] = dropped;
+    deadChampionDropPlace[hero.Name] = new Vector3Int(previewX, previewY, previewDungeonLevel);
 
     int position = partyFormationPositions[partySlot];
     string corner = FloorCornerForFacing(previewFacing, position == 1 || position == 2);
     foreach (Vector2Int slot in new List<Vector2Int>(GetOccupiedChampionSlots(hero)))
     {
-      ClearHeld();
+      ClearPointerItem();
       if (!TryPickActionHandItemOntoCursor(hero, slot.x, slot.y)) continue;
       if (previewHeldFloorItem != null)
         DropHeldWorldItemAt(previewX, previewY, corner, false);
@@ -869,6 +950,7 @@ public partial class ViewportLayoutEditor
         DropHeldChampionItemAt(previewX, previewY, corner, false);
       // No floor art: the item goes back to its slot (already logged).
       if (HasAnyItemOnCursor()) TrySwapHeldItemWithSlot(hero, slot.x, slot.y);
+      else dropped.Add((previewMovedFloorItemOrder[previewMovedFloorItemOrder.Count - 1], slot));
     }
 
     // The champion's bones land on top, in the same corner.
@@ -882,18 +964,10 @@ public partial class ViewportLayoutEditor
         cell = corner, instanceId = bonesId
       });
       previewMovedFloorItemOrder.Add(bonesId);
+      dropped.Add((bonesId, new Vector2Int(-1, -1)));
     }
 
-    previewHeldFloorItemId = floorId;
-    previewHeldFloorItem = floorItem;
-    previewHeldFloorItemCursor = floorCursor;
-    previewFloorPickupCompleted = pickupDone;
-    previewHeldTorchId = torchId;
-    previewHeldTorchCursor = torchCursor;
-    previewHeldChampionName = championName;
-    previewHeldChampionItemIndex = championIndex;
-    previewHeldChampionCursor = championCursor;
-    previewHeldChampionSourceSlot = championSlot;
+    restorePointer();
   }
 
   // Action THROW: take the item from the champion's action hand (right hand

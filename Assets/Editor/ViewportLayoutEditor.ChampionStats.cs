@@ -159,6 +159,21 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  // Testing tool: dead champions get full health and their dropped items back.
+  private void ReviveDeadChampions()
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null || GetPreviewChampionHealth(hero) > 0) continue;
+      previewChampionHealth.Remove(hero.Name);
+      CurePreviewPoison(hero.Name);
+      ReturnDeadChampionItems(hero);
+    }
+    RefreshEditModePreview();
+    Repaint();
+  }
+
   private void ShowRefillMenu()
   {
     var menu = new GenericMenu();
