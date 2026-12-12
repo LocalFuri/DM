@@ -91,7 +91,7 @@ public partial class ViewportLayoutEditor
           previewChampionShield[timer.champion] -= timer.value;
           PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; PresentEditModePreviewToGameView(); break;
-        case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; break;
+        case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
         case PreviewSpellTimerKind.Invisibility: previewInvisible -= timer.value; break;
         case PreviewSpellTimerKind.MagicFootprints: previewMagicFootprints -= timer.value; break;
@@ -105,7 +105,7 @@ public partial class ViewportLayoutEditor
   // CSBwin: the frame shows while the party shield or the own shield is up.
   private bool HasPreviewShieldFrame(HeroDefinition hero)
   {
-    if (previewPartyShield > 0) return true;
+    if (previewPartyShield > 0 || previewFireShield > 0) return true;
     return previewChampionShield != null
         && previewChampionShield.TryGetValue(hero.Name, out int shield) && shield > 0;
   }
@@ -766,7 +766,7 @@ public partial class ViewportLayoutEditor
             previewPartyShield += value;
             AddPreviewSpellTimer(PreviewSpellTimerKind.PartyShield, value, strength * strength);
             ShowInfo("PARTY SHIELD +" + value + " = " + previewPartyShield
-                + " for " + strength * strength + " ticks (no frame art yet)");
+                + " for " + strength * strength + " ticks");
             break;
           }
           case SpellEffect.FireShield:
@@ -777,7 +777,7 @@ public partial class ViewportLayoutEditor
             previewFireShield += value;
             AddPreviewSpellTimer(PreviewSpellTimerKind.FireShield, value, shieldStrength);
             ShowInfo("FIRE SHIELD +" + value + " = " + previewFireShield
-                + " for " + shieldStrength + " ticks (no frame art yet)");
+                + " for " + shieldStrength + " ticks");
             break;
           }
           case SpellEffect.Zokathra:

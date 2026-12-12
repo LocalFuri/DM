@@ -94,6 +94,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Poison** (owner rule, differs from DOS): bar full at 240 (Giant Scorpion); Cure Poison removes 40 strength per power level, partial cures add up; damage per CSBwin PoisonCharacter. Approved 2026-12-12; fine-tune when poison creatures are met.
 **Potion inspection (eye)**: grey power rune, space, name; (CONSUMABLE) above WEIGHS, both one line lower (2026-12-12).
 **Potion drinking** approved 2026-12-12: Health (Vi), Stamina (Ma), Mana (Ee, cap 900), Strength (Ku), Dexterity (Ros), Wisdom (Dane), Vitality (Neta), Cure Poison (Bro). Owner rule: each attribute boost drops 1 point every 60 s.
+**Shields**: Ya potion (drinker only) and party shield spell, blue dashed status box frame (2026-12-12). Fire/spell shield frames not drawn yet.
 **Held item outside 320x200**: cursor sprite hidden, click ignored without error (2026-12-12).
 
 ## Implemented – waiting for owner check

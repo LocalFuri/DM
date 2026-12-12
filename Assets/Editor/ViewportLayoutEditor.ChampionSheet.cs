@@ -1346,18 +1346,19 @@ public partial class ViewportLayoutEditor
   // the box contents so the portrait lies over it.
   private void PaintPartyShieldFrame(Color32[] pixels, int left)
   {
-    Color32 blue = DungeonViewportLightPalettes[0][14];
+    // Fire shield: green (owner 2026-12-12), drawn over the blue one as in CSBwin.
+    Color32 ink = DungeonViewportLightPalettes[0][previewFireShield > 0 ? 7 : 14];
     for (int x = 0; x < PartyStatusWidth; x++)
     {
       if (x != 0 && x % 4 != 1 && x % 4 != 2) continue;
-      FillChampionSheetRect(pixels, left + x, 0, 1, 1, blue);
-      FillChampionSheetRect(pixels, left + x, PartyStatusHeight - 1, 1, 1, blue);
+      FillChampionSheetRect(pixels, left + x, 0, 1, 1, ink);
+      FillChampionSheetRect(pixels, left + x, PartyStatusHeight - 1, 1, 1, ink);
     }
     for (int y = 0; y < PartyStatusHeight; y++)
     {
       if (y != 0 && (y < 4 || y % 4 > 1)) continue;
-      FillChampionSheetRect(pixels, left, y, 1, 1, blue);
-      FillChampionSheetRect(pixels, left + PartyStatusWidth - 1, y, 1, 1, blue);
+      FillChampionSheetRect(pixels, left, y, 1, 1, ink);
+      FillChampionSheetRect(pixels, left + PartyStatusWidth - 1, y, 1, 1, ink);
     }
   }
 
