@@ -102,10 +102,15 @@ public partial class ViewportLayoutEditor
   // Ya Potion shield per champion (CSBwin shieldStrength). Not saved.
   [System.NonSerialized] private Dictionary<string, int> previewChampionShield;
 
-  // CSBwin: the frame shows while the party shield or the own shield is up.
+  // CSBwin: the frame shows while the party, own or fire shield is up.
   private bool HasPreviewShieldFrame(HeroDefinition hero)
   {
-    if (previewPartyShield > 0 || previewFireShield > 0) return true;
+    return previewFireShield > 0 || HasPreviewShield(hero);
+  }
+
+  private bool HasPreviewShield(HeroDefinition hero)
+  {
+    if (previewPartyShield > 0) return true;
     return previewChampionShield != null
         && previewChampionShield.TryGetValue(hero.Name, out int shield) && shield > 0;
   }

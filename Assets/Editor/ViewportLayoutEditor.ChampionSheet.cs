@@ -1149,12 +1149,12 @@ public partial class ViewportLayoutEditor
       if (selected)
       {
         BlitPartyHudTexture(pixels, GetChampionsBackgroundTexture(), left, 0);
-        if (HasPreviewShieldFrame(hero)) PaintPartyShieldFrame(pixels, left);
+        if (HasPreviewShieldFrame(hero)) PaintPartyShieldFrame(pixels, left, hero);
         PaintChampionSheetPortrait(pixels, hero, left);
       }
       else
       {
-        if (HasPreviewShieldFrame(hero)) PaintPartyShieldFrame(pixels, left);
+        if (HasPreviewShieldFrame(hero)) PaintPartyShieldFrame(pixels, left, hero);
         const int leftHandInset = 3;
         string statusName = GetPreviewChampionDisplayName(hero.Name);
         if (statusName.Length > 7) statusName = statusName.Substring(0, 7);
@@ -1341,24 +1341,35 @@ public partial class ViewportLayoutEditor
     return icon;
   }
 
-  // Shield frame of a status box (DOS graphic 37), measured from the owner's
-  // CSBwin screenshot (2026-12-12): 1 px blue dashes, 2 on 2 off. Drawn before
-  // the box contents so the portrait lies over it.
-  private void PaintPartyShieldFrame(Color32[] pixels, int left)
+  // Shield frame of a status box (DOS graphics 37/38), measured from the owner's
+  // CSBwin screenshot (2026-12-12): 1 px dashes, 2 on 2 off. Drawn before the
+  // box contents so the portrait lies over it. Party/own shield is blue, fire
+  // shield green; with both, whole dashes alternate blue and green, gaps kept (owner).
+  private void PaintPartyShieldFrame(Color32[] pixels, int left, HeroDefinition hero)
   {
-    // Fire shield: green (owner 2026-12-12), drawn over the blue one as in CSBwin.
-    Color32 ink = DungeonViewportLightPalettes[0][previewFireShield > 0 ? 7 : 14];
+    Color32 blue = DungeonViewportLightPalettes[0][14];
+    Color32 green = DungeonViewportLightPalettes[0][7];
+    bool shield = HasPreviewShield(hero);
+    bool fire = previewFireShield > 0;
+
+    void Dot(int x, int y, bool dash, int dashIndex)
+    {
+      if (!dash) return;
+      bool useBlue = shield && (!fire || dashIndex % 2 == 0);
+      FillChampionSheetRect(pixels, left + x, y, 1, 1, useBlue ? blue : green);
+    }
+
     for (int x = 0; x < PartyStatusWidth; x++)
     {
-      if (x != 0 && x % 4 != 1 && x % 4 != 2) continue;
-      FillChampionSheetRect(pixels, left + x, 0, 1, 1, ink);
-      FillChampionSheetRect(pixels, left + x, PartyStatusHeight - 1, 1, 1, ink);
+      bool dash = x == 0 || x % 4 == 1 || x % 4 == 2;
+      Dot(x, 0, dash, x == 0 ? 1 : (x + 3) / 4);
+      Dot(x, PartyStatusHeight - 1, dash, x == 0 ? 1 : (x + 3) / 4);
     }
-    for (int y = 0; y < PartyStatusHeight; y++)
+    for (int y = 1; y < PartyStatusHeight - 1; y++)
     {
-      if (y != 0 && (y < 4 || y % 4 > 1)) continue;
-      FillChampionSheetRect(pixels, left, y, 1, 1, ink);
-      FillChampionSheetRect(pixels, left + PartyStatusWidth - 1, y, 1, 1, ink);
+      bool dash = y >= 4 && y % 4 <= 1;
+      Dot(0, y, dash, y / 4);
+      Dot(PartyStatusWidth - 1, y, dash, y / 4);
     }
   }
 
