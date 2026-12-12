@@ -664,47 +664,6 @@ public partial class ViewportLayoutEditor
     return false;
   }
 
-  // TEMP diagnostic: reports two items recorded in the same champion slot.
-  [System.NonSerialized] private string lastDoubleSlotReport;
-
-  private void LogDoubleChampionSlots()
-  {
-    if (recruitedChampionNames == null) return;
-    string report = "";
-    foreach (string champion in recruitedChampionNames)
-    {
-      HeroDefinition hero = HeroDatabase.GetByName(champion);
-      if (hero == null || hero.StartingItems == null) continue;
-      var seen = new Dictionary<Vector2Int, string>();
-      void Add(Vector2Int slot, string item)
-      {
-        if (seen.TryGetValue(slot, out string other))
-          report += hero.Name + " slot (" + slot.x + "," + slot.y + "): "
-              + other + " AND " + item + ". ";
-        else seen.Add(slot, item);
-      }
-      bool hand = false, quiver = false;
-      int arrow = 0;
-      for (int i = 0; i < hero.StartingItems.Count; i++)
-      {
-        string name = GetChampionStartingItemName(hero.StartingItems[i]);
-        if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(hero.Name, name,
-                ref hand, ref quiver, ref arrow, out int x, out int y)
-            || IsChampionItemRemoved(hero.Name, i)) continue;
-        Add(GetPreviewChampionItemSlot(hero.Name, i, x, y), name + " (starting)");
-      }
-      foreach (var received in previewReceivedChampionItems.Values)
-        if (string.Equals(received.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
-          Add(received.slot, received.sourceHero + " item " + received.sourceIndex + " (received)");
-      foreach (var world in previewWorldWeaponsInHands.Values)
-        if (string.Equals(world.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
-          Add(world.slot, world.itemId + " (floor item)");
-    }
-    if (report.Length > 0 && report != lastDoubleSlotReport)
-      Debug.LogWarning("DOUBLE SLOT: " + report);
-    lastDoubleSlotReport = report;
-  }
-
   private bool TryHandleChampionEquipmentClick(float x, float y)
   {
     HeroDefinition hero = HeroDatabase.GetByName(championSheetName);
