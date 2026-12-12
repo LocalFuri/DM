@@ -21,14 +21,14 @@ public partial class ViewportLayoutEditor
   private const string DungeonDatPath = "Assets/Data/Extraction/DUNGEON.DAT";
   private const int DosTorchBurnIntervalTicks = 512;
 
-  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints }
+  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints, AttributeBoost }
 
   private sealed class PreviewSpellTimer
   {
     internal long dueTick;
     internal PreviewSpellTimerKind kind;
     internal int value;
-    internal string champion; // poison timers only
+    internal string champion; // poison and attribute boost timers
   }
 
   // Not serialized: a script reload clears running spell effects.
@@ -85,6 +85,8 @@ public partial class ViewportLayoutEditor
       {
         case PreviewSpellTimerKind.Light: ProcessPreviewLightTimer(timer.value); break;
         case PreviewSpellTimerKind.Poison: PoisonPreviewChampion(timer.champion, timer.value); break;
+        case PreviewSpellTimerKind.AttributeBoost:
+          DropPreviewAttributeBoost(timer.champion, (PreviewAttribute)timer.value); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; break;
         case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
@@ -514,7 +516,15 @@ public partial class ViewportLayoutEditor
     bool isStamina = string.Equals(name, "Ma Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isCurePoison = string.Equals(name, "Bro Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isMana = string.Equals(name, "Ee Potion", System.StringComparison.OrdinalIgnoreCase);
-    if (!isStamina && !isCurePoison && !isMana
+    PreviewAttribute? boost = null;
+    switch (name.ToUpperInvariant())
+    {
+      case "KU POTION": boost = PreviewAttribute.Strength; break;
+      case "ROS POTION": boost = PreviewAttribute.Dexterity; break;
+      case "DANE POTION": boost = PreviewAttribute.Wisdom; break;
+      case "NETA POTION": boost = PreviewAttribute.Vitality; break;
+    }
+    if (!isStamina && !isCurePoison && !isMana && boost == null
         && !string.Equals(name, "Vi Potion", System.StringComparison.OrdinalIgnoreCase))
     {
       ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
@@ -540,6 +550,16 @@ public partial class ViewportLayoutEditor
       int before = GetPreviewPoisonStrength(drinker.Name);
       int left = ReducePreviewPoison(drinker.Name, level * PoisonCuredPerPowerLevel);
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) poison {before} -> {left}");
+    }
+    else if (boost != null)
+    {
+      // CSBwin: Ku adds power / 35 + 5; Ros, Dane, Neta add power / 25 + 8.
+      PreviewAttribute attribute = boost.Value;
+      int gain = attribute == PreviewAttribute.Strength ? power / 35 + 5 : power / 25 + 8;
+      int before = GetPreviewChampionAttribute(drinker, attribute);
+      int after = BoostPreviewChampionAttribute(drinker, attribute, gain);
+      Debug.Log($"POTION {drinker.Name}: {name} (power {power}) {attribute} +{after - before}, "
+          + $"{before} -> {after} of {GetChampionBaseAttribute(drinker, attribute)}");
     }
     else if (isMana)
     {
@@ -613,7 +633,7 @@ public partial class ViewportLayoutEditor
     // "Test Spell" mode: no success check, the spell always works.
     if (mastery < required && !EditorPrefs.GetBool(PrefsTestSpellModeKey, false))
     {
-      int wisdomLimit = Mathf.Min(caster.Attributes.Wisdom + 15, 115);
+      int wisdomLimit = Mathf.Min(GetPreviewChampionAttribute(caster, PreviewAttribute.Wisdom) + 15, 115);
       for (int missing = required - mastery; missing-- > 0;)
       {
         if (Random.Range(0, 128) > wisdomLimit)
@@ -646,6 +666,10 @@ public partial class ViewportLayoutEditor
               + (recipe.EffectId == SpellEffect.HealthPotion || recipe.EffectId == SpellEffect.StaminaPotion
                   || recipe.EffectId == SpellEffect.CurePoisonPotion
                   || recipe.EffectId == SpellEffect.ManaPotion
+                  || recipe.EffectId == SpellEffect.StrengthPotion
+                  || recipe.EffectId == SpellEffect.DexterityPotion
+                  || recipe.EffectId == SpellEffect.WisdomPotion
+                  || recipe.EffectId == SpellEffect.VitalityPotion
                   ? string.Empty : " (drinking not built yet)"));
         break;
       }

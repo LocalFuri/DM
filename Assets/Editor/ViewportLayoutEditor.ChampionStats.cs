@@ -20,9 +20,84 @@ public partial class ViewportLayoutEditor
         ? stamina : hero.Resources.Stamina;
   }
 
+  // Current attribute above the champion's own value (Ku, Ros, Dane, Neta
+  // potions). Not saved. Owner 2026-12-12: each boost drops 1 point every 60 s.
+  private enum PreviewAttribute { Strength, Dexterity, Wisdom, Vitality }
+  private const int PreviewAttributeDropTicks = 360; // 60 s at 6 ticks per second
+
+  [System.NonSerialized] private Dictionary<(string, PreviewAttribute), int> previewAttributeBonus;
+
+  private static int GetChampionBaseAttribute(HeroDefinition hero, PreviewAttribute attribute)
+  {
+    switch (attribute)
+    {
+      case PreviewAttribute.Strength: return hero.Attributes.Strength;
+      case PreviewAttribute.Dexterity: return hero.Attributes.Dexterity;
+      case PreviewAttribute.Wisdom: return hero.Attributes.Wisdom;
+      default: return hero.Attributes.Vitality;
+    }
+  }
+
+  private int GetPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute)
+  {
+    int bonus = 0;
+    previewAttributeBonus?.TryGetValue((hero.Name, attribute), out bonus);
+    return GetChampionBaseAttribute(hero, attribute) + bonus;
+  }
+
+  // CSBwin AdjustCurrentAttribute (increase): smaller above 120, limit 170.
+  private int BoostPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute,
+      int amount)
+  {
+    int current = GetPreviewChampionAttribute(hero, attribute);
+    if (current > 120)
+    {
+      amount /= 2;
+      if (current > 150) amount /= 2;
+      amount++;
+    }
+    current += Mathf.Min(170 - current, amount);
+    previewAttributeBonus ??= new Dictionary<(string, PreviewAttribute), int>();
+    var key = (hero.Name, attribute);
+    bool running = previewAttributeBonus.ContainsKey(key); // one drop timer per boost
+    previewAttributeBonus[key] = current - GetChampionBaseAttribute(hero, attribute);
+    if (!running) AddPreviewAttributeTimer(hero.Name, attribute);
+    return current;
+  }
+
+  private void AddPreviewAttributeTimer(string championName, PreviewAttribute attribute)
+  {
+    AddPreviewSpellTimer(PreviewSpellTimerKind.AttributeBoost, (int)attribute,
+        PreviewAttributeDropTicks);
+    previewSpellTimers[previewSpellTimers.Count - 1].champion = championName;
+  }
+
+  private void DropPreviewAttributeBoost(string championName, PreviewAttribute attribute)
+  {
+    var key = (championName, attribute);
+    if (previewAttributeBonus == null || !previewAttributeBonus.TryGetValue(key, out int bonus))
+      return;
+    if (bonus > 1)
+    {
+      previewAttributeBonus[key] = bonus - 1;
+      AddPreviewAttributeTimer(championName, attribute);
+    }
+    else previewAttributeBonus.Remove(key);
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
+  private void ClearPreviewAttributeBoosts(string championName)
+  {
+    foreach (PreviewAttribute attribute in System.Enum.GetValues(typeof(PreviewAttribute)))
+      previewAttributeBonus?.Remove((championName, attribute));
+    previewSpellTimers?.RemoveAll(timer =>
+        timer.kind == PreviewSpellTimerKind.AttributeBoost && timer.champion == championName);
+  }
+
   private int GetChampionMaximumLoadTenths(HeroDefinition hero)
   {
-    int capacity = hero.Attributes.Strength * 8 + 100;
+    int capacity = GetPreviewChampionAttribute(hero, PreviewAttribute.Strength) * 8 + 100;
     int halfStamina = hero.Resources.Stamina / 2;
     int stamina = GetChampionStaminaTenths(hero);
     if (stamina < halfStamina)
@@ -173,7 +248,6 @@ public partial class ViewportLayoutEditor
       if (hero?.Resources == null || hero.Resources.Health <= 0) continue;
       previewChampionHealth[hero.Name] = 1;
       previewChampionStamina[hero.Name] = 10; // Stamina is stored in tenths.
-      previewChampionMana[hero.Name] = 1;
       CurePreviewPoison(hero.Name); // pressing Hurt again does not stack
       PoisonPreviewChampion(hero.Name, PreviewPoisonFullBar);
     }
@@ -207,6 +281,7 @@ public partial class ViewportLayoutEditor
       if (stamina) previewChampionStamina.Remove(hero.Name);
       if (mana) previewChampionMana.Remove(hero.Name);
       if (poison) CurePreviewPoison(hero.Name);
+      if (health && stamina && mana && poison) ClearPreviewAttributeBoosts(hero.Name);
     }
     PresentEditModePreviewToGameView();
     Repaint();
@@ -390,10 +465,19 @@ public partial class ViewportLayoutEditor
     const int labelX = 105;
     const int valueX = 171;
     int statY = ranksDrawn <= 2 ? 110 : 110 + (ranksDrawn - 2) * 3;
-    DrawChampionAttributeLine(pixels, glyphs, "STRENGTH", hero.Attributes.Strength, hero.Attributes.Strength, labelX, valueX, statY + 0);
-    DrawChampionAttributeLine(pixels, glyphs, "DEXTERITY", hero.Attributes.Dexterity, hero.Attributes.Dexterity, labelX, valueX, statY + 7);
-    DrawChampionAttributeLine(pixels, glyphs, "WISDOM", hero.Attributes.Wisdom, hero.Attributes.Wisdom, labelX, valueX, statY + 14);
-    DrawChampionAttributeLine(pixels, glyphs, "VITALITY", hero.Attributes.Vitality, hero.Attributes.Vitality, labelX, valueX, statY + 21);
+    string[] attributeLabels = { "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY" };
+    for (int row = 0; row < attributeLabels.Length; row++)
+    {
+      var attribute = (PreviewAttribute)row;
+      int current = GetPreviewChampionAttribute(hero, attribute);
+      int normal = GetChampionBaseAttribute(hero, attribute);
+      DrawChampionAttributeLine(pixels, glyphs, attributeLabels[row], current, normal,
+          labelX, valueX, statY + row * 7);
+      // Boosted value in green, as in DOS.
+      if (current > normal)
+        DrawChampionSheetTextWithInk(pixels, glyphs, valueX, statY + row * 7,
+            $"{current,3}", new Color32(0, 255, 0, 255));
+    }
     DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC", hero.Attributes.AntiMagic, hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
     DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE", hero.Attributes.AntiFire, hero.Attributes.AntiFire, labelX, valueX, statY + 35);
   }
