@@ -125,6 +125,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 3. Champion stats and inventory, one piece at a time: 3a load, rank and mastery formulas and 3b item weight formulas in ChampionRules.cs done 2026-12-12, waiting for owner check; summing carried items moves with inventory
 4a. Item records (`ItemRecords.cs`) and who carries what (`ChampionItemState.cs`), ViewEdit forwards: done and owner-checked 2026-12-12 (torch not yet tested). Then 4b slot rules, 4c pick up/place/swap, 4d load sum
 4b. Slot rules (`ItemSlotRules.cs`), ViewEdit forwards: done and owner-checked 2026-12-12
+4c (pick up/place) and 4d (load sum): done and owner-checked 2026-12-12.
+One list (an item in a champion inventory belongs to him, whatever its origin): steps 1-3 done and owner-checked 2026-12-12 (`OccupiedSlots`, `ItemAt`). Next, with fresh usage: merge the three item lists into one.
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
