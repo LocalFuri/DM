@@ -475,8 +475,9 @@ public partial class ViewportLayoutEditor
   private const double FireballExplosionSeconds = 0.5; // by eye, not measured
 
   // Apple flight widths, with the last step made smaller so that no two
-  // steps draw the ball in the same place (it looked stalled).
-  private static readonly int[] FireballPathW = { 15, 13, 10, 8, 6, 5 };
+  // steps draw the ball in the same place (it looked stalled). The last
+  // two steps (third square) are estimates, not measured.
+  private static readonly int[] FireballPathW = { 15, 13, 10, 8, 6, 5, 4, 3 };
 
   private sealed class SpellMissile
   {
@@ -542,7 +543,10 @@ public partial class ViewportLayoutEditor
       {
         missile.exploding = true;
         missile.nextTime = now + FireballExplosionSeconds;
-        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
+        // CSBwin CreateCloud: energy above 80 gives the strong explosion sound;
+        // weaker ones use another sound, which the owner does not hear in CSBwin.
+        if (missile.range > 80)
+          PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
         continue;
       }
       missile.range -= missile.decay;
@@ -577,7 +581,7 @@ public partial class ViewportLayoutEditor
       int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
       if (dx * fy - dy * fx != 0) continue; // other lane
       int stage = (dx * fx + dy * fy) * 2 + missile.halfSteps % 2;
-      // The path has six visible steps; after that the ball is out of sight.
+      // Eight visible steps (through the third square ahead).
       if (stage < 0 || stage > (missile.exploding ? 7 : FireballPathW.Length - 1)) continue;
 
       Texture2D art = missile.exploding
