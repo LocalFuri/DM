@@ -2928,6 +2928,9 @@ public partial class ViewportLayoutEditor
 
   private void ComposeEditModePreview()
   {
+    // Magic Vision: compose first as if the front wall were missing.
+    Color32[] behindFrontWall = RenderBehindFrontWallForMagicVision();
+
     SyncViewEditCalibrationToPose();
     dosCurrentOrnamentFailures.Clear();
     dosCurrentOrnamentGeometry = "";
@@ -3649,6 +3652,7 @@ public partial class ViewportLayoutEditor
     // Pose/debug line uses the same fixed 5x5 pixel font as the Champion
     // status values. Preserve the established top-down position X=4, Y=174
     // and text format while avoiding DungeonBitmapFont scaling/bearings.
+    PaintMagicVisionHole(pixels, behindFrontWall);
     PaintResurrectedChampionStatus(pixels);
     DrawPreviewPosePixelText(pixels);
     DrawDosMessageArea(pixels);

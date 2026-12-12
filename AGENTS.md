@@ -104,6 +104,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Status-box hands and inventory (as DOS)**: left click on a hand takes, places or swaps (inventory open or closed), never opens it. Right click on a champion's box opens/closes his inventory; right click elsewhere closes it or opens the leader's. A torch dropped on a champion's box goes to the backpack (2026-12-12). Hand boxes checked at every Game View scale; empty-cursor status clicks use the event position, not the polled one.
 **Game View mouse position (all scales)**: the click event position is right; the polled Win32 position is off by a window offset. Always read it through `TryGetHeldItemWindowPointer`, which adds `s_nativePointerCorrection`; check new mouse features at scale 1.0 and 6.3 (2026-12-12).
 **Item transfer between champions**: on the open sheet any champion's item or a floor item goes into any slot that accepts it, filled slot swaps; refusal logs `SLOT REFUSED` (2026-12-12).
+**Magic Vision** (2026-12-12): stone ring with a see-through hole on the wall directly ahead; owner rule, differs from DOS: 60 s at power 6, lower powers in DOS proportion. Walls only, not doors (owner decision).
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

@@ -94,7 +94,7 @@ public partial class ViewportLayoutEditor
         case PreviewSpellTimerKind.Light: ProcessPreviewLightTimer(timer.value); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; PresentEditModePreviewToGameView(); break;
-        case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
+        case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.Invisibility: previewInvisible -= timer.value; break;
         case PreviewSpellTimerKind.MagicFootprints: previewMagicFootprints -= timer.value; break;
       }
@@ -391,6 +391,80 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private int previewSeeThruWalls;
   [System.NonSerialized] private int previewInvisible;
   [System.NonSerialized] private int previewMagicFootprints;
+
+  // Magic Vision (DOS see-through-wall spell): the wall directly ahead shows a
+  // stone ring with a hole into the square behind it. Ring position (64,52 on
+  // screen) measured from a DOS screenshot (owner, 2026-12-12).
+  private const string MagicVisionRingAssetPath = "Assets/Art/Spells/Circular_stone_ring_96x95.png";
+  private const int MagicVisionRingX = 64;
+  private const int MagicVisionRingDisplayY = 52;
+  [System.NonSerialized] private Color32[] magicVisionRing;
+  [System.NonSerialized] private bool composingBehindFrontWall;
+
+  private Color32[] RenderBehindFrontWallForMagicVision()
+  {
+    if (composingBehindFrontWall || previewSeeThruWalls <= 0 || championSheetVisible
+        || previewMiniMap == null)
+      return null;
+    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
+    int x = previewX + forwardX;
+    int y = previewY + forwardY;
+    if (!previewMiniMap.IsInside(x, y))
+      return null;
+    DungeonTile front = previewMiniMap.GetTile(x, y);
+    if (front.Type != DungeonTileType.Wall)
+      return null;
+
+    composingBehindFrontWall = true;
+    front.Type = DungeonTileType.Floor;
+    try
+    {
+      ComposeEditModePreview();
+      return editModePreviewTexture != null ? editModePreviewTexture.GetPixels32() : null;
+    }
+    finally
+    {
+      front.Type = DungeonTileType.Wall;
+      composingBehindFrontWall = false;
+    }
+  }
+
+  // In the art: transparent pink = hole, transparent orange = leave the wall,
+  // every solid pixel = ring.
+  private void PaintMagicVisionHole(Color32[] pixels, Color32[] behind)
+  {
+    if (behind == null)
+      return;
+    if (magicVisionRing == null)
+    {
+      if (!File.Exists(MagicVisionRingAssetPath))
+      {
+        Debug.LogError("Magic Vision art missing: " + MagicVisionRingAssetPath);
+        return;
+      }
+      Texture2D art = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+      if (art.LoadImage(File.ReadAllBytes(MagicVisionRingAssetPath))
+          && art.width == 96 && art.height == 95)
+        magicVisionRing = art.GetPixels32();
+      else
+        Debug.LogError("Magic Vision art must be 96x95: " + MagicVisionRingAssetPath);
+      DestroyImmediate(art);
+      if (magicVisionRing == null)
+        return;
+    }
+
+    int bottom = DisplayYToUnityY(MagicVisionRingDisplayY, 95);
+    for (int y = 0; y < 95; y++)
+      for (int x = 0; x < 96; x++)
+      {
+        Color32 art = magicVisionRing[y * 96 + x];
+        int at = (bottom + y) * PreviewWidth + MagicVisionRingX + x;
+        if (art.a > 0)
+          pixels[at] = art;
+        else if (art.r == 219 && art.g == 146 && art.b == 109)
+          pixels[at] = behind[at];
+      }
+  }
 
   private bool HasEmptyFlaskInHand(HeroDefinition hero)
   {
@@ -753,10 +827,13 @@ public partial class ViewportLayoutEditor
           }
           case SpellEffect.MagicVision:
           {
-            int duration = (strength / 2) * (strength / 2);
+            // Owner rule, differs from DOS (2026-12-12): 60 s at power 6 (360 ticks),
+            // lower powers in the DOS proportion (DOS: 196 ticks at power 6).
+            int duration = (strength / 2) * (strength / 2) * 360 / 196;
             previewSeeThruWalls++;
             AddPreviewSpellTimer(PreviewSpellTimerKind.SeeThruWalls, 1, duration);
-            ShowInfo("SEE THROUGH WALLS for " + duration + " ticks (rendering not built yet)");
+            ShowInfo("SEE THROUGH WALLS for " + duration + " ticks");
+            PresentEditModePreviewToGameView();
             break;
           }
           case SpellEffect.Invisibility:
