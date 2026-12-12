@@ -658,7 +658,8 @@ public partial class ViewportLayoutEditor
       string name = ((SpellRune)(group * SpellData.RunesPerGroup + hoveredSpellRuneButton))
           .ToString().ToUpperInvariant();
       int width = name.Length * 6 + 4;
-      int tooltipLeft = left + (panel.width - width) / 2;
+      // Centered under the hovered rune (14 px cells), kept on screen.
+      int tooltipLeft = Mathf.Min(left + 7 + hoveredSpellRuneButton * 14 - width / 2, PreviewWidth - width);
       FillChampionSheetRect(pixels, tooltipLeft, 76, width, 9, cyan);
       PaintDosCasterName(pixels, name, tooltipLeft + 2, 77);
     }
