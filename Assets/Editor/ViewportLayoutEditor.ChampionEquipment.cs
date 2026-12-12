@@ -1711,6 +1711,25 @@ public partial class ViewportLayoutEditor
     const int circleTransparentRightPadding = 5;
     int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap;
     int itemNameY = circleY + (circleHeight - ChampionSheetGlyphHeight) / 2;
+    // Potions (owner 2026-12-12): power symbol (level 1-6) before the name, as in
+    // CSBwin, and "(CONSUMABLE)" above the weight.
+    if (IsDosSpellPotionName(name))
+    {
+      string potionKey = ChampionItemSourceKey(previewHeldChampionName,
+          previewHeldChampionItemIndex);
+      DungeonBitmapFont runeFont = FindEditModeBitmapFont();
+      if (runeFont != null && previewPotionPower != null
+          && previewChampionItemInstanceIds.TryGetValue(potionKey, out string potionId)
+          && previewPotionPower.TryGetValue(potionId, out int potionPower))
+      {
+        int powerRune = Mathf.Clamp(potionPower / 40, 1, 6) - 1;
+        runeFont.DrawRune(pixels, PreviewWidth, PreviewHeight, powerRune, itemNameX,
+            PreviewHeight - itemNameY - 6, new Color32(219, 219, 219, 255));
+        itemNameX += 8;
+      }
+      // 115 = second letter position of the WEIGHS line.
+      DrawChampionSheetText(pixels, glyphs, 109, 111, "(CONSUMABLE)");
+    }
     DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY, name.ToUpperInvariant());
     // WeightTenths is stored in tenths of a kilogram in champion JSON.
     int weight = item.WeightTenths;
