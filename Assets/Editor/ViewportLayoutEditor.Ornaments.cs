@@ -196,6 +196,7 @@ public partial class ViewportLayoutEditor
     // At each depth, draw the center jambs, panel, then button.
     // Lateral doors are drawn in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
+    BlitSpellMissiles(pixels);
     for (int depth = 3; depth >= 1; depth--)
     {
       BlitDosDoorJambsAtDepth(pixels, depth);

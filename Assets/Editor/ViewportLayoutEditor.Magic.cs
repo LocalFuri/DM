@@ -466,6 +466,157 @@ public partial class ViewportLayoutEditor
       }
   }
 
+  // Fireball flight, first version (owner 2026-12-12): flies forward in half
+  // tiles, explodes on a wall or closed door. No damage yet. Size and path
+  // follow the measured DOS apple flight until a fireball is measured.
+  private const string FireballArtPath = "Assets/Art/Spells/Fireball_32x28.png";
+  private const string FireballExplosionArtPath = "Assets/Art/Spells/Fireball_Explosion_145x111.png";
+  private const string FireballExplosionSoundPath = "Assets/Audio/Explosion.wav";
+  private const double FireballExplosionSeconds = 0.5; // by eye, not measured
+
+  private sealed class SpellMissile
+  {
+    internal int level, originX, originY, halfSteps, range, power;
+    internal DungeonFacing direction;
+    internal bool right, exploding;
+    internal double nextTime;
+  }
+
+  [System.NonSerialized] private List<SpellMissile> spellMissiles;
+  [System.NonSerialized] private Texture2D fireballArt;
+  [System.NonSerialized] private Texture2D fireballExplosionArt;
+
+  private void LaunchFireball(int partySlot, int range, int power)
+  {
+    int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
+        ? partyFormationPositions[partySlot] : 0;
+    spellMissiles ??= new List<SpellMissile>();
+    spellMissiles.Add(new SpellMissile {
+      level = previewDungeonLevel, originX = previewX, originY = previewY,
+      direction = previewFacing, range = range, power = power,
+      right = cell == 1 || cell == 2, // cells clockwise from top left
+      nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
+    });
+    EditorApplication.update -= UpdateSpellMissiles;
+    EditorApplication.update += UpdateSpellMissiles;
+    PresentEditModePreviewToGameView();
+  }
+
+  private void UpdateSpellMissiles()
+  {
+    if (spellMissiles == null || spellMissiles.Count == 0)
+    {
+      EditorApplication.update -= UpdateSpellMissiles;
+      return;
+    }
+    double now = EditorApplication.timeSinceStartup;
+    bool changed = false;
+    for (int i = spellMissiles.Count - 1; i >= 0; --i)
+    {
+      SpellMissile missile = spellMissiles[i];
+      if (now < missile.nextTime) continue;
+      changed = true;
+      if (missile.exploding || missile.level != previewDungeonLevel)
+      {
+        spellMissiles.RemoveAt(i);
+        continue;
+      }
+      DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+      int next = missile.halfSteps + 1;
+      // Energy loss per step: same value as thrown items until DOS is checked.
+      bool hit = missile.range <= TestThrowDecay;
+      if (!hit && next / 2 != missile.halfSteps / 2)
+        hit = !IsOpenForSpellMissile(missile.originX + fx * (next / 2),
+            missile.originY + fy * (next / 2));
+      if (hit)
+      {
+        missile.exploding = true;
+        missile.nextTime = now + FireballExplosionSeconds;
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
+        continue;
+      }
+      missile.range -= TestThrowDecay;
+      missile.halfSteps = next;
+      missile.nextTime = now + GenericThrowStepSeconds;
+    }
+    if (changed)
+    {
+      PresentEditModePreviewToGameView();
+      RepaintGameViews();
+    }
+  }
+
+  private bool IsOpenForSpellMissile(int x, int y)
+  {
+    if (previewMiniMap == null || !previewMiniMap.CanEnter(x, y)) return false;
+    if (previewMiniMap.GetTile(x, y).SourceType != DungeonSourceTileType.Door) return true;
+    // Door state 0 = open, 5 = destroyed.
+    return previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door)
+        && (door.CurrentState == 0 || door.CurrentState == 5);
+  }
+
+  // Drawn only when the party looks along the missile's own line.
+  private void BlitSpellMissiles(Color32[] pixels)
+  {
+    if (spellMissiles == null) return;
+    foreach (SpellMissile missile in spellMissiles)
+    {
+      if (missile.level != previewDungeonLevel || missile.direction != previewFacing) continue;
+      DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+      int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
+      int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
+      if (dx * fy - dy * fx != 0) continue; // other lane
+      int stage = (dx * fx + dy * fy) * 2 + missile.halfSteps % 2;
+      if (stage < 0 || stage > 7) continue;
+
+      Texture2D art = missile.exploding
+          ? LoadSpellArt(ref fireballExplosionArt, FireballExplosionArtPath)
+          : LoadSpellArt(ref fireballArt, FireballArtPath);
+      if (art == null) continue;
+      float scale = DosAppleFlightW[Mathf.Min(stage, DosAppleFlightW.Length - 1)]
+          / (float)DosAppleFlightW[0];
+      float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * scale;
+      float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * scale;
+      if (!missile.right) centerX = 224f - centerX;
+
+      // Owner 2026-12-12: the ball is full size at power 6, 10% smaller per
+      // level below (50% at power 1). The explosion is not reduced.
+      if (!missile.exploding)
+        scale *= (4 + Mathf.Clamp(missile.power, 1, 6)) / 10f;
+      int width = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
+      int height = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
+      int left = Mathf.RoundToInt(centerX - width * 0.5f);
+      int top = Mathf.RoundToInt(centerY - height * 0.5f);
+      Color32[] source = art.GetPixels32();
+      for (int y = 0; y < height; y++)
+      {
+        int screenY = top + height - 1 - y;
+        if (screenY < 33 || screenY >= 169) continue; // dungeon view only
+        for (int x = 0; x < width; x++)
+        {
+          int screenX = left + x;
+          if (screenX < 0 || screenX >= 224) continue;
+          Color32 color = source[y * art.height / height * art.width + x * art.width / width];
+          if (color.a != 0)
+            pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
+        }
+      }
+    }
+  }
+
+  private static Texture2D LoadSpellArt(ref Texture2D art, string path)
+  {
+    if (art != null) return art;
+    if (!File.Exists(path))
+    {
+      Debug.LogError("Spell art missing: " + path);
+      return null;
+    }
+    art = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+    art.LoadImage(File.ReadAllBytes(path));
+    return art;
+  }
+
   private bool HasEmptyFlaskInHand(HeroDefinition hero)
   {
     foreach (Vector2Int hand in new[] {
@@ -796,7 +947,9 @@ public partial class ViewportLayoutEditor
         int missileMastery = recipe.EffectId == SpellEffect.OpenDoor ? mastery * 2 : mastery;
         int range = Mathf.Clamp((2 * missileMastery + 4) * (power + 2), 21, 255);
         ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
-            + ": spell missile flight not built yet");
+            + (recipe.EffectId == SpellEffect.Fireball ? "" : ": spell missile flight not built yet"));
+        if (recipe.EffectId == SpellEffect.Fireball)
+          LaunchFireball(slot, range, power);
         break;
       }
       default:

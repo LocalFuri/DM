@@ -105,6 +105,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Game View mouse position (all scales)**: the click event position is right; the polled Win32 position is off by a window offset. Always read it through `TryGetHeldItemWindowPointer`, which adds `s_nativePointerCorrection`; check new mouse features at scale 1.0 and 6.3 (2026-12-12).
 **Item transfer between champions**: on the open sheet any champion's item or a floor item goes into any slot that accepts it, filled slot swaps; refusal logs `SLOT REFUSED` (2026-12-12).
 **Magic Vision** (2026-12-12): stone ring with a see-through hole on the wall directly ahead; owner rule, differs from DOS: 60 s at power 6, lower powers in DOS proportion. Walls only, not doors (owner decision).
+**Fireball cast** (2026-12-12): mana, success check and Explosion.wav on cast. Still to build: flying image, timing, explosion on impact (sound moves there) and damage; DOS art 0482 (ball) and 0486 (explosion).
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
@@ -136,7 +137,7 @@ Later, low priority (owner 2026-12-12): at light level L6, change the pure white
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
-1. Wizard spells (owner, next session): build the spell missile flight first (Fireball, Lightning Bolt, Poison Bolt share it), then Poison Cloud; hook is ExecuteSpell; values from CSBwin Magic.cpp / ReDMCSB local copies, never fetched from GitHub; do not guess damage or screen positions
+1. Wizard spells (owner, next session): Fireball flight first (only the apple has a measured DOS flight path; ask for DOS pictures); build the spell missile flight first (Fireball, Lightning Bolt, Poison Bolt share it), then Poison Cloud; hook is ExecuteSpell; values from CSBwin Magic.cpp / ReDMCSB local copies, never fetched from GitHub; do not guess damage or screen positions
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
