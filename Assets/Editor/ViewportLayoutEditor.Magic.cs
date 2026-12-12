@@ -311,7 +311,7 @@ public partial class ViewportLayoutEditor
   }
 
   private static long HiddenLevelExperience(int level) =>
-      level > 0 ? 250L << (System.Math.Min(level, 15) - 1) : 0;
+      ChampionRules.HiddenLevelExperience(level);
 
   private static string ChampionSkillExperienceKey(string name, int skill) =>
       "ViewportLayoutEditor.SkillExperience." + skill + "." + NormalizeChampionAssetKey(name);
@@ -334,9 +334,7 @@ public partial class ViewportLayoutEditor
           + (levels != null && sub < levels.Length ? HiddenLevelExperience(levels[sub]) : 0);
       experience = (subExperience + classExperience) >> 1;
     }
-    int mastery = 1;
-    for (; experience >= 500; mastery++) experience >>= 1;
-    return mastery;
+    return ChampionRules.Mastery(experience);
   }
 
   // DOS AdjustSkills without modifiers: the skill and its class both gain.

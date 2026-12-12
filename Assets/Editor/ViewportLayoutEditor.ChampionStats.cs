@@ -60,15 +60,9 @@ public partial class ViewportLayoutEditor
 
   private int GetChampionMaximumLoadTenths(HeroDefinition hero)
   {
-    int capacity = GetPreviewChampionAttribute(hero, PreviewAttribute.Strength) * 8 + 100;
-    int halfStamina = hero.Resources.Stamina / 2;
-    int stamina = GetChampionStaminaTenths(hero);
-    if (stamina < halfStamina)
-    {
-      capacity /= 2;
-      capacity += capacity * stamina / halfStamina;
-    }
-    return (capacity + 9) / 10 * 10;
+    return ChampionRules.MaximumLoadTenths(
+        GetPreviewChampionAttribute(hero, PreviewAttribute.Strength),
+        GetChampionStaminaTenths(hero), hero.Resources.Stamina);
   }
 
   private int GetWorldItemLoadTenths(string name)
@@ -464,26 +458,7 @@ public partial class ViewportLayoutEditor
 
   private static int GetChampionSkillRank(int[] levels, int earnedExperience)
   {
-    // Original DOS Dungeon Master: the four stored values are hidden skill
-    // levels, not the visible class rank. Convert each to starting experience
-    // (0 -> 0 XP; n >= 1 -> 250 * 2^(n-1)), then sum all four.
-    // Visible class ranks start at 500 XP and double at each rank.
-    long experience = earnedExperience;
-    if (levels != null)
-    {
-      for (int i = 0; i < levels.Length; i++)
-      {
-        int hiddenLevel = levels[i];
-        if (hiddenLevel > 0)
-          experience += 250L << (System.Math.Min(hiddenLevel, 15) - 1);
-      }
-    }
-
-    int level = 0;
-    for (long threshold = 500; experience >= threshold && level < 15; threshold *= 2)
-      level++;
-
-    return level;
+    return ChampionRules.SkillRank(levels, earnedExperience);
   }
 
   private static string ChampionThrowingExperienceKey(string name)
@@ -625,24 +600,7 @@ public partial class ViewportLayoutEditor
 
   private static string GetChampionRankName(int level)
   {
-    switch (level)
-    {
-      case 1: return "NEOPHYTE";
-      case 2: return "NOVICE";
-      case 3: return "APPRENTICE";
-      case 4: return "JOURNEYMAN";
-      case 5: return "CRAFTSMAN";
-      case 6: return "ARTISAN";
-      case 7: return "ADEPT";
-      case 8: return "EXPERT";
-      case 9: return "LO MASTER";
-      case 10: return "UM MASTER";
-      case 11: return "ON MASTER";
-      case 12: return "EE MASTER";
-      case 13: return "PAL MASTER";
-      case 14: return "MON MASTER";
-      default: return "ARCHMASTER";
-    }
+    return ChampionRules.RankName(level);
   }
 
   private void DrawChampionAttributeLine(
