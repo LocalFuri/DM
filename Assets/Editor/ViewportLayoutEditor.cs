@@ -2881,19 +2881,11 @@ public partial class ViewportLayoutEditor : EditorWindow
   /// returns to the dungeon view.
   /// </summary>
   // Editor-session inventory transfers do not modify HeroDatabase definitions.
-  private readonly System.Collections.Generic.Dictionary<string,
-      System.Collections.Generic.HashSet<int>> previewRemovedChampionItemIndexes =
-      new System.Collections.Generic.Dictionary<string,
-          System.Collections.Generic.HashSet<int>>(System.StringComparer.OrdinalIgnoreCase);
-  private readonly System.Collections.Generic.Dictionary<string,
-      System.Collections.Generic.Dictionary<int, Vector2Int>> previewChampionItemSlots =
-      new System.Collections.Generic.Dictionary<string,
-          System.Collections.Generic.Dictionary<int, Vector2Int>>(
-              System.StringComparer.OrdinalIgnoreCase);
-  private readonly Dictionary<string, ChampionReceivedItem> previewReceivedChampionItems =
-      new Dictionary<string, ChampionReceivedItem>(System.StringComparer.OrdinalIgnoreCase);
-  private readonly Dictionary<string, WorldWeaponInHand> previewWorldWeaponsInHands =
-      new Dictionary<string, WorldWeaponInHand>(System.StringComparer.Ordinal);
+  private readonly ChampionItemState itemState = new ChampionItemState();
+  private System.Collections.Generic.Dictionary<string, System.Collections.Generic.HashSet<int>> previewRemovedChampionItemIndexes => itemState.RemovedStartingItems;
+  private System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<int, Vector2Int>> previewChampionItemSlots => itemState.StartingItemSlots;
+  private System.Collections.Generic.Dictionary<string, ChampionReceivedItem> previewReceivedChampionItems => itemState.ReceivedItems;
+  private System.Collections.Generic.Dictionary<string, WorldWeaponInHand> previewWorldWeaponsInHands => itemState.WorldItems;
 
   private readonly Dictionary<string, double> previewAutoPlacementHighlights =
       new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
@@ -2903,11 +2895,13 @@ public partial class ViewportLayoutEditor : EditorWindow
   private int previewHeldChampionItemIndex = -1;
   private Texture2D previewHeldChampionCursor;
   private Vector2Int previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
-  private readonly Dictionary<string, ItemInstance> previewItemInstances =
-      new Dictionary<string, ItemInstance>(System.StringComparer.Ordinal);
-  private readonly Dictionary<string, string> previewChampionItemInstanceIds =
-      new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
-  private int previewItemInstanceSerial;
+  private System.Collections.Generic.Dictionary<string, ItemInstance> previewItemInstances => itemState.Instances;
+  private System.Collections.Generic.Dictionary<string, string> previewChampionItemInstanceIds => itemState.StartingItemIds;
+  private int previewItemInstanceSerial
+  {
+    get => itemState.InstanceSerial;
+    set => itemState.InstanceSerial = value;
+  }
   private readonly Dictionary<string, ChampionFloorIdentity> previewChampionFloorIds =
       new Dictionary<string, ChampionFloorIdentity>(System.StringComparer.Ordinal);
   private int previewChampionFloorSerial;

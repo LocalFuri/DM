@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -2021,6 +2022,30 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // Test tool (owner 2026-12-12): a new torch on the floor ahead, as an
+  // ordinary floor item. On the party's own tile if the tile ahead is a wall.
+  private void DropTestTorch()
+  {
+    if (!TryResolveManualF1Drop(76f, 135f, out int x, out int y, out string corner)
+        && !TryResolveManualF1Drop(68f, 158f, out x, out y, out corner))
+    {
+      Debug.LogWarning("TORCH TEST: close the inventory and stand on a loaded map.");
+      return;
+    }
+    string id = "test-torch:" + (++previewItemInstanceSerial);
+    ItemInstance torch = EnsureWorldItemInstance(id, "Torch", "Floor",
+        previewDungeonLevel, x, y, corner);
+    if (torch == null) return;
+    torch.HasTorchState = true;
+    torch.RemainingFuel = 15;
+    previewMovedFloorItems.Add(id, new FloorItemPlacement {
+      level = previewDungeonLevel, type = "Torch", x = x, y = y,
+      cell = corner, instanceId = id
+    });
+    previewMovedFloorItemOrder.Add(id);
+    RefreshEditModePreview();
+  }
+
   private bool TryDropHeldFloorItem(float x, float y)
   {
     if (!previewFloorPickupCompleted || previewHeldFloorItem == null)
@@ -2093,6 +2118,33 @@ public partial class ViewportLayoutEditor
     HideHeldItemPointerOverlay();
     RefreshEditModePreview();
     return true;
+  }
+
+  // A torch on the cursor becomes an ordinary held item, so a champion can take
+  // it (owner 2026-12-12). Same instance id; its holder stays empty.
+  private void ConvertHeldTorchToItem()
+  {
+    if (!HasPickedUpTorchOnCursor()) return;
+    string id = previewHeldTorchId;
+    if (!previewItemInstances.TryGetValue(id, out ItemInstance torch))
+    {
+      Debug.LogError("ITEM INSTANCE: missing torch " + id);
+      return;
+    }
+    if (!torch.HasTorchState)
+    {
+      torch.HasTorchState = true;
+      torch.RemainingFuel = 15; // Full charge, as for starting torches.
+    }
+    previewHeldFloorItemId = id;
+    previewHeldFloorItem = new FloorItemPlacement {
+      level = previewDungeonLevel, type = "Torch", x = previewX, y = previewY,
+      cell = "N", instanceId = id
+    };
+    previewHeldFloorItemCursor = previewHeldTorchCursor;
+    previewFloorPickupCompleted = true;
+    previewHeldTorchId = null;
+    previewHeldTorchCursor = null;
   }
 
   private void ClearStaleHeldTorchState()
@@ -2329,10 +2381,22 @@ public partial class ViewportLayoutEditor
   private bool TryReturnHeldTorchToVisibleHolder(float logicalX, float logicalY)
   {
     ClearStaleHeldTorchState();
-    if (!HasPickedUpTorchOnCursor() || championSheetVisible) return false;
+    if (championSheetVisible) return false;
     if (!TryGetRenderedDosFrontOrnamentHit("EmptyTorchHolder", logicalX, logicalY,
         out WallOrnamentPlacement ornament)) return false;
     string id = MakeTorchHolderInstanceKey(ornament);
+    // A holder torch that was carried as an ordinary item goes back the same way.
+    if (previewFloorPickupCompleted && previewHeldFloorItem != null
+        && previewHeldFloorItemId == id && previewRemovedTorchHolderKeys.Contains(id))
+    {
+      previewHeldTorchId = id;
+      previewHeldTorchCursor = previewHeldFloorItemCursor;
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+    }
+    if (!HasPickedUpTorchOnCursor()) return false;
     if (!string.Equals(ornament.type, "FullTorchHolder", System.StringComparison.OrdinalIgnoreCase)
         || id != previewHeldTorchId || !previewRemovedTorchHolderKeys.Contains(id))
       return true; // Empty but unrelated fixture: consume the click, do not drop/throw.

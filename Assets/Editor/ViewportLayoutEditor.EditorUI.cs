@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -1856,6 +1857,13 @@ public partial class ViewportLayoutEditor
               "Refill the party's health, stamina or mana, or cure poison."),
           FocusType.Passive, GUILayout.Width(60f)))
         ShowRefillMenu();
+    }
+    using (new EditorGUI.DisabledScope(Application.isPlaying))
+    {
+      if (GUILayout.Button(new GUIContent("Torch Test",
+              "Drop a fresh torch on the floor in front of the party."),
+          GUILayout.Width(76f)))
+        DropTestTorch();
     }
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {

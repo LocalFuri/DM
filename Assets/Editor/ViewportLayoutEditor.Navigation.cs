@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -833,7 +834,8 @@ public partial class ViewportLayoutEditor
     // Working clicks use this IMGUI position, so hover is aligned to it.
     if (TryGetHeldItemWindowPointer(gameView, out Vector2 polled))
     {
-      s_nativePointerCorrection = current.mousePosition - polled;
+      // polled already contains the previous correction; measure from raw.
+      s_nativePointerCorrection = current.mousePosition - (polled - s_nativePointerCorrection);
     }
 #endif
 
@@ -914,7 +916,7 @@ public partial class ViewportLayoutEditor
     if (owner == null) return;
     if (IsHeldItemCursorApplicationActive() && mouseOverWindow == gameView
         && TryGetHeldItemWindowPointer(gameView, out Vector2 polled))
-      owner.UpdateSpellRuneHover(gameView, polled + s_nativePointerCorrection);
+      owner.UpdateSpellRuneHover(gameView, polled);
     else
       owner.SetHoveredSpellRune(-1);
 #endif
@@ -999,7 +1001,7 @@ private static void HandleGameViewPointerDown(
       return true;
     }
 
-    return DispatchGameViewChampionRightClickClose(gameView, windowMouse, imguiEvent, pointerEvent)
+    return DispatchGameViewChampionRightClick(gameView, windowMouse, imguiEvent, pointerEvent)
         || DispatchGameViewDungeonRightClick(gameView, windowMouse, imguiEvent, pointerEvent);
   }
 
@@ -1125,9 +1127,13 @@ private static void HandleGameViewPointerDown(
     // Keep direct Game View coordinates for buttons on an open sheet.
     // The overlay conversion is for held items and clicks in the dungeon.
     if (imguiEvent != null && mouseOverWindow == gameView
-        && (!window.championSheetVisible || window.HasAnyItemOnCursor())
         && TryGetHeldItemWindowPointer(gameView, out Vector2 nativeWindowMouse)
-        && window.TryGetLogical320x200FromGameView(gameView, nativeWindowMouse, out Vector2 nativeLogical))
+        && window.TryGetLogical320x200FromGameView(gameView, nativeWindowMouse, out Vector2 nativeLogical)
+        && (!window.championSheetVisible || window.HasAnyItemOnCursor())
+        // Champion bar with an empty cursor: keep the event position, which is
+        // right at every Game View scale (the polled one read 15 px low).
+        && (window.HasAnyItemOnCursor()
+            || !(hasLogical && logical.y < PartyStatusHeight)))
     {
       championLogical = nativeLogical;
       hasChampionLogical = true;

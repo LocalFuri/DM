@@ -749,6 +749,8 @@ public partial class ViewportLayoutEditor
     if (hero == null || hero.StartingItems == null)
       return false;
 
+    ConvertHeldTorchToItem();
+
     // The logical pointer is the center hotspot of the 16x16 held sprite.
     // Target selection: hotspot first, then strictly >20% square overlap.
     // Transparent pixels still count as part of the cursor square.
@@ -2768,6 +2770,9 @@ public partial class ViewportLayoutEditor
     if (ppp <= 0f) ppp = 1f;
     Rect windowRect = gameView.position;
     local = new Vector2(screen.x / ppp - windowRect.x, screen.y / ppp - windowRect.y);
+    // Same correction as the rune tooltip: the held item's picture and clicks
+    // sat below the mouse, most visibly at small scales (2026-12-12).
+    local += s_nativePointerCorrection;
     return true;
   }
 #endif

@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -51,30 +52,60 @@ public partial class ViewportLayoutEditor
         out int ignoredX, out int ignoredY, out mirror);
   }
 
-  // Right-click closes an open champion sheet anywhere inside the game's
-  // 320x200 logical image, independently of equipment hit testing.
-  private static bool DispatchGameViewChampionRightClickClose(
-      EditorWindow gameView,
-      Vector2 windowMouse,
-      Event imguiEvent,
+  private double championRightHandledAt;
+
+  // DOS right button (owner 2026-12-12): on a champion's status box it opens
+  // his inventory, or closes it if already open; anywhere else it closes an
+  // open inventory, or opens the party leader's. Works while holding an item.
+  private static bool DispatchGameViewChampionRightClick(EditorWindow gameView,
+      Vector2 windowMouse, Event imguiEvent,
       UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
     ViewportLayoutEditor window = FindOpenViewEditWindow();
-    if (window == null || !window.championSheetVisible || gameView == null)
-      return false;
-
-    if (!window.TryGetLogical320x200FromGameView(
-            gameView, windowMouse, out Vector2 logical)
+    if (window == null || window.layout == null || gameView == null
+        || !window.TryGetLogical320x200FromGameView(gameView, windowMouse, out Vector2 logical)
         || logical.x < 0f || logical.x >= PreviewWidth
         || logical.y < 0f || logical.y >= PreviewHeight)
       return false;
 
-    window.CloseChampionSheetByPlayer();
+    // One press can arrive through both Game View hooks; do not toggle twice.
+    if (EditorApplication.timeSinceStartup - window.championRightHandledAt
+        < PartyFormationDuplicatePressSeconds)
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
+
+    HeroDefinition hero = null;
+    if (!window.reincarnationNaming && logical.y < PartyStatusHeight
+        && logical.x < 4 * PartyStatusPitch && logical.x % PartyStatusPitch < PartyStatusWidth)
+      hero = window.GetResurrectedPartyChampion(
+          window.GetPartySlotAtStatusColumn((int)logical.x / PartyStatusPitch));
+
+    if (hero == null && window.championSheetVisible)
+      window.CloseChampionSheetByPlayer();
+    else if (hero == null)
+    {
+      // Existing dungeon right-click actions come first.
+      if (DispatchGameViewDungeonRightClick(gameView, windowMouse, imguiEvent, pointerEvent))
+      {
+        window.championRightHandledAt = EditorApplication.timeSinceStartup;
+        return true;
+      }
+      hero = window.GetResurrectedPartyChampion(window.partyLeaderIndex);
+      if (hero == null) return false;
+      window.OpenChampionSheetFor(hero);
+    }
+    else if (window.championSheetVisible && window.championSheetName == hero.Name)
+      window.CloseChampionSheetByPlayer();
+    else
+      window.OpenChampionSheetFor(hero);
+
+    window.championRightHandledAt = EditorApplication.timeSinceStartup;
     UpdateHeldItemPointerOverlay(gameView, windowMouse);
-    if (imguiEvent != null)
-      imguiEvent.Use();
-    if (pointerEvent != null)
-      pointerEvent.StopPropagation();
+    imguiEvent?.Use();
+    pointerEvent?.StopPropagation();
     gameView.Repaint();
     RepaintGameViews();
     return true;
@@ -1080,27 +1111,48 @@ public partial class ViewportLayoutEditor
     HeroDefinition hero = GetResurrectedPartyChampion(slot);
     if (hero == null) return false;
 
+    ConvertHeldTorchToItem();
+
     // Hand boxes in the status area, positions as in PaintPartyStatusHand
     // (owner 2026-12-12): holding an item places or swaps it in that hand; with
-    // the sheet closed, an empty cursor picks up the hand's item.
+    // an empty cursor it picks up the hand's item, sheet open or closed.
     float local = x % PartyStatusPitch;
     bool leftHand = y >= 8f && y < 27f && local >= 3f && local < 21f;
     bool rightHand = y >= 8f && y < 27f && local >= 23f && local < 41f;
     int handX = leftHand ? ChampionSheetLeftHandX : ChampionSheetRightHandX;
     int handY = leftHand ? ChampionSheetLeftHandY : ChampionSheetRightHandY;
-    if ((leftHand || rightHand)
-        && (HasAnyItemOnCursor()
-            ? TrySwapHeldItemWithSlot(hero, handX, handY)
-            : !championSheetVisible && TryPickActionHandItemOntoCursor(hero, handX, handY)))
+    if (leftHand || rightHand)
     {
-      SaveSessionPrefs();
-      PresentEditModePreviewToGameView();
-      Repaint();
-      return true;
+      bool wasHolding = HasAnyItemOnCursor();
+      bool done = wasHolding
+          ? TrySwapHeldItemWithSlot(hero, handX, handY)
+          : TryPickActionHandItemOntoCursor(hero, handX, handY);
+      if (done)
+      {
+        SaveSessionPrefs();
+        PresentEditModePreviewToGameView();
+        Repaint();
+        return true;
+      }
     }
 
     if (HasAnyItemOnCursor())
     {
+      // Owner 2026-12-12: a torch dropped on a champion (not on a hand) is
+      // stored in the backpack; with no free slot it stays on the cursor.
+      if (TryGetHeldEquipItemName(out string heldName)
+          && NormalizeChampionAssetKey(heldName) == "TORCH")
+      {
+        if (TryFindFreeChampionBackpackSlot(hero, out Vector2Int packSlot)
+            && TrySwapHeldItemWithSlot(hero, packSlot.x, packSlot.y))
+        {
+          BeginChampionAutoHighlight(hero.Name, packSlot);
+          SaveSessionPrefs();
+          PresentEditModePreviewToGameView();
+          Repaint();
+        }
+        return true;
+      }
       if (!TryAutoPlaceHeldAmmo(hero.Name)
           && !TryAutoEquipHeldWeaponOnHeroClick(hero.Name, allowOrdinaryWorldItem: true)
           && previewHeldChampionCursor != null)
@@ -1117,7 +1169,12 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    if (championSheetVisible && championSheetName == hero.Name) return true;
+    // The inventory opens with the right button (owner 2026-12-12).
+    return true;
+  }
+
+  private void OpenChampionSheetFor(HeroDefinition hero)
+  {
     championSheetName = hero.Name;
     championSheetVisible = true;
     championEyeMoved = false;
@@ -1129,7 +1186,6 @@ public partial class ViewportLayoutEditor
     SaveSessionPrefs();
     PresentEditModePreviewToGameView();
     Repaint();
-    return true;
   }
 
   private void SelectPreviewPartyLeader(int slot)
