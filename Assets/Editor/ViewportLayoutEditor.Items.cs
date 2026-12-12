@@ -2046,6 +2046,25 @@ public partial class ViewportLayoutEditor
     RefreshEditModePreview();
   }
 
+  private void DropTestBottle()
+  {
+    if (!TryResolveManualF1Drop(76f, 135f, out int x, out int y, out string corner)
+        && !TryResolveManualF1Drop(68f, 158f, out x, out y, out corner))
+    {
+      Debug.LogWarning("BOTTLE: close the inventory and stand on a loaded map.");
+      return;
+    }
+    string id = "test-flask:" + (++previewItemInstanceSerial);
+    if (EnsureWorldItemInstance(id, "Empty Flask", "Floor",
+            previewDungeonLevel, x, y, corner) == null) return;
+    previewMovedFloorItems.Add(id, new FloorItemPlacement {
+      level = previewDungeonLevel, type = "Empty Flask", x = x, y = y,
+      cell = corner, instanceId = id
+    });
+    previewMovedFloorItemOrder.Add(id);
+    RefreshEditModePreview();
+  }
+
   private bool TryDropHeldFloorItem(float x, float y)
   {
     if (!previewFloorPickupCompleted || previewHeldFloorItem == null)

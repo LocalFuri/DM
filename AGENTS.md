@@ -127,6 +127,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 4b. Slot rules (`ItemSlotRules.cs`), ViewEdit forwards: done and owner-checked 2026-12-12
 4c (pick up/place) and 4d (load sum): done and owner-checked 2026-12-12.
 One list (an item in a champion inventory belongs to him, whatever its origin): steps 1-3 done and owner-checked 2026-12-12 (`OccupiedSlots`, `ItemAt`). Next, with fresh usage: merge the three item lists into one.
+Later, low priority (owner 2026-12-12): at light level L6, change the pure white of the wall images to a grey shade.
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
