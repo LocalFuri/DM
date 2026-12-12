@@ -24,7 +24,6 @@ public partial class ViewportLayoutEditor
 
   // Current attribute above the champion's own value (Ku, Ros, Dane, Neta
   // potions). Not saved. Owner 2026-12-12: each boost drops 1 point every 60 s.
-  private const int PreviewAttributeDropTicks = PotionRules.AttributeDropTicks;
 
   private Dictionary<(string, PreviewAttribute), int> previewAttributeBonus
       => championState.AttributeBonus;
@@ -50,43 +49,13 @@ public partial class ViewportLayoutEditor
   private int BoostPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute,
       int amount)
   {
-    int current = GetPreviewChampionAttribute(hero, attribute);
-    current = PotionRules.BoostedAttribute(current, amount);
-    var key = (hero.Name, attribute);
-    bool running = previewAttributeBonus.ContainsKey(key); // one drop timer per boost
-    previewAttributeBonus[key] = current - GetChampionBaseAttribute(hero, attribute);
-    if (!running) AddPreviewAttributeTimer(hero.Name, attribute);
-    return current;
-  }
-
-  private void AddPreviewAttributeTimer(string championName, PreviewAttribute attribute)
-  {
-    AddPreviewSpellTimer(PreviewSpellTimerKind.AttributeBoost, (int)attribute,
-        PreviewAttributeDropTicks);
-    previewSpellTimers[previewSpellTimers.Count - 1].champion = championName;
-  }
-
-  private void DropPreviewAttributeBoost(string championName, PreviewAttribute attribute)
-  {
-    var key = (championName, attribute);
-    if (previewAttributeBonus == null || !previewAttributeBonus.TryGetValue(key, out int bonus))
-      return;
-    if (bonus > 1)
-    {
-      previewAttributeBonus[key] = bonus - 1;
-      AddPreviewAttributeTimer(championName, attribute);
-    }
-    else previewAttributeBonus.Remove(key);
-    PresentEditModePreviewToGameView();
-    Repaint();
+    return championState.BoostAttribute(hero.Name, attribute,
+        GetChampionBaseAttribute(hero, attribute), amount, previewGameTick);
   }
 
   private void ClearPreviewAttributeBoosts(string championName)
   {
-    foreach (PreviewAttribute attribute in System.Enum.GetValues(typeof(PreviewAttribute)))
-      previewAttributeBonus?.Remove((championName, attribute));
-    previewSpellTimers?.RemoveAll(timer =>
-        timer.kind == PreviewSpellTimerKind.AttributeBoost && timer.champion == championName);
+    championState.ClearAttributeBoosts(championName);
   }
 
   private int GetChampionMaximumLoadTenths(HeroDefinition hero)

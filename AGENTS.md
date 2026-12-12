@@ -115,7 +115,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 ## Move to runtime code (rule 18; owner commits before each step)
 1. Potion, poison and shield formulas in `Assets/Scripts/Champions/PotionRules.cs`, called by ViewEdit: done 2026-12-12, waiting for owner check
 2a. Live champion values in `Assets/Scripts/Champions/ChampionLiveState.cs` (ViewEdit forwards to it): done 2026-12-12, waiting for owner check
-2b. Poison, attribute boost and shield timers
+2b. Poison, attribute boost and shield timers, in ChampionLiveState.cs: done 2026-12-12, waiting for owner check
 3. Champion stats and inventory, one piece at a time
 Early (first week or two): tiny test build that only shows the 320x200 screen
 

@@ -23,14 +23,13 @@ public partial class ViewportLayoutEditor
   private const string DungeonDatPath = "Assets/Data/Extraction/DUNGEON.DAT";
   private const int DosTorchBurnIntervalTicks = 512;
 
-  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints, AttributeBoost, ChampionShield }
+  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints }
 
   private sealed class PreviewSpellTimer
   {
     internal long dueTick;
     internal PreviewSpellTimerKind kind;
     internal int value;
-    internal string champion; // poison, attribute boost and shield timers
   }
 
   // Not serialized: a script reload clears running spell effects.
@@ -61,6 +60,12 @@ public partial class ViewportLayoutEditor
       {
         previewGameTick++;
         RunDuePreviewSpellTimers();
+        // Poison, attribute boosts and champion shields (rule 18).
+        if (championState.RunDueTimers(previewGameTick, GetPreviewChampionMaximumHealth))
+        {
+          PresentEditModePreviewToGameView();
+          Repaint();
+        }
         if (previewGameTick % DosTorchBurnIntervalTicks == 0)
           BurnPartyTorches();
       }
@@ -87,12 +92,6 @@ public partial class ViewportLayoutEditor
       switch (timer.kind)
       {
         case PreviewSpellTimerKind.Light: ProcessPreviewLightTimer(timer.value); break;
-        case PreviewSpellTimerKind.Poison: PoisonPreviewChampion(timer.champion, timer.value); break;
-        case PreviewSpellTimerKind.AttributeBoost:
-          DropPreviewAttributeBoost(timer.champion, (PreviewAttribute)timer.value); break;
-        case PreviewSpellTimerKind.ChampionShield:
-          previewChampionShield[timer.champion] -= timer.value;
-          PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; break;
@@ -157,65 +156,34 @@ public partial class ViewportLayoutEditor
 
   // Full bar = strongest creature poison, Giant Scorpion 240 (dmweb).
   private const int PreviewPoisonFullBar = PotionRules.PoisonFullBar;
-  private const int DosPoisonIntervalTicks = PotionRules.PoisonIntervalTicks;
 
-  // CSBwin PoisonCharacter: damage max(1, strength / 64), strength drops by 1,
-  // repeats every 36 ticks. Poisonings run side by side. The preview has no
-  // champion death, so health stops at 1.
+  private int GetPreviewChampionMaximumHealth(string championName)
+  {
+    return GetPreviewChampionDefinition(championName)?.Resources?.Health ?? 0;
+  }
+
   private void PoisonPreviewChampion(string championName, int strength)
   {
     HeroDefinition hero = GetPreviewChampionDefinition(championName);
-    if (hero?.Resources == null || strength <= 0) return;
-    int health = GetPreviewChampionHealth(hero);
-    if (health <= 0) return;
-    previewChampionHealth[hero.Name] = Mathf.Max(1, health - PotionRules.PoisonDamage(strength));
-    previewPoisonedChampions.Add(hero.Name);
-    if (strength > 1)
-    {
-      AddPreviewSpellTimer(PreviewSpellTimerKind.Poison, strength - 1, DosPoisonIntervalTicks);
-      previewSpellTimers[previewSpellTimers.Count - 1].champion = hero.Name;
-    }
-    else if (GetPreviewPoisonStrength(hero.Name) == 0)
-      previewPoisonedChampions.Remove(hero.Name);
-    PresentEditModePreviewToGameView();
+    if (hero?.Resources == null) return;
+    if (championState.PoisonStep(hero.Name, strength, hero.Resources.Health, previewGameTick))
+      PresentEditModePreviewToGameView();
   }
 
   private int GetPreviewPoisonStrength(string championName)
   {
-    int total = 0;
-    if (previewSpellTimers == null) return total;
-    foreach (PreviewSpellTimer timer in previewSpellTimers)
-      if (timer.kind == PreviewSpellTimerKind.Poison
-          && string.Equals(timer.champion, championName, System.StringComparison.OrdinalIgnoreCase))
-        total += timer.value;
-    return total;
+    return championState.PoisonStrength(championName);
   }
 
   // Returns the poison strength still left after a partial cure.
   private int ReducePreviewPoison(string championName, int amount)
   {
-    if (previewSpellTimers != null)
-      for (int i = previewSpellTimers.Count - 1; i >= 0 && amount > 0; i--)
-      {
-        PreviewSpellTimer timer = previewSpellTimers[i];
-        if (timer.kind != PreviewSpellTimerKind.Poison
-            || !string.Equals(timer.champion, championName, System.StringComparison.OrdinalIgnoreCase))
-          continue;
-        int taken = Mathf.Min(amount, timer.value);
-        timer.value -= taken;
-        amount -= taken;
-        if (timer.value == 0) previewSpellTimers.RemoveAt(i);
-      }
-    int left = GetPreviewPoisonStrength(championName);
-    if (left == 0) previewPoisonedChampions.Remove(championName);
-    return left;
+    return championState.ReducePoison(championName, amount);
   }
 
   private bool CurePreviewPoison(string championName)
   {
-    previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Poison
-        && string.Equals(timer.champion, championName, System.StringComparison.OrdinalIgnoreCase));
-    return previewPoisonedChampions.Remove(championName);
+    return championState.CurePoison(championName);
   }
 
   // ---------------------------------------------------------------- light model
@@ -605,10 +573,7 @@ public partial class ViewportLayoutEditor
       // CSBwin potion_YaPotion: w = power / 25 + 8, w += w / 2, quartered when
       // the shield is above 50; lasts w * w ticks.
       previewChampionShield.TryGetValue(drinker.Name, out int shield);
-      int gain = PotionRules.ShieldGain(power, shield);
-      previewChampionShield[drinker.Name] = shield + gain;
-      AddPreviewSpellTimer(PreviewSpellTimerKind.ChampionShield, gain, gain * gain);
-      previewSpellTimers[previewSpellTimers.Count - 1].champion = drinker.Name;
+      int gain = championState.DrinkShield(drinker.Name, power, previewGameTick);
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) shield +{gain}, "
           + $"{shield} -> {shield + gain} for {gain * gain} ticks");
     }
