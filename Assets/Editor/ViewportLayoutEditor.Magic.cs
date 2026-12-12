@@ -63,6 +63,7 @@ public partial class ViewportLayoutEditor
           BurnPartyTorches();
       }
     }
+    AdvancePreviewShieldFrames();
     UpdateAutomaticLightStage();
   }
 
@@ -106,6 +107,26 @@ public partial class ViewportLayoutEditor
   private bool HasPreviewShieldFrame(HeroDefinition hero)
   {
     return previewFireShield > 0 || HasPreviewShield(hero);
+  }
+
+  // Moving shield frames (owner 2026-12-12). Stepped by the 10 Hz editor update,
+  // not the 6 Hz game tick, so the steps are evenly spaced: 1 px per 2 updates.
+  [System.NonSerialized] private int previewShieldFrameUpdates;
+
+  private void AdvancePreviewShieldFrames()
+  {
+    if (previewPartyShield <= 0 && previewFireShield <= 0 && !HasAnyPreviewChampionShield())
+      return;
+    if (++previewShieldFrameUpdates % 2 == 0)
+      PresentEditModePreviewToGameView();
+  }
+
+  private bool HasAnyPreviewChampionShield()
+  {
+    if (previewChampionShield == null) return false;
+    foreach (int shield in previewChampionShield.Values)
+      if (shield > 0) return true;
+    return false;
   }
 
   private bool HasPreviewShield(HeroDefinition hero)

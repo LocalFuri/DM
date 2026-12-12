@@ -1341,35 +1341,34 @@ public partial class ViewportLayoutEditor
     return icon;
   }
 
-  // Shield frame of a status box (DOS graphics 37/38), measured from the owner's
-  // CSBwin screenshot (2026-12-12): 1 px dashes, 2 on 2 off. Drawn before the
-  // box contents so the portrait lies over it. Party/own shield is blue, fire
-  // shield green; with both, whole dashes alternate blue and green, gaps kept (owner).
+  // Shield frame of a status box: 1 px dashes, 2 on 2 off (measured from the
+  // owner's CSBwin screenshot). Owner 2026-12-12 (differs from DOS): the dashes
+  // move clockwise, about 5 px per second. Drawn before the box contents so the
+  // portrait lies over it. Party/own shield blue, fire shield green; with both,
+  // whole dashes alternate blue and green.
   private void PaintPartyShieldFrame(Color32[] pixels, int left, HeroDefinition hero)
   {
     Color32 blue = DungeonViewportLightPalettes[0][14];
     Color32 green = DungeonViewportLightPalettes[0][7];
     bool shield = HasPreviewShield(hero);
     bool fire = previewFireShield > 0;
+    // Perimeter with the corners counted on both edges: 192 px, a multiple of
+    // the 8 px two-colour pattern, so there is no seam.
+    const int perimeter = 2 * (PartyStatusWidth + PartyStatusHeight);
+    int phase = previewShieldFrameUpdates / 2 % 8;
 
-    void Dot(int x, int y, bool dash, int dashIndex)
+    for (int p = 0; p < perimeter; p++)
     {
-      if (!dash) return;
-      bool useBlue = shield && (!fire || dashIndex % 2 == 0);
+      int step = (p - phase + perimeter) % perimeter;
+      if (step % 4 > 1) continue; // gap
+      int x, y, q = p;
+      if (q < PartyStatusWidth) { x = q; y = 0; }
+      else if ((q -= PartyStatusWidth) < PartyStatusHeight) { x = PartyStatusWidth - 1; y = q; }
+      else if ((q -= PartyStatusHeight) < PartyStatusWidth)
+      { x = PartyStatusWidth - 1 - q; y = PartyStatusHeight - 1; }
+      else { x = 0; y = PartyStatusHeight - 1 - (q - PartyStatusWidth); }
+      bool useBlue = shield && (!fire || step % 8 < 4);
       FillChampionSheetRect(pixels, left + x, y, 1, 1, useBlue ? blue : green);
-    }
-
-    for (int x = 0; x < PartyStatusWidth; x++)
-    {
-      bool dash = x == 0 || x % 4 == 1 || x % 4 == 2;
-      Dot(x, 0, dash, x == 0 ? 1 : (x + 3) / 4);
-      Dot(x, PartyStatusHeight - 1, dash, x == 0 ? 1 : (x + 3) / 4);
-    }
-    for (int y = 1; y < PartyStatusHeight - 1; y++)
-    {
-      bool dash = y >= 4 && y % 4 <= 1;
-      Dot(0, y, dash, y / 4);
-      Dot(PartyStatusWidth - 1, y, dash, y / 4);
     }
   }
 

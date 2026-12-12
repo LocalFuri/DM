@@ -70,6 +70,7 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 15. **Keep log entries short:** at most about 8 lines per entry in Progression.json, no coordinates, no reasoning, no repeated history. One line per item in this file.
 16. **ViewEdit toolbar rows:** a new control in an existing row goes directly right of that row's last entry, never pushed to the row's right edge (no FlexibleSpace before it).
 17. **No GitHub (owner rule, 2026-12-12):** never send or store anything on GitHub (no push, upload, pull request, issue or gist), and never fetch, pull, clone or restore files from GitHub. Never restore or overwrite a file from any source, including local Git history, without asking the owner first.
+18. **Rules apart from the editor (owner, 2026-12-12):** new game rules and game state go in `Assets/Scripts/` as plain C# (no `UnityEditor`, no EditorPrefs); ViewEdit calls them and keeps menus, buttons, input and (for now) drawing. Move old code in small steps, mainly when working on it anyway, one step per commit, with no behaviour change.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file
@@ -110,6 +111,12 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - ViewEdit Search Pieces row: Compare Door dropdown 10 px; Dismiss button ("Are you sure?") dismisses the whole party; DOS Spell (green) / Hard Spell (gold) dropdown
 - Game View clicks redraw a stale frame first (first mirror click after a script reload works)
 - Spells batch 1 (Light, Magic Torch, Darkness, Party Shield, Fire Shield): DOS success check + "NEEDS MORE PRACTICE", XP to skill and class, recovery; mana paid per rune; DOS light model (torches in hands, burn every 512 ticks, magic brightness, level 0 always lit) drives the new "Auto" light stage; shields have values and timers only (no frame art)
+
+## Move to runtime code (rule 18; owner commits before each step)
+1. Potion, poison and shield formulas (pure functions, new `Assets/Scripts/Champions/PotionRules.cs`); Magic.cs calls them
+2. Live champion state (health, stamina, mana, poison, attribute boosts, shields) and their timers
+3. Champion stats and inventory, one piece at a time
+Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
 1. Spells: implement the working Wizard and Priest spells in batches (light/protection, then missiles, then potions); hook is ExecuteSpell in Hud.cs; values from CSBwin Magic.cpp / ReDMCSB, ask the owner which batch first
