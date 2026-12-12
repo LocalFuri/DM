@@ -719,7 +719,7 @@ public partial class ViewportLayoutEditor
         return true;
       }
       MoveItemInstance(physical, "Cursor");
-      previewWorldWeaponsInHands.Remove(worldWeapon.itemId);
+      itemState.TakeWorldItem(worldWeapon.itemId);
       previewHeldFloorItemId = worldWeapon.itemId;
       previewHeldFloorItem = worldWeapon.originalFloor;
       previewHeldFloorItemCursor = icon;
@@ -813,7 +813,7 @@ public partial class ViewportLayoutEditor
           received.sourceIndex, name, received.slot);
       if (physical == null) return true;
       MoveItemInstance(physical, "Cursor");
-      previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+      itemState.TakeReceivedItem(ChampionItemSourceKey(
           received.sourceHero, received.sourceIndex));
       previewHeldChampionName = origin.Name;
       previewHeldChampionItemIndex = received.sourceIndex;
@@ -836,17 +836,11 @@ public partial class ViewportLayoutEditor
           + "sprite for '" + itemName + "'. Item remains equipped; no fallback.");
       return true;
     }
-    if (!previewRemovedChampionItemIndexes.TryGetValue(hero.Name,
-            out var indexes))
-    {
-      indexes = new System.Collections.Generic.HashSet<int>();
-      previewRemovedChampionItemIndexes.Add(hero.Name, indexes);
-    }
     ItemInstance pickedInstance = EnsureChampionItemInstance(hero.Name,
         occupiedIndex, itemName, new Vector2Int(targetX, targetY));
     if (pickedInstance == null) return true;
     MoveItemInstance(pickedInstance, "Cursor");
-    indexes.Add(occupiedIndex);
+    itemState.TakeStartingItem(hero.Name, occupiedIndex);
     previewHeldChampionName = hero.Name;
     previewHeldChampionItemIndex = occupiedIndex;
     previewHeldChampionSourceSlot = new Vector2Int(targetX, targetY);
@@ -880,7 +874,7 @@ public partial class ViewportLayoutEditor
         return false;
       }
       MoveItemInstance(physical, "Cursor");
-      previewWorldWeaponsInHands.Remove(worldWeapon.itemId);
+      itemState.TakeWorldItem(worldWeapon.itemId);
       previewHeldFloorItemId = worldWeapon.itemId;
       previewHeldFloorItem = worldWeapon.originalFloor;
       previewHeldFloorItemCursor = icon;
@@ -909,7 +903,7 @@ public partial class ViewportLayoutEditor
           received.sourceIndex, receivedName, received.slot);
       if (physical == null) return false;
       MoveItemInstance(physical, "Cursor");
-      previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+      itemState.TakeReceivedItem(ChampionItemSourceKey(
           received.sourceHero, received.sourceIndex));
       previewHeldChampionName = origin.Name;
       previewHeldChampionItemIndex = received.sourceIndex;
@@ -939,13 +933,8 @@ public partial class ViewportLayoutEditor
       ItemInstance picked = EnsureChampionItemInstance(hero.Name, i, name,
           new Vector2Int(slotX, slotY));
       if (picked == null) return false;
-      if (!previewRemovedChampionItemIndexes.TryGetValue(hero.Name, out var indexes))
-      {
-        indexes = new System.Collections.Generic.HashSet<int>();
-        previewRemovedChampionItemIndexes.Add(hero.Name, indexes);
-      }
       MoveItemInstance(picked, "Cursor");
-      indexes.Add(i);
+      itemState.TakeStartingItem(hero.Name, i);
       previewHeldChampionName = hero.Name;
       previewHeldChampionItemIndex = i;
       previewHeldChampionSourceSlot = new Vector2Int(slotX, slotY);

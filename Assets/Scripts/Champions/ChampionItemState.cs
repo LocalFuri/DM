@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DM.Champions
 {
-  // Who carries which item, and placing items (move step 4c).
+  // Who carries which item, placing and taking items (move step 4c).
   // Not saved yet.
   public sealed class ChampionItemState
   {
@@ -26,6 +26,21 @@ namespace DM.Champions
     // Items from the dungeon carried by a champion (any slot).
     public readonly Dictionary<string, WorldWeaponInHand> WorldItems =
         new Dictionary<string, WorldWeaponInHand>(System.StringComparer.Ordinal);
+
+    // Taking an item out of a slot: from the dungeon, received, or starting.
+    public void TakeWorldItem(string itemId) => WorldItems.Remove(itemId);
+
+    public void TakeReceivedItem(string sourceKey) => ReceivedItems.Remove(sourceKey);
+
+    public void TakeStartingItem(string heroName, int itemIndex)
+    {
+      if (!RemovedStartingItems.TryGetValue(heroName, out var removed))
+      {
+        removed = new HashSet<int>();
+        RemovedStartingItems.Add(heroName, removed);
+      }
+      removed.Add(itemIndex);
+    }
 
     // Puts an item from the dungeon into a champion's slot.
     public void PlaceWorldItem(string itemId, string ownerHero, Vector2Int slot,
