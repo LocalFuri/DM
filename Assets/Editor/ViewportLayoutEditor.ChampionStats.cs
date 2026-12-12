@@ -88,6 +88,8 @@ public partial class ViewportLayoutEditor
     }
     // A torch is just "Torch" once picked up; the table lists it by state.
     if (NormalizeChampionAssetKey(name) == "TORCH") name = "Torch (Unlit)";
+    // A filled potion weighs what its flask did.
+    if (NormalizeChampionAssetKey(name) == "VENPOTION") name = "Empty Flask";
     return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(name), out int result)
         ? result : 0;
   }

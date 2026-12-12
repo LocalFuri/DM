@@ -777,6 +777,24 @@
             "dosCoordinateSet": 1
         },
         {
+            "itemType": "Ven Potion",
+            "groundF1Path": "Assets/Art/Potions/Ven_Potion_16x18.png",
+            "width": 16,
+            "height": 18,
+            "dosNativeGraphic": 566,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1
+        },
+        {
+            "itemType": "Ful Bomb",
+            "groundF1Path": "Assets/Art/Potions/Ful_Bomb_16x17.png",
+            "width": 16,
+            "height": 17,
+            "dosNativeGraphic": 567,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1
+        },
+        {
             "itemType": "Water Flask",
             "groundF1Path": "Assets/Art/Potions/Potion_Water_16x18.png",
             "width": 16,

@@ -1810,6 +1810,18 @@ public partial class ViewportLayoutEditor
         Debug.LogError("THROW LAND: missing item instance " + item.id);
         continue;
       }
+      // Poison bomb (owner rule 2026-12-12): a thrown Ven Potion bursts and is
+      // gone, flask included. The poison cloud is not drawn yet.
+      if (!item.silentWallDrop && string.Equals(physical.ItemType, "Ven Potion",
+              System.StringComparison.OrdinalIgnoreCase))
+      {
+        PlayItemLandingThudSound(item.impactCategory,
+            Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance));
+        previewItemInstances.Remove(item.id);
+        suspendedThrownItems.RemoveAt(i);
+        changed = true;
+        continue;
+      }
       string corner = item.silentWallDrop
           ? item.landingCorner
           : FloorForwardVisibleCornerForFacing(item.direction, item.right);
