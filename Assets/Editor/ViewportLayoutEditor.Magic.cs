@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Magic;
@@ -154,11 +155,8 @@ public partial class ViewportLayoutEditor
   // ---------------------------------------------------------------- poison
 
   // Full bar = strongest creature poison, Giant Scorpion 240 (dmweb).
-  private const int PreviewPoisonFullBar = 240;
-  // Owner rule 2026-12-12 (differs from DOS): each cure potion power level
-  // removes this much poison strength.
-  private const int PoisonCuredPerPowerLevel = 40;
-  private const int DosPoisonIntervalTicks = 36; // 6 seconds
+  private const int PreviewPoisonFullBar = PotionRules.PoisonFullBar;
+  private const int DosPoisonIntervalTicks = PotionRules.PoisonIntervalTicks;
 
   // CSBwin PoisonCharacter: damage max(1, strength / 64), strength drops by 1,
   // repeats every 36 ticks. Poisonings run side by side. The preview has no
@@ -169,7 +167,7 @@ public partial class ViewportLayoutEditor
     if (hero?.Resources == null || strength <= 0) return;
     int health = GetPreviewChampionHealth(hero);
     if (health <= 0) return;
-    previewChampionHealth[hero.Name] = Mathf.Max(1, health - Mathf.Max(1, strength / 64));
+    previewChampionHealth[hero.Name] = Mathf.Max(1, health - PotionRules.PoisonDamage(strength));
     previewPoisonedChampions.Add(hero.Name);
     if (strength > 1)
     {
@@ -584,19 +582,18 @@ public partial class ViewportLayoutEditor
     Texture2D emptyFlaskCursor = GetChampionInventoryItemTexture("Empty Flask");
     if (emptyFlaskCursor == null) return true;
 
-    int divisor = Mathf.Max(1, ((511 - power) / (32 + (power + 1) / 8)) / 2);
     if (isCurePoison)
     {
-      int level = Mathf.Clamp(power / 40, 1, 6);
       int before = GetPreviewPoisonStrength(drinker.Name);
-      int left = ReducePreviewPoison(drinker.Name, level * PoisonCuredPerPowerLevel);
+      int left = ReducePreviewPoison(drinker.Name, PotionRules.PoisonCured(power));
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) poison {before} -> {left}");
     }
     else if (boost != null)
     {
       // CSBwin: Ku adds power / 35 + 5; Ros, Dane, Neta add power / 25 + 8.
       PreviewAttribute attribute = boost.Value;
-      int gain = attribute == PreviewAttribute.Strength ? power / 35 + 5 : power / 25 + 8;
+      int gain = attribute == PreviewAttribute.Strength
+          ? PotionRules.StrengthGain(power) : PotionRules.AttributeGain(power);
       int before = GetPreviewChampionAttribute(drinker, attribute);
       int after = BoostPreviewChampionAttribute(drinker, attribute, gain);
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) {attribute} +{after - before}, "
@@ -606,11 +603,9 @@ public partial class ViewportLayoutEditor
     {
       // CSBwin potion_YaPotion: w = power / 25 + 8, w += w / 2, quartered when
       // the shield is above 50; lasts w * w ticks.
-      int gain = power / 25 + 8;
-      gain += gain / 2;
       previewChampionShield ??= new Dictionary<string, int>();
       previewChampionShield.TryGetValue(drinker.Name, out int shield);
-      if (shield > 50) gain /= 4;
+      int gain = PotionRules.ShieldGain(power, shield);
       previewChampionShield[drinker.Name] = shield + gain;
       AddPreviewSpellTimer(PreviewSpellTimerKind.ChampionShield, gain, gain * gain);
       previewSpellTimers[previewSpellTimers.Count - 1].champion = drinker.Name;
@@ -622,10 +617,7 @@ public partial class ViewportLayoutEditor
       // CSBwin Character.cpp potion_EEPotion.
       int maximumMana = GetPreviewChampionMaximumMana(drinker);
       int mana = GetPreviewChampionMana(drinker);
-      int gain = power / 25 + 8;
-      int newMana = Mathf.Min(900, mana + gain + gain - 8);
-      if (newMana > maximumMana)
-        newMana -= (newMana - Mathf.Max(mana, maximumMana)) / 2;
+      int newMana = PotionRules.ManaAfterPotion(mana, maximumMana, power);
       previewChampionMana[drinker.Name] = newMana;
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) mana +{newMana - mana}, "
           + $"{mana} -> {newMana} of {maximumMana}");
@@ -635,7 +627,7 @@ public partial class ViewportLayoutEditor
       // Stamina is stored in tenths, as in DOS.
       int maximumStamina = drinker.Resources.Stamina;
       int stamina = GetChampionStaminaTenths(drinker);
-      int restored = Mathf.Min(maximumStamina - stamina, maximumStamina / divisor);
+      int restored = PotionRules.StaminaRestored(stamina, maximumStamina, power);
       previewChampionStamina[drinker.Name] = stamina + restored;
       // Owner 2026-12-12: report what a potion gives. Shown values are tenths / 10.
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) stamina +{restored / 10}, "
@@ -645,7 +637,7 @@ public partial class ViewportLayoutEditor
     {
       int maximum = drinker.Resources.Health;
       int health = GetPreviewChampionHealth(drinker);
-      int healed = Mathf.Min(maximum, health + maximum / divisor);
+      int healed = PotionRules.HealthAfterPotion(health, maximum, power);
       previewChampionHealth[drinker.Name] = healed;
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) health +{healed - health}, "
           + $"{health} -> {healed} of {maximum}");
@@ -713,7 +705,7 @@ public partial class ViewportLayoutEditor
           keepSpellDraftAfterCast = true; // owner 2026-12-12: runes remain
           return true; // DOS: no experience, no recovery
         }
-        int potionStrength = (40 * power + Random.Range(0, 16)) & 255;
+        int potionStrength = PotionRules.NewPotionPower(power, Random.Range(0, 16));
         if (DosPotionItemNames.TryGetValue(recipe.EffectId, out string potionName)
             && TryTurnFlaskIntoPotion(caster, potionName, potionStrength))
           // Owner 2026-12-11: name the potion's kind, not "strength" (DOS potion power).

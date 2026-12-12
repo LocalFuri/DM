@@ -113,7 +113,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Spells batch 1 (Light, Magic Torch, Darkness, Party Shield, Fire Shield): DOS success check + "NEEDS MORE PRACTICE", XP to skill and class, recovery; mana paid per rune; DOS light model (torches in hands, burn every 512 ticks, magic brightness, level 0 always lit) drives the new "Auto" light stage; shields have values and timers only (no frame art)
 
 ## Move to runtime code (rule 18; owner commits before each step)
-1. Potion, poison and shield formulas (pure functions, new `Assets/Scripts/Champions/PotionRules.cs`); Magic.cs calls them
+1. Potion, poison and shield formulas in `Assets/Scripts/Champions/PotionRules.cs`, called by ViewEdit: done 2026-12-12, waiting for owner check
 2. Live champion state (health, stamina, mana, poison, attribute boosts, shields) and their timers
 3. Champion stats and inventory, one piece at a time
 Early (first week or two): tiny test build that only shows the 320x200 screen

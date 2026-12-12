@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -23,7 +24,7 @@ public partial class ViewportLayoutEditor
   // Current attribute above the champion's own value (Ku, Ros, Dane, Neta
   // potions). Not saved. Owner 2026-12-12: each boost drops 1 point every 60 s.
   private enum PreviewAttribute { Strength, Dexterity, Wisdom, Vitality }
-  private const int PreviewAttributeDropTicks = 360; // 60 s at 6 ticks per second
+  private const int PreviewAttributeDropTicks = PotionRules.AttributeDropTicks;
 
   [System.NonSerialized] private Dictionary<(string, PreviewAttribute), int> previewAttributeBonus;
 
@@ -45,18 +46,11 @@ public partial class ViewportLayoutEditor
     return GetChampionBaseAttribute(hero, attribute) + bonus;
   }
 
-  // CSBwin AdjustCurrentAttribute (increase): smaller above 120, limit 170.
   private int BoostPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute,
       int amount)
   {
     int current = GetPreviewChampionAttribute(hero, attribute);
-    if (current > 120)
-    {
-      amount /= 2;
-      if (current > 150) amount /= 2;
-      amount++;
-    }
-    current += Mathf.Min(170 - current, amount);
+    current = PotionRules.BoostedAttribute(current, amount);
     previewAttributeBonus ??= new Dictionary<(string, PreviewAttribute), int>();
     var key = (hero.Name, attribute);
     bool running = previewAttributeBonus.ContainsKey(key); // one drop timer per boost
