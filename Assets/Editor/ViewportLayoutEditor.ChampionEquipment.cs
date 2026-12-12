@@ -210,10 +210,7 @@ public partial class ViewportLayoutEditor
         Debug.LogError("AMMO AUTO PLACE: Missing physical item " + id);
         return false;
       }
-      previewWorldWeaponsInHands[id] = new WorldWeaponInHand {
-        itemId = id, ownerHero = target.Name, slot = destination,
-        originalFloor = previewHeldFloorItem
-      };
+      itemState.PlaceWorldItem(id, target.Name, destination, previewHeldFloorItem);
       MoveItemInstance(physical, "ChampionSlot", target.Name, destination.x, destination.y);
       previewHeldFloorItemId = null;
       previewHeldFloorItem = null;
@@ -226,33 +223,8 @@ public partial class ViewportLayoutEditor
       ItemInstance physical = EnsureChampionItemInstance(source.Name, sourceIndex,
           heldName, previewHeldChampionSourceSlot);
       if (physical == null) return false;
-      if (string.Equals(source.Name, target.Name, System.StringComparison.OrdinalIgnoreCase))
-      {
-        // Own item: move it within the same inventory.
-        if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
-        {
-          slots = new Dictionary<int, Vector2Int>();
-          previewChampionItemSlots.Add(source.Name, slots);
-        }
-        slots[sourceIndex] = destination;
-        if (previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var restored))
-          restored.Remove(sourceIndex);
-        previewReceivedChampionItems.Remove(ChampionItemSourceKey(source.Name, sourceIndex));
-      }
-      else
-      {
-        previewReceivedChampionItems[ChampionItemSourceKey(source.Name, sourceIndex)] =
-            new ChampionReceivedItem {
-              sourceHero = source.Name, sourceIndex = sourceIndex,
-              ownerHero = target.Name, slot = destination
-            };
-        if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name, out HashSet<int> removed))
-        {
-          removed = new HashSet<int>();
-          previewRemovedChampionItemIndexes.Add(source.Name, removed);
-        }
-        removed.Add(sourceIndex);
-      }
+      itemState.PlaceStartingItem(source.Name, sourceIndex,
+          ChampionItemSourceKey(source.Name, sourceIndex), target.Name, destination);
       MoveItemInstance(physical, "ChampionSlot", target.Name, destination.x, destination.y);
       previewHeldChampionName = null;
       previewHeldChampionItemIndex = -1;
@@ -294,10 +266,7 @@ public partial class ViewportLayoutEditor
       if (string.IsNullOrEmpty(worldId)
           || !previewItemInstances.TryGetValue(worldId, out ItemInstance packPhysical))
         return true;
-      previewWorldWeaponsInHands[worldId] = new WorldWeaponInHand {
-        itemId = worldId, ownerHero = target.Name, slot = packSlot,
-        originalFloor = previewHeldFloorItem
-      };
+      itemState.PlaceWorldItem(worldId, target.Name, packSlot, previewHeldFloorItem);
       MoveItemInstance(packPhysical, "ChampionSlot", target.Name, packSlot.x, packSlot.y);
       previewHeldFloorItemId = null;
       previewHeldFloorItem = null;
@@ -327,10 +296,7 @@ public partial class ViewportLayoutEditor
         return false;
       }
       // Preserve the original physical ID and the original floor placement.
-      previewWorldWeaponsInHands[id] = new WorldWeaponInHand {
-        itemId = id, ownerHero = target.Name, slot = destination,
-        originalFloor = previewHeldFloorItem
-      };
+      itemState.PlaceWorldItem(id, target.Name, destination, previewHeldFloorItem);
       MoveItemInstance(physical, "ChampionSlot", target.Name,
           destination.x, destination.y);
       previewHeldFloorItemId = null;
@@ -345,18 +311,8 @@ public partial class ViewportLayoutEditor
       ItemInstance physical = EnsureChampionItemInstance(source.Name, sourceIndex,
           heldName, previewHeldChampionSourceSlot);
       if (physical == null) return false;
-      string key = ChampionItemSourceKey(source.Name, sourceIndex);
-      previewReceivedChampionItems[key] = new ChampionReceivedItem {
-        sourceHero = source.Name, sourceIndex = sourceIndex,
-        ownerHero = target.Name, slot = destination
-      };
-      if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name,
-              out HashSet<int> removed))
-      {
-        removed = new HashSet<int>();
-        previewRemovedChampionItemIndexes.Add(source.Name, removed);
-      }
-      removed.Add(sourceIndex);
+      itemState.PlaceReceivedItem(source.Name, sourceIndex,
+          ChampionItemSourceKey(source.Name, sourceIndex), target.Name, destination);
       MoveItemInstance(physical, "ChampionSlot", target.Name,
           destination.x, destination.y);
       previewHeldChampionName = null;
@@ -481,34 +437,8 @@ public partial class ViewportLayoutEditor
           + itemName + "'; cursor remains active.");
       return;
     }
-    string key = ChampionItemSourceKey(source.Name, previewHeldChampionItemIndex);
-    if (string.Equals(source.Name, target.Name,
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
-      {
-        slots = new Dictionary<int, Vector2Int>();
-        previewChampionItemSlots.Add(source.Name, slots);
-      }
-      slots[previewHeldChampionItemIndex] = destination;
-      if (previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var removed))
-        removed.Remove(previewHeldChampionItemIndex);
-      previewReceivedChampionItems.Remove(key);
-    }
-    else
-    {
-      previewReceivedChampionItems[key] = new ChampionReceivedItem {
-        sourceHero = source.Name, sourceIndex = previewHeldChampionItemIndex,
-        ownerHero = target.Name, slot = destination
-      };
-      // Source remains removed; otherwise the same object appears twice.
-      if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var removed))
-      {
-        removed = new HashSet<int>();
-        previewRemovedChampionItemIndexes.Add(source.Name, removed);
-      }
-      removed.Add(previewHeldChampionItemIndex);
-    }
+    itemState.PlaceStartingItem(source.Name, previewHeldChampionItemIndex,
+        ChampionItemSourceKey(source.Name, previewHeldChampionItemIndex), target.Name, destination);
     MoveItemInstance(physical, "ChampionSlot", target.Name,
         destination.x, destination.y);
     previewHeldChampionName = null;
@@ -1083,36 +1013,10 @@ public partial class ViewportLayoutEditor
 
     Vector2Int destination = new Vector2Int(slotX, slotY);
     if (!fromChampion)
-      previewWorldWeaponsInHands[floorId] = new WorldWeaponInHand {
-        itemId = floorId, ownerHero = hero.Name, slot = destination,
-        originalFloor = floorItem
-      };
-    else if (string.Equals(source.Name, hero.Name, System.StringComparison.OrdinalIgnoreCase))
-    {
-      if (!previewChampionItemSlots.TryGetValue(source.Name, out var slots))
-      {
-        slots = new Dictionary<int, Vector2Int>();
-        previewChampionItemSlots.Add(source.Name, slots);
-      }
-      slots[championIndex] = destination;
-      if (previewRemovedChampionItemIndexes.TryGetValue(source.Name, out var restored))
-        restored.Remove(championIndex);
-      previewReceivedChampionItems.Remove(ChampionItemSourceKey(source.Name, championIndex));
-    }
+      itemState.PlaceWorldItem(floorId, hero.Name, destination, floorItem);
     else
-    {
-      previewReceivedChampionItems[ChampionItemSourceKey(source.Name, championIndex)] =
-          new ChampionReceivedItem {
-            sourceHero = source.Name, sourceIndex = championIndex,
-            ownerHero = hero.Name, slot = destination
-          };
-      if (!previewRemovedChampionItemIndexes.TryGetValue(source.Name, out HashSet<int> removed))
-      {
-        removed = new HashSet<int>();
-        previewRemovedChampionItemIndexes.Add(source.Name, removed);
-      }
-      removed.Add(championIndex);
-    }
+      itemState.PlaceStartingItem(source.Name, championIndex,
+          ChampionItemSourceKey(source.Name, championIndex), hero.Name, destination);
     MoveItemInstance(held, "ChampionSlot", hero.Name, slotX, slotY);
     if (!HasAnyItemOnCursor())
     {

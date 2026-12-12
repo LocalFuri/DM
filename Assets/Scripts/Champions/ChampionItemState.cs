@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DM.Champions
 {
-  // Who carries which item. Rules still live in ViewEdit (move step 4b on).
+  // Who carries which item, and placing items (move step 4c).
   // Not saved yet.
   public sealed class ChampionItemState
   {
@@ -26,5 +26,52 @@ namespace DM.Champions
     // Items from the dungeon carried by a champion (any slot).
     public readonly Dictionary<string, WorldWeaponInHand> WorldItems =
         new Dictionary<string, WorldWeaponInHand>(System.StringComparer.Ordinal);
+
+    // Puts an item from the dungeon into a champion's slot.
+    public void PlaceWorldItem(string itemId, string ownerHero, Vector2Int slot,
+        FloorItemPlacement originalFloor)
+    {
+      WorldItems[itemId] = new WorldWeaponInHand {
+        itemId = itemId, ownerHero = ownerHero, slot = slot,
+        originalFloor = originalFloor
+      };
+    }
+
+    // Puts a champion's starting item into a slot: of its own champion, or of
+    // another one.
+    public void PlaceStartingItem(string sourceHero, int sourceIndex, string sourceKey,
+        string ownerHero, Vector2Int slot)
+    {
+      if (!string.Equals(sourceHero, ownerHero, System.StringComparison.OrdinalIgnoreCase))
+      {
+        PlaceReceivedItem(sourceHero, sourceIndex, sourceKey, ownerHero, slot);
+        return;
+      }
+      if (!StartingItemSlots.TryGetValue(sourceHero, out var slots))
+      {
+        slots = new Dictionary<int, Vector2Int>();
+        StartingItemSlots.Add(sourceHero, slots);
+      }
+      slots[sourceIndex] = slot;
+      if (RemovedStartingItems.TryGetValue(sourceHero, out var removed))
+        removed.Remove(sourceIndex);
+      ReceivedItems.Remove(sourceKey);
+    }
+
+    // Records a starting item as held through the received-item list.
+    public void PlaceReceivedItem(string sourceHero, int sourceIndex, string sourceKey,
+        string ownerHero, Vector2Int slot)
+    {
+      ReceivedItems[sourceKey] = new ChampionReceivedItem {
+        sourceHero = sourceHero, sourceIndex = sourceIndex,
+        ownerHero = ownerHero, slot = slot
+      };
+      if (!RemovedStartingItems.TryGetValue(sourceHero, out var removed))
+      {
+        removed = new HashSet<int>();
+        RemovedStartingItems.Add(sourceHero, removed);
+      }
+      removed.Add(sourceIndex);
+    }
   }
 }
