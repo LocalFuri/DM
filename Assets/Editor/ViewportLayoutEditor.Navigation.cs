@@ -829,6 +829,14 @@ public partial class ViewportLayoutEditor
           || DispatchGameViewSuspendedThrowRelease(gameView, current.mousePosition)
           || DispatchGameViewChampionEyeRelease(gameView, current.mousePosition, current, null);
 
+#if UNITY_EDITOR_WIN
+    // Working clicks use this IMGUI position, so hover is aligned to it.
+    if (TryGetHeldItemWindowPointer(gameView, out Vector2 polled))
+    {
+      s_nativePointerCorrection = current.mousePosition - polled;
+    }
+#endif
+
     return DispatchGameViewMovementClick(
         gameView,
         current.mousePosition,
@@ -954,11 +962,6 @@ private static void HandleGameViewPointerDown(
       DispatchGameViewRightClick(gameView, evt.position, null, evt);
       return;
     }
-
-#if UNITY_EDITOR_WIN
-    if (TryGetHeldItemWindowPointer(gameView, out Vector2 polled))
-      s_nativePointerCorrection = (Vector2)evt.position - polled;
-#endif
 
     DispatchGameViewMovementClick(
         gameView,

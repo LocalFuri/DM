@@ -12,7 +12,7 @@ Goal: pixel-exact and behaviour-exact match with the DOS original.
 
 ## People and tools
 - **Owner**: direction, git commits, installs, tests in Unity, final approval.
-- **AI agents** (ChatGPT/Codex, Claude, others): no fixed primary coder. The owner switches to whichever AI has the most usage left. Every AI has the same role: research and code changes, under the rules below. Assume another AI may continue your work, so leave the state in this file.
+- **AI agents**: **Claude is lead coder** (owner, 2026-12-12). ChatGPT/Codex and others help when the owner asks. All follow the rules below; assume another AI may continue your work, so leave the state in this file.
 - No AI can compile or run Unity. Never claim a compile or a visual check passed unless the owner confirmed it.
 
 ## Reference sources (in order of trust)
@@ -89,6 +89,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Actions**: Arrow THROW/STAB; Bow SHOOT and NEED AMMO; ammo auto-placement order and reload after a shot; Wand HEAL (heals only the champion who uses the wand).
 **Experience**: throwing XP to the thrower, CSBwin ThrowByCharacter formula (8; weapon +4; class <= 12 + kinetic energy / 4) with DOS weapon data; menu THROW +5 (2026-12-11).
 **Potions**: Vi Potion drinking, Swallow.wav playback, and empty flask on the cursor (2026-12-12).
+**Spell runes**: hover tooltip with rune name (groups 2-4) at all Game View scales (2026-12-12).
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
