@@ -954,10 +954,6 @@ public partial class ViewportLayoutEditor : EditorWindow
       GameViewPointerUpHandler = HandleGameViewPointerUp;
   private static EditorWindow s_hookedGameView;
   private static bool s_gameViewPointerCallbackAdded;
-  private string visibleSpellRuneTooltipName;
-  private static bool s_previousGameViewWantsMouseMove;
-  private static Vector2? s_spellRuneEventPointer;
-  private static Vector2 s_spellRuneEventNativePointer;
   private static bool s_gameViewPointerUpdateAdded;
   private static double s_lastGameViewClickTime;
 

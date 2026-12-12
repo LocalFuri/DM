@@ -619,12 +619,6 @@ public partial class ViewportLayoutEditor
       return;
 
     Event current = Event.current;
-#if UNITY_EDITOR_WIN
-    if (current != null && current.type == EventType.MouseMove
-        && s_hookedGameView != null && GetCurrentExecutingGameView() == s_hookedGameView
-        && TryGetHeldItemWindowPointer(s_hookedGameView, out s_spellRuneEventNativePointer))
-      s_spellRuneEventPointer = current.mousePosition;
-#endif
     if (current != null && current.type == EventType.KeyDown
         && !current.control && !current.command && !current.alt
         && GetCurrentExecutingGameView() != null)
@@ -854,7 +848,6 @@ public partial class ViewportLayoutEditor
     if (gameView == s_hookedGameView && s_gameViewPointerCallbackAdded)
     {
       PollHeldItemPointerPosition();
-      PollGameViewSpellRuneTooltip(gameView);
       return;
     }
 
@@ -866,8 +859,6 @@ public partial class ViewportLayoutEditor
     if (root == null)
       return;
 
-    s_previousGameViewWantsMouseMove = gameView.wantsMouseMove;
-    gameView.wantsMouseMove = true;
     root.RegisterCallback(
         GameViewPointerDownHandler,
         UnityEngine.UIElements.TrickleDown.TrickleDown);
@@ -901,35 +892,9 @@ public partial class ViewportLayoutEditor
       }
     }
 
-    if (s_hookedGameView != null)
-      s_hookedGameView.wantsMouseMove = s_previousGameViewWantsMouseMove;
-    s_spellRuneEventPointer = null;
-    ViewportLayoutEditor owner = FindOpenViewEditWindow();
-    if (owner != null) owner.SetVisibleSpellRuneTooltip(null);
     HideHeldItemPointerOverlay();
     s_hookedGameView = null;
     s_gameViewPointerCallbackAdded = false;
-  }
-
-  private static void PollGameViewSpellRuneTooltip(EditorWindow gameView)
-  {
-    ViewportLayoutEditor owner = FindOpenViewEditWindow();
-    if (owner == null) return;
-
-    string name = null;
-#if UNITY_EDITOR_WIN
-    if (IsHeldItemCursorApplicationActive()
-        && TryGetHeldItemWindowPointer(gameView, out Vector2 nativePointer))
-    {
-      if (s_spellRuneEventPointer.HasValue && nativePointer != s_spellRuneEventNativePointer)
-        s_spellRuneEventPointer = null;
-
-      Vector2 pointer = s_spellRuneEventPointer ?? nativePointer;
-      if (owner.TryGetLogical320x200FromGameView(gameView, pointer, out Vector2 logical))
-        name = owner.GetPreviewSpellRuneTooltipName(logical);
-    }
-#endif
-    owner.SetVisibleSpellRuneTooltip(name);
   }
 
     private static void HandleGameViewPointerUp(

@@ -445,35 +445,10 @@ public partial class ViewportLayoutEditor
         : reincarnationNaming ? GetPreviewChampionDefinition(championSheetName) : null;
   }
 
-  private void SetVisibleSpellRuneTooltip(string name)
-  {
-    if (visibleSpellRuneTooltipName == name) return;
-    visibleSpellRuneTooltipName = name;
-    PresentEditModePreviewToGameView();
-  }
-
   private static int GetPreviewSpellRuneButton(float x, float y)
   {
     return x >= 233f && x < 317f && y >= 50f && y < 62f
         ? ((int)x - 233) / 14 : -1;
-  }
-
-  private string GetPreviewSpellRuneTooltipName(Vector2 logical)
-  {
-    if (logical.x < 233f || logical.x >= 320f || logical.y < 50f || logical.y >= 63f
-        || HasAnyItemOnCursor())
-      return null;
-
-    // The artwork has a double outer border and dividers every 14 pixels.
-    int button = Mathf.Clamp(Mathf.FloorToInt((logical.x - 234f) / 14f),
-        0, SpellData.RunesPerGroup - 1);
-    HeroDefinition caster = GetPreviewSpellPanelChampion(GetPreviewSpellcasterSlot());
-    if (caster == null || !previewSpellDrafts.TryGetValue(caster.Name, out List<int> draft))
-      return null;
-
-    int group = draft.Count % SpellData.MaximumRunes;
-    if (group == 0) return null;
-    return ((SpellRune)(group * SpellData.RunesPerGroup + button)).ToString().ToUpperInvariant();
   }
 
   private bool TryHandlePreviewSpellClick(float x, float y)
@@ -660,14 +635,6 @@ public partial class ViewportLayoutEditor
       font.DrawRune(pixels, PreviewWidth, PreviewHeight, draft[i], 241 + i * 9,
           PreviewHeight - 65 - 6, cyan);
 
-    if (group != 0 && visibleSpellRuneTooltipName != null)
-    {
-      const int tooltipTop = 76;
-      int width = visibleSpellRuneTooltipName.Length * 6 + 4;
-      int tooltipLeft = left + (panel.width - width) / 2;
-      FillChampionSheetRect(pixels, tooltipLeft, tooltipTop, width, 9, cyan);
-      PaintDosCasterName(pixels, visibleSpellRuneTooltipName, tooltipLeft + 2, tooltipTop + 1);
-    }
   }
 
   private void PaintDosCasterName(Color32[] pixels, string name, int left, int top)
