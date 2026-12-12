@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
+using DM.Heroes;
 
 namespace DM.Champions
 {
-  // Who carries which item, placing and taking items (move step 4c).
+  // Who carries which item, placing, taking and load (move steps 4c, 4d).
   // Not saved yet.
   public sealed class ChampionItemState
   {
@@ -26,6 +27,73 @@ namespace DM.Champions
     // Items from the dungeon carried by a champion (any slot).
     public readonly Dictionary<string, WorldWeaponInHand> WorldItems =
         new Dictionary<string, WorldWeaponInHand>(System.StringComparer.Ordinal);
+
+    public bool IsStartingItemRemoved(string heroName, int itemIndex) =>
+        RemovedStartingItems.TryGetValue(heroName, out var removed)
+        && removed.Contains(itemIndex);
+
+    // Weight of everything the champion carries, in tenths of a kilogram.
+    public int CurrentLoadTenths(HeroDefinition hero,
+        System.Func<string, int, string> sourceKeyOf,
+        System.Func<string, int> worldWeightTenths, System.Action<string> logError)
+    {
+      if (hero == null || hero.StartingItems == null) return 0;
+    int total = 0;
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      HeroStartingItem item = hero.StartingItems[i];
+      if (item == null || IsStartingItemRemoved(hero.Name, i)) continue;
+      string sourceKey = sourceKeyOf(hero.Name, i);
+      if (StartingItemIds.TryGetValue(sourceKey, out string id))
+      {
+        if (!Instances.TryGetValue(id, out ItemInstance physical))
+        {
+          logError("CHAMPION LOAD: Missing item instance " + id);
+          continue;
+        }
+        if (physical.Location != "ChampionSlot"
+            || !string.Equals(physical.OwnerChampion, hero.Name,
+                System.StringComparison.OrdinalIgnoreCase)) continue;
+      }
+      // An untouched starting item may not yet have an ItemInstance; it is
+      // still carried until an actual pickup/transfer removes it.
+      total += ChampionRules.ItemLoadTenths(item.WeightTenths, item.ChargeCount);
+    }
+    foreach (ChampionReceivedItem received in ReceivedItems.Values)
+    {
+      if (!string.Equals(received.ownerHero, hero.Name,
+              System.StringComparison.OrdinalIgnoreCase)) continue;
+      HeroDefinition source = HeroDatabase.GetByName(received.sourceHero);
+      if (source == null || source.StartingItems == null
+          || received.sourceIndex < 0
+          || received.sourceIndex >= source.StartingItems.Count)
+      {
+        logError("CHAMPION LOAD: Invalid transferred item source for " + hero.Name);
+        continue;
+      }
+      string key = sourceKeyOf(received.sourceHero, received.sourceIndex);
+      if (!StartingItemIds.TryGetValue(key, out string id)
+          || !Instances.TryGetValue(id, out ItemInstance physical))
+      {
+        logError("CHAMPION LOAD: Missing transferred item instance " + key);
+        continue;
+      }
+      if (physical.Location != "ChampionSlot"
+          || !string.Equals(physical.OwnerChampion, hero.Name,
+              System.StringComparison.OrdinalIgnoreCase)) continue;
+      HeroStartingItem item = source.StartingItems[received.sourceIndex];
+      if (item == null)
+      {
+        logError("CHAMPION LOAD: Null transferred item " + key);
+        continue;
+      }
+      total += ChampionRules.ItemLoadTenths(item.WeightTenths, item.ChargeCount);
+    }
+    foreach (var item in WorldItems.Values)
+      if (string.Equals(item.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+        total += worldWeightTenths(item.originalFloor.type);
+      return total;
+    }
 
     // Taking an item out of a slot: from the dungeon, received, or starting.
     public void TakeWorldItem(string itemId) => WorldItems.Remove(itemId);

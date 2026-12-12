@@ -745,7 +745,7 @@ public partial class ViewportLayoutEditor
       const float eyeY = 46f;
       const float eyeWidth = 16f;
       const float eyeHeight = 16f;
-      bool clickedEye = previewHeldChampionCursor != null
+      bool clickedEye = HasAnyItemOnCursor()
           ? IsHeldChampionItemOverEye(logicalX, logicalY)
           : (logicalX >= eyeX && logicalX < eyeX + eyeWidth
               && logicalY >= eyeY && logicalY < eyeY + eyeHeight);
@@ -753,8 +753,9 @@ public partial class ViewportLayoutEditor
       {
         // Holding an item over the Eye requires an actual left-button press.
         // Never drop the item into the Eye.
-        if (previewHeldChampionCursor != null)
+        if (HasAnyItemOnCursor())
         {
+          ConvertHeldTorchToItem();
           championEyePressed = true;
           SetChampionHeldItemOverEye(true);
           return true;

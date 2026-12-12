@@ -90,65 +90,9 @@ public partial class ViewportLayoutEditor
         ? result : 0;
   }
 
-  private int GetChampionCurrentLoadTenths(HeroDefinition hero)
-  {
-    if (hero == null || hero.StartingItems == null) return 0;
-    int total = 0;
-    for (int i = 0; i < hero.StartingItems.Count; i++)
-    {
-      HeroStartingItem item = hero.StartingItems[i];
-      if (item == null || IsChampionItemRemoved(hero.Name, i)) continue;
-      string sourceKey = ChampionItemSourceKey(hero.Name, i);
-      if (previewChampionItemInstanceIds.TryGetValue(sourceKey, out string id))
-      {
-        if (!previewItemInstances.TryGetValue(id, out ItemInstance physical))
-        {
-          Debug.LogError("CHAMPION LOAD: Missing item instance " + id);
-          continue;
-        }
-        if (physical.Location != "ChampionSlot"
-            || !string.Equals(physical.OwnerChampion, hero.Name,
-                System.StringComparison.OrdinalIgnoreCase)) continue;
-      }
-      // An untouched starting item may not yet have an ItemInstance; it is
-      // still carried until an actual pickup/transfer removes it.
-      total += ChampionRules.ItemLoadTenths(item.WeightTenths, item.ChargeCount);
-    }
-    foreach (ChampionReceivedItem received in previewReceivedChampionItems.Values)
-    {
-      if (!string.Equals(received.ownerHero, hero.Name,
-              System.StringComparison.OrdinalIgnoreCase)) continue;
-      HeroDefinition source = HeroDatabase.GetByName(received.sourceHero);
-      if (source == null || source.StartingItems == null
-          || received.sourceIndex < 0
-          || received.sourceIndex >= source.StartingItems.Count)
-      {
-        Debug.LogError("CHAMPION LOAD: Invalid transferred item source for " + hero.Name);
-        continue;
-      }
-      string key = ChampionItemSourceKey(received.sourceHero, received.sourceIndex);
-      if (!previewChampionItemInstanceIds.TryGetValue(key, out string id)
-          || !previewItemInstances.TryGetValue(id, out ItemInstance physical))
-      {
-        Debug.LogError("CHAMPION LOAD: Missing transferred item instance " + key);
-        continue;
-      }
-      if (physical.Location != "ChampionSlot"
-          || !string.Equals(physical.OwnerChampion, hero.Name,
-              System.StringComparison.OrdinalIgnoreCase)) continue;
-      HeroStartingItem item = source.StartingItems[received.sourceIndex];
-      if (item == null)
-      {
-        Debug.LogError("CHAMPION LOAD: Null transferred item " + key);
-        continue;
-      }
-      total += ChampionRules.ItemLoadTenths(item.WeightTenths, item.ChargeCount);
-    }
-    foreach (var item in previewWorldWeaponsInHands.Values)
-      if (string.Equals(item.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
-        total += GetWorldItemLoadTenths(item.originalFloor.type);
-    return total;
-  }
+  private int GetChampionCurrentLoadTenths(HeroDefinition hero) =>
+      itemState.CurrentLoadTenths(hero, ChampionItemSourceKey, GetWorldItemLoadTenths,
+          message => Debug.LogError(message));
 
   private static int GetPreviewChampionMaximumMana(HeroDefinition hero)
   {

@@ -1353,8 +1353,8 @@ public partial class ViewportLayoutEditor
   private void SetChampionHeldItemOverEye(bool active)
   {
     active = active && championSheetVisible && championEyePressed
-        && previewHeldChampionCursor != null
-        && previewHeldChampionItemIndex >= 0;
+        && ((previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0)
+            || IsHoldingDungeonItem);
     if (championHeldItemOverEye == active)
       return;
     championHeldItemOverEye = active;
@@ -1371,22 +1371,32 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  // An item picked up from the floor or a wall (it belongs to no champion).
+  private bool IsHoldingDungeonItem => previewFloorPickupCompleted
+      && previewHeldFloorItem != null && previewHeldFloorItemCursor != null;
+
   private void PaintChampionHeldItemEyePanel(Color32[] pixels)
   {
     if (!championHeldItemOverEye || pixels == null
         || pixels.Length != PreviewWidth * PreviewHeight)
       return;
-    HeroDefinition hero = HeroDatabase.GetByName(previewHeldChampionName);
-    if (hero == null || hero.StartingItems == null
-        || previewHeldChampionItemIndex < 0
-        || previewHeldChampionItemIndex >= hero.StartingItems.Count)
+    bool dungeonItem = IsHoldingDungeonItem;
+    HeroStartingItem item = null;
+    if (!dungeonItem)
     {
-      Debug.LogError("CHAMPION EYE: Held item identity is unavailable. No fallback.");
-      return;
+      HeroDefinition hero = HeroDatabase.GetByName(previewHeldChampionName);
+      if (hero == null || hero.StartingItems == null
+          || previewHeldChampionItemIndex < 0
+          || previewHeldChampionItemIndex >= hero.StartingItems.Count)
+      {
+        Debug.LogError("CHAMPION EYE: Held item identity is unavailable. No fallback.");
+        return;
+      }
+      item = hero.StartingItems[previewHeldChampionItemIndex];
     }
-    HeroStartingItem item = hero.StartingItems[previewHeldChampionItemIndex];
-    string name = GetChampionItemArtworkType(previewHeldChampionName, previewHeldChampionItemIndex,
-        GetChampionStartingItemName(item));
+    string name = dungeonItem ? previewHeldFloorItem.type
+        : GetChampionItemArtworkType(previewHeldChampionName, previewHeldChampionItemIndex,
+            GetChampionStartingItemName(item));
     // Present the canonical Empty Flask artwork name in the Eye inspector.
     // Keep the underlying starting-item identity unchanged.
     if (NormalizeChampionAssetKey(name) == "EMPTYFLASK"
@@ -1399,7 +1409,7 @@ public partial class ViewportLayoutEditor
     if (boxKey == "BLUEMAGICALBOX" || boxKey == "MAGICALBOXBLUE"
         || boxKey == "GREENMAGICALBOX" || boxKey == "MAGICALBOXGREEN")
       name = "Magical Box";
-    Texture2D art = previewHeldChampionCursor;
+    Texture2D art = dungeonItem ? previewHeldFloorItemCursor : previewHeldChampionCursor;
     if (art == null || !art.isReadable || art.width != 16 || art.height != 16)
     {
       LogMissingArtworkCyan("CHAMPION EYE: Required 16x16 readable held-item image is missing.");
@@ -1537,8 +1547,10 @@ public partial class ViewportLayoutEditor
       string potionKey = ChampionItemSourceKey(previewHeldChampionName,
           previewHeldChampionItemIndex);
       DungeonBitmapFont runeFont = FindEditModeBitmapFont();
+      string potionId = previewHeldFloorItemId;
       if (runeFont != null && previewPotionPower != null
-          && previewChampionItemInstanceIds.TryGetValue(potionKey, out string potionId)
+          && (dungeonItem || previewChampionItemInstanceIds.TryGetValue(potionKey, out potionId))
+          && potionId != null
           && previewPotionPower.TryGetValue(potionId, out int potionPower))
       {
         int powerRune = PotionRules.PowerLevel(potionPower) - 1;
@@ -1552,7 +1564,8 @@ public partial class ViewportLayoutEditor
     }
     DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY, name.ToUpperInvariant());
     // WeightTenths is stored in tenths of a kilogram in champion JSON.
-    int weight = item.WeightTenths;
+    int weight = dungeonItem ? GetWorldItemLoadTenths(previewHeldFloorItem.type)
+        : item.WeightTenths;
     string weightText = "WEIGHS " + (weight / 10).ToString()
         + "." + Mathf.Abs(weight % 10).ToString() + " KG.";
     const int weightX = 109;
@@ -1577,7 +1590,9 @@ public partial class ViewportLayoutEditor
     {
       string sourceKey = ChampionItemSourceKey(previewHeldChampionName,
           previewHeldChampionItemIndex);
-      if (!previewChampionItemInstanceIds.TryGetValue(sourceKey, out string torchId)
+      string torchId = previewHeldFloorItemId;
+      if ((!dungeonItem && !previewChampionItemInstanceIds.TryGetValue(sourceKey, out torchId))
+          || torchId == null
           || !previewItemInstances.TryGetValue(torchId, out ItemInstance torch)
           || !torch.HasTorchState)
       {
@@ -2293,7 +2308,8 @@ public partial class ViewportLayoutEditor
       s_heldItemHotspotOverlay.style.top = 8f * pixelHeight;
       s_heldItemHotspotOverlay.BringToFront();
     }
-    if (owner.championSheetVisible && owner.previewHeldChampionCursor != null)
+    if (owner.championSheetVisible
+        && (owner.previewHeldChampionCursor != null || owner.IsHoldingDungeonItem))
     {
       Vector2 eyeLogical;
       // Match the same 320x200 coordinate system as inventory hit testing.
