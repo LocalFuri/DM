@@ -121,6 +121,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 2b. Poison, attribute boost and shield timers, in ChampionLiveState.cs: done 2026-12-12, waiting for owner check
 3. Champion stats and inventory, one piece at a time: 3a load, rank and mastery formulas and 3b item weight formulas in ChampionRules.cs done 2026-12-12, waiting for owner check; summing carried items moves with inventory
 4a. Item records (`ItemRecords.cs`) and who carries what (`ChampionItemState.cs`), ViewEdit forwards: done and owner-checked 2026-12-12 (torch not yet tested). Then 4b slot rules, 4c pick up/place/swap, 4d load sum
+4b. Slot rules (`ItemSlotRules.cs`), ViewEdit forwards: done 2026-12-12, waiting for owner check
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)

@@ -2906,62 +2906,8 @@ public partial class ViewportLayoutEditor : EditorWindow
       new Dictionary<string, ChampionFloorIdentity>(System.StringComparer.Ordinal);
   private int previewChampionFloorSerial;
 
-  // Explicitly verified against the original Dungeon Master. Extend this
-  // mapping only after testing additional item categories in the original.
-  private static readonly System.Collections.Generic.Dictionary<string,
-      ChampionAllowedSlots> VerifiedChampionItemSlotRules =
-      new System.Collections.Generic.Dictionary<string, ChampionAllowedSlots>(
-          System.StringComparer.OrdinalIgnoreCase)
-  {
-    // Neck eligibility must be explicitly assigned per item, never inferred
-    // from item category or the slot where the item was first found.
-    { "MOONSTONE", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
-    { "CLOAKOFNIGHT", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
-    { "CHOKER", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
-    { "SAMURAISWORD", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack },
-    { "TORCH", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack },
-    // Throwing Stars fit both hands, both side pouches, the four quiver
-    // slots, and the unrestricted backpack. The upper pouch is already
-    // unrestricted; LeftLeatherBag grants access to the lower pouch.
-    { "THROWINGSTAR", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag | ChampionAllowedSlots.Quiver },
-    // Dagger uses the same verified slot permissions as Throwing Star.
-    { "DAGGER", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag | ChampionAllowedSlots.Quiver },
-    // Empty potion flasks fit both lower-left side pouch slots.
-    { "POTIONEMPTY", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag },
-    // Both Magical Box variants follow weapon hand/backpack permissions.
-    // Keep separate item identities and artwork; only slot eligibility changes.
-    { "MAGICALBOXBLUE", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag },
-    { "BLUEMAGICALBOX", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag },
-    { "MAGICALBOXGREEN", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag },
-    { "GREENMAGICALBOX", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag },
-    { "MAGICALBOX", ChampionAllowedSlots.LeftHand
-        | ChampionAllowedSlots.RightHand | ChampionAllowedSlots.Backpack
-        | ChampionAllowedSlots.LeftLeatherBag }
-  };
 
-  // Four quiver cells, read in original reload priority (row-major).
-  // Inventory-local coordinates; do NOT include the independent leather bag.
-  private static readonly Vector2Int[] ChampionQuiverSlots =
-  {
-    new Vector2Int(61, 72), new Vector2Int(78, 72),
-    new Vector2Int(61, 89), new Vector2Int(78, 89)
-  };
+  private static Vector2Int[] ChampionQuiverSlots => ItemSlotRules.ChampionQuiverSlots;
 
   private const int PartyStatusWidth = 67;
   private const int PartyStatusPitch = 69;
@@ -2986,10 +2932,10 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const int PartyFormationIconHeight = 14;
 
   // Canonical fixed hand slots, shared by hit-testing and permissions.
-  private const int ChampionSheetRightHandX = 61;
-  private const int ChampionSheetRightHandY = 52;
-  private const int ChampionSheetLeftHandX = 5;
-  private const int ChampionSheetLeftHandY = 52;
+  private const int ChampionSheetRightHandX = ItemSlotRules.ChampionSheetRightHandX;
+  private const int ChampionSheetRightHandY = ItemSlotRules.ChampionSheetRightHandY;
+  private const int ChampionSheetLeftHandX = ItemSlotRules.ChampionSheetLeftHandX;
+  private const int ChampionSheetLeftHandY = ItemSlotRules.ChampionSheetLeftHandY;
 
   // Worn-slot rectangles on Inventory_224x136. Screen Y is local Y + 33.
   // Order: head, neck, torso, legs, feet, right hand, left hand, upper pouch.

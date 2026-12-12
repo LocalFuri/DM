@@ -671,21 +671,8 @@ public partial class ViewportLayoutEditor
 
   // ViewEdit counterpart of the extended F3 side-lane renderer. Use exactly
   // the same lane, wall-face and enable rules, and the same calibration key.
-  private static string NormalizeChampionAssetKey(string value)
-  {
-    if (string.IsNullOrEmpty(value))
-      return string.Empty;
-
-    System.Text.StringBuilder builder = new System.Text.StringBuilder();
-    for (int i = 0; i < value.Length; i++)
-    {
-      char c = value[i];
-      if (char.IsLetterOrDigit(c))
-        builder.Append(char.ToUpperInvariant(c));
-    }
-
-    return builder.ToString();
-  }
+  private static string NormalizeChampionAssetKey(string value) =>
+      ItemSlotRules.NormalizeChampionAssetKey(value);
 
   private bool IsResurrectedChampionMirrorItem(FloorItemPlacement item)
   {

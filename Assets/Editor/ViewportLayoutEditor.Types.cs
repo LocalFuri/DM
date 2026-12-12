@@ -283,18 +283,6 @@ public partial class ViewportLayoutEditor
     public Vector2Int previousSlot;
   }
 
-  [System.Flags]
-  private enum ChampionAllowedSlots
-  {
-    None = 0,
-    LeftHand = 1 << 0,
-    RightHand = 1 << 1,
-    Backpack = 1 << 2,
-    OriginalEquippedSlot = 1 << 3,
-    LeftLeatherBag = 1 << 4,
-    Quiver = 1 << 5,
-    Neck = 1 << 6
-  }
 
   private enum Viewport17CellState
   {

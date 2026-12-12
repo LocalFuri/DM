@@ -447,6 +447,9 @@ public partial class ViewportLayoutEditor
     foreach (var received in previewReceivedChampionItems.Values)
       if (string.Equals(received.ownerHero, target.Name,
               System.StringComparison.OrdinalIgnoreCase)) occupied.Add(received.slot);
+    foreach (var world in previewWorldWeaponsInHands.Values) // floor and wall items occupy slots too
+      if (string.Equals(world.ownerHero, target.Name,
+              System.StringComparison.OrdinalIgnoreCase)) occupied.Add(world.slot);
     Vector2Int destination = new Vector2Int(equipmentX, equipmentY);
     if ((!isArmor && !isRope) || occupied.Contains(destination) || womanOnlyOnMale)
     {
@@ -549,41 +552,17 @@ public partial class ViewportLayoutEditor
     return new Vector2Int(originalX, originalY);
   }
 
-  private static bool IsChampionBackpackSlot(int x, int y)
-  {
-    // Eight columns by two rows on the 320x200 champion sheet.
-    // Coordinates are local to Inventory_224x136 (screen Y = local Y + 33).
-    return (y == 15 || y == 32)
-        && x >= 82 && x <= 201 && (x - 82) % 17 == 0;
-  }
+  private static bool IsChampionBackpackSlot(int x, int y) =>
+      ItemSlotRules.IsChampionBackpackSlot(x, y);
 
-  private static bool IsChampionHandSlot(int x, int y)
-  {
-    return (x == ChampionSheetRightHandX && y == ChampionSheetRightHandY)
-        || (x == ChampionSheetLeftHandX && y == ChampionSheetLeftHandY);
-  }
+  private static bool IsChampionHandSlot(int x, int y) =>
+      ItemSlotRules.IsChampionHandSlot(x, y);
 
-  private static bool IsChampionQuiverSlot(int x, int y)
-  {
-    foreach (Vector2Int slot in ChampionQuiverSlots)
-      if (slot.x == x && slot.y == y) return true;
-    return false;
-  }
+  private static bool IsChampionQuiverSlot(int x, int y) =>
+      ItemSlotRules.IsChampionQuiverSlot(x, y);
 
-  // Based on verified throw-capable inventory types; separate from damage
-  // category and bow-compatible ammunition.
-  private static bool IsChampionQuiverItem(string name)
-  {
-    switch (NormalizeChampionAssetKey(name))
-    {
-      case "ARROW": case "SLAYER": case "SLAYERARROW":
-      case "THROWINGSTAR": case "KNIFE": case "DAGGER":
-      case "POISONDART": case "DART": case "SMALLSTONE":
-      case "STONE":
-        return true;
-      default: return false;
-    }
-  }
+  private static bool IsChampionQuiverItem(string name) =>
+      ItemSlotRules.IsChampionQuiverItem(name);
 
   // Stage 1: reserve this for a FUTURE successful combat action.
   // Never call it on mouse clicks or merely on inventory inspection.
@@ -656,67 +635,9 @@ public partial class ViewportLayoutEditor
   }
 
   private static bool IsPermittedChampionItemSlot(
-      string itemName, int originalX, int originalY, int targetX, int targetY)
-  {
-    string itemKey = NormalizeChampionAssetKey(itemName);
-    // Universal rule: every item is permitted in either hand.
-    // Other inventory slots retain their own eligibility restrictions.
-    if (IsChampionHandSlot(targetX, targetY))
-      return true;
-    // Restricted neck cell: only explicitly neck-authorized items qualify.
-    // Check before the original-slot exception so no item can bypass it.
-    if (targetX == 5 && targetY == 32)
-      return VerifiedChampionItemSlotRules.TryGetValue(itemKey,
-          out ChampionAllowedSlots neckAllowed)
-          && (neckAllowed & ChampionAllowedSlots.Neck) != 0;
-    // Only verified quiver-compatible types can be stored in these four
-    // squares. The leather bag is a separate, unrelated slot.
-    if (IsChampionQuiverSlot(targetX, targetY))
-      return IsChampionQuiverItem(itemName);
-    // Both side pouches, diagnostic slots #25 (5,72) and #26 (5,89),
-    // accept Poison Darts and all edible items recognized by the existing
-    // CSBwin food-nutrition table. Keep food eligibility in one place.
-    if (targetX == 5 && (targetY == 72 || targetY == 89)
-        && (itemKey == "POISONDART"
-            || TryGetOriginalFoodNutrition(itemName, out _)))
-      return true;
-    // The bottom-left side pouch also accepts Potion Empty.
-    // This is NOT one of the four automatic-reload Quiver cells.
-    if (targetX == 5 && targetY == 89
-        && (itemKey == "THROWINGSTAR" || itemKey == "DAGGER"
-            || itemKey == "POTIONEMPTY"))
-      return true;
-    // The upper-right pouch retains its existing unrestricted rule.
-    if (targetX == 65 && targetY == 32)
-      return true;
-    if (!VerifiedChampionItemSlotRules.TryGetValue(itemKey,
-            out ChampionAllowedSlots allowed))
-    {
-      // No guessed equipment-category permissions for unverified items.
-      // The backpack is unrestricted in the original game. Returning an
-      // item to its original worn slot is always permitted.
-      allowed = ChampionAllowedSlots.Backpack
-          | ChampionAllowedSlots.OriginalEquippedSlot;
-    }
-
-    // The left leather bag is the distinct 5,72 inventory slot.
-    if (targetX == 5 && targetY == 72)
-      return (allowed & ChampionAllowedSlots.LeftLeatherBag) != 0
-          || ((allowed & ChampionAllowedSlots.OriginalEquippedSlot) != 0
-              && originalX == targetX && originalY == targetY);
-    if (IsChampionBackpackSlot(targetX, targetY))
-      return (allowed & ChampionAllowedSlots.Backpack) != 0;
-    if (targetX == ChampionSheetLeftHandX
-        && targetY == ChampionSheetLeftHandY
-        && (allowed & ChampionAllowedSlots.LeftHand) != 0)
-      return true;
-    if (targetX == ChampionSheetRightHandX
-        && targetY == ChampionSheetRightHandY
-        && (allowed & ChampionAllowedSlots.RightHand) != 0)
-      return true;
-    return (allowed & ChampionAllowedSlots.OriginalEquippedSlot) != 0
-        && originalX == targetX && originalY == targetY;
-  }
+      string itemName, int originalX, int originalY, int targetX, int targetY) =>
+      ItemSlotRules.IsPermittedChampionItemSlot(
+          itemName, originalX, originalY, targetX, targetY);
 
   // Resolves the currently-held item's name whether it came from the floor or
   // from another champion's inventory. Used for gender-restricted equip checks.
@@ -741,6 +662,47 @@ public partial class ViewportLayoutEditor
       }
     }
     return false;
+  }
+
+  // TEMP diagnostic: reports two items recorded in the same champion slot.
+  [System.NonSerialized] private string lastDoubleSlotReport;
+
+  private void LogDoubleChampionSlots()
+  {
+    if (recruitedChampionNames == null) return;
+    string report = "";
+    foreach (string champion in recruitedChampionNames)
+    {
+      HeroDefinition hero = HeroDatabase.GetByName(champion);
+      if (hero == null || hero.StartingItems == null) continue;
+      var seen = new Dictionary<Vector2Int, string>();
+      void Add(Vector2Int slot, string item)
+      {
+        if (seen.TryGetValue(slot, out string other))
+          report += hero.Name + " slot (" + slot.x + "," + slot.y + "): "
+              + other + " AND " + item + ". ";
+        else seen.Add(slot, item);
+      }
+      bool hand = false, quiver = false;
+      int arrow = 0;
+      for (int i = 0; i < hero.StartingItems.Count; i++)
+      {
+        string name = GetChampionStartingItemName(hero.StartingItems[i]);
+        if (string.IsNullOrEmpty(name) || !TryGetChampionStartingItemSlot(hero.Name, name,
+                ref hand, ref quiver, ref arrow, out int x, out int y)
+            || IsChampionItemRemoved(hero.Name, i)) continue;
+        Add(GetPreviewChampionItemSlot(hero.Name, i, x, y), name + " (starting)");
+      }
+      foreach (var received in previewReceivedChampionItems.Values)
+        if (string.Equals(received.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+          Add(received.slot, received.sourceHero + " item " + received.sourceIndex + " (received)");
+      foreach (var world in previewWorldWeaponsInHands.Values)
+        if (string.Equals(world.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+          Add(world.slot, world.itemId + " (floor item)");
+    }
+    if (report.Length > 0 && report != lastDoubleSlotReport)
+      Debug.LogWarning("DOUBLE SLOT: " + report);
+    lastDoubleSlotReport = report;
   }
 
   private bool TryHandleChampionEquipmentClick(float x, float y)
@@ -2092,160 +2054,10 @@ public partial class ViewportLayoutEditor
         itemName, ref handUsed, ref quiverUsed, out localX, out localY);
   }
 
-  private static bool TryGetChampionSheetEquipSlot(
-      string objectType,
-      ref bool handUsed,
-      ref bool quiverUsed,
-      out int localX,
-      out int localY)
-  {
-    localX = 0;
-    localY = 0;
-    string name = objectType.ToUpperInvariant();
-    string slot = "pack";
-    if (name.Contains("HELM"))
-      slot = "head";
-    else if (name.Contains("CHOKER") || name.Contains("CLOAK") || name == "MOONSTONE")
-      slot = "neck";
-    else if (NormalizeChampionAssetKey(objectType) == "RABBITSFOOT")
-      slot = "pouchUpper";
-    else if (name.Contains("HOSEN"))
-      slot = "feet";
-    else if (name.Contains("BARBARIAN") && name.Contains("HIDE"))
-      slot = "legs";
-    else if (name.Contains("TROUSER")
-        || name.Contains("PANTS")
-        || name.Contains("HUKE")
-        || name.Contains("GUNNA")
-        || name.Contains("TABARD")
-        || (name.Contains("ROBE") && name.Contains("LEG")))
-      slot = "legs";
-    else if (NormalizeChampionAssetKey(objectType) == "LEATHERBOOTS"
-        || name.Contains("BOOT") || name.Contains("SANDAL"))
-      slot = "feet";
-    else if (name.Contains("ARROW")
-        || name.Contains("STAR")
-        || name.Contains("DART"))
-      slot = "quiver";
-    else if (NormalizeChampionAssetKey(objectType) == "EMPTYFLASK"
-        || NormalizeChampionAssetKey(objectType) == "POTIONEMPTY"
-        || NormalizeChampionAssetKey(objectType) == "EMPTYPOTION"
-        || NormalizeChampionAssetKey(objectType) == "EMPTYPOTIONFLASK"
-        || name.Contains("SWORD")
-        || name.Contains("AXE")
-        || name.Contains("CLUB")
-        || name.Contains("TORCH")
-        || name.Contains("DAGGER")
-        || name.Contains("STAFF")
-        || name.Contains("WAND")
-        || name.Contains("BOW")
-        || name.Contains("SLING")
-        || name.Contains("SHIELD"))
-      slot = "hand";
-    else if (name.Contains("SHIRT")
-        || name.Contains("TUNIC")
-        || name.Contains("JERKIN")
-        || name.Contains("DOUBLET")
-        || name.Contains("KIRTLE")
-        || name.Contains("HALTER")
-        || name.Contains("AKETON")
-        || name.Contains("HIDE")
-        || name.Contains("GHI")
-        || (name.Contains("ROBE") && !name.Contains("LEG")))
-      slot = "torso";
-    else if (name.Contains("BOX"))
-      slot = "magicbox";
-
-    if (slot == "head")
-    {
-      // Actual upper-center head slot (matches PaintChampionHeadSlotMarker).
-      localX = 33;
-      localY = 25;
-      return true;
-    }
-
-    if (slot == "neck")
-    {
-      // GIMP-measured neck location: screen (5,65), inventory-local (5,32).
-      localX = 5;
-      localY = 32;
-      return true;
-    }
-
-    if (slot == "pouchUpper")
-    {
-      // Upper pouch uses its measured authored slot origin.
-      localX = 65;
-      localY = 32;
-      return true;
-    }
-
-    if (slot == "torso")
-    {
-      localX = 33;
-      localY = 45;
-      return true;
-    }
-
-    if (slot == "legs")
-    {
-      localX = 33;
-      localY = 65;
-      return true;
-    }
-
-    if (slot == "feet")
-    {
-      localX = 33;
-      localY = 85;
-      return true;
-    }
-
-    if (slot == "magicbox")
-    {
-      // Magic Box occupies the measured upper-right pouch slot.
-      localX = 65;
-      localY = 32;
-      return true;
-    }
-
-    if (slot == "hand")
-    {
-      if (!handUsed)
-      {
-        handUsed = true;
-        localX = 61;
-        localY = 52;
-      }
-      else
-      {
-        // The second hand is the lower left-side slot, not the quiver.
-        localX = ChampionSheetLeftHandX;
-        localY = ChampionSheetLeftHandY;
-      }
-
-      return true;
-    }
-
-    if (slot == "quiver")
-    {
-      if (!quiverUsed)
-      {
-        quiverUsed = true;
-        localX = 5;
-        localY = 32;
-      }
-      else
-      {
-        localX = 5;
-        localY = 72;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
+  private static bool TryGetChampionSheetEquipSlot(string objectType,
+      ref bool handUsed, ref bool quiverUsed, out int localX, out int localY) =>
+      ItemSlotRules.TryGetChampionSheetEquipSlot(
+          objectType, ref handUsed, ref quiverUsed, out localX, out localY);
 
   private bool TryGetViewport17FrontProjectionSlot(
       int depth,

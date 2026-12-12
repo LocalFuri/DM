@@ -1691,6 +1691,7 @@ private static void HandleGameViewPointerDown(
   /// </summary>
   private void PresentEditModePreviewToGameView()
   {
+    LogDoubleChampionSlots(); // TEMP diagnostic (two items in one slot).
     if (Application.isPlaying || layout == null || graphics == null)
       return;
 

@@ -579,25 +579,8 @@ public partial class ViewportLayoutEditor
         > ChampionSheetItemSize * ChampionSheetItemSize * 0.2f;
   }
 
-  // Source: CSBwin graphic 0x22F, signed big-endian FoodValue[8].
-  // Original objNI_Shank is displayed in this Unity project as Drumstick.
-  private static bool TryGetOriginalFoodNutrition(string name, out int value)
-  {
-    value = 0;
-    switch ((name ?? string.Empty).Trim().ToUpperInvariant())
-    {
-      case "APPLE": value = 500; return true;
-      case "CORN": value = 600; return true;
-      case "BREAD": value = 650; return true;
-      case "CHEESE": value = 820; return true;
-      case "SCREAMER SLICE": value = 550; return true;
-      case "WORM ROUND": value = 350; return true;
-      case "SHANK":
-      case "DRUMSTICK": value = 990; return true;
-      case "DRAGON STEAK": value = 1400; return true;
-      default: return false;
-    }
-  }
+  private static bool TryGetOriginalFoodNutrition(string name, out int value) =>
+      ItemSlotRules.TryGetOriginalFoodNutrition(name, out value);
 
   private bool TryConsumeHeldFood(string foodName, int nutrition)
   {
