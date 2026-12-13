@@ -457,7 +457,9 @@ public partial class ViewportLayoutEditor
 
   private static int GetChampionSkillRank(int[] levels, int earnedExperience)
   {
-    return ChampionRules.SkillRank(levels, earnedExperience);
+    // Tools > Raise Skills: show the raised rank on the champion sheet.
+    return previewRaisedSkills ? RaisedSkillMastery
+        : ChampionRules.SkillRank(levels, earnedExperience);
   }
 
   private static string ChampionThrowingExperienceKey(string name)

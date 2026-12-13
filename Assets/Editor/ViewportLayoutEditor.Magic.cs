@@ -328,6 +328,11 @@ public partial class ViewportLayoutEditor
   {
     previewRaisedSkills = true;
     Debug.Log("RAISE SKILLS: all skills count as mastery " + RaisedSkillMastery + ".");
+    foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
+    {
+      window.PresentEditModePreviewToGameView();
+      window.Repaint();
+    }
   }
 
   // CSBwin DetermineMastery (without temporary adjustments and item bonuses,
