@@ -2034,7 +2034,6 @@ public partial class ViewportLayoutEditor
         dosOrnamentOffsetDrafts.Clear();
         dosMonsterOffsetDrafts.Clear();
         floorProjectionDrafts.Clear();
-        dosAppleVanishingDraftInitialized = false;
       }
     }
 

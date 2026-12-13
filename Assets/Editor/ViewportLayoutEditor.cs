@@ -31,20 +31,10 @@ public partial class ViewportLayoutEditor : EditorWindow
   // inheriting the earlier unverified 40-ms experiment or old slow values.
   // DOS-style Apple flying perspective: editor calibration, flight-only.
   // Full 320x200 coordinates; the 224px-wide dungeon has center X=112.
-  private const string PrefsDosAppleVanishingX = "ViewportLayoutEditor.DosAppleVanishingX";
-  private const string PrefsDosAppleVanishingY = "ViewportLayoutEditor.DosAppleVanishingY";
-  private static int DosAppleVanishingX
-  {
-    get { return Mathf.Clamp(EditorPrefs.GetInt(PrefsDosAppleVanishingX, 112), 0, 223); }
-    set { EditorPrefs.SetInt(PrefsDosAppleVanishingX, Mathf.Clamp(value, 0, 223)); }
-  }
-  private static int DosAppleVanishingY
-  {
-    get { return Mathf.Clamp(EditorPrefs.GetInt(PrefsDosAppleVanishingY, 80), 32, 168); }
-    set { EditorPrefs.SetInt(PrefsDosAppleVanishingY, Mathf.Clamp(value, 32, 168)); }
-  }
-  private bool dosAppleVanishingDraftInitialized;
-  private int dosAppleVanishingDraftX, dosAppleVanishingDraftY;
+  // Vanishing point of thrown objects and spell flight, the owner's ViewEdit
+  // values (input line removed 2026-12-13).
+  private const int DosAppleVanishingX = 112;
+  private const int DosAppleVanishingY = 80;
   // Lowest GameView Y (from the top) at which releasing the mouse still throws
   // (input box removed 2026-12-13).
   private const int GenericThrowMouseYMax = 100;

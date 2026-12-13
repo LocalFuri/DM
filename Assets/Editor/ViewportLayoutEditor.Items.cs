@@ -335,39 +335,6 @@ public partial class ViewportLayoutEditor
       GUI.FocusControl(null);
       Repaint();
     }
-
-    // Separate DOS Apple flying-only calibration. Changes are drafts until Apply;
-    // none of the floor positions, wall layout, flight ticks or landing logic use it.
-    if (!dosAppleVanishingDraftInitialized)
-    {
-      dosAppleVanishingDraftX = DosAppleVanishingX;
-      dosAppleVanishingDraftY = DosAppleVanishingY;
-      dosAppleVanishingDraftInitialized = true;
-    }
-    EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Apple flight line", EditorStyles.boldLabel, GUILayout.Width(110f));
-    GUILayout.Label("Vanishing X", GUILayout.Width(72f));
-    int proposedX = EditorGUILayout.IntField(dosAppleVanishingDraftX, GUILayout.Width(55f));
-    GUILayout.Space(8f);
-    GUILayout.Label("Vanishing Y", GUILayout.Width(95f));
-    int proposedY = EditorGUILayout.IntField(dosAppleVanishingDraftY, GUILayout.Width(48f));
-    GUILayout.Space(8f);
-    bool applyAppleLine = GUILayout.Button("Apply", GUILayout.Width(58f));
-    NoteContentRight();
-    EditorGUILayout.EndHorizontal();
-    if (proposedX != dosAppleVanishingDraftX || proposedY != dosAppleVanishingDraftY)
-    {
-      dosAppleVanishingDraftX = Mathf.Clamp(proposedX, 0, 223);
-      dosAppleVanishingDraftY = Mathf.Clamp(proposedY, 32, 168);
-    }
-    if (applyAppleLine)
-    {
-      DosAppleVanishingX = dosAppleVanishingDraftX;
-      DosAppleVanishingY = dosAppleVanishingDraftY;
-      Debug.Log("DOS APPLE FLIGHT LINE: vanishing point=(" + DosAppleVanishingX
-          + "," + DosAppleVanishingY + "); flight visual only");
-      RefreshEditModePreview(); RepaintGameViews(); Repaint();
-    }
   }
 
   private static bool IsFloorPitCalibrationCaption(string caption) =>

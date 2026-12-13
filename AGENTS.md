@@ -1,7 +1,11 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-11 (handoff 20:41; code baseline: 2026-12-11 evening).
+State as of 2026-12-13 (handoff 20:25).
+
+## Next chat (handoff 2026-12-13)
+Task (owner): clean up the Unity Tools menu. Entries: ViewEdit, Dungeon Feature Editor, Audio Settings, Raise HP, Raise Skills, Check / Restore Original Ground Items, Register Item Ground Artwork, Apply Pixel-Art Import Settings, Load CodeRed Layout, Select Coder Game View Size, Game View Actual Size 1x, Apple Video Comparison, V17 Combination Explorer, DOS Ornament Visibility Diagnostic, DOS Ornament Geometry Regression, Rename Original Floor Art F0 to F1, Fix Sword Original F1 Registration. Ask the owner which to remove; check what each one does and who calls it before deleting code.
+Done 2026-12-13 (owner-checked): ViewEdit "Apple flight line" row removed; vanishing point fixed at 112,80.
 
 ## What this is
 A faithful remake of **Dungeon Master (DOS PC 3.4)** in Unity (URP).
