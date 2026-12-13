@@ -109,6 +109,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Own-square fire and damage display** (2026-12-13): fire graphics 489-491 read as one 1440-pixel strip, 224 per screen line (matches DOS); by energy as CSBwin, but a level 1 fireball always 489 (owner rule); haze and damage strip/burst last 2 s (owner rule).
 **Fire hit timing** (2026-12-13): haze, damage strips and numbers appear in the same frame (items drop one update later); several dead champions get their panel one after another, 0.15 s apart, as DOS.
 **Fireball explosion two squares ahead (F2), levels 1-6** (2026-12-13, owner approved): Explosion.wav plays; graphic 486, level 1 drawn 27x20 at (127,80), levels 2-6 scaled by remaining energy/48 about the same centre (as CSBwin), left caster side mirrored (assumed), mirrored at random horizontally/vertically (as CSBwin DrawClouds), shown 0.27 s; level 1 matches the owner's DOS recording (levels 2-6 not compared with DOS).
+**Fireball explosion at F3** (2026-12-13, owner approved): graphic 486, level 1 drawn 18x13 at (83,74) left caster side (right side mirrored, assumed), levels 2-6 scaled by remaining energy/48, random mirroring, 0.27 s; level 1 matches the owner's DOS recording.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

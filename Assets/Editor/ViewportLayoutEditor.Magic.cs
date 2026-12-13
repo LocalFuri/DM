@@ -570,7 +570,7 @@ public partial class ViewportLayoutEditor
         missile.flipY = UnityEngine.Random.value < 0.5f;
         missile.nextTime = now + (IsOnPartySquare(missile)
             ? FireballOwnSquareSeconds
-            : IsMeasuredF2Explosion(missile) ? MeasuredF2Seconds : FireballExplosionSeconds);
+            : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
         // Owner rule 2026-12-13: every fireball explosion sounds, also a weak one
         // away from the party (CSBwin uses another sound up to energy 80).
         PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath),
@@ -761,18 +761,22 @@ public partial class ViewportLayoutEditor
     return distance == 0 ? 1f : distance == 1 ? 0.6f : distance == 2 ? 0.35f : 0.2f;
   }
 
-  // Fireball against the wall two squares ahead, level 1 values taken from the owner's
+  // Fireball against a wall two or three squares ahead, level 1 values taken from the owner's
   // DOS recording (2026-12-13): 27 x 20 at (127, 80) from the right-hand
   // caster side (left side mirrored), 19 frames at 70 Hz.
-  private const double MeasuredF2Seconds = 0.27;
+  private const double MeasuredExplosionSeconds = 0.27;
 
-  private bool IsMeasuredF2Explosion(SpellMissile missile)
+  // Squares ahead of an exploding missile that has a DOS measurement:
+  // 1 = wall at F2, 2 = wall at F3, 0 = no measurement.
+  private int MeasuredExplosionSquares(SpellMissile missile)
   {
-    if (missile.halfSteps % 2 != 1) return false;
+    if (missile.halfSteps % 2 != 1) return 0;
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
     int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
     int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
-    return dx == fx && dy == fy; // exploding in the square directly ahead
+    for (int squares = 1; squares <= 2; squares++)
+      if (dx == fx * squares && dy == fy * squares) return squares;
+    return 0;
   }
 
   private bool IsOnPartySquare(SpellMissile missile)
@@ -847,18 +851,19 @@ public partial class ViewportLayoutEditor
       int height = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
       int left = Mathf.RoundToInt(centerX - width * 0.5f);
       int top = Mathf.RoundToInt(centerY - height * 0.5f);
-      if (missile.exploding && IsMeasuredF2Explosion(missile))
+      int measured = missile.exploding ? MeasuredExplosionSquares(missile) : 0;
+      if (measured > 0)
       {
-        // Level 1: 27 x 20 (energy floor 48, includes the art's thin
-        // transparent edge). Stronger: scaled by energy as CSBwin, same
-        // centre. Levels 2-6 are not yet compared with DOS.
+        // Level 1 as in DOS: F2 27 x 20, F3 18 x 13 (energy floor 48,
+        // includes the art's thin transparent edge). Stronger: scaled by
+        // energy as CSBwin, same centre. Levels 2-6 are not compared with DOS.
         float size = missile.power == 1 ? 1f
             : Mathf.Max(48, missile.range + 1) / 48f;
-        width = Mathf.RoundToInt(27 * size);
-        height = Mathf.RoundToInt(20 * size);
-        left = Mathf.FloorToInt(141f - width * 0.5f);
+        width = Mathf.RoundToInt((measured == 1 ? 27 : 18) * size);
+        height = Mathf.RoundToInt((measured == 1 ? 20 : 13) * size);
+        left = Mathf.FloorToInt((measured == 1 ? 141f : 132.5f) - width * 0.5f);
         if (!missile.right) left = 224 - left - width;
-        top = Mathf.FloorToInt(90.5f - height * 0.5f);
+        top = Mathf.FloorToInt((measured == 1 ? 90.5f : 81f) - height * 0.5f);
       }
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
@@ -877,12 +882,13 @@ public partial class ViewportLayoutEditor
           int screenX = left + x;
           if (screenX < 0 || screenX >= 224) continue;
           Color32 color = source[y * art.height / height * art.width + x * art.width / width];
-          if (missile.exploding && IsMeasuredF2Explosion(missile))
+          if (measured > 0)
           {
-            // Sampling fitted to the DOS frame; source rows run bottom-up.
+            // Sampling fitted to the DOS frames; source rows run bottom-up.
             int column = missile.flipX ? width - 1 - x : x;
             int row = height - 1 - y; // screen row from the top
-            int sourceX = (column * 20 + 9) * art.width / (width * 20);
+            int sourceX = (column * 20 + (measured == 1 ? 9 : 10)) * art.width
+                / (width * 20);
             int sourceRow = (row * 2 + 1) * art.height / (height * 2);
             if (!missile.flipY) sourceRow = art.height - 1 - sourceRow;
             color = source[sourceRow * art.width + sourceX];
