@@ -521,10 +521,19 @@ public partial class ViewportLayoutEditor
   private const string PoisonExplosionSoundPath = "Assets/Audio/Spell.wav"; // best match to the clip
   private static readonly RectInt[] PoisonFlightLevel6 = {
       new(145, 59, 27, 22), new(137, 62, 22, 19), new(132, 67, 16, 14) };
+  // Level 1 (clip "poison bolt level 1 at f2", cast from the left side),
+  // stored mirrored to the right-hand side like level 6.
+  private static readonly RectInt[] PoisonFlightLevel1 = {
+      new(153, 72, 10, 9), new(144, 74, 8, 7), new(138, 76, 6, 5) };
+  private static readonly Vector2Int[] PoisonFlightSampleLevel1 = {
+      new(45, 45), new(55, 45), new(45, 50) };
   // Where in each drawn pixel the art is sampled (percent), fitted to the clip.
   private static readonly Vector2Int[] PoisonFlightSample = {
       new(70, 45), new(45, 40), new(55, 45) };
-  private static readonly RectInt PoisonBurstF2Level6 = new(127, 81, 27, 17);
+  // In DOS the burst two squares ahead is the same at all levels (owner
+  // 2026-12-13); this is the DOS size, drawn at level 6. Measured left of x 70 by one pixel.
+  private static readonly RectInt PoisonBurstF2 = new(127, 81, 27, 17);
+  private const int PoisonBurstF2LeftSideX = 69;
 
   private sealed class SpellMissile
   {
@@ -595,8 +604,8 @@ public partial class ViewportLayoutEditor
       // No guessed values: only what the DOS clip shows is drawn.
       if (IsOnPartySquare(missile))
         Debug.LogWarning("POISON BOLT: hit on the party square; DOS damage and picture not built.");
-      else if (missile.power != 6 || MeasuredExplosionSquares(missile) != 1)
-        Debug.LogWarning("POISON BOLT: burst not drawn, only level 6 two squares ahead is measured.");
+      else if (MeasuredExplosionSquares(missile) != 1)
+        Debug.LogWarning("POISON BOLT: burst not drawn, only two squares ahead is measured.");
       return;
     }
     if (IsOnPartySquare(missile))
@@ -1075,13 +1084,18 @@ public partial class ViewportLayoutEditor
     Vector2Int sample = new(50, 50);
     if (missile.exploding)
     {
-      if (missile.power != 6 || MeasuredExplosionSquares(missile) != 1) return;
-      rect = PoisonBurstF2Level6;
+      if (MeasuredExplosionSquares(missile) != 1) return;
+      rect = PoisonBurstF2;
     }
     else if (missile.power == 6 && stage < PoisonFlightLevel6.Length)
     {
       rect = PoisonFlightLevel6[stage];
       sample = PoisonFlightSample[stage];
+    }
+    else if (missile.power == 1 && stage < PoisonFlightLevel1.Length)
+    {
+      rect = PoisonFlightLevel1[stage];
+      sample = PoisonFlightSampleLevel1[stage];
     }
     else
       rect = default;
@@ -1102,12 +1116,25 @@ public partial class ViewportLayoutEditor
       rect = new RectInt(Mathf.RoundToInt(centerX - w * 0.5f),
           Mathf.RoundToInt(centerY - h * 0.5f), w, h);
     }
-    int left = missile.right ? rect.x : 224 - rect.x - rect.width;
+    int left = missile.right ? rect.x
+        : missile.exploding ? PoisonBurstF2LeftSideX : 224 - rect.x - rect.width;
+    int top = rect.y;
+    if (missile.exploding)
+    {
+      // Owner rule 2026-12-13, differs from DOS and CSBwin: the burst grows with
+      // the spell level, 50% at level 1 to the DOS size at level 6, same centre.
+      float grow = 0.5f + 0.1f * (Mathf.Clamp(missile.power, 1, 6) - 1);
+      int w = Mathf.RoundToInt(rect.width * grow);
+      int h = Mathf.RoundToInt(rect.height * grow);
+      left += (rect.width - w) / 2;
+      top += (rect.height - h) / 2;
+      rect = new RectInt(rect.x, rect.y, w, h);
+    }
 
     Color32[] source = art.GetPixels32();
     for (int row = 0; row < rect.height; row++) // screen row from the top
     {
-      int screenY = rect.y + row;
+      int screenY = top + row;
       if (screenY < 33 || screenY >= 169) continue; // dungeon view only
       int sourceRow = (row * 100 + sample.y) * art.height / (rect.height * 100);
       if (missile.exploding && missile.flipY) sourceRow = art.height - 1 - sourceRow;

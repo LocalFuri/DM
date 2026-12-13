@@ -124,6 +124,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 
 **Caster tabs** (2026-12-13, owner rule, not in DOS, approved): an inactive tab shows the first letter of the name, black on cyan (no champion colours on tabs).
 **Tools > Raise Skills / Revive** (2026-12-13, testing tools): Raise Skills gives mastery 15 and health, stamina, mana and attributes 999; Tools > Revive (Alt+E, replaces the ViewEdit button) restores the champions' own values.
+**Poison Bolt at F2** (2026-12-13, owner approved): DES VEN flies on the Fire Bolt path; burst grows from 50% (level 1) to 27x17 (level 6, DOS size) - owner rule, differs from DOS and CSBwin (same size at all levels). Other distances and damage not built.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
