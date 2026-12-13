@@ -496,6 +496,7 @@ public partial class ViewportLayoutEditor
     internal int fireOffset; // where the own-square fire pattern starts
     internal DungeonFacing direction;
     internal bool right, exploding;
+    internal bool flipX, flipY; // random explosion mirroring (CSBwin DrawClouds)
     internal double nextTime;
   }
 
@@ -565,6 +566,8 @@ public partial class ViewportLayoutEditor
       {
         missile.exploding = true;
         damageSnapshotPending = true; // testing aid: one screenshot per explosion
+        missile.flipX = UnityEngine.Random.value < 0.5f;
+        missile.flipY = UnityEngine.Random.value < 0.5f;
         missile.nextTime = now + (IsOnPartySquare(missile)
             ? FireballOwnSquareSeconds
             : IsMeasuredF2Explosion(missile) ? MeasuredF2Seconds : FireballExplosionSeconds);
@@ -759,7 +762,7 @@ public partial class ViewportLayoutEditor
   }
 
   // Level 1 fireball against the wall two squares ahead, taken from the owner's
-  // DOS recording (2026-12-13): 25 x 19 at (128, 81) from the right-hand
+  // DOS recording (2026-12-13): 27 x 20 at (127, 80) from the right-hand
   // caster side (left side mirrored), 19 frames at 70 Hz.
   private const double MeasuredF2Seconds = 0.27;
 
@@ -846,10 +849,10 @@ public partial class ViewportLayoutEditor
       int top = Mathf.RoundToInt(centerY - height * 0.5f);
       if (missile.exploding && IsMeasuredF2Explosion(missile))
       {
-        width = 25;
-        height = 19;
-        left = missile.right ? 128 : 224 - 128 - width;
-        top = 81;
+        width = 27; // includes the art's thin transparent edge
+        height = 20;
+        left = missile.right ? 127 : 224 - 127 - width;
+        top = 80;
       }
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
@@ -868,6 +871,16 @@ public partial class ViewportLayoutEditor
           int screenX = left + x;
           if (screenX < 0 || screenX >= 224) continue;
           Color32 color = source[y * art.height / height * art.width + x * art.width / width];
+          if (missile.exploding && IsMeasuredF2Explosion(missile))
+          {
+            // Sampling fitted to the DOS frame; source rows run bottom-up.
+            int column = missile.flipX ? width - 1 - x : x;
+            int row = height - 1 - y; // screen row from the top
+            int sourceX = (column * 20 + 9) * art.width / (width * 20);
+            int sourceRow = (row * 2 + 1) * art.height / (height * 2);
+            if (!missile.flipY) sourceRow = art.height - 1 - sourceRow;
+            color = source[sourceRow * art.width + sourceX];
+          }
           if (color.a != 0)
             pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
         }
