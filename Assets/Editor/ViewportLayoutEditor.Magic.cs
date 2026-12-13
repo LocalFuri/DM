@@ -761,14 +761,14 @@ public partial class ViewportLayoutEditor
     return distance == 0 ? 1f : distance == 1 ? 0.6f : distance == 2 ? 0.35f : 0.2f;
   }
 
-  // Level 1 fireball against the wall two squares ahead, taken from the owner's
+  // Fireball against the wall two squares ahead, level 1 values taken from the owner's
   // DOS recording (2026-12-13): 27 x 20 at (127, 80) from the right-hand
   // caster side (left side mirrored), 19 frames at 70 Hz.
   private const double MeasuredF2Seconds = 0.27;
 
   private bool IsMeasuredF2Explosion(SpellMissile missile)
   {
-    if (missile.power != 1 || missile.halfSteps % 2 != 1) return false;
+    if (missile.halfSteps % 2 != 1) return false;
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
     int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
     int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
@@ -849,10 +849,16 @@ public partial class ViewportLayoutEditor
       int top = Mathf.RoundToInt(centerY - height * 0.5f);
       if (missile.exploding && IsMeasuredF2Explosion(missile))
       {
-        width = 27; // includes the art's thin transparent edge
-        height = 20;
-        left = missile.right ? 127 : 224 - 127 - width;
-        top = 80;
+        // Level 1: 27 x 20 (energy floor 48, includes the art's thin
+        // transparent edge). Stronger: scaled by energy as CSBwin, same
+        // centre. Levels 2-6 are not yet compared with DOS.
+        float size = missile.power == 1 ? 1f
+            : Mathf.Max(48, missile.range + 1) / 48f;
+        width = Mathf.RoundToInt(27 * size);
+        height = Mathf.RoundToInt(20 * size);
+        left = Mathf.FloorToInt(141f - width * 0.5f);
+        if (!missile.right) left = 224 - left - width;
+        top = Mathf.FloorToInt(90.5f - height * 0.5f);
       }
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
