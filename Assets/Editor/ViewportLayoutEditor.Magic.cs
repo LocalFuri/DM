@@ -492,6 +492,7 @@ public partial class ViewportLayoutEditor
   {
     internal int level, originX, originY, halfSteps, range, decay;
     internal int power; // spell power level 1-6
+    internal double dropAt; // own square: when the dead drop their items (0 = not pending)
     internal int fireOffset; // where the own-square fire pattern starts
     internal DungeonFacing direction;
     internal bool right, exploding;
@@ -539,6 +540,14 @@ public partial class ViewportLayoutEditor
     for (int i = spellMissiles.Count - 1; i >= 0; --i)
     {
       SpellMissile missile = spellMissiles[i];
+      // The dead drop their items one update after fire and damage were drawn:
+      // dropping takes a while and would hold the picture back.
+      if (missile.dropAt > 0 && now >= missile.dropAt)
+      {
+        missile.dropAt = 0;
+        DropPendingDeadChampions();
+        changed = true;
+      }
       if (now < missile.nextTime) continue;
       changed = true;
       if (missile.exploding || missile.level != previewDungeonLevel)
@@ -563,7 +572,11 @@ public partial class ViewportLayoutEditor
         // the own square, so that one always sounds.
         if (missile.range > 80 || IsOnPartySquare(missile))
           PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
-        if (IsOnPartySquare(missile)) DamagePreviewPartyByFire(missile.range);
+        if (IsOnPartySquare(missile))
+        {
+          DamagePreviewPartyByFire(missile.range);
+          missile.dropAt = now + 0.05;
+        }
         continue;
       }
       missile.range -= missile.decay;
@@ -579,11 +592,61 @@ public partial class ViewportLayoutEditor
 
   // A fireball exploding on the party square hits every champion. At health 0
   // the champion is dead.
+  // Champions killed by the same hit get their dead panel one after the other,
+  // in party order (owner 2026-12-13; about 10 frames at 70 Hz in his DOS
+  // recording).
+  private const double DeadPanelStepSeconds = 0.15;
+  [System.NonSerialized] private Dictionary<string, double> pendingDeadPanels;
+
+  private void DelayDeadPanel(string championName, int deathsBefore)
+  {
+    if (deathsBefore == 0) { pendingDeadPanels?.Remove(championName); return; }
+    pendingDeadPanels ??= new Dictionary<string, double>();
+    pendingDeadPanels[championName] =
+        EditorApplication.timeSinceStartup + deathsBefore * DeadPanelStepSeconds;
+    EditorApplication.update -= ShowPendingDeadPanels;
+    EditorApplication.update += ShowPendingDeadPanels;
+  }
+
+  private bool IsDeadPanelPending(string championName)
+  {
+    return pendingDeadPanels != null && pendingDeadPanels.ContainsKey(championName);
+  }
+
+  private void ShowPendingDeadPanels()
+  {
+    var due = new List<string>();
+    if (pendingDeadPanels != null)
+      foreach (var entry in pendingDeadPanels)
+        if (EditorApplication.timeSinceStartup >= entry.Value) due.Add(entry.Key);
+    foreach (string name in due) pendingDeadPanels.Remove(name);
+    if (pendingDeadPanels == null || pendingDeadPanels.Count == 0)
+      EditorApplication.update -= ShowPendingDeadPanels;
+    if (due.Count == 0) return;
+    PresentEditModePreviewToGameView();
+    RepaintGameViews();
+  }
+
+  [System.NonSerialized] private List<(HeroDefinition hero, int slot)> pendingDeadDrops;
+
+  private void DropPendingDeadChampions()
+  {
+    if (pendingDeadDrops == null || pendingDeadDrops.Count == 0) return;
+    for (int i = 0; i < pendingDeadDrops.Count; i++)
+      DropDeadChampionItems(pendingDeadDrops[i].hero, pendingDeadDrops[i].slot);
+    // Time the panels from now, after all items have been dropped.
+    for (int i = 0; i < pendingDeadDrops.Count; i++)
+      DelayDeadPanel(pendingDeadDrops[i].hero.Name, i);
+    pendingDeadDrops.Clear();
+    PassLeadershipFromDeadChampion();
+  }
+
   private void DamagePreviewPartyByFire(int energy)
   {
     System.Func<int, int> random = limit => UnityEngine.Random.Range(0, limit);
     int damage = FireDamageRules.ExplosionDamage(energy, random);
     bool anyoneDied = false;
+    var dead = new List<string>();
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
@@ -601,13 +664,14 @@ public partial class ViewportLayoutEditor
       if (previewChampionHealth[hero.Name] == 0)
       {
         anyoneDied = true;
-        DropDeadChampionItems(hero, slot);
+        DelayDeadPanel(hero.Name, dead.Count);
+        dead.Add(hero.Name);
+        (pendingDeadDrops ??= new List<(HeroDefinition, int)>()).Add((hero, slot));
       }
     }
     // One scream per explosion, however many champions it killed.
     if (anyoneDied)
       PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
-    PassLeadershipFromDeadChampion();
   }
 
   // Red splash with the health lost, on the champion's status box. Positions
@@ -661,6 +725,8 @@ public partial class ViewportLayoutEditor
       HeroDefinition hero, int left, bool inventoryOfHero)
   {
     if (shownDamage == null || !shownDamage.TryGetValue(hero.Name, out var shown)) return;
+    // As in DOS, a champion killed by the hit shows no damage strip.
+    if (!inventoryOfHero && GetPreviewChampionHealth(hero) <= 0) return;
     int digits = shown.lost.ToString().Length;
     if (inventoryOfHero)
       BlitPartyHudTexture(pixels, LoadSpellArt(ref damageBurst,

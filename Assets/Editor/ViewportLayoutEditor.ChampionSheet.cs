@@ -1238,7 +1238,7 @@ public partial class ViewportLayoutEditor
       int column = GetPartyStatusColumn(slot);
       int left = column * PartyStatusPitch;
       Color32 ink = GetDosChampionColor(slot);
-      if (!selected && GetPreviewChampionHealth(hero) <= 0)
+      if (!selected && GetPreviewChampionHealth(hero) <= 0 && !IsDeadPanelPending(hero.Name))
       {
         PaintDeadChampionStatus(pixels, glyphs, hero, slot, left);
         continue;

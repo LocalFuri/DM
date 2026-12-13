@@ -104,18 +104,19 @@ public partial class ViewportLayoutEditor
     return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
   }
 
-  // Tools > Raise HP (testing tool): doubles each living champion's maximum and
-  // current health. Repeating doubles again. Editor session only, like health.
-  private readonly Dictionary<string, int> previewHealthFactor =
-      new Dictionary<string, int>(System.StringComparer.Ordinal);
+  // Tools > Raise HP, Alt+R (testing tool): sets each living champion's maximum
+  // and current health to 999, the most the display can show (owner
+  // 2026-12-13). Editor session only, like health.
+  private const int RaisedHealth = 999;
+  private readonly HashSet<string> previewRaisedHealth =
+      new HashSet<string>(System.StringComparer.Ordinal);
 
   private int GetPreviewChampionMaximumHealth(HeroDefinition hero)
   {
-    return previewHealthFactor.TryGetValue(hero.Name, out int factor)
-        ? hero.Resources.Health * factor : hero.Resources.Health;
+    return previewRaisedHealth.Contains(hero.Name) ? RaisedHealth : hero.Resources.Health;
   }
 
-  [MenuItem("Tools/Raise HP", false, 130)]
+  [MenuItem("Tools/Raise HP &r", false, 130)]
   private static void RaiseHealthMenu()
   {
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
@@ -124,15 +125,16 @@ public partial class ViewportLayoutEditor
 
   private void RaisePreviewPartyHealth()
   {
+    int raised = 0;
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
       if (hero?.Resources == null || GetPreviewChampionHealth(hero) <= 0) continue;
-      int health = GetPreviewChampionHealth(hero);
-      previewHealthFactor[hero.Name] =
-          previewHealthFactor.TryGetValue(hero.Name, out int factor) ? factor * 2 : 2;
-      previewChampionHealth[hero.Name] = health * 2;
+      previewRaisedHealth.Add(hero.Name);
+      previewChampionHealth[hero.Name] = RaisedHealth;
+      raised++;
     }
+    Debug.Log("RAISE HP: " + raised + " champion(s) set to " + RaisedHealth + " health.");
     PresentEditModePreviewToGameView();
     Repaint();
   }
