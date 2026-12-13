@@ -877,8 +877,9 @@ public partial class ViewportLayoutEditor
         // Level 1 as in DOS: F2 27 x 20, F3 and F4 18 x 13 (energy floor 48,
         // includes the art's thin transparent edge). Stronger: scaled by
         // energy as CSBwin, same centre.
-        // Levels 2-6: art * energy / 256, two thirds of that from F3 on
-        // (level 6 at F2 compared with DOS: 137 x 105 at energy 242).
+        // Levels 2-6: art * energy / 256 at F2, two thirds of that at F3 and
+        // 0.39 at F4 (level 6 DOS recordings: 137 x 105, 90 x 70, 54 x 41),
+        // never smaller than level 1.
         if (missile.power == 1)
         {
           width = measured == 1 ? 27 : 18;
@@ -887,11 +888,12 @@ public partial class ViewportLayoutEditor
         else
         {
           float size = Mathf.Max(48, missile.range + 1) / 256f
-              * (measured == 1 ? 1f : 2f / 3f);
-          width = Mathf.RoundToInt(art.width * size);
-          height = Mathf.RoundToInt(art.height * size);
+              * (measured == 1 ? 1f : measured == 2 ? 2f / 3f : 0.39f);
+          width = Mathf.Max(measured == 1 ? 27 : 18, Mathf.RoundToInt(art.width * size));
+          height = Mathf.Max(measured == 1 ? 20 : 13, Mathf.RoundToInt(art.height * size));
         }
-        float centerRight = measured == 1 ? 141f : measured == 2 ? 132.5f : 129.5f;
+        float centerRight = measured == 1 ? 141f : measured == 2 ? 132.5f
+            : missile.power == 1 ? 129.5f : 127.5f;
         left = Mathf.FloorToInt(centerRight - width * 0.5f);
         if (!missile.right) left = 224 - left - width;
         float centerY2 = measured == 1 ? 90.5f : measured == 2 ? 81f : 83f;
@@ -910,6 +912,12 @@ public partial class ViewportLayoutEditor
           DungeonMap.GetForwardOffset(previewFacing, out int ax, out int ay);
           if (!previewMiniMap.CanEnter(previewX + ax - rx, previewY + ay - ry)) clipLeft = 60;
           if (!previewMiniMap.CanEnter(previewX + ax + rx, previewY + ay + ry)) clipRight = 164;
+          // At F4 the wall two squares ahead (78 wide) hides still more.
+          if (measured == 3)
+          {
+            if (!previewMiniMap.CanEnter(previewX + 2 * ax - rx, previewY + 2 * ay - ry)) clipLeft = 78;
+            if (!previewMiniMap.CanEnter(previewX + 2 * ax + rx, previewY + 2 * ay + ry)) clipRight = 146;
+          }
         }
       }
       Color32[] source = art.GetPixels32();
