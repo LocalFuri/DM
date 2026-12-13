@@ -166,7 +166,7 @@ public partial class ViewportLayoutEditor
   {
     HeroDefinition hero = GetPreviewChampionDefinition(championName);
     if (hero?.Resources == null) return;
-    if (championState.PoisonStep(hero.Name, strength, hero.Resources.Health, previewGameTick))
+    if (championState.PoisonStep(hero.Name, strength, GetPreviewChampionMaximumHealth(hero), previewGameTick))
       PresentEditModePreviewToGameView();
   }
 
@@ -475,7 +475,12 @@ public partial class ViewportLayoutEditor
   private const double FireballExplosionSeconds = 0.5; // by eye, not measured
   // An explosion on the party's own square fills the whole view (owner's
   // CSBwin recording, 2026-12-12: a still pattern for about 0.3 s).
-  private const string FireballFireTileArtPath = "Assets/Art/Spells/Fire_effect_tile_489_48x31.png";
+  // Three densities (DOS graphics 489-491), chosen by the explosion's energy as
+  // in CSBwin DrawClouds: below 32, 32 to 127, 128 and more.
+  private static readonly string[] FireballFireTileArtPaths = {
+      "Assets/Art/Spells/Fire_effect_tile_489_48x31.png",
+      "Assets/Art/Spells/Fire_effect_tile_490_48x31.png",
+      "Assets/Art/Spells/Fire_effect_tile_491_48x31.png" };
   private const double FireballOwnSquareSeconds = 0.3;
 
   // Apple flight widths, with the last step made smaller so that no two
@@ -494,7 +499,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private List<SpellMissile> spellMissiles;
   [System.NonSerialized] private Texture2D fireballArt;
   [System.NonSerialized] private Texture2D fireballExplosionArt;
-  [System.NonSerialized] private Texture2D fireballFireTileArt;
+  private readonly Texture2D[] fireballFireTileArt = new Texture2D[3];
 
   private void LaunchFireball(int partySlot, int range, int maximumMana)
   {
@@ -608,8 +613,26 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D damageStrip, damageBurst;
   [System.NonSerialized] private Dictionary<string, (int lost, double until)> shownDamage;
 
+  // Testing aid: saves the 320x200 frame in which champions are first shown
+  // hurt, to compare with the DOS recording.
+  [System.NonSerialized] private bool damageSnapshotPending;
+
+  private void SaveDamageSnapshotIfPending()
+  {
+    if (!damageSnapshotPending) return;
+    damageSnapshotPending = false;
+    string folder = System.IO.Path.GetFullPath(
+        System.IO.Path.Combine(Application.dataPath, "../Logs/DamageSnapshots"));
+    System.IO.Directory.CreateDirectory(folder);
+    string path = System.IO.Path.Combine(folder,
+        "damage_" + System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + ".png");
+    System.IO.File.WriteAllBytes(path, editModePreviewTexture.EncodeToPNG());
+    Debug.Log("DAMAGE SNAPSHOT saved: " + path);
+  }
+
   private void ShowChampionDamage(string championName, int lost)
   {
+    damageSnapshotPending = true;
     if (shownDamage == null) shownDamage = new Dictionary<string, (int, double)>();
     shownDamage[championName] = (lost, EditorApplication.timeSinceStartup + DamageShownSeconds);
     EditorApplication.update -= ExpireChampionDamage;
@@ -663,9 +686,11 @@ public partial class ViewportLayoutEditor
         && missile.originY + fy * (missile.halfSteps / 2) == previewY;
   }
 
-  private void PaintOwnSquareFire(Color32[] pixels)
+  private void PaintOwnSquareFire(Color32[] pixels, int energy)
   {
-    Texture2D tile = LoadSpellArt(ref fireballFireTileArt, FireballFireTileArtPath);
+    int size = energy >> 5;
+    int density = size == 0 ? 0 : size > 3 ? 2 : 1;
+    Texture2D tile = LoadSpellArt(ref fireballFireTileArt[density], FireballFireTileArtPaths[density]);
     if (tile == null) return;
     Color32[] source = tile.GetPixels32();
     for (int y = 0; y < 136; y++)
@@ -687,7 +712,7 @@ public partial class ViewportLayoutEditor
       if (missile.level != previewDungeonLevel) continue;
       if (missile.exploding && IsOnPartySquare(missile))
       {
-        PaintOwnSquareFire(pixels);
+        PaintOwnSquareFire(pixels, missile.range);
         continue;
       }
       if (missile.direction != previewFacing) continue;
@@ -991,7 +1016,7 @@ public partial class ViewportLayoutEditor
     }
     else
     {
-      int maximum = drinker.Resources.Health;
+      int maximum = GetPreviewChampionMaximumHealth(drinker);
       int health = GetPreviewChampionHealth(drinker);
       int healed = PotionRules.HealthAfterPotion(health, maximum, power);
       previewChampionHealth[drinker.Name] = healed;

@@ -1268,7 +1268,7 @@ public partial class ViewportLayoutEditor
       if (hero.Resources.Health > 0)
       {
         int healthHeight = Mathf.CeilToInt(
-            (float)GetPreviewChampionHealth(hero) / hero.Resources.Health * statusBarHeight);
+            (float)GetPreviewChampionHealth(hero) / GetPreviewChampionMaximumHealth(hero) * statusBarHeight);
         if (healthHeight > 0)
           FillChampionSheetRect(pixels, left + 45, 2 + statusBarHeight - healthHeight, 4, healthHeight, ink);
       }

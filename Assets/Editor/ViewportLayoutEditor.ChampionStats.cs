@@ -104,11 +104,45 @@ public partial class ViewportLayoutEditor
     return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
   }
 
+  // Tools > Raise HP (testing tool): doubles each living champion's maximum and
+  // current health. Repeating doubles again. Editor session only, like health.
+  private readonly Dictionary<string, int> previewHealthFactor =
+      new Dictionary<string, int>(System.StringComparer.Ordinal);
+
+  private int GetPreviewChampionMaximumHealth(HeroDefinition hero)
+  {
+    return previewHealthFactor.TryGetValue(hero.Name, out int factor)
+        ? hero.Resources.Health * factor : hero.Resources.Health;
+  }
+
+  [MenuItem("Tools/Raise HP", false, 130)]
+  private static void RaiseHealthMenu()
+  {
+    foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
+      window.RaisePreviewPartyHealth();
+  }
+
+  private void RaisePreviewPartyHealth()
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null || GetPreviewChampionHealth(hero) <= 0) continue;
+      int health = GetPreviewChampionHealth(hero);
+      previewHealthFactor[hero.Name] =
+          previewHealthFactor.TryGetValue(hero.Name, out int factor) ? factor * 2 : 2;
+      previewChampionHealth[hero.Name] = health * 2;
+    }
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
   private int GetPreviewChampionHealth(HeroDefinition hero)
   {
     if (hero?.Resources == null) return 0;
     return previewChampionHealth.TryGetValue(hero.Name, out int health)
-        ? Mathf.Clamp(health, 0, hero.Resources.Health) : hero.Resources.Health;
+        ? Mathf.Clamp(health, 0, GetPreviewChampionMaximumHealth(hero))
+        : GetPreviewChampionMaximumHealth(hero);
   }
 
   // HEAL (wand etc., owner rule 2026-12-10): heals only the champion who uses
@@ -125,7 +159,7 @@ public partial class ViewportLayoutEditor
   {
     healedSteps = 0;
     if (hero?.Resources == null) return false;
-    int maximum = hero.Resources.Health;
+    int maximum = GetPreviewChampionMaximumHealth(hero);
     int health = GetPreviewChampionHealth(hero);
     int mana = GetPreviewChampionMana(hero);
     int missing = maximum - health;
@@ -285,7 +319,7 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetText(pixels, statusGlyphs, 4, 161, "MANA");
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 104, 161, "LOAD", loadInk);
 
-    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, hero.Resources.Health);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, GetPreviewChampionMaximumHealth(hero));
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, hero.Resources.Stamina / 10);
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 161, mana, GetPreviewChampionMaximumMana(hero));
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);

@@ -1713,6 +1713,7 @@ private static void HandleGameViewPointerDown(
       return;
 
     editModePreviewTexture.Apply(false);
+    SaveDamageSnapshotIfPending();
 
     StealViewportTextureIfNeeded(dungeonImage);
     ApplyExact320x200EditModePresentation(dungeonImage);
