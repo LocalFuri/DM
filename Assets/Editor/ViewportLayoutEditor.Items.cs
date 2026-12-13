@@ -293,34 +293,46 @@ public partial class ViewportLayoutEditor
   // Champion mirrors use the same wall-ornament ViewEdit calibration model.
   // F1 includes the portrait; F2/F3 show frames only. These rows change only the
   // projected ornament artwork, never the underlying V17 wall geometry.
+  // Speed draft (owner 2026-12-13): a changed value is red until Apply, and is
+  // dropped when the party moves to another map tile. -1 = nothing pending.
+  private int speedDraftPerSquare = -1;
+  private int speedDraftLevel, speedDraftX, speedDraftY;
+
   private void DrawGenericThrowViewEditControls()
   {
+    // Shown per square; stored per half square, the flight step.
+    int applied = GenericThrowDelayMs * 2;
+    if (speedDraftPerSquare >= 0 && (speedDraftLevel != previewDungeonLevel
+        || speedDraftX != previewX || speedDraftY != previewY))
+    {
+      speedDraftPerSquare = -1;
+      GUI.FocusControl(null); // the text field must show the old value again
+    }
+    bool pending = speedDraftPerSquare >= 0;
+    int shown = pending ? speedDraftPerSquare : applied;
     EditorGUILayout.BeginHorizontal();
-    GUILayout.Label("Throw flight", EditorStyles.boldLabel, GUILayout.Width(110f));
-    GUILayout.Label("Delay (ms)", GUILayout.Width(72f));
-    int oldDelay = GenericThrowDelayMs;
-    int newDelay = EditorGUILayout.IntField(oldDelay, GUILayout.Width(55f));
-    GUILayout.Space(8f);
-    GUILayout.Label("Flight Y offset", GUILayout.Width(95f));
-    int oldY = GenericThrowFlightYOffset;
-    int newY = EditorGUILayout.IntField(oldY, GUILayout.Width(48f));
-    GUILayout.Space(8f);
-    GUILayout.Label("Mouse Y max", GUILayout.Width(90f));
-    int oldMouseYMax = GenericThrowMouseYMax;
-    int newMouseYMax = EditorGUILayout.IntField(oldMouseYMax, GUILayout.Width(48f));
+    Color normalColor = GUI.contentColor;
+    if (pending) GUI.contentColor = Color.red;
+    // Labels only as wide as their text, so the row stays tight.
+    GUILayout.Label("Delay (ms)", GUILayout.ExpandWidth(false));
+    int typed = EditorGUILayout.IntField(shown, GUILayout.Width(32f));
+    GUI.contentColor = normalColor;
+    bool apply = pending && GUILayout.Button("Apply", GUILayout.Width(58f));
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
-    if (newDelay != oldDelay) GenericThrowDelayMs = newDelay;
-    if (newMouseYMax != oldMouseYMax)
+    if (typed != shown)
     {
-      GenericThrowMouseYMax = newMouseYMax;
-      Debug.Log("THROW MOUSE Y LIMIT: 0.." + GenericThrowMouseYMax + " (GameView Y from top)");
+      speedDraftPerSquare = typed == applied ? -1 : Mathf.Clamp(typed, 0, 999);
+      speedDraftLevel = previewDungeonLevel;
+      speedDraftX = previewX;
+      speedDraftY = previewY;
+      Repaint();
     }
-    if (newY != oldY)
+    if (apply)
     {
-      GenericThrowFlightYOffset = newY;
-      RefreshEditModePreview();
-      RepaintGameViews();
+      GenericThrowDelayMs = speedDraftPerSquare / 2; // at least 20 ms per half square
+      speedDraftPerSquare = -1;
+      GUI.FocusControl(null);
       Repaint();
     }
 

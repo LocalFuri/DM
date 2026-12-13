@@ -316,14 +316,14 @@ public partial class ViewportLayoutEditor
   private static string ChampionSkillExperienceKey(string name, int skill) =>
       "ViewportLayoutEditor.SkillExperience." + skill + "." + NormalizeChampionAssetKey(name);
 
-  // Tools > Raise Skills (testing tool, owner 2026-12-13): every skill of every
+  // Tools > Raise Skills, Alt+S (testing tool, owner 2026-12-13): every skill of every
   // champion counts as mastery 15, so spells reach their full strength, as with
   // the owner's levelled DOS save. Stored experience is not changed; a script
   // reload switches it off. Mana is already 999 in the preview.
   private const int RaisedSkillMastery = 15;
   private static bool previewRaisedSkills;
 
-  [MenuItem("Tools/Raise Skills", false, 131)]
+  [MenuItem("Tools/Raise Skills &s", false, 131)]
   private static void RaiseSkillsMenu()
   {
     previewRaisedSkills = true;
@@ -537,6 +537,8 @@ public partial class ViewportLayoutEditor
       decay -= 1;
     }
     spellMissiles ??= new List<SpellMissile>();
+    trackedPartyX = previewX;
+    trackedPartyY = previewY;
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
@@ -549,6 +551,28 @@ public partial class ViewportLayoutEditor
     PresentEditModePreviewToGameView();
   }
 
+  private void ExplodeSpellMissile(SpellMissile missile, double now)
+  {
+    missile.exploding = true;
+    damageSnapshotPending = true; // testing aid: one screenshot per explosion
+    missile.flipX = UnityEngine.Random.value < 0.5f;
+    missile.flipY = UnityEngine.Random.value < 0.5f;
+    missile.nextTime = now + (IsOnPartySquare(missile)
+        ? FireballOwnSquareSeconds
+        : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
+    // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
+    // the party, except far away (see FireballExplosionVolume).
+    float volume = FireballExplosionVolume(missile);
+    if (volume > 0f)
+      PlayEditorPreviewClip(
+          AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath), volume);
+    if (IsOnPartySquare(missile))
+    {
+      DamagePreviewPartyByFire(missile.range);
+      missile.dropAt = now + 0.05;
+    }
+  }
+
   private void UpdateSpellMissiles()
   {
     if (spellMissiles == null || spellMissiles.Count == 0)
@@ -558,6 +582,16 @@ public partial class ViewportLayoutEditor
     }
     double now = EditorApplication.timeSinceStartup;
     bool changed = false;
+    bool partyMoved = previewX != trackedPartyX || previewY != trackedPartyY;
+    int movedX = previewX - trackedPartyX, movedY = previewY - trackedPartyY;
+    if (partyMoved)
+    {
+      trackedPartyX = previewX;
+      trackedPartyY = previewY;
+      trackedPartyMoveTime = now;
+    }
+    // Running: the last step is no older than a slow step takes.
+    bool partyStanding = now - trackedPartyMoveTime > 5 * GenericThrowStepSeconds;
     for (int i = spellMissiles.Count - 1; i >= 0; --i)
     {
       SpellMissile missile = spellMissiles[i];
@@ -568,6 +602,18 @@ public partial class ViewportLayoutEditor
         missile.dropAt = 0;
         DropPendingDeadChampions();
         changed = true;
+      }
+      // Contact (CSBwin MissileTimer): a fireball that reaches a standing party,
+      // or that the party steps into from the side or head-on, explodes on
+      // them. Following it never does (owner 2026-12-13: it cannot be caught).
+      // On its launch square it is only leaving the casters.
+      if (!missile.exploding && missile.level == previewDungeonLevel
+          && ((partyMoved && !IsFollowing(missile, movedX, movedY)) || partyStanding)
+          && IsOnPartySquare(missile) && !IsOnLaunchSquare(missile))
+      {
+        ExplodeSpellMissile(missile, now);
+        changed = true;
+        continue;
       }
       if (now < missile.nextTime) continue;
       changed = true;
@@ -584,24 +630,7 @@ public partial class ViewportLayoutEditor
             missile.originY + fy * (next / 2));
       if (hit)
       {
-        missile.exploding = true;
-        damageSnapshotPending = true; // testing aid: one screenshot per explosion
-        missile.flipX = UnityEngine.Random.value < 0.5f;
-        missile.flipY = UnityEngine.Random.value < 0.5f;
-        missile.nextTime = now + (IsOnPartySquare(missile)
-            ? FireballOwnSquareSeconds
-            : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
-        // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
-        // the party, except far away (see FireballExplosionVolume).
-        float volume = FireballExplosionVolume(missile);
-        if (volume > 0f)
-          PlayEditorPreviewClip(
-              AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath), volume);
-        if (IsOnPartySquare(missile))
-        {
-          DamagePreviewPartyByFire(missile.range);
-          missile.dropAt = now + 0.05;
-        }
+        ExplodeSpellMissile(missile, now);
         continue;
       }
       missile.range -= missile.decay;
@@ -810,6 +839,18 @@ public partial class ViewportLayoutEditor
       if (dx == fx * squares && dy == fy * squares) return squares;
     return 0;
   }
+
+  [System.NonSerialized] private int trackedPartyX, trackedPartyY;
+  [System.NonSerialized] private double trackedPartyMoveTime;
+
+  // True when the party's last step went the way the missile flies.
+  private static bool IsFollowing(SpellMissile missile, int movedX, int movedY)
+  {
+    DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+    return movedX == fx && movedY == fy;
+  }
+
+  private static bool IsOnLaunchSquare(SpellMissile missile) => missile.halfSteps < 2;
 
   private bool IsOnPartySquare(SpellMissile missile)
   {

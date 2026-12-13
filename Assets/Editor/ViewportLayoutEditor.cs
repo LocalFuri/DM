@@ -23,12 +23,12 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const double TurningDelaySeconds = 0.150;
 
   // Generic throwing controls; independent of movement/turn throttling.
-  private const string PrefsGenericThrowDelayMs = "ViewportLayoutEditor.GenericThrowDelayMs.V3";
+  // V4 (owner 2026-12-13): 140 ms replaces the measured 236 ms so that thrown
+  // objects and spells match the party's top walking speed.
+  private const string PrefsGenericThrowDelayMs = "ViewportLayoutEditor.GenericThrowDelayMs.V4";
   // V3 preference uses the measured CSBwin Normal-speed missile timer interval
   // (five timer gaps measured at 236.2 ms on 2026-11-08). A new key avoids
   // inheriting the earlier unverified 40-ms experiment or old slow values.
-  private const string PrefsGenericThrowFlightY = "ViewportLayoutEditor.GenericThrowFlightY";
-  private const string PrefsGenericThrowMouseYMax = "ViewportLayoutEditor.GenericThrowMouseYMax";
   // DOS-style Apple flying perspective: editor calibration, flight-only.
   // Full 320x200 coordinates; the 224px-wide dungeon has center X=112.
   private const string PrefsDosAppleVanishingX = "ViewportLayoutEditor.DosAppleVanishingX";
@@ -45,21 +45,17 @@ public partial class ViewportLayoutEditor : EditorWindow
   }
   private bool dosAppleVanishingDraftInitialized;
   private int dosAppleVanishingDraftX, dosAppleVanishingDraftY;
-  private static int GenericThrowMouseYMax
-  {
-    get { return Mathf.Clamp(EditorPrefs.GetInt(PrefsGenericThrowMouseYMax, 100), 0, 200); }
-    set { EditorPrefs.SetInt(PrefsGenericThrowMouseYMax, Mathf.Clamp(value, 0, 200)); }
-  }
+  // Lowest GameView Y (from the top) at which releasing the mouse still throws
+  // (input box removed 2026-12-13).
+  private const int GenericThrowMouseYMax = 100;
   private static int GenericThrowDelayMs
   {
-    get { return Mathf.Clamp(EditorPrefs.GetInt(PrefsGenericThrowDelayMs, 236), 20, 2000); }
+    get { return Mathf.Clamp(EditorPrefs.GetInt(PrefsGenericThrowDelayMs, 140), 20, 2000); }
     set { EditorPrefs.SetInt(PrefsGenericThrowDelayMs, Mathf.Clamp(value, 20, 2000)); }
   }
-  private static int GenericThrowFlightYOffset
-  {
-    get { return Mathf.Clamp(EditorPrefs.GetInt(PrefsGenericThrowFlightY, 0), -40, 40); }
-    set { EditorPrefs.SetInt(PrefsGenericThrowFlightY, Mathf.Clamp(value, -40, 40)); }
-  }
+  // Flight height of thrown objects, the owner's calibrated ViewEdit value
+  // (input box removed 2026-12-13).
+  private const int GenericThrowFlightYOffset = 40;
   private static double GenericThrowStepSeconds { get { return GenericThrowDelayMs / 1000.0; } }
 
   private static double s_nextMovementAllowedTime;

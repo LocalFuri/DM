@@ -2028,10 +2028,13 @@ private static void HandleGameViewPointerDown(
       return;
 
     int movementTicks = ApplyPreviewPartyStepStamina();
-    // The existing 200 ms normal movement delay represents two preview ticks.
+    // Owner 2026-12-13: a tick is one half-square of a flying spell or thrown
+    // object, so the fastest party is exactly as fast and never catches up.
+    // Default 140 ms = 0.28 s per square, the party's top speed measured in
+    // the owner's DOS recording.
     if (NavigationDelayEnabled)
       s_nextMovementAllowedTime = EditorApplication.timeSinceStartup
-          + movementTicks * (MovementDelaySeconds / 2);
+          + movementTicks * GenericThrowStepSeconds;
 
     // Backward input on any staircase takes the linked stairs, just like
     // turning. Forward/strafe retain normal movement semantics.
