@@ -474,14 +474,14 @@ public partial class ViewportLayoutEditor
   private const string FireballExplosionSoundPath = "Assets/Audio/Explosion.wav";
   private const double FireballExplosionSeconds = 0.5; // by eye, not measured
   // An explosion on the party's own square fills the whole view (owner's
-  // CSBwin recording, 2026-12-12: a still pattern for about 0.3 s).
+  // CSBwin recording, 2026-12-12: a still pattern; duration set by the owner below).
   // Three densities (DOS graphics 489-491), chosen by the explosion's energy as
   // in CSBwin DrawClouds: below 32, 32 to 127, 128 and more.
   private static readonly string[] FireballFireTileArtPaths = {
       "Assets/Art/Spells/Fire_effect_tile_489_48x31.png",
       "Assets/Art/Spells/Fire_effect_tile_490_48x31.png",
       "Assets/Art/Spells/Fire_effect_tile_491_48x31.png" };
-  private const double FireballOwnSquareSeconds = 0.3;
+  private const double FireballOwnSquareSeconds = 2.0; // owner 2026-12-13
 
   // Apple flight widths, with the last step made smaller so that no two
   // steps draw the ball in the same place (it looked stalled). The last
@@ -491,6 +491,7 @@ public partial class ViewportLayoutEditor
   private sealed class SpellMissile
   {
     internal int level, originX, originY, halfSteps, range, decay;
+    internal int fireOffset; // where the own-square fire pattern starts
     internal DungeonFacing direction;
     internal bool right, exploding;
     internal double nextTime;
@@ -516,6 +517,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
+      fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -608,8 +610,8 @@ public partial class ViewportLayoutEditor
   }
 
   // Red splash with the health lost, on the champion's status box. Positions
-  // from CSBwin DisplayCharacterDamage; time as in the owner's recording.
-  private const double DamageShownSeconds = 0.6;
+  // from CSBwin DisplayCharacterDamage; time set by the owner.
+  private const double DamageShownSeconds = 2.0; // owner 2026-12-13
   [System.NonSerialized] private Texture2D damageStrip, damageBurst;
   [System.NonSerialized] private Dictionary<string, (int lost, double until)> shownDamage;
 
@@ -686,7 +688,11 @@ public partial class ViewportLayoutEditor
         && missile.originY + fy * (missile.halfSteps / 2) == previewY;
   }
 
-  private void PaintOwnSquareFire(Color32[] pixels, int energy)
+  // 48 x 30. Matches all pixels of the owner's CSBwin recording (2026-12-13,
+  // graphic 491); the random start position is assumed to cover the whole strip.
+  private const int FireRingPixels = 1440;
+
+  private void PaintOwnSquareFire(Color32[] pixels, int energy, int offset)
   {
     int size = energy >> 5;
     int density = size == 0 ? 0 : size > 3 ? 2 : 1;
@@ -696,8 +702,10 @@ public partial class ViewportLayoutEditor
     for (int y = 0; y < 136; y++)
       for (int x = 0; x < 224; x++)
       {
-        // Tiled from the top left of the view (screen row 33).
-        Color32 color = source[(tile.height - 1 - y % tile.height) * tile.width + x % tile.width];
+        // Not a rectangular tile: the graphic's first 30 rows are read as one
+        // endless strip, one screen line (224) after the other.
+        int at = (224 * y + x + offset) % FireRingPixels;
+        Color32 color = source[(tile.height - 1 - at / tile.width) * tile.width + at % tile.width];
         if (color.a != 0)
           pixels[(PreviewHeight - 1 - 33 - y) * PreviewWidth + x] = color;
       }
@@ -712,7 +720,7 @@ public partial class ViewportLayoutEditor
       if (missile.level != previewDungeonLevel) continue;
       if (missile.exploding && IsOnPartySquare(missile))
       {
-        PaintOwnSquareFire(pixels, missile.range);
+        PaintOwnSquareFire(pixels, missile.range, missile.fireOffset);
         continue;
       }
       if (missile.direction != previewFacing) continue;
