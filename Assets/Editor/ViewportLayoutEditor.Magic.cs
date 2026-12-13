@@ -491,6 +491,7 @@ public partial class ViewportLayoutEditor
   private sealed class SpellMissile
   {
     internal int level, originX, originY, halfSteps, range, decay;
+    internal int power; // spell power level 1-6
     internal int fireOffset; // where the own-square fire pattern starts
     internal DungeonFacing direction;
     internal bool right, exploding;
@@ -502,7 +503,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D fireballExplosionArt;
   private readonly Texture2D[] fireballFireTileArt = new Texture2D[3];
 
-  private void LaunchFireball(int partySlot, int range, int maximumMana)
+  private void LaunchFireball(int partySlot, int range, int maximumMana, int power)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
@@ -517,7 +518,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
-      fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
+      power = power, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -720,7 +721,9 @@ public partial class ViewportLayoutEditor
       if (missile.level != previewDungeonLevel) continue;
       if (missile.exploding && IsOnPartySquare(missile))
       {
-        PaintOwnSquareFire(pixels, missile.range, missile.fireOffset);
+        // Owner rule 2026-12-13, differs from CSBwin: a level 1 fireball always
+        // shows the thinnest pattern (489), whatever its energy.
+        PaintOwnSquareFire(pixels, missile.power == 1 ? 0 : missile.range, missile.fireOffset);
         continue;
       }
       if (missile.direction != previewFacing) continue;
@@ -1129,7 +1132,7 @@ public partial class ViewportLayoutEditor
         ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
             + (recipe.EffectId == SpellEffect.Fireball ? "" : ": spell missile flight not built yet"));
         if (recipe.EffectId == SpellEffect.Fireball)
-          LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster));
+          LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power);
         break;
       }
       default:
