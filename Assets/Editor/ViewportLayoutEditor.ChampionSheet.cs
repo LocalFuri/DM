@@ -1275,7 +1275,8 @@ public partial class ViewportLayoutEditor
       if (hero.Resources.Stamina > 0)
       {
         int staminaHeight = Mathf.CeilToInt(
-            (float)GetChampionStaminaTenths(hero) / hero.Resources.Stamina * statusBarHeight);
+            (float)GetChampionStaminaTenths(hero) / GetPreviewChampionMaximumStamina(hero)
+            * statusBarHeight);
         if (staminaHeight > 0)
           FillChampionSheetRect(pixels, left + 52, 2 + statusBarHeight - staminaHeight, 4, staminaHeight, ink);
       }

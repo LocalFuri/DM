@@ -1874,13 +1874,6 @@ public partial class ViewportLayoutEditor
     }
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
-      if (GUILayout.Button(new GUIContent("Revive",
-              "Bring all dead champions back with full health."),
-          GUILayout.Width(52f)))
-        ReviveDeadChampions();
-    }
-    using (new EditorGUI.DisabledScope(Application.isPlaying))
-    {
       var testLabel = new GUIContent(monsterTestEnabled ? "Monster Test: On" : "Monster Test: Off",
           "Toggle the temporary Giant Scorpion encounter in ViewEdit.");
       var testStyle = new GUIStyle(GUI.skin.button);

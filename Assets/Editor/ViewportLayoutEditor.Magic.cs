@@ -159,7 +159,8 @@ public partial class ViewportLayoutEditor
 
   private int GetPreviewChampionMaximumHealth(string championName)
   {
-    return GetPreviewChampionDefinition(championName)?.Resources?.Health ?? 0;
+    HeroDefinition champion = GetPreviewChampionDefinition(championName);
+    return champion?.Resources == null ? 0 : GetPreviewChampionMaximumHealth(champion);
   }
 
   private void PoisonPreviewChampion(string championName, int strength)
@@ -327,10 +328,13 @@ public partial class ViewportLayoutEditor
   private static void RaiseSkillsMenu()
   {
     previewRaisedSkills = true;
-    Debug.Log("RAISE SKILLS: all skills count as mastery " + RaisedSkillMastery + ".");
+    Debug.Log("RAISE SKILLS: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue + ".");
+    // ShowInfo is static; call it before the refresh so the picture includes it.
+    ShowInfo("RAISE SKILLS: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue);
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
     {
-      window.PresentEditModePreviewToGameView();
+      window.RefillRaisedChampions();
+      window.RefreshEditModePreview();
       window.Repaint();
     }
   }
@@ -508,8 +512,23 @@ public partial class ViewportLayoutEditor
   // two steps (third square) are estimates, not measured.
   private static readonly int[] FireballPathW = { 15, 13, 10, 8, 6, 5, 4, 3 };
 
+  // Poison Bolt (DOS Des Ven). Shares the fireball missile flight. Level 6
+  // placements match the owner's DOS clip "poison bolt level 6 at f2_2":
+  // three flight positions and the burst two squares ahead, right-hand caster
+  // side (left side mirrored, assumed). left, top, width, height on 320x200.
+  private const string PoisonBoltArtPath = "Assets/Art/Explosion/Poison_Spell_Bolt_28x24.png";
+  private const string PoisonExplosionArtPath = "Assets/Art/Explosion/Poison_Spell_Explosion_147x91.png";
+  private const string PoisonExplosionSoundPath = "Assets/Audio/Spell.wav"; // best match to the clip
+  private static readonly RectInt[] PoisonFlightLevel6 = {
+      new(145, 59, 27, 22), new(137, 62, 22, 19), new(132, 67, 16, 14) };
+  // Where in each drawn pixel the art is sampled (percent), fitted to the clip.
+  private static readonly Vector2Int[] PoisonFlightSample = {
+      new(70, 45), new(45, 40), new(55, 45) };
+  private static readonly RectInt PoisonBurstF2Level6 = new(127, 81, 27, 17);
+
   private sealed class SpellMissile
   {
+    internal bool poison; // Poison Bolt instead of Fireball
     internal int level, originX, originY, halfSteps, range, decay;
     internal int power; // spell power level 1-6
     internal double dropAt; // own square: when the dead drop their items (0 = not pending)
@@ -524,8 +543,11 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D fireballArt;
   [System.NonSerialized] private Texture2D fireballExplosionArt;
   private readonly Texture2D[] fireballFireTileArt = new Texture2D[3];
+  [System.NonSerialized] private Texture2D poisonBoltArt;
+  [System.NonSerialized] private Texture2D poisonExplosionArt;
 
-  private void LaunchFireball(int partySlot, int range, int maximumMana, int power)
+  private void LaunchFireball(int partySlot, int range, int maximumMana, int power,
+      bool poison = false)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
@@ -542,7 +564,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
-      power = power, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
+      power = power, poison = poison, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -565,7 +587,18 @@ public partial class ViewportLayoutEditor
     float volume = FireballExplosionVolume(missile);
     if (volume > 0f)
       PlayEditorPreviewClip(
-          AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath), volume);
+          AssetDatabase.LoadAssetAtPath<AudioClip>(
+              missile.poison ? PoisonExplosionSoundPath : FireballExplosionSoundPath), volume);
+    if (missile.poison)
+    {
+      missile.nextTime = now + MeasuredExplosionSeconds;
+      // No guessed values: only what the DOS clip shows is drawn.
+      if (IsOnPartySquare(missile))
+        Debug.LogWarning("POISON BOLT: hit on the party square; DOS damage and picture not built.");
+      else if (missile.power != 6 || MeasuredExplosionSquares(missile) != 1)
+        Debug.LogWarning("POISON BOLT: burst not drawn, only level 6 two squares ahead is measured.");
+      return;
+    }
     if (IsOnPartySquare(missile))
     {
       DamagePreviewPartyByFire(missile.range);
@@ -708,7 +741,8 @@ public partial class ViewportLayoutEditor
       int health = GetPreviewChampionHealth(hero);
       if (health <= 0) continue;
       previewChampionShield.TryGetValue(hero.Name, out int shield);
-      int lost = FireDamageRules.ChampionDamage(damage, hero.Attributes.AntiFire,
+      int lost = FireDamageRules.ChampionDamage(damage,
+          previewRaisedSkills ? RaisedValue : hero.Attributes.AntiFire,
           GetPreviewChampionAttribute(hero, PreviewAttribute.Vitality),
           shield + previewPartyShield, previewFireShield, random);
       previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
@@ -889,6 +923,11 @@ public partial class ViewportLayoutEditor
     foreach (SpellMissile missile in spellMissiles)
     {
       if (missile.level != previewDungeonLevel) continue;
+      if (missile.poison)
+      {
+        BlitPoisonMissile(pixels, missile);
+        continue;
+      }
       if (missile.exploding && IsOnPartySquare(missile))
       {
         // Owner rule 2026-12-13, differs from CSBwin: a level 1 fireball always
@@ -1017,6 +1056,71 @@ public partial class ViewportLayoutEditor
           if (color.a != 0)
             pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
         }
+      }
+    }
+  }
+
+  // Poison Bolt keeps its bright colours at every distance (as in the DOS clip).
+  private void BlitPoisonMissile(Color32[] pixels, SpellMissile missile)
+  {
+    if (missile.direction != previewFacing) return;
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
+    int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
+    if (dx * fy - dy * fx != 0) return; // other lane
+    int stage = (dx * fx + dy * fy) * 2 + missile.halfSteps % 2;
+    if (stage < 0 || stage >= FireballPathW.Length) return;
+
+    RectInt rect;
+    Vector2Int sample = new(50, 50);
+    if (missile.exploding)
+    {
+      if (missile.power != 6 || MeasuredExplosionSquares(missile) != 1) return;
+      rect = PoisonBurstF2Level6;
+    }
+    else if (missile.power == 6 && stage < PoisonFlightLevel6.Length)
+    {
+      rect = PoisonFlightLevel6[stage];
+      sample = PoisonFlightSample[stage];
+    }
+    else
+      rect = default;
+
+    Texture2D art = missile.exploding
+        ? LoadSpellArt(ref poisonExplosionArt, PoisonExplosionArtPath)
+        : LoadSpellArt(ref poisonBoltArt, PoisonBoltArtPath);
+    if (art == null) return;
+    if (rect.width == 0)
+    {
+      // Other levels and distances: the fireball flight rule (not compared with DOS).
+      float path = FireballPathW[stage] / (float)FireballPathW[0];
+      float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * path;
+      float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * path;
+      float scale = path * Mathf.Max(96, missile.range + 1) / 256f;
+      int w = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
+      int h = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
+      rect = new RectInt(Mathf.RoundToInt(centerX - w * 0.5f),
+          Mathf.RoundToInt(centerY - h * 0.5f), w, h);
+    }
+    int left = missile.right ? rect.x : 224 - rect.x - rect.width;
+
+    Color32[] source = art.GetPixels32();
+    for (int row = 0; row < rect.height; row++) // screen row from the top
+    {
+      int screenY = rect.y + row;
+      if (screenY < 33 || screenY >= 169) continue; // dungeon view only
+      int sourceRow = (row * 100 + sample.y) * art.height / (rect.height * 100);
+      if (missile.exploding && missile.flipY) sourceRow = art.height - 1 - sourceRow;
+      for (int column = 0; column < rect.width; column++)
+      {
+        int screenX = left + column;
+        if (screenX < 0 || screenX >= 224) continue;
+        int sourceX = (column * 100 + sample.x) * art.width / (rect.width * 100);
+        if (missile.exploding && missile.flipX) sourceX = art.width - 1 - sourceX;
+        // Texture rows run bottom-up.
+        Color32 color = source[(art.height - 1 - sourceRow) * art.width + sourceX];
+        if (color.a != 0)
+          pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
       }
     }
   }
@@ -1261,7 +1365,7 @@ public partial class ViewportLayoutEditor
     else if (isStamina)
     {
       // Stamina is stored in tenths, as in DOS.
-      int maximumStamina = drinker.Resources.Stamina;
+      int maximumStamina = GetPreviewChampionMaximumStamina(drinker);
       int stamina = GetChampionStaminaTenths(drinker);
       int restored = PotionRules.StaminaRestored(stamina, maximumStamina, power);
       previewChampionStamina[drinker.Name] = stamina + restored;
@@ -1391,9 +1495,11 @@ public partial class ViewportLayoutEditor
         int missileMastery = recipe.EffectId == SpellEffect.OpenDoor ? mastery * 2 : mastery;
         int range = Mathf.Clamp((2 * missileMastery + 4) * (power + 2), 21, 255);
         ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
-            + (recipe.EffectId == SpellEffect.Fireball ? "" : ": spell missile flight not built yet"));
-        if (recipe.EffectId == SpellEffect.Fireball)
-          LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power);
+            + (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
+                ? "" : ": spell missile flight not built yet"));
+        if (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile)
+          LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power,
+              recipe.EffectId == SpellEffect.PoisonMissile);
         break;
       }
       default:

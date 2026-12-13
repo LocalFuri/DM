@@ -3,9 +3,9 @@
 Read this file first. It replaces reading the full Progression.json at session start.
 State as of 2026-12-13 (handoff 20:25).
 
-## Next chat (handoff 2026-12-13)
-Task (owner): clean up the Unity Tools menu. Entries: ViewEdit, Dungeon Feature Editor, Audio Settings, Raise HP, Raise Skills, Check / Restore Original Ground Items, Register Item Ground Artwork, Apply Pixel-Art Import Settings, Load CodeRed Layout, Select Coder Game View Size, Game View Actual Size 1x, Apple Video Comparison, V17 Combination Explorer, DOS Ornament Visibility Diagnostic, DOS Ornament Geometry Regression, Rename Original Floor Art F0 to F1, Fix Sword Original F1 Registration. Ask the owner which to remove; check what each one does and who calls it before deleting code.
-Done 2026-12-13 (owner-checked): ViewEdit "Apple flight line" row removed; vanishing point fixed at 112,80.
+## Next chat (handoff 2026-12-13 21:26)
+Task (owner): Poison Bolt spell. It shares the fireball missile flight (`ViewportLayoutEditor.Magic.cs`; spell missile flight for it not built yet). Values from local CSBwin / ReDMCSB copies and the owner's DOSBox recordings; do not guess damage, art or positions. Reuse the approved fireball rules only where DOS does the same; otherwise ask.
+Tools menu clean-up: six tools removed; four emptied .cs files may still need deleting (V17CombinationExplorer, DosOrnamentGeometryRegression, RenameOriginalFloorArtF0ToF1, FixSwordOriginalF1Registry). "Menu entry only" removals not decided.
 
 ## What this is
 A faithful remake of **Dungeon Master (DOS PC 3.4)** in Unity (URP).
@@ -123,6 +123,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Spell cast sound** (2026-12-13, owner rule and approved): Assets/Audio/Fireball_Snd.wav (credit, required if shared: "Fire Whoosh Samples" by mikiko850, https://freesound.org/people/mikiko850/sounds/848728/, CC BY 4.0, shortened; quiet start trimmed to 0.52 s, approved) on every successful cast; volume by power level 1-6: 0.33, 0.41, 0.51, 0.64, 0.8, 1.0, times Audio Settings > Spell Cast (1.0).
 
 **Caster tabs** (2026-12-13, owner rule, not in DOS, approved): an inactive tab shows the first letter of the name, black on cyan (no champion colours on tabs).
+**Tools > Raise Skills / Revive** (2026-12-13, testing tools): Raise Skills gives mastery 15 and health, stamina, mana and attributes 999; Tools > Revive (Alt+E, replaces the ViewEdit button) restores the champions' own values.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

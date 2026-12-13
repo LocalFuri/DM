@@ -19,7 +19,16 @@ public partial class ViewportLayoutEditor
   private int GetChampionStaminaTenths(HeroDefinition hero)
   {
     return previewChampionStamina.TryGetValue(hero.Name, out int stamina)
-        ? stamina : hero.Resources.Stamina;
+        ? stamina : GetPreviewChampionMaximumStamina(hero);
+  }
+
+  // Tools > Raise Skills also raises health, stamina, mana and attributes.
+  private const int RaisedValue = 999;
+
+  private static int GetPreviewChampionMaximumStamina(HeroDefinition hero)
+  {
+    // Stamina is stored in tenths.
+    return previewRaisedSkills ? RaisedValue * 10 : hero.Resources.Stamina;
   }
 
   // Current attribute above the champion's own value (Ku, Ros, Dane, Neta
@@ -41,6 +50,7 @@ public partial class ViewportLayoutEditor
 
   private int GetPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute)
   {
+    if (previewRaisedSkills) return RaisedValue;
     int bonus = 0;
     previewAttributeBonus?.TryGetValue((hero.Name, attribute), out bonus);
     return GetChampionBaseAttribute(hero, attribute) + bonus;
@@ -62,7 +72,7 @@ public partial class ViewportLayoutEditor
   {
     return ChampionRules.MaximumLoadTenths(
         GetPreviewChampionAttribute(hero, PreviewAttribute.Strength),
-        GetChampionStaminaTenths(hero), hero.Resources.Stamina);
+        GetChampionStaminaTenths(hero), GetPreviewChampionMaximumStamina(hero));
   }
 
   private int GetWorldItemLoadTenths(string name)
@@ -101,6 +111,7 @@ public partial class ViewportLayoutEditor
 
   private static int GetPreviewChampionMaximumMana(HeroDefinition hero)
   {
+    if (previewRaisedSkills) return RaisedValue;
     return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
   }
 
@@ -113,7 +124,8 @@ public partial class ViewportLayoutEditor
 
   private int GetPreviewChampionMaximumHealth(HeroDefinition hero)
   {
-    return previewRaisedHealth.Contains(hero.Name) ? RaisedHealth : hero.Resources.Health;
+    return previewRaisedSkills || previewRaisedHealth.Contains(hero.Name)
+        ? RaisedHealth : hero.Resources.Health;
   }
 
   [MenuItem("Tools/Raise HP &r", false, 130)]
@@ -195,9 +207,36 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  [MenuItem("Tools/Revive &e", false, 132)]
+  private static void ReviveMenu()
+  {
+    foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
+      window.ReviveDeadChampions();
+  }
+
+  // Same as the ViewEdit button: not while playing.
+  [MenuItem("Tools/Revive &e", true)]
+  private static bool CanReviveMenu() => !Application.isPlaying;
+
+  // A missing entry means full. The dead keep their health of 0.
+  private void RefillRaisedChampions()
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null) continue;
+      if (GetPreviewChampionHealth(hero) > 0) previewChampionHealth.Remove(hero.Name);
+      previewChampionStamina.Remove(hero.Name);
+      previewChampionMana.Remove(hero.Name);
+    }
+  }
+
   // Testing tool: dead champions get full health and their dropped items back.
   private void ReviveDeadChampions()
   {
+    // Also ends Tools > Raise Skills: champions show their own values again.
+    if (previewRaisedSkills) RefillRaisedChampions();
+    previewRaisedSkills = false;
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
@@ -322,7 +361,7 @@ public partial class ViewportLayoutEditor
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 104, 161, "LOAD", loadInk);
 
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 145, health, GetPreviewChampionMaximumHealth(hero));
-    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, hero.Resources.Stamina / 10);
+    DrawChampionStatNumbers(pixels, statusGlyphs, 55, 153, stamina, GetPreviewChampionMaximumStamina(hero) / 10);
     DrawChampionStatNumbers(pixels, statusGlyphs, 55, 161, mana, GetPreviewChampionMaximumMana(hero));
     DrawChampionSheetTextWithInk(pixels, statusGlyphs, 148, 161, loadText, loadInk);
   }
@@ -426,7 +465,7 @@ public partial class ViewportLayoutEditor
     {
       var attribute = (PreviewAttribute)row;
       int current = GetPreviewChampionAttribute(hero, attribute);
-      int normal = GetChampionBaseAttribute(hero, attribute);
+      int normal = previewRaisedSkills ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
       DrawChampionAttributeLine(pixels, glyphs, attributeLabels[row], current, normal,
           labelX, valueX, statY + row * 7);
       // Boosted value in green, as in DOS.
@@ -434,8 +473,12 @@ public partial class ViewportLayoutEditor
         DrawChampionSheetTextWithInk(pixels, glyphs, valueX, statY + row * 7,
             $"{current,3}", new Color32(0, 255, 0, 255));
     }
-    DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC", hero.Attributes.AntiMagic, hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
-    DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE", hero.Attributes.AntiFire, hero.Attributes.AntiFire, labelX, valueX, statY + 35);
+    DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC",
+        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiMagic,
+        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
+    DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE",
+        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiFire,
+        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiFire, labelX, valueX, statY + 35);
   }
 
   private int DrawChampionRankLine(
