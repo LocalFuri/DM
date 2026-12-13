@@ -564,14 +564,14 @@ public partial class ViewportLayoutEditor
       if (hit)
       {
         missile.exploding = true;
+        damageSnapshotPending = true; // testing aid: one screenshot per explosion
         missile.nextTime = now + (IsOnPartySquare(missile)
-            ? FireballOwnSquareSeconds : FireballExplosionSeconds);
-        // CSBwin CreateCloud: energy above 80 gives the strong explosion sound;
-        // weaker ones use another sound, which the owner does not hear in CSBwin.
-        // The owner's CSBwin recording has Explosion.wav for a power 1 hit on
-        // the own square, so that one always sounds.
-        if (missile.range > 80 || IsOnPartySquare(missile))
-          PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath));
+            ? FireballOwnSquareSeconds
+            : IsMeasuredF2Explosion(missile) ? MeasuredF2Seconds : FireballExplosionSeconds);
+        // Owner rule 2026-12-13: every fireball explosion sounds, also a weak one
+        // away from the party (CSBwin uses another sound up to energy 80).
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath),
+            FireballExplosionVolume(missile));
         if (IsOnPartySquare(missile))
         {
           DamagePreviewPartyByFire(missile.range);
@@ -748,6 +748,30 @@ public partial class ViewportLayoutEditor
         && (door.CurrentState == 0 || door.CurrentState == 5);
   }
 
+  // Quieter with distance. The steps are provisional, not taken from the game.
+  private float FireballExplosionVolume(SpellMissile missile)
+  {
+    DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+    int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
+    int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
+    int distance = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
+    return distance == 0 ? 1f : distance == 1 ? 0.6f : distance == 2 ? 0.35f : 0.2f;
+  }
+
+  // Level 1 fireball against the wall two squares ahead, taken from the owner's
+  // DOS recording (2026-12-13): 25 x 19 at (128, 81) from the right-hand
+  // caster side (left side mirrored), 19 frames at 70 Hz.
+  private const double MeasuredF2Seconds = 0.27;
+
+  private bool IsMeasuredF2Explosion(SpellMissile missile)
+  {
+    if (missile.power != 1 || missile.halfSteps % 2 != 1) return false;
+    DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+    int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
+    int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
+    return dx == fx && dy == fy; // exploding in the square directly ahead
+  }
+
   private bool IsOnPartySquare(SpellMissile missile)
   {
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
@@ -813,12 +837,20 @@ public partial class ViewportLayoutEditor
 
       // Original rule (from memory of ReDMCSB, not verified): the ball's size
       // follows its remaining energy, never below 96/256. Owner 2026-12-12.
-      if (!missile.exploding)
-        scale *= Mathf.Max(96, missile.range + 1) / 256f;
+      // CSBwin DrawClouds: an explosion's size follows its energy, never below
+      // 48/256.
+      scale *= Mathf.Max(missile.exploding ? 48 : 96, missile.range + 1) / 256f;
       int width = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
       int height = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
       int left = Mathf.RoundToInt(centerX - width * 0.5f);
       int top = Mathf.RoundToInt(centerY - height * 0.5f);
+      if (missile.exploding && IsMeasuredF2Explosion(missile))
+      {
+        width = 25;
+        height = 19;
+        left = missile.right ? 128 : 224 - 128 - width;
+        top = 81;
+      }
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
       // 4 and farther dark. The explosion keeps its colours.
