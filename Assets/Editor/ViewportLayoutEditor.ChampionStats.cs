@@ -24,11 +24,12 @@ public partial class ViewportLayoutEditor
 
   // Tools > Raise Skills also raises health, stamina, mana and attributes.
   private const int RaisedValue = 999;
+  private static bool previewRaisedValues; // set by Raise Skills and Revive
 
   private static int GetPreviewChampionMaximumStamina(HeroDefinition hero)
   {
     // Stamina is stored in tenths.
-    return previewRaisedSkills ? RaisedValue * 10 : hero.Resources.Stamina;
+    return previewRaisedValues ? RaisedValue * 10 : hero.Resources.Stamina;
   }
 
   // Current attribute above the champion's own value (Ku, Ros, Dane, Neta
@@ -50,7 +51,7 @@ public partial class ViewportLayoutEditor
 
   private int GetPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute)
   {
-    if (previewRaisedSkills) return RaisedValue;
+    if (previewRaisedValues) return RaisedValue;
     int bonus = 0;
     previewAttributeBonus?.TryGetValue((hero.Name, attribute), out bonus);
     return GetChampionBaseAttribute(hero, attribute) + bonus;
@@ -111,7 +112,7 @@ public partial class ViewportLayoutEditor
 
   private static int GetPreviewChampionMaximumMana(HeroDefinition hero)
   {
-    if (previewRaisedSkills) return RaisedValue;
+    if (previewRaisedValues) return RaisedValue;
     return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
   }
 
@@ -124,7 +125,7 @@ public partial class ViewportLayoutEditor
 
   private int GetPreviewChampionMaximumHealth(HeroDefinition hero)
   {
-    return previewRaisedSkills || previewRaisedHealth.Contains(hero.Name)
+    return previewRaisedValues || previewRaisedHealth.Contains(hero.Name)
         ? RaisedHealth : hero.Resources.Health;
   }
 
@@ -231,19 +232,31 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  // Testing tool: dead champions get full health and their dropped items back.
+  // Testing tool: every champion gets health, stamina, mana and attributes 999,
+  // full food and water, and loses all poison (earned experience stays); the
+  // dead come back with their dropped items. Standing poison clouds are removed.
   private void ReviveDeadChampions()
   {
-    // Also ends Tools > Raise Skills: champions show their own values again.
-    if (previewRaisedSkills) RefillRaisedChampions();
+    // Owner 2026-12-13: everything except experience goes to 999. Skills and
+    // ranks show what was really earned (ends the raised mastery).
     previewRaisedSkills = false;
+    previewRaisedValues = true;
+    spellMissiles?.RemoveAll(missile => missile.cloud);
+    shownDamage?.Clear();
     for (int slot = 0; slot < 4; slot++)
     {
       HeroDefinition hero = GetResurrectedPartyChampion(slot);
-      if (hero?.Resources == null || GetPreviewChampionHealth(hero) > 0) continue;
+      if (hero?.Resources == null) continue;
+      bool wasDead = GetPreviewChampionHealth(hero) <= 0;
+      // A missing entry means full.
       previewChampionHealth.Remove(hero.Name);
+      previewChampionStamina.Remove(hero.Name);
+      previewChampionMana.Remove(hero.Name);
+      championState.Food.Remove(hero.Name);
+      championState.Water.Remove(hero.Name);
+      ClearPreviewAttributeBoosts(hero.Name);
       CurePreviewPoison(hero.Name);
-      ReturnDeadChampionItems(hero);
+      if (wasDead) ReturnDeadChampionItems(hero);
     }
     RefreshEditModePreview();
     Repaint();
@@ -465,7 +478,7 @@ public partial class ViewportLayoutEditor
     {
       var attribute = (PreviewAttribute)row;
       int current = GetPreviewChampionAttribute(hero, attribute);
-      int normal = previewRaisedSkills ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
+      int normal = previewRaisedValues ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
       DrawChampionAttributeLine(pixels, glyphs, attributeLabels[row], current, normal,
           labelX, valueX, statY + row * 7);
       // Boosted value in green, as in DOS.
@@ -474,11 +487,11 @@ public partial class ViewportLayoutEditor
             $"{current,3}", new Color32(0, 255, 0, 255));
     }
     DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC",
-        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiMagic,
-        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
+        previewRaisedValues ? RaisedValue : hero.Attributes.AntiMagic,
+        previewRaisedValues ? RaisedValue : hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
     DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE",
-        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiFire,
-        previewRaisedSkills ? RaisedValue : hero.Attributes.AntiFire, labelX, valueX, statY + 35);
+        previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire,
+        previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire, labelX, valueX, statY + 35);
   }
 
   private int DrawChampionRankLine(

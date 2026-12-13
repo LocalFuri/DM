@@ -328,6 +328,7 @@ public partial class ViewportLayoutEditor
   private static void RaiseSkillsMenu()
   {
     previewRaisedSkills = true;
+    previewRaisedValues = true;
     Debug.Log("RAISE SKILLS: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue + ".");
     // ShowInfo is static; call it before the refresh so the picture includes it.
     ShowInfo("RAISE SKILLS: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue);
@@ -529,8 +530,17 @@ public partial class ViewportLayoutEditor
   private const int PoisonRingPixels = 48 * 29;
   private readonly Texture2D[] poisonTileArt = new Texture2D[3];
 
+  // Poison Cloud (DOS Oh Ven), owner's DOS clip "poison cloud at F1 level 6":
+  // flies like Poison Bolt, then stays on its square. Strength = remaining
+  // energy, 3 less per step until below 6; tile 497 from 128, 496 from 32,
+  // else 495 (CSBwin ProcessTT_25). Only the own-square view is built.
+  private const double PoisonCloudFirstStepSeconds = 0.3;
+  private const double PoisonCloudStepSeconds = 0.222;
+
   private sealed class SpellMissile
   {
+    internal bool cloud; // Poison Cloud: stays after impact
+    internal bool spent; // cloud did its last hit, removed on the next step
     internal bool poison; // Poison Bolt instead of Fireball
     internal int level, originX, originY, halfSteps, range, decay;
     internal int power; // spell power level 1-6
@@ -550,7 +560,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D poisonExplosionArt;
 
   private void LaunchFireball(int partySlot, int range, int maximumMana, int power,
-      bool poison = false)
+      bool poison = false, bool cloud = false)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
@@ -567,7 +577,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
-      power = power, poison = poison, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
+      power = power, poison = poison, cloud = cloud, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -592,6 +602,13 @@ public partial class ViewportLayoutEditor
       PlayEditorPreviewClip(
           AssetDatabase.LoadAssetAtPath<AudioClip>(
               missile.poison ? PoisonExplosionSoundPath : FireballExplosionSoundPath), volume);
+    if (missile.cloud)
+    {
+      missile.nextTime = now + PoisonCloudFirstStepSeconds;
+      if (!IsOnPartySquare(missile))
+        Debug.LogWarning("POISON CLOUD: the cloud is there but not drawn from a distance yet.");
+      return;
+    }
     if (missile.poison && IsOnPartySquare(missile))
     {
       missile.nextTime = now + PoisonOwnSquareSeconds; // damage not built
@@ -648,6 +665,11 @@ public partial class ViewportLayoutEditor
       }
       if (now < missile.nextTime) continue;
       changed = true;
+      if (missile.cloud && missile.exploding)
+      {
+        if (!StepPoisonCloud(missile, now)) spellMissiles.RemoveAt(i);
+        continue;
+      }
       if (missile.exploding || missile.level != previewDungeonLevel)
       {
         spellMissiles.RemoveAt(i);
@@ -740,7 +762,7 @@ public partial class ViewportLayoutEditor
       if (health <= 0) continue;
       previewChampionShield.TryGetValue(hero.Name, out int shield);
       int lost = FireDamageRules.ChampionDamage(damage,
-          previewRaisedSkills ? RaisedValue : hero.Attributes.AntiFire,
+          previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire,
           GetPreviewChampionAttribute(hero, PreviewAttribute.Vitality),
           shield + previewPartyShield, previewFireShield, random);
       previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
@@ -823,6 +845,63 @@ public partial class ViewportLayoutEditor
     int x = left + (inventoryOfHero ? 21 : 19) - 3 * (System.Math.Min(digits, 3) - 1);
     DrawPreviewStatusLine(pixels, glyphs, shown.lost.ToString(), inventoryOfHero ? 12 : 1,
         new Color32(255, 255, 255, 255), screenX: x);
+  }
+
+  // One step of a standing cloud; false when it is used up.
+  private bool StepPoisonCloud(SpellMissile missile, double now)
+  {
+    // Owner 2026-12-14: the damage stripes go together with the cloud.
+    if (missile.spent)
+    {
+      if (missile.level == previewDungeonLevel && IsOnPartySquare(missile))
+        shownDamage?.Clear();
+      return false;
+    }
+    if (missile.level == previewDungeonLevel && IsOnPartySquare(missile))
+    {
+      DamagePreviewPartyByPoisonCloud(missile.range);
+      missile.dropAt = now + 0.05;
+    }
+    missile.nextTime = now + PoisonCloudStepSeconds;
+    // Last hit: it is seen for one step, then the cloud is removed.
+    if (missile.range < 6)
+    {
+      missile.spent = true;
+      return true;
+    }
+    missile.range -= 3;
+    // The DOS pattern moves now and then; how often is approximated.
+    if (UnityEngine.Random.value < 0.25f)
+      missile.fireOffset = UnityEngine.Random.Range(0, PoisonRingPixels);
+    return true;
+  }
+
+  // CSBwin ProcessTT_25 and DamageAllCharacters: no armor or shield applies.
+  private void DamagePreviewPartyByPoisonCloud(int strength)
+  {
+    int damage = Mathf.Max(1, Mathf.Min(strength / 32, 4) + UnityEngine.Random.Range(0, 2));
+    int spread = damage / 8 + 1;
+    bool anyoneDied = false;
+    int deadCount = 0;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null) continue;
+      int health = GetPreviewChampionHealth(hero);
+      if (health <= 0) continue;
+      int lost = Mathf.Max(1, damage - spread + UnityEngine.Random.Range(0, 2 * spread));
+      previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
+      ShowChampionDamage(hero.Name, lost);
+      if (previewChampionHealth[hero.Name] == 0)
+      {
+        anyoneDied = true;
+        DelayDeadPanel(hero.Name, deadCount++);
+        (pendingDeadDrops ??= new List<(HeroDefinition, int)>()).Add((hero, slot));
+      }
+    }
+    damageSnapshotPending = false; // no screenshot for every cloud step
+    if (anyoneDied)
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
   }
 
   private bool IsOpenForSpellMissile(int x, int y)
@@ -925,6 +1004,12 @@ public partial class ViewportLayoutEditor
     foreach (SpellMissile missile in spellMissiles)
     {
       if (missile.level != previewDungeonLevel) continue;
+      if (missile.cloud && missile.exploding)
+      {
+        if (IsOnPartySquare(missile))
+          PaintOwnSquareFire(pixels, missile.range, missile.fireOffset, poison: true);
+        continue;
+      }
       if (missile.exploding && IsOnPartySquare(missile))
       {
         if (missile.poison)
@@ -1448,10 +1533,13 @@ public partial class ViewportLayoutEditor
         int range = Mathf.Clamp((2 * missileMastery + 4) * (power + 2), 21, 255);
         ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
             + (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
+                || recipe.EffectId == SpellEffect.PoisonCloud
                 ? "" : ": spell missile flight not built yet"));
-        if (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile)
+        if (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
+            || recipe.EffectId == SpellEffect.PoisonCloud)
           LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power,
-              recipe.EffectId == SpellEffect.PoisonMissile);
+              recipe.EffectId != SpellEffect.Fireball,
+              recipe.EffectId == SpellEffect.PoisonCloud);
         break;
       }
       default:
