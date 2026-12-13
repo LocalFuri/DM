@@ -316,11 +316,26 @@ public partial class ViewportLayoutEditor
   private static string ChampionSkillExperienceKey(string name, int skill) =>
       "ViewportLayoutEditor.SkillExperience." + skill + "." + NormalizeChampionAssetKey(name);
 
+  // Tools > Raise Skills (testing tool, owner 2026-12-13): every skill of every
+  // champion counts as mastery 15, so spells reach their full strength, as with
+  // the owner's levelled DOS save. Stored experience is not changed; a script
+  // reload switches it off. Mana is already 999 in the preview.
+  private const int RaisedSkillMastery = 15;
+  private static bool previewRaisedSkills;
+
+  [MenuItem("Tools/Raise Skills", false, 131)]
+  private static void RaiseSkillsMenu()
+  {
+    previewRaisedSkills = true;
+    Debug.Log("RAISE SKILLS: all skills count as mastery " + RaisedSkillMastery + ".");
+  }
+
   // CSBwin DetermineMastery (without temporary adjustments and item bonuses,
   // which are not modelled yet). Base skill: class experience. Subskill:
   // (subskill + class experience) / 2. Then 1 + one level per doubling from 500.
   private static int GetDosSkillMastery(HeroDefinition hero, int skill)
   {
+    if (previewRaisedSkills) return RaisedSkillMastery;
     int classIndex = GetSkillClassIndex(skill);
     int[] levels = GetHiddenSkillLevels(hero, classIndex);
     long classExperience = GetChampionEarnedClassExperience(hero.Name, SkillClassNames[classIndex]);
@@ -767,14 +782,14 @@ public partial class ViewportLayoutEditor
   private const double MeasuredExplosionSeconds = 0.27;
 
   // Squares ahead of an exploding missile that has a DOS measurement:
-  // 1 = wall at F2, 2 = wall at F3, 0 = no measurement.
+  // 1 = F2, 2 = F3, 3 = F4, 0 = no measurement.
   private int MeasuredExplosionSquares(SpellMissile missile)
   {
     if (missile.halfSteps % 2 != 1) return 0;
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
     int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
     int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
-    for (int squares = 1; squares <= 2; squares++)
+    for (int squares = 1; squares <= 3; squares++)
       if (dx == fx * squares && dy == fy * squares) return squares;
     return 0;
   }
@@ -854,16 +869,36 @@ public partial class ViewportLayoutEditor
       int measured = missile.exploding ? MeasuredExplosionSquares(missile) : 0;
       if (measured > 0)
       {
-        // Level 1 as in DOS: F2 27 x 20, F3 18 x 13 (energy floor 48,
+        // Level 1 as in DOS: F2 27 x 20, F3 and F4 18 x 13 (energy floor 48,
         // includes the art's thin transparent edge). Stronger: scaled by
-        // energy as CSBwin, same centre. Levels 2-6 are not compared with DOS.
-        float size = missile.power == 1 ? 1f
-            : Mathf.Max(48, missile.range + 1) / 48f;
-        width = Mathf.RoundToInt((measured == 1 ? 27 : 18) * size);
-        height = Mathf.RoundToInt((measured == 1 ? 20 : 13) * size);
-        left = Mathf.FloorToInt((measured == 1 ? 141f : 132.5f) - width * 0.5f);
+        // energy as CSBwin, same centre.
+        // Levels 2-6: art * energy / 256, two thirds of that from F3 on
+        // (level 6 at F2 compared with DOS: 137 x 105 at energy 242).
+        if (missile.power == 1)
+        {
+          width = measured == 1 ? 27 : 18;
+          height = measured == 1 ? 20 : 13;
+        }
+        else
+        {
+          float size = Mathf.Max(48, missile.range + 1) / 256f
+              * (measured == 1 ? 1f : 2f / 3f);
+          width = Mathf.RoundToInt(art.width * size);
+          height = Mathf.RoundToInt(art.height * size);
+        }
+        float centerRight = measured == 1 ? 141f : measured == 2 ? 132.5f : 129.5f;
+        left = Mathf.FloorToInt(centerRight - width * 0.5f);
         if (!missile.right) left = 224 - left - width;
-        top = Mathf.FloorToInt((measured == 1 ? 90.5f : 81f) - height * 0.5f);
+        float centerY2 = measured == 1 ? 90.5f : measured == 2 ? 81f : 83f;
+        top = Mathf.FloorToInt(centerY2 - height * 0.5f);
+      }
+      // DOS: a wall beside the party hides that edge of an explosion ahead.
+      int clipLeft = 0, clipRight = 224;
+      if (measured > 0 && previewMiniMap != null)
+      {
+        DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
+        if (!previewMiniMap.CanEnter(previewX - rx, previewY - ry)) clipLeft = 33;
+        if (!previewMiniMap.CanEnter(previewX + rx, previewY + ry)) clipRight = 191;
       }
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
@@ -880,7 +915,7 @@ public partial class ViewportLayoutEditor
         for (int x = 0; x < width; x++)
         {
           int screenX = left + x;
-          if (screenX < 0 || screenX >= 224) continue;
+          if (screenX < clipLeft || screenX >= clipRight) continue;
           Color32 color = source[y * art.height / height * art.width + x * art.width / width];
           if (measured > 0)
           {
