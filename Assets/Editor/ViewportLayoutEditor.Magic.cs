@@ -787,14 +787,14 @@ public partial class ViewportLayoutEditor
   private const double MeasuredExplosionSeconds = 0.27;
 
   // Squares ahead of an exploding missile that has a DOS measurement:
-  // 1 = F2, 2 = F3, 3 = F4, 0 = no measurement.
+  // 1 = F2, 2 = F3, 3 = F4, 4 = F5, 0 = no measurement.
   private int MeasuredExplosionSquares(SpellMissile missile)
   {
     if (missile.halfSteps % 2 != 1) return 0;
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
     int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
     int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
-    for (int squares = 1; squares <= 3; squares++)
+    for (int squares = 1; squares <= 4; squares++)
       if (dx == fx * squares && dy == fy * squares) return squares;
     return 0;
   }
@@ -850,7 +850,10 @@ public partial class ViewportLayoutEditor
       if (dx * fy - dy * fx != 0) continue; // other lane
       int stage = (dx * fx + dy * fy) * 2 + missile.halfSteps % 2;
       // Eight visible steps (through the third square ahead).
-      if (stage < 0 || stage > (missile.exploding ? 7 : FireballPathW.Length - 1)) continue;
+      if (stage < 0 || stage > (missile.exploding ? 7 : FireballPathW.Length - 1))
+      {
+        if (!missile.exploding || MeasuredExplosionSquares(missile) != 4) continue;
+      }
 
       Texture2D art = missile.exploding
           ? LoadSpellArt(ref fireballExplosionArt, FireballExplosionArtPath)
@@ -878,9 +881,10 @@ public partial class ViewportLayoutEditor
         // includes the art's thin transparent edge). Stronger: scaled by
         // energy as CSBwin, same centre.
         // Levels 2-6: art * energy / 256 at F2, two thirds of that at F3 and
-        // 0.39 at F4 (level 6 DOS recordings: 137 x 105, 90 x 70, 54 x 41),
-        // never smaller than level 1.
-        if (missile.power == 1)
+        // 0.39 at F4 and 0.263 at F5 (level 6 DOS recordings: 137 x 105, 90 x 70,
+        // 54 x 41, 36 x 27), never smaller than level 1. Level 1 at F5 is
+        // scaled the same way: estimated, no DOS recording.
+        if (missile.power == 1 && measured < 4)
         {
           width = measured == 1 ? 27 : 18;
           height = measured == 1 ? 20 : 13;
@@ -888,15 +892,18 @@ public partial class ViewportLayoutEditor
         else
         {
           float size = Mathf.Max(48, missile.range + 1) / 256f
-              * (measured == 1 ? 1f : measured == 2 ? 2f / 3f : 0.39f);
-          width = Mathf.Max(measured == 1 ? 27 : 18, Mathf.RoundToInt(art.width * size));
-          height = Mathf.Max(measured == 1 ? 20 : 13, Mathf.RoundToInt(art.height * size));
+              * (measured == 1 ? 1f : measured == 2 ? 2f / 3f : measured == 3 ? 0.39f : 0.263f);
+          int floorWidth = measured == 1 ? 27 : measured < 4 ? 18 : 0;
+          int floorHeight = measured == 1 ? 20 : measured < 4 ? 13 : 0;
+          width = Mathf.Max(floorWidth, Mathf.RoundToInt(art.width * size));
+          height = Mathf.Max(floorHeight, Mathf.RoundToInt(art.height * size));
         }
         float centerRight = measured == 1 ? 141f : measured == 2 ? 132.5f
-            : missile.power == 1 ? 129.5f : 127.5f;
+            : measured == 4 ? 122f : missile.power == 1 ? 129.5f : 127.5f;
         left = Mathf.FloorToInt(centerRight - width * 0.5f);
         if (!missile.right) left = 224 - left - width;
-        float centerY2 = measured == 1 ? 90.5f : measured == 2 ? 81f : 83f;
+        float centerY2 = measured == 1 ? 90.5f : measured == 2 ? 81f
+            : measured == 3 ? 83f : 79.5f;
         top = Mathf.FloorToInt(centerY2 - height * 0.5f);
       }
       // DOS: a wall beside the party hides that edge of an explosion ahead.
@@ -913,10 +920,16 @@ public partial class ViewportLayoutEditor
           if (!previewMiniMap.CanEnter(previewX + ax - rx, previewY + ay - ry)) clipLeft = 60;
           if (!previewMiniMap.CanEnter(previewX + ax + rx, previewY + ay + ry)) clipRight = 164;
           // At F4 the wall two squares ahead (78 wide) hides still more.
-          if (measured == 3)
+          if (measured >= 3)
           {
             if (!previewMiniMap.CanEnter(previewX + 2 * ax - rx, previewY + 2 * ay - ry)) clipLeft = 78;
             if (!previewMiniMap.CanEnter(previewX + 2 * ax + rx, previewY + 2 * ay + ry)) clipRight = 146;
+          }
+          // At F5 the wall three squares ahead (90 wide).
+          if (measured == 4)
+          {
+            if (!previewMiniMap.CanEnter(previewX + 3 * ax - rx, previewY + 3 * ay - ry)) clipLeft = 90;
+            if (!previewMiniMap.CanEnter(previewX + 3 * ax + rx, previewY + 3 * ay + ry)) clipRight = 134;
           }
         }
       }
