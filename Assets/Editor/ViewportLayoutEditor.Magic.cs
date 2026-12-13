@@ -512,28 +512,22 @@ public partial class ViewportLayoutEditor
   // two steps (third square) are estimates, not measured.
   private static readonly int[] FireballPathW = { 15, 13, 10, 8, 6, 5, 4, 3 };
 
-  // Poison Bolt (DOS Des Ven). Shares the fireball missile flight. Level 6
-  // placements match the owner's DOS clip "poison bolt level 6 at f2_2":
-  // three flight positions and the burst two squares ahead, right-hand caster
-  // side (left side mirrored, assumed). left, top, width, height on 320x200.
+  // Poison Bolt (DOS Des Ven). Owner 2026-12-13: drawn by the fireball
+  // algorithm with its own flight and explosion art; the burst is scaled so
+  // level 6 two squares ahead is about 27 x 17, as in the DOS clip.
   private const string PoisonBoltArtPath = "Assets/Art/Explosion/Poison_Spell_Bolt_28x24.png";
   private const string PoisonExplosionArtPath = "Assets/Art/Explosion/Poison_Spell_Explosion_147x91.png";
   private const string PoisonExplosionSoundPath = "Assets/Audio/Spell.wav"; // best match to the clip
-  private static readonly RectInt[] PoisonFlightLevel6 = {
-      new(145, 59, 27, 22), new(137, 62, 22, 19), new(132, 67, 16, 14) };
-  // Level 1 (clip "poison bolt level 1 at f2", cast from the left side),
-  // stored mirrored to the right-hand side like level 6.
-  private static readonly RectInt[] PoisonFlightLevel1 = {
-      new(153, 72, 10, 9), new(144, 74, 8, 7), new(138, 76, 6, 5) };
-  private static readonly Vector2Int[] PoisonFlightSampleLevel1 = {
-      new(45, 45), new(55, 45), new(45, 50) };
-  // Where in each drawn pixel the art is sampled (percent), fitted to the clip.
-  private static readonly Vector2Int[] PoisonFlightSample = {
-      new(70, 45), new(45, 40), new(55, 45) };
-  // In DOS the burst two squares ahead is the same at all levels (owner
-  // 2026-12-13); this is the DOS size, drawn at level 6. Measured left of x 70 by one pixel.
-  private static readonly RectInt PoisonBurstF2 = new(127, 81, 27, 17);
-  private const int PoisonBurstF2LeftSideX = 69;
+  private const float PoisonBurstScale = 0.195f;
+  // Own square (F1): green tiles 495-497, a 29-row strip. Level 6 shows 496
+  // for about 17 frames (owner's DOS clip); no champion damage seen there.
+  private static readonly string[] PoisonTileArtPaths = {
+      "Assets/Art/Spells/Green_effect_tile_495_48x31.png",
+      "Assets/Art/Spells/Green_effect_tile_496_48x31.png",
+      "Assets/Art/Spells/Green_effect_tile_497_48x31.png" };
+  private const double PoisonOwnSquareSeconds = 0.24;
+  private const int PoisonRingPixels = 48 * 29;
+  private readonly Texture2D[] poisonTileArt = new Texture2D[3];
 
   private sealed class SpellMissile
   {
@@ -598,14 +592,9 @@ public partial class ViewportLayoutEditor
       PlayEditorPreviewClip(
           AssetDatabase.LoadAssetAtPath<AudioClip>(
               missile.poison ? PoisonExplosionSoundPath : FireballExplosionSoundPath), volume);
-    if (missile.poison)
+    if (missile.poison && IsOnPartySquare(missile))
     {
-      missile.nextTime = now + MeasuredExplosionSeconds;
-      // No guessed values: only what the DOS clip shows is drawn.
-      if (IsOnPartySquare(missile))
-        Debug.LogWarning("POISON BOLT: hit on the party square; DOS damage and picture not built.");
-      else if (MeasuredExplosionSquares(missile) != 1)
-        Debug.LogWarning("POISON BOLT: burst not drawn, only two squares ahead is measured.");
+      missile.nextTime = now + PoisonOwnSquareSeconds; // damage not built
       return;
     }
     if (IsOnPartySquare(missile))
@@ -906,11 +895,15 @@ public partial class ViewportLayoutEditor
   // graphic 491); the random start position is assumed to cover the whole strip.
   private const int FireRingPixels = 1440;
 
-  private void PaintOwnSquareFire(Color32[] pixels, int energy, int offset)
+  private void PaintOwnSquareFire(Color32[] pixels, int energy, int offset,
+      bool poison = false)
   {
     int size = energy >> 5;
     int density = size == 0 ? 0 : size > 3 ? 2 : 1;
-    Texture2D tile = LoadSpellArt(ref fireballFireTileArt[density], FireballFireTileArtPaths[density]);
+    Texture2D tile = poison
+        ? LoadSpellArt(ref poisonTileArt[density], PoisonTileArtPaths[density])
+        : LoadSpellArt(ref fireballFireTileArt[density], FireballFireTileArtPaths[density]);
+    int ring = poison ? PoisonRingPixels : FireRingPixels;
     if (tile == null) return;
     Color32[] source = tile.GetPixels32();
     for (int y = 0; y < 136; y++)
@@ -918,7 +911,7 @@ public partial class ViewportLayoutEditor
       {
         // Not a rectangular tile: the graphic's first 30 rows are read as one
         // endless strip, one screen line (224) after the other.
-        int at = (224 * y + x + offset) % FireRingPixels;
+        int at = (224 * y + x + offset) % ring;
         Color32 color = source[(tile.height - 1 - at / tile.width) * tile.width + at % tile.width];
         if (color.a != 0)
           pixels[(PreviewHeight - 1 - 33 - y) * PreviewWidth + x] = color;
@@ -932,13 +925,15 @@ public partial class ViewportLayoutEditor
     foreach (SpellMissile missile in spellMissiles)
     {
       if (missile.level != previewDungeonLevel) continue;
-      if (missile.poison)
-      {
-        BlitPoisonMissile(pixels, missile);
-        continue;
-      }
       if (missile.exploding && IsOnPartySquare(missile))
       {
+        if (missile.poison)
+        {
+          // Same energy scale as the burst, so level 6 picks tile 496.
+          PaintOwnSquareFire(pixels, Mathf.RoundToInt(missile.range * PoisonBurstScale),
+              missile.fireOffset, poison: true);
+          continue;
+        }
         // Owner rule 2026-12-13, differs from CSBwin: a level 1 fireball always
         // shows the thinnest pattern (489), whatever its energy.
         PaintOwnSquareFire(pixels, missile.power == 1 ? 0 : missile.range, missile.fireOffset);
@@ -956,9 +951,13 @@ public partial class ViewportLayoutEditor
         if (!missile.exploding || MeasuredExplosionSquares(missile) != 4) continue;
       }
 
-      Texture2D art = missile.exploding
-          ? LoadSpellArt(ref fireballExplosionArt, FireballExplosionArtPath)
-          : LoadSpellArt(ref fireballArt, FireballArtPath);
+      Texture2D art = missile.poison
+          ? missile.exploding
+              ? LoadSpellArt(ref poisonExplosionArt, PoisonExplosionArtPath)
+              : LoadSpellArt(ref poisonBoltArt, PoisonBoltArtPath)
+          : missile.exploding
+              ? LoadSpellArt(ref fireballExplosionArt, FireballExplosionArtPath)
+              : LoadSpellArt(ref fireballArt, FireballArtPath);
       if (art == null) continue;
       float scale = FireballPathW[Mathf.Min(stage, FireballPathW.Length - 1)]
           / (float)FireballPathW[0];
@@ -973,6 +972,7 @@ public partial class ViewportLayoutEditor
       scale *= Mathf.Max(missile.exploding ? 48 : 96, missile.range + 1) / 256f;
       int width = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
       int height = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
+      if (missile.poison && missile.exploding) ShrinkPoisonBurst(ref width, ref height);
       int left = Mathf.RoundToInt(centerX - width * 0.5f);
       int top = Mathf.RoundToInt(centerY - height * 0.5f);
       int measured = missile.exploding ? MeasuredExplosionSquares(missile) : 0;
@@ -999,6 +999,7 @@ public partial class ViewportLayoutEditor
           width = Mathf.Max(floorWidth, Mathf.RoundToInt(art.width * size));
           height = Mathf.Max(floorHeight, Mathf.RoundToInt(art.height * size));
         }
+        if (missile.poison) ShrinkPoisonBurst(ref width, ref height);
         float centerRight = measured == 1 ? 141f : measured == 2 ? 132.5f
             : measured == 4 ? 122f : missile.power == 1 ? 129.5f : 127.5f;
         left = Mathf.FloorToInt(centerRight - width * 0.5f);
@@ -1037,7 +1038,8 @@ public partial class ViewportLayoutEditor
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
       // 4 and farther dark. The explosion keeps its colours.
-      int[] depthMap = missile.exploding || stage < 2 ? null
+      // Poison keeps its bright colours at every distance (DOS clips).
+      int[] depthMap = missile.poison || missile.exploding || stage < 2 ? null
           : GetFloorDepthPalette(stage >= 4, allowCustom: false);
       if (depthMap != null)
         for (int i = 0; i < source.Length; i++)
@@ -1069,87 +1071,10 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  // Poison Bolt keeps its bright colours at every distance (as in the DOS clip).
-  private void BlitPoisonMissile(Color32[] pixels, SpellMissile missile)
+  private static void ShrinkPoisonBurst(ref int width, ref int height)
   {
-    if (missile.direction != previewFacing) return;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
-    int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
-    if (dx * fy - dy * fx != 0) return; // other lane
-    int stage = (dx * fx + dy * fy) * 2 + missile.halfSteps % 2;
-    if (stage < 0 || stage >= FireballPathW.Length) return;
-
-    RectInt rect;
-    Vector2Int sample = new(50, 50);
-    if (missile.exploding)
-    {
-      if (MeasuredExplosionSquares(missile) != 1) return;
-      rect = PoisonBurstF2;
-    }
-    else if (missile.power == 6 && stage < PoisonFlightLevel6.Length)
-    {
-      rect = PoisonFlightLevel6[stage];
-      sample = PoisonFlightSample[stage];
-    }
-    else if (missile.power == 1 && stage < PoisonFlightLevel1.Length)
-    {
-      rect = PoisonFlightLevel1[stage];
-      sample = PoisonFlightSampleLevel1[stage];
-    }
-    else
-      rect = default;
-
-    Texture2D art = missile.exploding
-        ? LoadSpellArt(ref poisonExplosionArt, PoisonExplosionArtPath)
-        : LoadSpellArt(ref poisonBoltArt, PoisonBoltArtPath);
-    if (art == null) return;
-    if (rect.width == 0)
-    {
-      // Other levels and distances: the fireball flight rule (not compared with DOS).
-      float path = FireballPathW[stage] / (float)FireballPathW[0];
-      float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * path;
-      float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * path;
-      float scale = path * Mathf.Max(96, missile.range + 1) / 256f;
-      int w = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
-      int h = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
-      rect = new RectInt(Mathf.RoundToInt(centerX - w * 0.5f),
-          Mathf.RoundToInt(centerY - h * 0.5f), w, h);
-    }
-    int left = missile.right ? rect.x
-        : missile.exploding ? PoisonBurstF2LeftSideX : 224 - rect.x - rect.width;
-    int top = rect.y;
-    if (missile.exploding)
-    {
-      // Owner rule 2026-12-13, differs from DOS and CSBwin: the burst grows with
-      // the spell level, 50% at level 1 to the DOS size at level 6, same centre.
-      float grow = 0.5f + 0.1f * (Mathf.Clamp(missile.power, 1, 6) - 1);
-      int w = Mathf.RoundToInt(rect.width * grow);
-      int h = Mathf.RoundToInt(rect.height * grow);
-      left += (rect.width - w) / 2;
-      top += (rect.height - h) / 2;
-      rect = new RectInt(rect.x, rect.y, w, h);
-    }
-
-    Color32[] source = art.GetPixels32();
-    for (int row = 0; row < rect.height; row++) // screen row from the top
-    {
-      int screenY = top + row;
-      if (screenY < 33 || screenY >= 169) continue; // dungeon view only
-      int sourceRow = (row * 100 + sample.y) * art.height / (rect.height * 100);
-      if (missile.exploding && missile.flipY) sourceRow = art.height - 1 - sourceRow;
-      for (int column = 0; column < rect.width; column++)
-      {
-        int screenX = left + column;
-        if (screenX < 0 || screenX >= 224) continue;
-        int sourceX = (column * 100 + sample.x) * art.width / (rect.width * 100);
-        if (missile.exploding && missile.flipX) sourceX = art.width - 1 - sourceX;
-        // Texture rows run bottom-up.
-        Color32 color = source[(art.height - 1 - sourceRow) * art.width + sourceX];
-        if (color.a != 0)
-          pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
-      }
-    }
+    width = Mathf.Max(1, Mathf.RoundToInt(width * PoisonBurstScale));
+    height = Mathf.Max(1, Mathf.RoundToInt(height * PoisonBurstScale));
   }
 
   private static Color32 MapSpellColor(Color32 color, int[] depthMap)

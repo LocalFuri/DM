@@ -4,7 +4,7 @@ Read this file first. It replaces reading the full Progression.json at session s
 State as of 2026-12-13 (handoff 20:25).
 
 ## Next chat (handoff 2026-12-13 21:26)
-Task (owner): Poison Bolt spell. It shares the fireball missile flight (`ViewportLayoutEditor.Magic.cs`; spell missile flight for it not built yet). Values from local CSBwin / ReDMCSB copies and the owner's DOSBox recordings; do not guess damage, art or positions. Reuse the approved fireball rules only where DOS does the same; otherwise ask.
+Poison Bolt: done and approved 2026-12-13 (see Approved).
 Tools menu clean-up: six tools removed; four emptied .cs files may still need deleting (V17CombinationExplorer, DosOrnamentGeometryRegression, RenameOriginalFloorArtF0ToF1, FixSwordOriginalF1Registry). "Menu entry only" removals not decided.
 
 ## What this is
@@ -124,7 +124,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 
 **Caster tabs** (2026-12-13, owner rule, not in DOS, approved): an inactive tab shows the first letter of the name, black on cyan (no champion colours on tabs).
 **Tools > Raise Skills / Revive** (2026-12-13, testing tools): Raise Skills gives mastery 15 and health, stamina, mana and attributes 999; Tools > Revive (Alt+E, replaces the ViewEdit button) restores the champions' own values.
-**Poison Bolt at F2** (2026-12-13, owner approved): DES VEN flies on the Fire Bolt path; burst grows from 50% (level 1) to 27x17 (level 6, DOS size) - owner rule, differs from DOS and CSBwin (same size at all levels). Other distances and damage not built.
+**Poison Bolt** (2026-12-13, owner approved for levels 1-6 and F1-F8): fireball algorithm with poison flight and explosion art, burst scaled to 27x17 (F2, level 6), bright at every distance; F1 green tiles 495-497 (496 matches DOS at level 6); no champion damage at F1 (owner DOS clip). Monster damage not built.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
