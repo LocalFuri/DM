@@ -637,9 +637,15 @@ public partial class ViewportLayoutEditor
     foreach (var tab in GetPreviewCasterTabs(casterSlot))
     {
       if (tab.hero.Resources == null || GetPreviewChampionHealth(tab.hero) <= 0) continue;
-      FillChampionSheetRect(pixels, tab.rect.x, tab.rect.y, tab.rect.width, tab.rect.height, cyan);
+      // Owner rule 2026-12-13, not in DOS: a narrow tab shows the champion's first
+      // letter, as a clue who is behind it.
+      FillChampionSheetRect(pixels, tab.rect.x, tab.rect.y, tab.rect.width, tab.rect.height,
+          cyan);
+      string name = GetPreviewChampionDisplayName(tab.hero.Name);
       if (tab.slot == casterSlot)
-        PaintDosCasterName(pixels, GetPreviewChampionDisplayName(tab.hero.Name), tab.rect.x + 2, tab.rect.y + 2);
+        PaintDosCasterName(pixels, name, tab.rect.x + 2, tab.rect.y + 2);
+      else if (name.Length > 0)
+        PaintDosCasterName(pixels, name.Substring(0, 1), tab.rect.x + 4, tab.rect.y + 1);
     }
 
     DungeonBitmapFont font = FindEditModeBitmapFont();
