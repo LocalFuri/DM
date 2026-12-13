@@ -1300,6 +1300,23 @@ public partial class ViewportLayoutEditor
   // Set when a cast must leave its runes in place (no empty flask in hand).
   [System.NonSerialized] private bool keepSpellDraftAfterCast;
 
+  // Owner rule 2026-12-13: every successful cast sounds like a rocket start,
+  // full volume at power level 6, each lower level (down to 1)
+  // is 20% quieter than the one above.
+  private static readonly float[] SpellCastVolumeByPower = { 0.33f, 0.41f, 0.51f, 0.64f, 0.8f, 1f };
+
+  private void PlaySpellCastSound(int power)
+  {
+    DungeonAudioSettings settings = GetDungeonAudioSettings();
+    if (settings == null || settings.spellCastSound == null)
+    {
+      Debug.LogError("SPELL CAST SOUND: assign Fireball_Snd.wav to AudioSettings > Spell Cast.");
+      return;
+    }
+    PlayEditorPreviewClip(settings.spellCastSound, settings.spellCastVolume
+        * SpellCastVolumeByPower[Mathf.Clamp(power, 1, 6) - 1]);
+  }
+
   private bool CastDosSpell(HeroDefinition caster, SpellRecipe recipe, int power)
   {
     if (!DosSpellTable.TryGetValue(recipe.EffectId, out var spell))
@@ -1456,6 +1473,7 @@ public partial class ViewportLayoutEditor
         }
         break;
     }
+    PlaySpellCastSound(power);
     UpdateAutomaticLightStage();
     AwardChampionSkillExperience(slot, spell.skill, experience);
     StartPreviewActionCooldown(caster.Name, spell.recovery);

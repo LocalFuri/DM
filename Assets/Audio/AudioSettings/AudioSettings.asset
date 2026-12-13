@@ -33,6 +33,8 @@ MonoBehaviour:
   swallowEatingVolume: 1
   switchSound: {fileID: 8300000, guid: 390b369a9c4d4d246b604764dd0a5970, type: 3}
   switchVolume: 0.451
+  spellCastSound: {fileID: 8300000, guid: 91735c269e2dd114e936797d274c9db9, type: 3}
+  spellCastVolume: 1
   itemThrowSound: {fileID: 8300000, guid: 03d0d74f28a11ca4f9f8a9e16b691345, type: 3}
   itemThrowVolume: 1
   weaponImpactSound: {fileID: 8300000, guid: e2890e14b8d3b554cab08f7de80023ac, type: 3}

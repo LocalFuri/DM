@@ -350,36 +350,6 @@ public partial class ViewportLayoutEditor
     if (refresh) { previewPositionChangedThisFrame = true; RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
   }
 
-  [MenuItem("Tools/DOS Ornament Visibility Diagnostic")]
-  private static void RunDosOrnamentVisibilityDiagnostic()
-  {
-    var windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
-    if (windows.Length == 0)
-    {
-      LogMissingArtworkCyan("DOS TRACE: Open ViewEdit first.");
-      return;
-    }
-    foreach (var window in windows)
-      window.ReportDosOrnamentVisibilityDiagnostic();
-  }
-  private void ReportDosOrnamentVisibilityDiagnostic()
-  {
-    if (editModePreviewTexture == null || renderedDosLevel != previewDungeonLevel
-        || renderedDosX != previewX || renderedDosY != previewY || renderedDosFacing != previewFacing
-        || championSheetVisible || !IsViewport17WallAuthorityActive())
-    {
-      LogMissingArtworkCyan("DOS ornament diagnostic: open or refresh the dungeon preview first.");
-      return;
-    }
-    if (dosCurrentOrnamentFailures.Count == 0)
-    {
-      LogMissingArtworkCyan("DOS ornament diagnostic: no reported rendering failures in the current preview.");
-      return;
-    }
-    foreach (string failure in dosCurrentOrnamentFailures)
-      LogMissingArtworkCyan(failure);
-  }
-
   private void BlitStrictDosWallOrnaments(Color32[] pixels, bool side2Only = false, bool skipSide2 = false)
   {
     if (!IsViewport17WallAuthorityActive()) return;

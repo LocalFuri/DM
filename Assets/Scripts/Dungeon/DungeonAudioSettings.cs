@@ -65,6 +65,13 @@ public class DungeonAudioSettings : ScriptableObject
     [Range(0f, 1f)]
     public float swallowEatingVolume = 1f;
 
+    [Header("Spell Cast")]
+    [Tooltip("Played once when any spell is successfully cast. Assign Fireball_Snd.wav.")]
+    public AudioClip spellCastSound;
+
+    [Range(0f, 1f)]
+    public float spellCastVolume = 1f;
+
     [Header("Dungeon Floor Switch")]
     [Tooltip("Sound played when the player enters the pressure-switch tile.")]
     public AudioClip switchSound;

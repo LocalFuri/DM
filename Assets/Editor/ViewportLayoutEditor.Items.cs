@@ -1941,35 +1941,6 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  // One-click DOS comparison. Uses the ordinary item/throw/release/landing
-  // pathways; never creates an Apple or bypasses the missile physics.
-  public bool BeginAppleVideoComparisonThrow()
-  {
-    if (suspendedThrownItems.Count != 0)
-    {
-      Debug.LogError("APPLE VIDEO COMPARISON: a throw is already in progress.");
-      return false;
-    }
-    PlaceExistingAppleInMouseHandForComparison();
-    if (previewHeldFloorItem == null ||
-        !string.Equals(previewHeldFloorItem.type, "Apple",
-            System.StringComparison.OrdinalIgnoreCase))
-    {
-      Debug.LogError("APPLE VIDEO COMPARISON: an Apple is not in the mouse hand.");
-      return false;
-    }
-    // DOS-video comparison diagnostic: test right-side release (x >= 112).
-    // This selects the existing right-hand flight path; no physics changes.
-    // The DOS source hand is not independently confirmed yet.
-    if (!TryThrowHeldItemFromViewport(160f, 100f)) return false;
-    return CaptureSuspendedThrowRelease(100f);
-  }
-
-  public bool AppleVideoComparisonThrowIsActive()
-  {
-    return suspendedThrownItems.Count != 0;
-  }
-
   // Original CSBwin Mouse.cpp DropAreas; logical coordinates are 320x200,
   // origin at upper-left. Inclusive bounds, checked in original slot order.
   // slot 0/1 = current tile; slot 2/3 = one tile forward.

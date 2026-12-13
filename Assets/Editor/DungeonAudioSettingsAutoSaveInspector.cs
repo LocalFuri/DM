@@ -21,6 +21,7 @@ public sealed class DungeonAudioSettingsAutoSaveInspector : Editor
     ("Consuming", "Apple", "appleEatingSound", "appleEatingVolume"),
     ("Consuming", "Bread", "breadEatingSound", "breadEatingVolume"),
     ("Consuming", "Swallow", "swallowEatingSound", "swallowEatingVolume"),
+    ("Magic", "Spell Cast", "spellCastSound", "spellCastVolume"),
     ("Dungeon", "Floor Switch", "switchSound", "switchVolume"),
     ("Items", "Throw", "itemThrowSound", "itemThrowVolume"),
     ("Items", "Weapon Impact", "weaponImpactSound", "weaponImpactVolume"),

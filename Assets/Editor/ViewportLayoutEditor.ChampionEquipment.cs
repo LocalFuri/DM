@@ -17,57 +17,6 @@ using UnityEngine.UI;
 public partial class ViewportLayoutEditor
 {
 
-  // Reference-video test startup: transfer an existing authored Apple into
-  // the normal item cursor. No toolbar button, synthetic item or fallback art.
-  // The original floor instance ID stays authoritative through throwing.
-  private void PlaceExistingAppleInMouseHandForComparison()
-  {
-    if (HasAnyItemOnCursor()) return;
-    FloorItemPlacement apple = null;
-    foreach (FloorItemPlacement source in HallOfChampionsFloorItems)
-    {
-      if (source.level == previewDungeonLevel
-          && string.Equals(source.type, "Apple",
-              System.StringComparison.OrdinalIgnoreCase)
-          && !previewPickedFloorItemIds.Contains(GetFloorItemInstanceId(source)))
-      {
-        apple = source;
-        break;
-      }
-    }
-    if (apple == null)
-    {
-      Debug.LogError("APPLE VIDEO COMPARISON: no original Apple on level "
-          + previewDungeonLevel + "; cannot put one in the hand without "
-          + "creating a new item. No fallback used.");
-      return;
-    }
-    Texture2D cursor = GetChampionInventoryItemTexture("Apple");
-    if (cursor == null || !cursor.isReadable
-        || cursor.width != 16 || cursor.height != 16)
-    {
-      LogMissingArtworkCyan("APPLE VIDEO COMPARISON: missing readable Apple 16x16 "
-          + "inventory sprite; original Apple stays on the floor.");
-      return;
-    }
-    string id = GetFloorItemInstanceId(apple);
-    ItemInstance instance = EnsureWorldItemInstance(id, apple.type, "Floor",
-        apple.level, apple.x, apple.y, apple.cell);
-    if (instance == null) return;
-    MoveItemInstance(instance, "Cursor");
-    previewPickedFloorItemIds.Add(id);
-    previewHeldFloorItemId = id;
-    previewHeldFloorItem = new FloorItemPlacement {
-      level = apple.level, type = apple.type, x = apple.x, y = apple.y,
-      cell = apple.cell, instanceId = id
-    };
-    previewHeldFloorItemCursor = cursor;
-    previewFloorPickupCompleted = true;
-    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-    Debug.Log("APPLE VIDEO COMPARISON: existing Apple " + id
-        + " transferred to mouse hand; ready to throw.");
-  }
-
   private static bool IsAutomaticAttackHandWeapon(string name)
   {
     // Explicit recognized weapons only. Armor, food, projectiles, tools and
