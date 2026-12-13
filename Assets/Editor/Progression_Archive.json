@@ -13788,5 +13788,29 @@
       "Grey instead of white walls at L6 (low priority)"
     ],
     "next": "Wizard spells, starting with spell missile flight (new chat)."
+  },
+  "fireball_and_death_20261213": {
+    "approved": [
+      "Fireball flight, own-square fire and sound",
+      "champion damage and console line",
+      "dead status panel",
+      "item and bones drop",
+      "transparent bones icon",
+      "death scream"
+    ],
+    "built_not_tested": [
+      "Revive button with item return",
+      "damage splash strip and burst with numbers",
+      "Horn of Fear and chest icons"
+    ],
+    "open": [
+      "Power 1 fireball kills the whole party: check damage against CSBwin, armor not applied",
+      "Own-square fire 0.3 s, recording suggests about 0.2 s",
+      "Name in dead panel vs DOS"
+    ],
+    "decisions": [
+      "No altar resurrection; players reload",
+      "Items drop at the front of the party square"
+    ]
   }
 }

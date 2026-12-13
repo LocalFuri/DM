@@ -1288,6 +1288,7 @@ public partial class ViewportLayoutEditor
       }
       if (!inventoryOpen && previewActingChampionSlot < 0) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
       if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
+      PaintChampionDamage(pixels, glyphs, hero, left, selected);
     }
     if (!inventoryOpen && previewActingChampionSlot >= 0) PaintPreviewActionMenu(pixels);
     PaintPartySpellRunes(pixels, casterSlot);

@@ -587,6 +587,7 @@ public partial class ViewportLayoutEditor
           GetPreviewChampionAttribute(hero, PreviewAttribute.Vitality),
           shield + previewPartyShield, previewFireShield, random);
       previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
+      if (lost > 0) ShowChampionDamage(hero.Name, lost);
       Debug.Log(hero.Name + " hurt by " + lost + " fire damage (health " + health + " -> "
           + previewChampionHealth[hero.Name] + ", fireball energy " + energy + ")");
       if (previewChampionHealth[hero.Name] == 0)
@@ -599,6 +600,51 @@ public partial class ViewportLayoutEditor
     if (anyoneDied)
       PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
     PassLeadershipFromDeadChampion();
+  }
+
+  // Red splash with the health lost, on the champion's status box. Positions
+  // from CSBwin DisplayCharacterDamage; time as in the owner's recording.
+  private const double DamageShownSeconds = 0.6;
+  [System.NonSerialized] private Texture2D damageStrip, damageBurst;
+  [System.NonSerialized] private Dictionary<string, (int lost, double until)> shownDamage;
+
+  private void ShowChampionDamage(string championName, int lost)
+  {
+    if (shownDamage == null) shownDamage = new Dictionary<string, (int, double)>();
+    shownDamage[championName] = (lost, EditorApplication.timeSinceStartup + DamageShownSeconds);
+    EditorApplication.update -= ExpireChampionDamage;
+    EditorApplication.update += ExpireChampionDamage;
+  }
+
+  private void ExpireChampionDamage()
+  {
+    var expired = new List<string>();
+    if (shownDamage != null)
+      foreach (var entry in shownDamage)
+        if (EditorApplication.timeSinceStartup >= entry.Value.until) expired.Add(entry.Key);
+    foreach (string name in expired) shownDamage.Remove(name);
+    if (shownDamage == null || shownDamage.Count == 0)
+      EditorApplication.update -= ExpireChampionDamage;
+    if (expired.Count == 0) return;
+    PresentEditModePreviewToGameView();
+    RepaintGameViews();
+  }
+
+  // A small strip over the name, or the big burst while the inventory is open.
+  private void PaintChampionDamage(Color32[] pixels, Dictionary<char, Color32[]> glyphs,
+      HeroDefinition hero, int left, bool inventoryOfHero)
+  {
+    if (shownDamage == null || !shownDamage.TryGetValue(hero.Name, out var shown)) return;
+    int digits = shown.lost.ToString().Length;
+    if (inventoryOfHero)
+      BlitPartyHudTexture(pixels, LoadSpellArt(ref damageBurst,
+          "Assets/Art/UI/Damage_burst_filled_32x29.png"), left + 7, 0);
+    else
+      BlitPartyHudTexture(pixels, LoadSpellArt(ref damageStrip,
+          "Assets/Art/UI/Damage_effect_strip_45x7.png"), left, 0);
+    int x = left + (inventoryOfHero ? 21 : 19) - 3 * (System.Math.Min(digits, 3) - 1);
+    DrawPreviewStatusLine(pixels, glyphs, shown.lost.ToString(), inventoryOfHero ? 12 : 1,
+        new Color32(255, 255, 255, 255), screenX: x);
   }
 
   private bool IsOpenForSpellMissile(int x, int y)

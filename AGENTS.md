@@ -137,6 +137,7 @@ Later, low priority (owner 2026-12-12): at light level L6, change the pure white
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
+First (2026-12-13): the whole party dies from a power 1 fireball; compare the damage with CSBwin (armor missing). Revive with item return, damage splashes and the Revive button are not yet tested.
 1. Fireball armor/wounds, monster damage, side views. No altar resurrection (owner 2026-12-13: players reload instead); check other distances; then Lightning Bolt, Poison Bolt (share the missile flight), Poison Cloud; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
