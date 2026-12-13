@@ -773,7 +773,7 @@ public partial class ViewportLayoutEditor
         && (door.CurrentState == 0 || door.CurrentState == 5);
   }
 
-  // Quieter with distance. The steps are provisional, not taken from the game.
+  // Quieter with distance. The steps are the owner's choice, not measured from DOS.
   private float FireballExplosionVolume(SpellMissile missile)
   {
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
@@ -788,7 +788,9 @@ public partial class ViewportLayoutEditor
       int lowestHeard = distance - 3 + UnityEngine.Random.Range(0, 2);
       if (distance > 7 || missile.power < lowestHeard || missile.range <= 80) return 0f;
     }
-    return distance == 0 ? 1f : distance == 1 ? 0.6f : distance == 2 ? 0.35f : 0.2f;
+    // Own square, then F2 ... F8 (owner 2026-12-13: smoother than DOS).
+    float[] volumes = { 1f, 0.6f, 0.4f, 0.28f, 0.2f, 0.14f, 0.1f, 0.07f };
+    return volumes[Mathf.Min(distance, volumes.Length - 1)];
   }
 
   // Fireball against a wall two or three squares ahead, level 1 values taken from the owner's
