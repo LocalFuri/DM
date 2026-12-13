@@ -591,10 +591,12 @@ public partial class ViewportLayoutEditor
         missile.nextTime = now + (IsOnPartySquare(missile)
             ? FireballOwnSquareSeconds
             : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
-        // Owner rule 2026-12-13: every fireball explosion sounds, also a weak one
-        // away from the party (CSBwin uses another sound up to energy 80).
-        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath),
-            FireballExplosionVolume(missile));
+        // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
+        // the party, except far away (see FireballExplosionVolume).
+        float volume = FireballExplosionVolume(missile);
+        if (volume > 0f)
+          PlayEditorPreviewClip(
+              AssetDatabase.LoadAssetAtPath<AudioClip>(FireballExplosionSoundPath), volume);
         if (IsOnPartySquare(missile))
         {
           DamagePreviewPartyByFire(missile.range);
@@ -778,6 +780,10 @@ public partial class ViewportLayoutEditor
     int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
     int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
     int distance = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
+    // Owner 2026-12-13: from F6 (five squares) on, a level 1 fireball is not
+    // heard; levels 2-6 only if the caster made them strong (energy over 80,
+    // the CSBwin threshold between its two explosion sounds).
+    if (distance >= 5 && (missile.power == 1 || missile.range <= 80)) return 0f;
     return distance == 0 ? 1f : distance == 1 ? 0.6f : distance == 2 ? 0.35f : 0.2f;
   }
 
