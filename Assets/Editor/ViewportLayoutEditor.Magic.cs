@@ -904,6 +904,13 @@ public partial class ViewportLayoutEditor
         DungeonMap.GetRightOffset(previewFacing, out int rx, out int ry);
         if (!previewMiniMap.CanEnter(previewX - rx, previewY - ry)) clipLeft = 33;
         if (!previewMiniMap.CanEnter(previewX + rx, previewY + ry)) clipRight = 191;
+        // From F3 on the wall one square ahead (60 wide) hides more of it.
+        if (measured >= 2)
+        {
+          DungeonMap.GetForwardOffset(previewFacing, out int ax, out int ay);
+          if (!previewMiniMap.CanEnter(previewX + ax - rx, previewY + ay - ry)) clipLeft = 60;
+          if (!previewMiniMap.CanEnter(previewX + ax + rx, previewY + ay + ry)) clipRight = 164;
+        }
       }
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
