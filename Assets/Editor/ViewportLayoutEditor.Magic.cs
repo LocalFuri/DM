@@ -780,10 +780,14 @@ public partial class ViewportLayoutEditor
     int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
     int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
     int distance = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
-    // Owner 2026-12-13: from F6 (five squares) on, a level 1 fireball is not
-    // heard; levels 2-6 only if the caster made them strong (energy over 80,
-    // the CSBwin threshold between its two explosion sounds).
-    if (distance >= 5 && (missile.power == 1 || missile.range <= 80)) return 0f;
+    // Owner 2026-12-13: from F6 (five squares) on, chance decides the lowest
+    // level still heard: F6 level 2 or 3, F7 3 or 4, F8 4 or 5; beyond F8
+    // nothing. The caster must also have made it strong (energy over 80).
+    if (distance >= 5)
+    {
+      int lowestHeard = distance - 3 + UnityEngine.Random.Range(0, 2);
+      if (distance > 7 || missile.power < lowestHeard || missile.range <= 80) return 0f;
+    }
     return distance == 0 ? 1f : distance == 1 ? 0.6f : distance == 2 ? 0.35f : 0.2f;
   }
 
