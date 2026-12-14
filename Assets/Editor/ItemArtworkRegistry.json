@@ -811,6 +811,15 @@
             "dosNativeGraphic": 540,
             "dosFlipOnRight": false,
             "dosCoordinateSet": 0
+        },
+        {
+            "itemType": "ZOKATRA Spell",
+            "groundF1Path": "Assets/Art/Spells/Corbamite_16x15.png",
+            "width": 16,
+            "height": 15,
+            "dosNativeGraphic": 573,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1
         }
     ]
 }

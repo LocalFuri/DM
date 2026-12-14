@@ -154,9 +154,17 @@ namespace DM.Champions
       }
     }
 
+    // ZO KAT RA (owner 2026-12-14): the created spell lies on the floor or is on
+    // the mouse pointer; no slot takes it, hands included.
+    public const string ZokatraSpellType = "ZOKATRA Spell";
+
+    public static bool IsNeverStorable(string itemName) =>
+        NormalizeChampionAssetKey(itemName) == NormalizeChampionAssetKey(ZokatraSpellType);
+
     public static bool IsPermittedChampionItemSlot(
         string itemName, int originalX, int originalY, int targetX, int targetY)
     {
+      if (IsNeverStorable(itemName)) return false;
       string itemKey = NormalizeChampionAssetKey(itemName);
       // Universal rule: every item is permitted in either hand.
       // Other inventory slots retain their own eligibility restrictions.

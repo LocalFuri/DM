@@ -185,6 +185,7 @@ public partial class ViewportLayoutEditor
 
   private bool TryAutoEquipHeldWeaponOnHeroClick(string targetHero, bool allowOrdinaryWorldItem = false)
   {
+    if (IsHoldingUnstorableItem()) return false;
     HeroDefinition target = HeroDatabase.GetByName(targetHero);
     if (target == null) return false;
     string heldName = null;
@@ -285,6 +286,7 @@ public partial class ViewportLayoutEditor
 
   private void TryAutoEquipHeldArmor(string targetHero, bool allowBackpack = false)
   {
+    if (IsHoldingUnstorableItem()) return;
     if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
         || string.IsNullOrEmpty(previewHeldChampionName))
     {
@@ -526,6 +528,9 @@ public partial class ViewportLayoutEditor
     }
     return false;
   }
+
+  private bool IsHoldingUnstorableItem() =>
+      TryGetHeldEquipItemName(out string heldName) && ItemSlotRules.IsNeverStorable(heldName);
 
   private bool TryHandleChampionEquipmentClick(float x, float y)
   {
@@ -1011,6 +1016,7 @@ public partial class ViewportLayoutEditor
   private bool TrySwapHeldItemWithSlot(HeroDefinition hero, int slotX, int slotY)
   {
     if (hero == null || !HasAnyItemOnCursor() || HasPickedUpTorchOnCursor()) return false;
+    if (IsHoldingUnstorableItem()) return false;
     string floorId = previewHeldFloorItemId;
     FloorItemPlacement floorItem = previewHeldFloorItem;
     Texture2D floorCursor = previewHeldFloorItemCursor;

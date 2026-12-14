@@ -130,7 +130,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Tools > Raise Skills / Revive** (2026-12-13, testing tools): Raise Skills gives mastery 15 and health, stamina, mana and attributes 999; Tools > Revive (Alt+E, replaces the ViewEdit button) restores the champions' own values.
 **Poison Bolt** (2026-12-13, owner approved for levels 1-6 and F1-F8): fireball algorithm with poison flight and explosion art, burst scaled to 27x17 (F2, level 6), bright at every distance; F1 green tiles 495-497 (496 matches DOS at level 6); no champion damage at F1 (owner DOS clip). Monster damage not built.
 **Poison Cloud** (OH VEN, owner approved 2026-12-14 for all levels and distances; level 6 DOS clips): F1 green tiles, damage to the party until the cloud ends, damage stops on stepping out; at F2 the cloud stays drawn and shrinks (poison explosion art, sizes from the DOS clip). F3-F5 drawn with the Poison Bolt distance factors (owner rule, not compared with DOS), nothing beyond F5; monster damage not built.
-**Lightning Bolt** (OH KATH RA, owner approved 2026-12-14): flight and burst, shown 12 frames; level 6 at F2 matches the owner's DOS clip; other levels and distances not compared. Direct hit, monster damage and side view not built.
+**Lightning Bolt** (OH KATH RA, owner approved 2026-12-14 for all distances): flight and burst, shown 12 frames; level 6 F1 and F2 compared with the owner's DOS clips. Direct hit, monster damage and side view not built.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
@@ -163,7 +163,7 @@ Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
 Fireball parked, not built: armor/wounds (a power 1 fireball kills the whole party), monster damage, side views. Not tested: Revive item return, damage splashes, Revive button.
-1. Lightning Bolt: compare F1, F3, F4 and a cast that runs out of range with DOS; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload)
+1. Next spell: owner to choose. Values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload). Open check: DOS may let a bolt that runs out of range vanish without a burst.
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)

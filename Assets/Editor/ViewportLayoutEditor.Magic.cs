@@ -1375,6 +1375,35 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // ZO KAT RA (owner 2026-12-14, differs from DOS): every power level puts the
+  // same ZOKATRA spell on the floor where the party looks: the near left corner
+  // of the square ahead, or the front left corner of the own square before a wall.
+  private void CreateZokatraSpellOnFloor()
+  {
+    EnsurePreviewMiniMapLoaded();
+    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
+    bool ahead = PreviewTileIsOpen(previewX + forwardX, previewY + forwardY);
+    int x = ahead ? previewX + forwardX : previewX;
+    int y = ahead ? previewY + forwardY : previewY;
+    string corner = ahead ? FloorForwardVisibleCornerForFacing(previewFacing, false)
+        : FloorCornerForFacing(previewFacing, false);
+    string id = "zokatra:" + (++previewItemInstanceSerial);
+    var placement = new FloorItemPlacement {
+      level = previewDungeonLevel, type = ItemSlotRules.ZokatraSpellType,
+      x = x, y = y, cell = corner, instanceId = id
+    };
+    if (GetFloorItemTexture(placement) == null)
+    {
+      LogMissingArtworkCyan("ZO KAT RA: missing floor artwork; no spell created.");
+      return;
+    }
+    if (EnsureWorldItemInstance(id, placement.type, "Floor",
+            previewDungeonLevel, x, y, corner) == null) return;
+    previewMovedFloorItems.Add(id, placement);
+    previewMovedFloorItemOrder.Add(id);
+    RefreshEditModePreview();
+  }
+
   // DOS GetFlaskInHand: action hand first, then ready hand. The flask item in
   // that hand becomes the potion (same item, same slot). Not saved: a script
   // reload turns it back into an empty flask.
@@ -1733,7 +1762,7 @@ public partial class ViewportLayoutEditor
             break;
           }
           case SpellEffect.Zokathra:
-            ShowInfo("ZOKATHRA: creating the Zokathra item is not built yet");
+            CreateZokatraSpellOnFloor();
             break;
         }
         break;
