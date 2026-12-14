@@ -13812,5 +13812,28 @@
       "No altar resurrection; players reload",
       "Items drop at the front of the party square"
     ]
+  },
+  "poison_spells_20261214": {
+    "approved": [
+      "Poison Bolt levels 1-6, F1-F8",
+      "Poison Cloud all levels and distances",
+      "Raise Skills with attributes 999"
+    ],
+    "changes": [
+      "Magic.cs: poison bolt and cloud (CastDosSpell, StepPoisonCloud, DamagePreviewPartyByPoisonCloud, CloudSquaresAhead, PaintCloudAhead, PaintOwnSquareFire poison)",
+      "Cloud pattern 6 per second; at F2-F5 always another mirroring",
+      "Tools > Raise Skills console message; Tools > Revive (Alt+E) replaces the ViewEdit button, keeps experience, sets values to 999, clears poison and clouds"
+    ],
+    "dos_findings": [
+      "F1 cloud level 6: about 18 s, tiles 497 then 496 then 495, damage 3-5 falling to 1, step about 0.222 s",
+      "F2 cloud: poison explosion art, sizes 27x17 to 130x81"
+    ],
+    "not_confirmed": [
+      "Revive setting 999 (built, not explicitly approved)",
+      "F3-F5 cloud sizes not compared with DOS"
+    ],
+    "open": [
+      "Poison spell monster damage"
+    ]
   }
 }

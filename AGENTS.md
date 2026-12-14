@@ -1,10 +1,11 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-13 (handoff 20:25).
+State as of 2026-12-14 (end of day 01:12).
 
-## Next chat (handoff 2026-12-13 21:26)
-Poison Bolt: done and approved 2026-12-13 (see Approved).
+## Next chat (end of day 2026-12-14)
+Poison Bolt and Poison Cloud: done and approved (see Approved); monster damage not built.
+Tools > Revive now keeps experience and sets all other values to 999 (owner request, not yet approved; its Approved line still describes the older behaviour).
 Tools menu clean-up: six tools removed; four emptied .cs files may still need deleting (V17CombinationExplorer, DosOrnamentGeometryRegression, RenameOriginalFloorArtF0ToF1, FixSwordOriginalF1Registry). "Menu entry only" removals not decided.
 
 ## What this is
@@ -158,7 +159,7 @@ Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
 First (2026-12-13): the whole party dies from a power 1 fireball; compare the damage with CSBwin (armor missing). Revive with item return, damage splashes and the Revive button are not yet tested.
-1. Fireball armor/wounds, monster damage, side views. No altar resurrection (owner 2026-12-13: players reload instead); check other distances; then Lightning Bolt, Poison Bolt (share the missile flight), Poison Cloud; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions
+1. Fireball armor/wounds, monster damage, side views. No altar resurrection (owner 2026-12-13: players reload instead); check other distances; then Lightning Bolt; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
