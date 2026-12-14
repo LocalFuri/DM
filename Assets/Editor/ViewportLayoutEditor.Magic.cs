@@ -526,7 +526,7 @@ public partial class ViewportLayoutEditor
       "Assets/Art/Spells/Green_effect_tile_495_48x31.png",
       "Assets/Art/Spells/Green_effect_tile_496_48x31.png",
       "Assets/Art/Spells/Green_effect_tile_497_48x31.png" };
-  private const double PoisonOwnSquareSeconds = 0.24;
+  private const double PoisonOwnSquareSeconds = 2.0; // owner 2026-12-14
   private const int PoisonRingPixels = 48 * 29;
   private readonly Texture2D[] poisonTileArt = new Texture2D[3];
 
@@ -543,6 +543,8 @@ public partial class ViewportLayoutEditor
   // along the line of flight; 464 (side view) is not drawn yet.
   private const string LightningBoltArtPath = "Assets/Art/Spells/Lightning_bolt_short_45x15.png";
   [System.NonSerialized] private Texture2D lightningBoltArt;
+  // Owner's DOS clip, level 6 at F2: the burst is seen for 12 frames at 70 Hz.
+  private const double LightningExplosionSeconds = 12.0 / 70.0;
 
   private sealed class SpellMissile
   {
@@ -615,6 +617,7 @@ public partial class ViewportLayoutEditor
     missile.flipY = UnityEngine.Random.value < 0.5f;
     missile.nextTime = now + (IsOnPartySquare(missile)
         ? FireballOwnSquareSeconds
+        : missile.lightning ? LightningExplosionSeconds
         : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
     // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
     // the party, except far away (see FireballExplosionVolume).

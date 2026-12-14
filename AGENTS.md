@@ -4,7 +4,7 @@ Read this file first. It replaces reading the full Progression.json at session s
 State as of 2026-12-14 (end of day 01:12).
 
 ## Next chat (end of day 2026-12-14)
-Fireball closed by the owner (2026-12-14). Next spell: Lightning Bolt (OH KATH RA), implement and test.
+Fireball closed by the owner (2026-12-14). Lightning Bolt approved 2026-12-14 (see Approved).
 Poison Bolt and Poison Cloud: done and approved (see Approved); monster damage not built.
 Tools > Revive now keeps experience and sets all other values to 999 (owner request, not yet approved; its Approved line still describes the older behaviour).
 Tools menu clean-up: six tools removed; four emptied .cs files may still need deleting (V17CombinationExplorer, DosOrnamentGeometryRegression, RenameOriginalFloorArtF0ToF1, FixSwordOriginalF1Registry). "Menu entry only" removals not decided.
@@ -114,6 +114,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Magic Vision** (2026-12-12): stone ring with a see-through hole on the wall directly ahead; owner rule, differs from DOS: 60 s at power 6, lower powers in DOS proportion. Walls only, not doors (owner decision).
 **Fireball** (2026-12-12): cast (mana, success check, Explosion.wav), flight, size by remaining energy, distance palette, own-square fire over the view (DOS 0489) and its sound. Champion damage on the own square (FireDamageRules, CSBwin formula) with console line; armor, wounds and monster damage not built. Death (2026-12-12): at health 0 the status box shows Dead_champion_status_panel_67x29 with the name; Refill Health revives (testing tool). Dead champions cannot cast or act, leadership passes on, and all their items drop on the front of the party square (owner 2026-12-13, DOS puts back-row items at the back). Bones art: Assets/Art/Misc/Bones_80x20.png; dropped with the items ; bones drop and their transparent 16x16 icon approved by owner 2026-12-13. Item icons must have a transparent background; ViewEdit caches them until Unity restarts. Champion death plays Scream.wav once per explosion (approved 2026-12-13).
 **Own-square fire and damage display** (2026-12-13): fire graphics 489-491 read as one 1440-pixel strip, 224 per screen line (matches DOS); by energy as CSBwin, but a level 1 fireball always 489 (owner rule); haze and damage strip/burst last 2 s (owner rule).
+**2 s rule** (owner, 2026-12-14): the own-square 2 s display applies to every explosive spell, not the DOS time (the eye can barely see 0.3 s). Includes Poison Bolt (raised from 0.24 s).
 **Fire hit timing** (2026-12-13): haze, damage strips and numbers appear in the same frame (items drop one update later); several dead champions get their panel one after another, 0.15 s apart, as DOS.
 **Fireball explosion two squares ahead (F2), levels 1-6** (2026-12-13, owner approved): Explosion.wav plays; graphic 486, level 1 drawn 27x20 at (127,80), levels 2-6 scaled by remaining energy/48 about the same centre (as CSBwin), left caster side mirrored (assumed), mirrored at random horizontally/vertically (as CSBwin DrawClouds), shown 0.27 s; level 1 matches the owner's DOS recording (levels 2-6 not compared with DOS).
 **Fireball explosion at F3** (2026-12-13, owner approved): graphic 486, level 1 drawn 18x13 at (83,74) left caster side (right side mirrored, assumed), levels 2-6 scaled by remaining energy/48, random mirroring, 0.27 s; level 1 matches the owner's DOS recording.
@@ -129,6 +130,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Tools > Raise Skills / Revive** (2026-12-13, testing tools): Raise Skills gives mastery 15 and health, stamina, mana and attributes 999; Tools > Revive (Alt+E, replaces the ViewEdit button) restores the champions' own values.
 **Poison Bolt** (2026-12-13, owner approved for levels 1-6 and F1-F8): fireball algorithm with poison flight and explosion art, burst scaled to 27x17 (F2, level 6), bright at every distance; F1 green tiles 495-497 (496 matches DOS at level 6); no champion damage at F1 (owner DOS clip). Monster damage not built.
 **Poison Cloud** (OH VEN, owner approved 2026-12-14 for all levels and distances; level 6 DOS clips): F1 green tiles, damage to the party until the cloud ends, damage stops on stepping out; at F2 the cloud stays drawn and shrinks (poison explosion art, sizes from the DOS clip). F3-F5 drawn with the Poison Bolt distance factors (owner rule, not compared with DOS), nothing beyond F5; monster damage not built.
+**Lightning Bolt** (OH KATH RA, owner approved 2026-12-14): flight and burst, shown 12 frames; level 6 at F2 matches the owner's DOS clip; other levels and distances not compared. Direct hit, monster damage and side view not built.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
@@ -161,7 +163,7 @@ Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
 Fireball parked, not built: armor/wounds (a power 1 fireball kills the whole party), monster damage, side views. Not tested: Revive item return, damage splashes, Revive button.
-1. Lightning Bolt: implement and test; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload)
+1. Lightning Bolt: compare F1, F3, F4 and a cast that runs out of range with DOS; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload)
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
