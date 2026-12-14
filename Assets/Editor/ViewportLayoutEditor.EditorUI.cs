@@ -2663,6 +2663,27 @@ public partial class ViewportLayoutEditor
     GUI.changed = guiChangedBefore;
   }
 
+  // Owner 2026-12-14: seconds (0.1 - 9.9) that an explosion on the party's square
+  // and the damage numbers stay. Saved in EditorPrefs; not a layout change.
+  private void DrawOwnSquareSecondsField()
+  {
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    string shown = OwnSquareSeconds.ToString("0.0", culture);
+    float width = Mathf.Ceil(EditorStyles.textField.CalcSize(new GUIContent("8.8")).x) + 6f;
+    Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
+    bool guiChangedBefore = GUI.changed;
+    bool previousEnabled = GUI.enabled;
+    GUI.enabled = true;
+    string entered = EditorGUI.DelayedTextField(rect, shown);
+    GUI.Label(rect, new GUIContent(string.Empty, "Seconds an explosion on your square stays"));
+    if (entered != shown
+        && float.TryParse(entered.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+            culture, out float seconds))
+      EditorPrefs.SetFloat(PrefsOwnSquareSecondsKey, Mathf.Clamp(seconds, 0.1f, 9.9f));
+    GUI.enabled = previousEnabled;
+    GUI.changed = guiChangedBefore;
+  }
+
   private static void AlignInfoPanelExperienceColumn()
   {
     int widest = 0, widestNext = 0;

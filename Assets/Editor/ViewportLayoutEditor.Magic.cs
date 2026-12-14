@@ -506,7 +506,10 @@ public partial class ViewportLayoutEditor
       "Assets/Art/Spells/Fire_effect_tile_489_48x31.png",
       "Assets/Art/Spells/Fire_effect_tile_490_48x31.png",
       "Assets/Art/Spells/Fire_effect_tile_491_48x31.png" };
-  private const double FireballOwnSquareSeconds = 2.0; // owner 2026-12-13
+  // Own-square explosion and damage display time of every explosive spell, set
+  // in the field right of the spell mode dropdown (owner 2026-12-14).
+  private const string PrefsOwnSquareSecondsKey = "ViewportLayoutEditor.OwnSquareSeconds";
+  private static double OwnSquareSeconds => EditorPrefs.GetFloat(PrefsOwnSquareSecondsKey, 2.0f);
 
   // Apple flight widths, with the last step made smaller so that no two
   // steps draw the ball in the same place (it looked stalled). The last
@@ -526,7 +529,6 @@ public partial class ViewportLayoutEditor
       "Assets/Art/Spells/Green_effect_tile_495_48x31.png",
       "Assets/Art/Spells/Green_effect_tile_496_48x31.png",
       "Assets/Art/Spells/Green_effect_tile_497_48x31.png" };
-  private const double PoisonOwnSquareSeconds = 2.0; // owner 2026-12-14
   private const int PoisonRingPixels = 48 * 29;
   private readonly Texture2D[] poisonTileArt = new Texture2D[3];
 
@@ -616,7 +618,7 @@ public partial class ViewportLayoutEditor
     missile.flipX = UnityEngine.Random.value < 0.5f;
     missile.flipY = UnityEngine.Random.value < 0.5f;
     missile.nextTime = now + (IsOnPartySquare(missile)
-        ? FireballOwnSquareSeconds
+        ? OwnSquareSeconds
         : missile.lightning ? LightningExplosionSeconds
         : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
     // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
@@ -633,7 +635,7 @@ public partial class ViewportLayoutEditor
     }
     if (missile.poison && IsOnPartySquare(missile))
     {
-      missile.nextTime = now + PoisonOwnSquareSeconds; // damage not built
+      missile.nextTime = now + OwnSquareSeconds; // damage not built
       return;
     }
     if (IsOnPartySquare(missile))
@@ -823,7 +825,6 @@ public partial class ViewportLayoutEditor
 
   // Red splash with the health lost, on the champion's status box. Positions
   // from CSBwin DisplayCharacterDamage; time set by the owner.
-  private const double DamageShownSeconds = 2.0; // owner 2026-12-13
   [System.NonSerialized] private Texture2D damageStrip, damageBurst;
   [System.NonSerialized] private Dictionary<string, (int lost, double until)> shownDamage;
 
@@ -848,7 +849,7 @@ public partial class ViewportLayoutEditor
   {
     damageSnapshotPending = true;
     if (shownDamage == null) shownDamage = new Dictionary<string, (int, double)>();
-    shownDamage[championName] = (lost, EditorApplication.timeSinceStartup + DamageShownSeconds);
+    shownDamage[championName] = (lost, EditorApplication.timeSinceStartup + OwnSquareSeconds);
     EditorApplication.update -= ExpireChampionDamage;
     EditorApplication.update += ExpireChampionDamage;
   }
