@@ -1934,8 +1934,6 @@ public partial class ViewportLayoutEditor : EditorWindow
     EditorApplication.update -= UpdateSuspendedThrowLandings;
     EditorApplication.update -= UpdateTeleportHazePreview;
     teleportHazeVisible = false;
-    EditorApplication.update -= ExpirePickupStatus;
-    pickupStatusText = null;
     EditorApplication.update -= UpdateReincarnationCursor;
     EditorApplication.update -= UpdateChampionAutoHighlights;
 
@@ -5172,9 +5170,6 @@ public partial class ViewportLayoutEditor : EditorWindow
   private readonly List<string> previewDroppedTorchOrder = new List<string>();
   private Texture2D previewHeldFloorItemCursor;
 
-  private string pickupStatusText;
-  private Color32 pickupStatusColor;
-  private double pickupStatusExpiresAt;
 
   // Diagnostic of the ACTUAL flying sprite rectangle, after the chosen flight
   // projection. Floor graphics are not affected.

@@ -30,6 +30,13 @@ public class GameBootstrap : MonoBehaviour
   [Min(0)]
   private int startingLevel = 0;
 
+  [Header("Party")]
+  [SerializeField]
+  [Tooltip("DungeonMasterItems-with-slot-rules.json, for carried weight.")]
+  private TextAsset itemTable;
+
+  private DM.Champions.PartyState party;
+
   private int currentLevel;
   private DungeonMap currentMap;
 
@@ -64,6 +71,16 @@ public class GameBootstrap : MonoBehaviour
     }
 
     currentMap = DungeonMap.LoadFromJson(startupMap);
+
+    party = new DM.Champions.PartyState();
+    if (itemTable != null)
+      party.WorldItemWeightTenths =
+          new DM.Champions.ItemWeightTable(itemTable).WeightTenths;
+    else
+      Debug.LogWarning("GameBootstrap: itemTable is not assigned; carried "
+          + "dungeon items will weigh nothing.");
+    if (keyboardInput != null)
+      keyboardInput.Party = party;
 
     if (keyboardInput != null)
     {

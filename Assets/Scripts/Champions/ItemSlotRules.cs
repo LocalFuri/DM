@@ -118,6 +118,17 @@ namespace DM.Champions
       }
     }
 
+    public const int ChampionFeetSlotX = 33;
+    public const int ChampionFeetSlotY = 85;
+
+    // Same footwear test TryGetChampionSheetEquipSlot uses for the feet slot.
+    public static bool IsChampionFootwear(string name)
+    {
+      string upper = (name ?? string.Empty).ToUpperInvariant();
+      return upper.Contains("BOOT") || upper.Contains("SANDAL")
+          || upper.Contains("HOSEN");
+    }
+
     public static bool IsChampionBackpackSlot(int x, int y)
     {
       // Eight columns by two rows on the 320x200 champion sheet.
@@ -176,6 +187,9 @@ namespace DM.Champions
         return VerifiedChampionItemSlotRules.TryGetValue(itemKey,
             out ChampionAllowedSlots neckAllowed)
             && (neckAllowed & ChampionAllowedSlots.Neck) != 0;
+      // Feet slot (inventory-local 33,85): footwear only, including Boots of Speed.
+      if (targetX == ChampionFeetSlotX && targetY == ChampionFeetSlotY)
+        return IsChampionFootwear(itemName);
       // Only verified quiver-compatible types can be stored in these four
       // squares. The leather bag is a separate, unrelated slot.
       if (IsChampionQuiverSlot(targetX, targetY))

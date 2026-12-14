@@ -1780,7 +1780,6 @@ public partial class ViewportLayoutEditor
     if (GetWaterServings(item) < capacity
         && TrySetHeldWaterServings(item, fromChampion, capacity, capacity))
     {
-      ShowPickupNotification(capacity == 3 ? "Waterskin filled 3/3" : "Flask filled");
       PresentEditModePreviewToGameView();
     }
     return true;

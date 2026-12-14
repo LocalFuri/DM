@@ -1432,23 +1432,6 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  private void ShowPickupNotification(string itemName, bool fromFloor = false)
-  {
-    pickupStatusText = "Picked up " + itemName;
-    pickupStatusColor = fromFloor ? new Color32(0, 255, 255, 255) : new Color32(255, 0, 0, 255);
-    pickupStatusExpiresAt = EditorApplication.timeSinceStartup + (fromFloor ? 3.0 : 2.0);
-    EditorApplication.update -= ExpirePickupStatus;
-    EditorApplication.update += ExpirePickupStatus;
-  }
-
-  private void ExpirePickupStatus()
-  {
-    if (EditorApplication.timeSinceStartup < pickupStatusExpiresAt) return;
-    EditorApplication.update -= ExpirePickupStatus;
-    pickupStatusText = null;
-    PresentEditModePreviewToGameView();
-  }
-
   private bool TryPickupVisibleFloorItem(float x, float y)
   {
     if (championSheetVisible) return false;
@@ -1554,7 +1537,6 @@ public partial class ViewportLayoutEditor
         previewHeldChampionItemIndex = identity.itemIndex;
         previewHeldChampionSourceSlot = identity.previousSlot;
         previewHeldChampionCursor = swordCursor;
-        ShowPickupNotification(retrievedInstance.ItemType, fromFloor: true);
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
         RefreshEditModePreview();
         return true;
@@ -1585,7 +1567,6 @@ public partial class ViewportLayoutEditor
       {
         previewHeldTorchId = id;
         previewHeldTorchCursor = cursor;
-        ShowPickupNotification(floorInstance.ItemType, fromFloor: true);
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
         RefreshEditModePreview();
         return true;
@@ -1599,7 +1580,6 @@ public partial class ViewportLayoutEditor
       };
       previewHeldFloorItemCursor = cursor;
       previewFloorPickupCompleted = true;
-      ShowPickupNotification(floorInstance.ItemType, fromFloor: true);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
       RefreshEditModePreview();
       return true;
@@ -2323,7 +2303,6 @@ public partial class ViewportLayoutEditor
       previewDroppedTorches.Remove(item.id);
       previewDroppedTorchOrder.RemoveAt(i);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-      ShowPickupNotification(pickupTorchInstance.ItemType);
       RefreshEditModePreview();
       return true;
     }
@@ -2432,7 +2411,6 @@ public partial class ViewportLayoutEditor
     previewHeldTorchCursor = cursorImage;
     previewRemovedTorchHolderKeys.Add(id);
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-    ShowPickupNotification(heldTorchInstance.ItemType);
     RefreshEditModePreview();
     return true;
   }

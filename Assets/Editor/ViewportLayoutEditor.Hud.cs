@@ -674,7 +674,8 @@ public partial class ViewportLayoutEditor
 
   }
 
-  private void PaintDosCasterName(Color32[] pixels, string name, int left, int top)
+  private void PaintDosCasterName(Color32[] pixels, string name, int left, int top,
+      Color32? color = null, int maxLength = 7)
   {
     // I34E resource 695: six scanlines of 128 ASCII glyph bytes.
     // DOS uses the low five ink bits followed by one spacing pixel.
@@ -694,8 +695,8 @@ public partial class ViewportLayoutEditor
       LogMissingArtworkCyan("DOS caster tab: invalid interface font resource 695.");
       return;
     }
-    Color32 ink = DungeonViewportLightPalettes[0][0];
-    for (int i = 0; i < name.Length && i < 7; i++)
+    Color32 ink = color ?? DungeonViewportLightPalettes[0][0];
+    for (int i = 0; i < name.Length && i < maxLength; i++)
     {
       int character = char.ToUpperInvariant(name[i]);
       if (character >= glyphCount) continue;

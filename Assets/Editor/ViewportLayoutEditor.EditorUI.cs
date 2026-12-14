@@ -1435,8 +1435,25 @@ public partial class ViewportLayoutEditor
     string text = "LEVEL " + previewDungeonLevel + " - " + previewX + "," + previewY + " - " + previewFacing;
 
     DrawPreviewStatusLine(pixels, glyphs, text, 174, DungeonViewportLightPalettes[0][2]);
-    if (pickupStatusText != null && EditorApplication.timeSinceStartup < pickupStatusExpiresAt)
-      DrawPreviewStatusLine(pixels, glyphs, pickupStatusText, 182, pickupStatusColor);
+    DrawPreviewHeldItemName(pixels);
+  }
+
+  // DOS: the name of the object in hand stays above the spell panel for as long
+  // as it is held (measured from the original: x 233, y 33, cyan).
+  private void DrawPreviewHeldItemName(Color32[] pixels)
+  {
+    string id = null;
+    if (previewHeldTorchCursor != null) id = previewHeldTorchId;
+    else if (!string.IsNullOrEmpty(previewHeldFloorItemId)) id = previewHeldFloorItemId;
+    else if (previewHeldChampionCursor != null && !string.IsNullOrEmpty(previewHeldChampionName))
+      previewChampionItemInstanceIds.TryGetValue(ChampionItemSourceKey(
+          previewHeldChampionName, previewHeldChampionItemIndex), out id);
+
+    // Location guards against a stale pointer sprite after a script reload.
+    if (!string.IsNullOrEmpty(id) && previewItemInstances.TryGetValue(id, out var held)
+        && held.Location == "Cursor")
+      PaintDosCasterName(pixels, held.ItemType, 233, 33,
+          DungeonViewportLightPalettes[0][4], maxLength: 14);
   }
 
   private void DrawPreviewStatusLine(Color32[] pixels, Dictionary<char, Color32[]> glyphs,

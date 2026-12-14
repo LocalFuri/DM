@@ -15,6 +15,15 @@ namespace DM.Dungeon
 
     public DungeonMap Map => map;
 
+    // Ticks (1/6 s) the party waits after a step, from
+    // PartyMovementRules.PartyStepDelay. 0 keeps movement instant until the
+    // game supplies the party's real delay.
+    public int PartyStepDelayTicks { get; set; }
+    // When set, the party's own champions and boots decide the delay.
+    public DM.Champions.PartyState Party { get; set; }
+    private const float TickSeconds = 1f / 6f;
+    private float nextStepTime;
+
     public void Initialize(
         DungeonMap dungeonMap,
         DungeonRenderer renderer,
@@ -62,6 +71,9 @@ namespace DM.Dungeon
       if (keyboard.rightArrowKey.wasPressedThisFrame)
         TryMoveRelative(1, 0);
 
+      if (keyboard.enterKey.wasPressedThisFrame)
+        RecruitChampionInFront();
+
       if (keyboard.deleteKey.wasPressedThisFrame)
         TurnLeft();
 
@@ -86,10 +98,16 @@ namespace DM.Dungeon
           out int worldDy
       );
 
+      if (Time.time < nextStepTime)
+        return;
+
       bool moved = map.TryMoveBy(worldDx, worldDy);
 
       if (moved)
       {
+        int delayTicks = Party != null
+            ? Party.StepDelayTicks() : PartyStepDelayTicks;
+        nextStepTime = Time.time + delayTicks * TickSeconds;
         if (gameBootstrap != null
             && gameBootstrap.TryTransitionOnCurrentTile(
                 map,
@@ -122,6 +140,24 @@ namespace DM.Dungeon
       // If the transition fails, GameBootstrap logs why. Never reinterpret
       // the requested stair action as an ordinary turn or backward step.
       return true;
+    }
+
+    // Enter: the champion shown in the recruitment panel joins the party.
+    private void RecruitChampionInFront()
+    {
+      HeroDefinition hero = heroRecruitmentPanel != null
+          ? heroRecruitmentPanel.CurrentHero : null;
+      if (hero == null || Party == null)
+        return;
+
+      if (!Party.Add(hero))
+      {
+        Debug.LogWarning($"Cannot recruit {hero.Name}: party is full or already has them.");
+        return;
+      }
+
+      Debug.Log($"{hero.Name} joined the party ({Party.Members.Count}/{DM.Champions.PartyState.MaximumMembers}).");
+      heroRecruitmentPanel.Hide();
     }
 
     private void TurnLeft()
