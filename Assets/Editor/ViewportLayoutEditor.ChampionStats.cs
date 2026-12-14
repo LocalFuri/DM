@@ -538,6 +538,8 @@ public partial class ViewportLayoutEditor
   // identical to the DOS 3.4 weapon table (FIRES_UNPACKED.EXE offset 162776).
   private void AwardThrowingExperience(int partySlot, string itemType, bool fromActionMenu)
   {
+    // The ZOKATRA spell is not in the item table: throwing it earns nothing.
+    if (ItemSlotRules.IsNeverStorable(itemType)) return;
     if (!TryGetPreviewItemThrowInfo(itemType, out bool isWeapon, out int itemClass, out int kineticEnergy))
     {
       Debug.LogError("Throw experience: no item data for '" + itemType + "'; no experience awarded.");

@@ -5230,7 +5230,28 @@ public partial class ViewportLayoutEditor : EditorWindow
     return maxX >= minX;
   }
 
-  // Only measured DOS projectile projection is permitted.
+  // ZOKATRA spell flight (owner 2026-12-14): DOS object scales per square of
+  // distance on the measured Apple path. Not compared with DOS.
+  private static readonly int[] ZokatraFlightScales = { 32, 27, 21, 18, 14, 12 };
+
+  private bool TryGetZokatraFlightRect(SuspendedThrownItem item, out Rect rect)
+  {
+    rect = new Rect();
+    if (item.flightStage < 0 || item.texture == null) return false;
+    int squaresAhead = Mathf.Min((item.flightStage + 1) / 2,
+        ZokatraFlightScales.Length - 1);
+    float scale = ZokatraFlightScales[squaresAhead] / 32f;
+    int width = Mathf.RoundToInt(item.texture.width * scale);
+    int height = Mathf.RoundToInt(item.texture.height * scale);
+    float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * scale;
+    float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * scale;
+    if (!item.right) centerX = 224f - centerX;
+    rect = new Rect(Mathf.RoundToInt(centerX - width * 0.5f),
+        Mathf.RoundToInt(centerY - height * 0.5f), width, height);
+    return true;
+  }
+
+  // Only measured DOS projectile projection is permitted (ZOKATRA: owner request).
   private bool TryGetActiveFlyingRect(SuspendedThrownItem item, out Rect rect)
   {
     if (item != null && previewItemInstances.TryGetValue(item.id,
@@ -5238,6 +5259,8 @@ public partial class ViewportLayoutEditor : EditorWindow
         && string.Equals(instance.ItemType, "Apple",
             System.StringComparison.OrdinalIgnoreCase))
       return TryGetDosAppleFlightRect(item, out rect);
+    if (item != null && ItemSlotRules.IsNeverStorable(item.itemType))
+      return TryGetZokatraFlightRect(item, out rect);
     rect = new Rect();
     ReportFloorItemTextureProblem("Projectile", ItemArtworkRegistryPath, "DOS missile projection not verified");
     return false;

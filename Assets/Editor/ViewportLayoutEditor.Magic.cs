@@ -1376,17 +1376,15 @@ public partial class ViewportLayoutEditor
   }
 
   // ZO KAT RA (owner 2026-12-14, differs from DOS): every power level puts the
-  // same ZOKATRA spell on the floor where the party looks: the near left corner
-  // of the square ahead, or the front left corner of the own square before a wall.
-  private void CreateZokatraSpellOnFloor()
+  // same ZOKATRA spell on a front corner of the party square (the lower left or
+  // right floor spot of the view), on the caster's side of the formation.
+  private void CreateZokatraSpellOnFloor(int partySlot)
   {
     EnsurePreviewMiniMapLoaded();
-    DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
-    bool ahead = PreviewTileIsOpen(previewX + forwardX, previewY + forwardY);
-    int x = ahead ? previewX + forwardX : previewX;
-    int y = ahead ? previewY + forwardY : previewY;
-    string corner = ahead ? FloorForwardVisibleCornerForFacing(previewFacing, false)
-        : FloorCornerForFacing(previewFacing, false);
+    int position = partyFormationPositions[partySlot];
+    string corner = FloorCornerForFacing(previewFacing, position == 1 || position == 2);
+    int x = previewX;
+    int y = previewY;
     string id = "zokatra:" + (++previewItemInstanceSerial);
     var placement = new FloorItemPlacement {
       level = previewDungeonLevel, type = ItemSlotRules.ZokatraSpellType,
@@ -1762,7 +1760,7 @@ public partial class ViewportLayoutEditor
             break;
           }
           case SpellEffect.Zokathra:
-            CreateZokatraSpellOnFloor();
+            CreateZokatraSpellOnFloor(slot);
             break;
         }
         break;
