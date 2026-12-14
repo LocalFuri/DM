@@ -551,6 +551,7 @@ public partial class ViewportLayoutEditor
   private sealed class SpellMissile
   {
     internal bool lightning; // Lightning Bolt instead of Fireball
+    internal bool weaken; // Weaken Nonmaterial Beings (DOS 0xff83): unseen, hurts only nonmaterial monsters
     internal bool cloud; // Poison Cloud: stays after impact
     internal bool spent; // cloud did its last hit, removed on the next step
     internal double nextPattern; // when the standing cloud's pattern moves again
@@ -573,7 +574,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D poisonExplosionArt;
 
   private void LaunchFireball(int partySlot, int range, int maximumMana, int power,
-      bool poison = false, bool cloud = false, bool lightning = false)
+      bool poison = false, bool cloud = false, bool lightning = false, bool weaken = false)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
@@ -590,7 +591,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
-      power = power, poison = poison, cloud = cloud, lightning = lightning, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
+      power = power, poison = poison, cloud = cloud, lightning = lightning, weaken = weaken, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -601,6 +602,11 @@ public partial class ViewportLayoutEditor
 
   private void ExplodeSpellMissile(SpellMissile missile, double now)
   {
+    if (missile.weaken)
+    {
+      ExplodeWeakenMissile(missile, now);
+      return;
+    }
     if (missile.lightning)
     {
       // CSBwin ProcessMissileEncounter: the explosion gets half the remaining
@@ -643,6 +649,62 @@ public partial class ViewportLayoutEditor
       DamagePreviewPartyByFire(missile.range, missile.lightning);
       missile.dropAt = now + 0.05;
     }
+  }
+
+  // Weaken Nonmaterial Beings (DOS missile 0xff83, cloud 0xff82). The missile is
+  // not drawn and the burst is half a fireball's; only nonmaterial monsters are
+  // hurt (Research_Results/Magic/Generic_Spell_and_Projectile_Research.md, 4-5).
+  private const double WeakenBurstSeconds = 0.25;
+  private const string WeakenProjectileArtPath = "Assets/Art/Spells/Blue_magical_projectile_16x8.png";
+  private const string WeakenBurstArtPath = "Assets/Art/Spells/Multicolor_magical_burst_112x97.png";
+  [System.NonSerialized] private Texture2D weakenProjectileArt, weakenBurstArt;
+
+  private void ExplodeWeakenMissile(SpellMissile missile, double now)
+  {
+    DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+    int x = missile.originX + fx * (missile.halfSteps / 2);
+    int y = missile.originY + fy * (missile.halfSteps / 2);
+    int level = missile.level;
+    // The burst is drawn for a moment (as the hit flash holds), then removed.
+    missile.exploding = true;
+    missile.flipX = UnityEngine.Random.value < 0.5f;
+    missile.flipY = UnityEngine.Random.value < 0.5f;
+    missile.nextTime = now + WeakenBurstSeconds;
+    damageSnapshotPending = true; // testing aid: one screenshot per explosion
+    // Like every explosion it sounds, quieter with distance (owner: no sound before).
+    float burstVolume = FireballExplosionVolume(missile);
+    if (burstVolume > 0f)
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(PoisonExplosionSoundPath), burstVolume);
+    // Stopped at the edge of a square (odd half step): the target is the next one.
+    DosMonsterPlacementRow monster = FindPreviewMonsterAt(level, x + fx * (missile.halfSteps % 2), y + fy * (missile.halfSteps % 2))
+        ?? FindPreviewMonsterAt(level, x, y);
+    if (monster == null || monster.health == null || monster.health.Length < monster.count) return;
+    DosMonsterTypeRow type = System.Array.Find(dosMonsterPreviewData.types,
+        row => row != null && row.type == monster.type);
+    if (type == null || !type.nonMaterial || type.invincible) return;
+
+    int baseDamage = missile.range / 2 + 1;
+    baseDamage += UnityEngine.Random.Range(0, baseDamage);
+    int damage = baseDamage / 2;
+    int survivors = 0, survivorCells = 0;
+    for (int member = 0; member < monster.count; member++)
+    {
+      int health = monster.health[member];
+      int remaining = health == ushort.MaxValue ? health : health - damage;
+      if (remaining <= 0) continue;
+      monster.health[survivors] = remaining;
+      if (monster.cells != 255)
+        survivorCells |= ((monster.cells >> (2 * member)) & 3) << (2 * survivors);
+      survivors++;
+    }
+    if (monster.cells != 255) monster.cells = survivorCells;
+    monster.count = survivors;
+    monster.defeated = survivors == 0;
+    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+    ShowInfo("WEAKEN NONMATERIAL hit for " + damage + (survivors == 0 ? ", destroyed" : ""));
+    // The hit flash is a play-mode overlay; edit-mode preview only shows the message.
+    if (Application.isPlaying) NonmaterialHitFlash.Instance.Play();
+    lastDoorVisualSignature = null;
   }
 
   private void UpdateSpellMissiles()
@@ -716,8 +778,13 @@ public partial class ViewportLayoutEditor
       int next = missile.halfSteps + 1;
       bool hit = missile.range <= missile.decay;
       if (!hit && next / 2 != missile.halfSteps / 2)
-        hit = !IsOpenForSpellMissile(missile.originX + fx * (next / 2),
-            missile.originY + fy * (next / 2));
+      {
+        int tx = missile.originX + fx * (next / 2), ty = missile.originY + fy * (next / 2);
+        hit = !IsOpenForSpellMissile(tx, ty);
+        // A spell missile explodes on the first monster it reaches.
+        if (!hit && missile.weaken && FindPreviewMonsterAt(missile.level, tx, ty) != null)
+        hit = true;
+      }
       if (hit)
       {
         ExplodeSpellMissile(missile, now);
@@ -1041,6 +1108,11 @@ public partial class ViewportLayoutEditor
     foreach (SpellMissile missile in spellMissiles)
     {
       if (missile.level != previewDungeonLevel) continue;
+      if (missile.weaken && missile.exploding && IsOnPartySquare(missile))
+      {
+        PaintWeakenOwnSquare(pixels, missile); // F1: handled apart
+        continue;
+      }
       if (missile.cloud && missile.exploding)
       {
         if (IsOnPartySquare(missile))
@@ -1076,7 +1148,11 @@ public partial class ViewportLayoutEditor
         if (!missile.exploding || MeasuredExplosionSquares(missile) != 4) continue;
       }
 
-      Texture2D art = missile.poison
+      Texture2D art = missile.weaken
+          ? missile.exploding
+              ? LoadSpellArt(ref weakenBurstArt, WeakenBurstArtPath)
+              : LoadSpellArt(ref weakenProjectileArt, WeakenProjectileArtPath)
+          : missile.poison
           ? missile.exploding
               ? LoadSpellArt(ref poisonExplosionArt, PoisonExplosionArtPath)
               : LoadSpellArt(ref poisonBoltArt, PoisonBoltArtPath)
@@ -1096,7 +1172,8 @@ public partial class ViewportLayoutEditor
       // follows its remaining energy, never below 96/256. Owner 2026-12-12.
       // CSBwin DrawClouds: an explosion's size follows its energy, never below
       // 48/256.
-      scale *= Mathf.Max(missile.exploding ? 48 : 96, missile.range + 1) / 256f;
+      if (!missile.weaken) // the weaken burst and bolt keep their art size
+        scale *= Mathf.Max(missile.exploding ? 48 : 96, missile.range + 1) / 256f;
       int width = Mathf.Max(1, Mathf.RoundToInt(art.width * scale));
       int height = Mathf.Max(1, Mathf.RoundToInt(art.height * scale));
       if (missile.poison && missile.exploding) ShrinkPoisonBurst(ref width, ref height);
@@ -1112,7 +1189,13 @@ public partial class ViewportLayoutEditor
         // 0.39 at F4 and 0.263 at F5 (level 6 DOS recordings: 137 x 105, 90 x 70,
         // 54 x 41, 36 x 27), never smaller than level 1. Level 1 at F5 is
         // scaled the same way: estimated, no DOS recording.
-        if (missile.power == 1 && !missile.lightning && measured < 4)
+        if (missile.weaken)
+        {
+          float factor = measured == 1 ? 1f : measured == 2 ? 2f / 3f : measured == 3 ? 0.39f : 0.263f;
+          width = Mathf.Max(1, Mathf.RoundToInt(art.width * factor));
+          height = Mathf.Max(1, Mathf.RoundToInt(art.height * factor));
+        }
+        else if (missile.power == 1 && !missile.lightning && measured < 4)
         {
           width = measured == 1 ? 27 : 18;
           height = measured == 1 ? 20 : 13;
@@ -1197,6 +1280,34 @@ public partial class ViewportLayoutEditor
           if (color.a != 0)
             pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
         }
+      }
+    }
+  }
+
+  // F1: the burst is on the party's own square. Drawn at twice its art size over
+  // the middle of the view (placeholder look, not measured from DOS).
+  private void PaintWeakenOwnSquare(Color32[] pixels, SpellMissile missile)
+  {
+    Texture2D art = LoadSpellArt(ref weakenBurstArt, WeakenBurstArtPath);
+    if (art == null) return;
+    int width = art.width * 2, height = art.height * 2;
+    int left = 112 - width / 2, top = 101 - height / 2;
+    Color32[] source = art.GetPixels32();
+    for (int y = 0; y < height; y++) // y counts from the top, source rows from the bottom
+    {
+      int screenY = top + y;
+      if (screenY < 33 || screenY >= 169) continue;
+      int sourceY = y / 2;
+      if (!missile.flipY) sourceY = art.height - 1 - sourceY;
+      for (int x = 0; x < width; x++)
+      {
+        int screenX = left + x;
+        if (screenX < 0 || screenX >= 224) continue;
+        int sourceX = x / 2;
+        if (missile.flipX) sourceX = art.width - 1 - sourceX;
+        Color32 color = source[sourceY * art.width + sourceX];
+        if (color.a != 0)
+          pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
       }
     }
   }
@@ -1677,15 +1788,18 @@ public partial class ViewportLayoutEditor
             + (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
                 || recipe.EffectId == SpellEffect.PoisonCloud
                 || recipe.EffectId == SpellEffect.LightningBolt
+                || recipe.EffectId == SpellEffect.WeakenNonmaterial
                 ? "" : ": spell missile flight not built yet"));
         if (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
             || recipe.EffectId == SpellEffect.PoisonCloud
-            || recipe.EffectId == SpellEffect.LightningBolt)
+            || recipe.EffectId == SpellEffect.LightningBolt
+            || recipe.EffectId == SpellEffect.WeakenNonmaterial)
           LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power,
               recipe.EffectId == SpellEffect.PoisonMissile
                   || recipe.EffectId == SpellEffect.PoisonCloud,
               recipe.EffectId == SpellEffect.PoisonCloud,
-              recipe.EffectId == SpellEffect.LightningBolt);
+              recipe.EffectId == SpellEffect.LightningBolt,
+              recipe.EffectId == SpellEffect.WeakenNonmaterial);
         break;
       }
       default:
