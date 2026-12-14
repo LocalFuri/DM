@@ -232,6 +232,39 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Illumulet",
+            "groundF1Path": "Assets/Art/Amulets/Ekkhard_Cross_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Illumulet (Lit)",
+            "groundF1Path": "Assets/Art/Amulets/Ekkhard_Cross_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Illumulet (Unlit)",
+            "groundF1Path": "Assets/Art/Amulets/Ekkhard_Cross_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Moonstone",
             "groundF1Path": "Assets/Art/Amulets/Moonstone_F1_16x8.png",
             "width": 16,

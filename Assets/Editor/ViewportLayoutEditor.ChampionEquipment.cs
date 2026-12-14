@@ -1446,6 +1446,9 @@ public partial class ViewportLayoutEditor
     if (boxKey == "BLUEMAGICALBOX" || boxKey == "MAGICALBOXBLUE"
         || boxKey == "GREENMAGICALBOX" || boxKey == "MAGICALBOXGREEN")
       name = "Magical Box";
+    // The original calls it just ILLUMULET; a "(Lit)" suffix overflows the panel.
+    if (boxKey.StartsWith("ILLUMULET", System.StringComparison.Ordinal))
+      name = "Illumulet";
     Texture2D art = dungeonItem ? previewHeldFloorItemCursor : previewHeldChampionCursor;
     if (art == null || !art.isReadable || art.width != 16 || art.height != 16)
     {

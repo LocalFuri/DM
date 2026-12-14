@@ -43,6 +43,9 @@ namespace DM.Champions
       // Neck eligibility must be explicitly assigned per item, never inferred
       // from item category or the slot where the item was first found.
       { "MOONSTONE", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
+      { "ILLUMULET", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
+      { "ILLUMULETLIT", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
+      { "ILLUMULETUNLIT", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
       { "CLOAKOFNIGHT", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
       { "CHOKER", ChampionAllowedSlots.Neck | ChampionAllowedSlots.Backpack },
       { "SAMURAISWORD", ChampionAllowedSlots.LeftHand
@@ -252,7 +255,8 @@ namespace DM.Champions
       string slot = "pack";
       if (name.Contains("HELM"))
         slot = "head";
-      else if (name.Contains("CHOKER") || name.Contains("CLOAK") || name == "MOONSTONE")
+      else if (name.Contains("CHOKER") || name.Contains("CLOAK") || name == "MOONSTONE"
+          || name.StartsWith("ILLUMULET", System.StringComparison.Ordinal))
         slot = "neck";
       else if (NormalizeChampionAssetKey(objectType) == "RABBITSFOOT")
         slot = "pouchUpper";

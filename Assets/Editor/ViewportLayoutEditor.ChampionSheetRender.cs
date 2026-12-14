@@ -233,6 +233,10 @@ public partial class ViewportLayoutEditor
     // mask, generated approximation, or any other fallback. A missing or
     // invalid asset is an error and must be visible in the Unity Console.
     string spriteKey = ResolveChampionInventorySpriteKey(objectType);
+    // Around the neck (5,32) the Illumulet shows its glowing icon.
+    if (localX == 5 && localY == 32
+        && NormalizeChampionAssetKey(spriteKey) == "ILLUMULET")
+      spriteKey = "Illumulet Worn";
     if (string.IsNullOrEmpty(spriteKey))
     {
       if (!suppressSpriteErrors)
@@ -305,6 +309,10 @@ public partial class ViewportLayoutEditor
     string key = NormalizeChampionAssetKey(objectType);
     switch (key)
     {
+      case "ILLUMULET":
+      case "ILLUMULETLIT":
+      case "ILLUMULETUNLIT":
+        return "Illumulet";
       case "ROBE":
       case "ROBEBODY":
         // Explicit canonical artwork for ELIJA's torso robe.

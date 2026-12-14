@@ -242,13 +242,30 @@ public partial class ViewportLayoutEditor
     return totalLight;
   }
 
+  // CSBwin: each Illumulet worn around the neck adds Word1074[2] = 12, with no
+  // timer, until it is taken off.
+  private int ComputeDosIllumuletLight()
+  {
+    int light = 0;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero != null
+          && NormalizeChampionAssetKey(GetActionHandItemName(hero, 5, 32))
+              .StartsWith("ILLUMULET", System.StringComparison.Ordinal))
+        light += DosLightPowerToLightAmount[2];
+    }
+    return light;
+  }
+
   // CSBwin SelectPaletteForLightLevel: 0 = brightest, 5 = darkest.
   private int ComputeDosLightPalette()
   {
     int multiplier = GetDosLevelExperienceMultiplier(previewDungeonLevel);
     if (multiplier < 0) return -1;
     if (multiplier == 0) return 0;
-    int totalLight = ComputeDosTorchLight() + previewMagicBrightness;
+    int totalLight = ComputeDosTorchLight() + ComputeDosIllumuletLight()
+        + previewMagicBrightness;
     if (totalLight <= 0) return 5;
     int palette = 0;
     while (DosPaletteBrightnessThresholds[palette] > totalLight) palette++;
@@ -293,7 +310,8 @@ public partial class ViewportLayoutEditor
   {
     previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
     StowHeldTorches();
-    previewMagicBrightness = DosPaletteBrightnessThresholds[stage - 1];
+    previewMagicBrightness = Mathf.Max(0,
+        DosPaletteBrightnessThresholds[stage - 1] - ComputeDosIllumuletLight());
     UpdateAutomaticLightStage();
     SaveSessionPrefs();
     PresentEditModePreviewToGameView();

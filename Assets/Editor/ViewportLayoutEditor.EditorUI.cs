@@ -1452,7 +1452,9 @@ public partial class ViewportLayoutEditor
     // Location guards against a stale pointer sprite after a script reload.
     if (!string.IsNullOrEmpty(id) && previewItemInstances.TryGetValue(id, out var held)
         && held.Location == "Cursor")
-      PaintDosCasterName(pixels, held.ItemType, 233, 33,
+      PaintDosCasterName(pixels,
+          NormalizeChampionAssetKey(held.ItemType).StartsWith("ILLUMULET",
+              System.StringComparison.Ordinal) ? "Illumulet" : held.ItemType, 233, 33,
           DungeonViewportLightPalettes[0][4], maxLength: 14);
   }
 
