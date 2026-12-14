@@ -654,7 +654,8 @@ public partial class ViewportLayoutEditor
   // Weaken Nonmaterial Beings (DOS missile 0xff83, cloud 0xff82). The missile is
   // not drawn and the burst is half a fireball's; only nonmaterial monsters are
   // hurt (Research_Results/Magic/Generic_Spell_and_Projectile_Research.md, 4-5).
-  private const double WeakenBurstSeconds = 0.25;
+  // Owner 2026-12-14: every spell explosion stays for the View Edit seconds field
+  // (OwnSquareSeconds), at any distance. The DOS clip (15 frames at 70 Hz) is not used.
   private const string WeakenProjectileArtPath = "Assets/Art/Spells/Blue_magical_projectile_16x8.png";
   private const string WeakenBurstArtPath = "Assets/Art/Spells/Multicolor_magical_burst_112x97.png";
   [System.NonSerialized] private Texture2D weakenProjectileArt, weakenBurstArt;
@@ -669,7 +670,7 @@ public partial class ViewportLayoutEditor
     missile.exploding = true;
     missile.flipX = UnityEngine.Random.value < 0.5f;
     missile.flipY = UnityEngine.Random.value < 0.5f;
-    missile.nextTime = now + WeakenBurstSeconds;
+    missile.nextTime = now + OwnSquareSeconds;
     damageSnapshotPending = true; // testing aid: one screenshot per explosion
     // Like every explosion it sounds, quieter with distance (owner: no sound before).
     float burstVolume = FireballExplosionVolume(missile);
@@ -1191,7 +1192,9 @@ public partial class ViewportLayoutEditor
         // scaled the same way: estimated, no DOS recording.
         if (missile.weaken)
         {
-          float factor = measured == 1 ? 1f : measured == 2 ? 2f / 3f : measured == 3 ? 0.39f : 0.263f;
+          // DOS level 6 F3: 62 x 54 of the 112 x 97 art = 0.56; other distances keep the
+          // fireball's ratios (F2 0.84, estimated).
+          float factor = 0.84f * (measured == 1 ? 1f : measured == 2 ? 2f / 3f : measured == 3 ? 0.39f : 0.263f);
           width = Mathf.Max(1, Mathf.RoundToInt(art.width * factor));
           height = Mathf.Max(1, Mathf.RoundToInt(art.height * factor));
         }
