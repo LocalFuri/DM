@@ -411,6 +411,7 @@ public partial class ViewportLayoutEditor
 
     if (monster.stationary
         || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, aggressiveMonsterAi,
+            previewDungeonLightStage - 1,
             out int sight, out int scentRange,
             out bool see360, out bool adjacentAwareness, out double delay))
       return false;
@@ -425,7 +426,7 @@ public partial class ViewportLayoutEditor
         && (see360 || (forward >= 0 && Mathf.Abs(lateral) <= forward + 1));
     // Aggressive monsters can notice the party across a fully open doorway
     // even when the party is beside their current facing.
-    bool acrossOpenDoor = adjacentAwareness && distance == 2 && (dx == 0 || dy == 0)
+    bool acrossOpenDoor = adjacentAwareness && distance == 2 && distance <= sight && (dx == 0 || dy == 0)
         && previewMiniMap.TryGetDoorData(monster.x + dx / 2, monster.y + dy / 2, out DungeonMap.DoorData door)
         && !door.IsMoving && door.CurrentState == 0;
     // The restless patrol watches its gate. Once open, it can notice the party
@@ -647,10 +648,9 @@ public partial class ViewportLayoutEditor
       placements.Add((item.level, item.x, item.y, item.type, facing,
           tileOpen && !retreating && now >= item.nextTurnTime));
     }
-    // Light level is not modelled in ViewEdit yet: 0 (brightest). For the
-    // Screamer the result is identical, since sight is clamped to at least 1.
+    // The shown darkness level D1-D6 is DM palette 0-5.
     bool changed = DosMonsterBehaviourPreview.Update(now,
-        previewDungeonLevel, previewX, previewY, placements, 0,
+        previewDungeonLevel, previewX, previewY, placements, previewDungeonLightStage - 1,
         partyCanBeAttacked: !IsPreviewPartyOnStairs() && IsMonsterSightTileOpen(previewX, previewY));
     // One attack sound per strike, from the behaviour data. Missing clip:
     // cyan once, silent, no substitute sound.

@@ -210,12 +210,9 @@ public partial class ViewportLayoutEditor
         ? dosLevelExperienceMultipliers[level] : -1;
   }
 
-  // CSBwin SelectPaletteForLightLevel: 0 = brightest, 5 = darkest.
-  private int ComputeDosLightPalette()
+  // Light from the torches in the champions' hands.
+  private int ComputeDosTorchLight()
   {
-    int multiplier = GetDosLevelExperienceMultiplier(previewDungeonLevel);
-    if (multiplier < 0) return -1;
-    if (multiplier == 0) return 0;
     // Eight slots: per champion the action hand (Possession 1), then the ready
     // hand (Possession 0); a torch stores its charges, anything else 0.
     int[] slots = new int[8];
@@ -242,7 +239,16 @@ public partial class ViewportLayoutEditor
       totalLight += ((DosLightPowerToLightAmount[slots[i]] << shift) >> 6) & 0x3ff;
       shift = Mathf.Max(0, shift - 1);
     }
-    totalLight += previewMagicBrightness;
+    return totalLight;
+  }
+
+  // CSBwin SelectPaletteForLightLevel: 0 = brightest, 5 = darkest.
+  private int ComputeDosLightPalette()
+  {
+    int multiplier = GetDosLevelExperienceMultiplier(previewDungeonLevel);
+    if (multiplier < 0) return -1;
+    if (multiplier == 0) return 0;
+    int totalLight = ComputeDosTorchLight() + previewMagicBrightness;
     if (totalLight <= 0) return 5;
     int palette = 0;
     while (DosPaletteBrightnessThresholds[palette] > totalLight) palette++;
@@ -280,11 +286,65 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  // The "Auto" light setting lets the DOS model choose L1-L6 (palette + 1);
-  // clicking L1-L6 is a manual override.
+  // Testing aid for a D1-D6 click: cancels all light and darkness timers, puts
+  // held torches into the backpack and sets the level. The light it leaves does
+  // not fade; later spells and torches add to it.
+  private void SetDarknessLevelByClick(int stage)
+  {
+    previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
+    StowHeldTorches();
+    previewMagicBrightness = DosPaletteBrightnessThresholds[stage - 1];
+    UpdateAutomaticLightStage();
+    SaveSessionPrefs();
+    PresentEditModePreviewToGameView();
+    Repaint();
+  }
+
+  // Moves every torch in a champion's hand to that champion's first free
+  // backpack slot. It keeps its fuel. With a full backpack it stays in the hand.
+  private void StowHeldTorches()
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero == null) continue;
+      foreach (Vector2Int hand in new[] {
+          new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY),
+          new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY) })
+      {
+        if (NormalizeChampionAssetKey(GetActionHandItemName(hero, hand.x, hand.y)) != "TORCH")
+          continue;
+        if (!TryFindFreeChampionBackpackSlot(hero, out Vector2Int pack))
+        {
+          Debug.LogWarning("DARKNESS CLICK: " + hero.Name
+              + " has a full backpack; the torch stays in the hand.");
+          continue;
+        }
+        string id = GetHandItemInstanceId(hero, hand.x, hand.y);
+        if (string.IsNullOrEmpty(id)
+            || !previewItemInstances.TryGetValue(id, out ItemInstance physical))
+        {
+          Debug.LogError("DARKNESS CLICK: missing torch instance for " + hero.Name);
+          continue;
+        }
+        SlotItem item = GetChampionSlotItem(hero, hand.x, hand.y);
+        if (item.World != null)
+          itemState.PlaceWorldItem(id, hero.Name, pack, item.World.originalFloor);
+        else
+        {
+          string source = item.Received != null ? item.Received.sourceHero : hero.Name;
+          int index = item.Received != null ? item.Received.sourceIndex : item.StartingIndex;
+          itemState.PlaceStartingItem(source, index,
+              ChampionItemSourceKey(source, index), hero.Name, pack);
+        }
+        MoveItemInstance(physical, "ChampionSlot", hero.Name, pack.x, pack.y);
+      }
+    }
+  }
+
+  // The DOS light model chooses the darkness level D1-D6 (palette + 1).
   private void UpdateAutomaticLightStage()
   {
-    if (!previewDosLightAuto) return;
     int palette = ComputeDosLightPalette();
     if (palette < 0) return;
     int stage = palette + 1;

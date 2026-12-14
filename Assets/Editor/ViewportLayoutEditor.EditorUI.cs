@@ -1708,50 +1708,16 @@ public partial class ViewportLayoutEditor
     }
 
     GUILayout.Space(8f);
-    // Owner 2026-12-11: "Auto" = DOS light model; L1-L6 = manual override.
-    // Owner 2026-12-11: "Auto" is 3 px wider than the L buttons (32 vs 29).
-    bool lightAuto = previewDosLightAuto;
-    // Owner 2026-12-11: Auto is a toggle switch; green text when on, white when off.
-    GUIStyle autoStyle = new GUIStyle("ButtonLeft");
-    Color autoInk = lightAuto ? Color.green : Color.white;
-    autoStyle.normal.textColor = autoStyle.hover.textColor = autoStyle.active.textColor =
-        autoStyle.focused.textColor = autoStyle.onNormal.textColor = autoStyle.onHover.textColor =
-        autoStyle.onActive.textColor = autoStyle.onFocused.textColor = autoInk;
-    // Wide enough for the whole word (32 px clipped it to "Autc").
-    // Owner 2026-12-11: double width (64 px) so the button is easy to see.
-    float autoWidth = Mathf.Max(64f, Mathf.Ceil(autoStyle.CalcSize(new GUIContent("Auto")).x));
-    bool autoPressed = GUILayout.Toggle(lightAuto, "Auto", autoStyle, GUILayout.Width(autoWidth));
-    // The L button of the current stage is always highlighted, also the one
-    // Auto has chosen, so the automatic light level is visible.
-    int shownStage = previewDungeonLightStage - 1;
-    int pickedStage = GUILayout.Toolbar(
-        shownStage,
-        new[] { "L1", "L2", "L3", "L4", "L5", "L6" },
-        GUILayout.Width(174f));
+    // Darkness level D1-D6: shows the level from torches + spells. A click
+    // (also on the current level) cancels the light timers and sets that level.
+    for (int stage = 1; stage <= 6; stage++)
+    {
+      bool current = previewDungeonLightStage == stage;
+      string buttonStyle = stage == 1 ? "ButtonLeft" : stage == 6 ? "ButtonRight" : "ButtonMid";
+      if (GUILayout.Toggle(current, "D" + stage, buttonStyle, GUILayout.Width(29f)) != current)
+        SetDarknessLevelByClick(stage);
+    }
     NoteContentRight();
-    int selectedLightStage = pickedStage != shownStage
-        ? pickedStage + 1 : (autoPressed != lightAuto ? (autoPressed ? 0 : -2) : -1);
-    if (selectedLightStage == -2)
-    {
-      // Auto switched off: keep the current stage as the manual stage.
-      previewDosLightAuto = false;
-      Repaint();
-    }
-    else if (selectedLightStage == 0 && !lightAuto)
-    {
-      previewDosLightAuto = true;
-      UpdateAutomaticLightStage();
-      Repaint();
-    }
-    else if (selectedLightStage > 0
-        && (lightAuto || selectedLightStage != previewDungeonLightStage))
-    {
-      previewDosLightAuto = false;
-      previewDungeonLightStage = selectedLightStage;
-      RefreshEditModePreview();
-      RepaintGameViews();
-      Repaint();
-    }
 
     GUILayout.Space(8f);
     int requestedDepthPalette = GUILayout.Toolbar(useCustomFloorDepthPalette ? 1 : 0,

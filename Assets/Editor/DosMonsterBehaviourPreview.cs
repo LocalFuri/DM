@@ -100,7 +100,9 @@ public static class DosMonsterBehaviourPreview
     Reset();
   }
 
-  public static bool TryGetPursuitSettings(int type, bool aggressive, out int sightDistance, out int scentRange,
+  // lightPaletteIndex: DM CurrentPalette (0 = brightest, 5 = darkest).
+  public static bool TryGetPursuitSettings(int type, bool aggressive, int lightPaletteIndex,
+      out int sightDistance, out int scentRange,
       out bool see360, out bool adjacentAwareness, out double moveDelay)
   {
     sightDistance = 0;
@@ -123,6 +125,10 @@ public static class DosMonsterBehaviourPreview
       double speedMultiplier = row.aggressiveMoveSpeedMultiplier > 0 ? row.aggressiveMoveSpeedMultiplier : 1;
       moveDelay = Math.Max(data.secondsPerTick, moveDelay * 0.8 / speedMultiplier);
     }
+    // CSBwin: darkness shortens sight by palette / 2, never below 1, unless the
+    // creature sees in the dark. Scent is not affected.
+    if (!row.canSeeInDark)
+      sightDistance = Math.Max(1, sightDistance - lightPaletteIndex / 2);
     return true;
   }
 
