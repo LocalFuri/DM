@@ -1875,13 +1875,7 @@ public partial class ViewportLayoutEditor
           FocusType.Passive, GUILayout.Width(60f)))
         ShowRefillMenu();
     }
-    using (new EditorGUI.DisabledScope(Application.isPlaying))
-    {
-      if (GUILayout.Button(new GUIContent("Bottle",
-              "Drop an empty flask on the floor in front of the party."),
-          GUILayout.Width(52f)))
-        DropTestBottle();
-    }
+    DrawItemPicker();
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
       var testLabel = new GUIContent(monsterTestEnabled ? "Monster Test: On" : "Monster Test: Off",

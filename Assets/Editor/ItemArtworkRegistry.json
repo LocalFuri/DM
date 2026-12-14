@@ -7,7 +7,9 @@
             "height": 7,
             "dosNativeGraphic": 533,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Chest",
@@ -27,7 +29,9 @@
             "height": 7,
             "dosNativeGraphic": 546,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Boulder",
@@ -36,7 +40,9 @@
             "height": 14,
             "dosNativeGraphic": 575,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Samurai Sword",
@@ -45,7 +51,9 @@
             "height": 8,
             "dosNativeGraphic": 511,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ghi Trousers",
@@ -54,7 +62,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ghi Body",
@@ -63,7 +73,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ghi",
@@ -72,7 +84,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Mail Aketon",
@@ -81,7 +95,9 @@
             "height": 21,
             "dosNativeGraphic": 518,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 2
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Hosen",
@@ -90,7 +106,9 @@
             "height": 21,
             "dosNativeGraphic": 518,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 2
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Blue Pants",
@@ -99,7 +117,9 @@
             "height": 18,
             "dosNativeGraphic": 568,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Torch",
@@ -108,7 +128,9 @@
             "height": 7,
             "dosNativeGraphic": 534,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Barbarian Hide",
@@ -117,7 +139,9 @@
             "height": 16,
             "dosNativeGraphic": 522,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Bezerker Helm",
@@ -126,7 +150,9 @@
             "height": 20,
             "dosNativeGraphic": 508,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Berserker Helm",
@@ -135,7 +161,9 @@
             "height": 20,
             "dosNativeGraphic": 508,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Sandals",
@@ -144,7 +172,9 @@
             "height": 16,
             "dosNativeGraphic": 554,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Arrow",
@@ -153,7 +183,9 @@
             "height": 5,
             "dosNativeGraphic": 515,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Club",
@@ -162,7 +194,9 @@
             "height": 10,
             "dosNativeGraphic": 542,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Leather Jerkin",
@@ -171,7 +205,9 @@
             "height": 16,
             "dosNativeGraphic": 522,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Silk Shirt",
@@ -180,7 +216,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Gunna",
@@ -189,7 +227,9 @@
             "height": 18,
             "dosNativeGraphic": 568,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Moonstone",
@@ -198,7 +238,9 @@
             "height": 8,
             "dosNativeGraphic": 557,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Leather Pants",
@@ -207,7 +249,9 @@
             "height": 16,
             "dosNativeGraphic": 522,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Leather Boots",
@@ -216,7 +260,9 @@
             "height": 24,
             "dosNativeGraphic": 507,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Tunic",
@@ -225,7 +271,9 @@
             "height": 18,
             "dosNativeGraphic": 568,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Rabbit's Foot",
@@ -234,7 +282,9 @@
             "height": 7,
             "dosNativeGraphic": 572,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Suede Boots",
@@ -243,7 +293,9 @@
             "height": 24,
             "dosNativeGraphic": 528,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Sling",
@@ -252,7 +304,9 @@
             "height": 4,
             "dosNativeGraphic": 510,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Staff",
@@ -261,7 +315,9 @@
             "height": 4,
             "dosNativeGraphic": 510,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Robe",
@@ -270,7 +326,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Robe (Legs)",
@@ -279,7 +337,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Robe Body",
@@ -288,7 +348,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Robe (Body)",
@@ -297,7 +359,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Magical Box (Blue)",
@@ -306,7 +370,9 @@
             "height": 13,
             "dosNativeGraphic": 578,
             "dosFlipOnRight": true,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Blue Magical Box",
@@ -315,7 +381,9 @@
             "height": 13,
             "dosNativeGraphic": 578,
             "dosFlipOnRight": true,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Magical Box (Green)",
@@ -324,7 +392,9 @@
             "height": 13,
             "dosNativeGraphic": 562,
             "dosFlipOnRight": true,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Green Magical Box",
@@ -333,7 +403,9 @@
             "height": 13,
             "dosNativeGraphic": 562,
             "dosFlipOnRight": true,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Magical Box A",
@@ -342,7 +414,9 @@
             "height": 13,
             "dosNativeGraphic": 578,
             "dosFlipOnRight": true,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Magical Box B",
@@ -351,7 +425,9 @@
             "height": 13,
             "dosNativeGraphic": 562,
             "dosFlipOnRight": true,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Tabard",
@@ -360,7 +436,9 @@
             "height": 16,
             "dosNativeGraphic": 523,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Apple",
@@ -369,7 +447,9 @@
             "height": 13,
             "dosNativeGraphic": 526,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Elven Doublet",
@@ -378,7 +458,9 @@
             "height": 16,
             "dosNativeGraphic": 506,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Throwing Star",
@@ -387,7 +469,9 @@
             "height": 9,
             "dosNativeGraphic": 548,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Dagger",
@@ -396,7 +480,9 @@
             "height": 9,
             "dosNativeGraphic": 516,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Hide Shield",
@@ -405,7 +491,9 @@
             "height": 23,
             "dosNativeGraphic": 553,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Halter",
@@ -414,7 +502,9 @@
             "height": 17,
             "dosNativeGraphic": 583,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Kirtle",
@@ -423,7 +513,9 @@
             "height": 18,
             "dosNativeGraphic": 568,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Cloak of Night",
@@ -432,7 +524,9 @@
             "height": 16,
             "dosNativeGraphic": 522,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Elven Huke",
@@ -441,7 +535,9 @@
             "height": 16,
             "dosNativeGraphic": 506,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Elven Boots",
@@ -450,7 +546,9 @@
             "height": 25,
             "dosNativeGraphic": 556,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Bow",
@@ -459,7 +557,9 @@
             "height": 17,
             "dosNativeGraphic": 513,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 2
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Poison Dart",
@@ -468,7 +568,9 @@
             "height": 5,
             "dosNativeGraphic": 547,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Rope",
@@ -477,7 +579,9 @@
             "height": 15,
             "dosNativeGraphic": 571,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Choker",
@@ -486,7 +590,9 @@
             "height": 9,
             "dosNativeGraphic": 574,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Sword",
@@ -495,7 +601,9 @@
             "height": 8,
             "dosNativeGraphic": 511,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Falchion",
@@ -504,7 +612,9 @@
             "height": 8,
             "dosNativeGraphic": 511,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Corn",
@@ -513,7 +623,9 @@
             "height": 10,
             "dosNativeGraphic": 527,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Bread",
@@ -522,7 +634,9 @@
             "height": 16,
             "dosNativeGraphic": 524,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Cheese",
@@ -531,7 +645,9 @@
             "height": 15,
             "dosNativeGraphic": 525,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Dragon Steak",
@@ -540,7 +656,9 @@
             "height": 10,
             "dosNativeGraphic": 565,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Screamer Slice",
@@ -549,7 +667,9 @@
             "height": 24,
             "dosNativeGraphic": 570,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Worm Round",
@@ -558,7 +678,9 @@
             "height": 23,
             "dosNativeGraphic": 569,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Axe",
@@ -567,7 +689,9 @@
             "height": 17,
             "dosNativeGraphic": 512,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Waterskin",
@@ -576,7 +700,9 @@
             "height": 13,
             "dosNativeGraphic": 505,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Scroll",
@@ -585,7 +711,9 @@
             "height": 8,
             "dosNativeGraphic": 500,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Gold Key",
@@ -594,7 +722,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Drumstick",
@@ -603,7 +733,9 @@
             "height": 11,
             "dosNativeGraphic": 504,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Waterskin Empty",
@@ -612,7 +744,9 @@
             "height": 14,
             "dosNativeGraphic": 535,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Waterskin Full",
@@ -621,7 +755,9 @@
             "height": 13,
             "dosNativeGraphic": 505,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Iron Key",
@@ -630,7 +766,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Key of B",
@@ -639,7 +777,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Solid Key",
@@ -648,7 +788,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Square Key",
@@ -657,7 +799,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Tourquoise Key",
@@ -666,7 +810,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Cross Key",
@@ -675,7 +821,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Onyx Key",
@@ -684,7 +832,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Skeleton Key",
@@ -693,7 +843,9 @@
             "height": 4,
             "dosNativeGraphic": 517,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Winged Key",
@@ -702,7 +854,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Topaz Key",
@@ -711,7 +865,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Sapphire Key",
@@ -720,7 +876,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Emerald Key",
@@ -729,7 +887,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ruby Key",
@@ -738,7 +898,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ra Key",
@@ -747,7 +909,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Master Key",
@@ -756,7 +920,9 @@
             "height": 5,
             "dosNativeGraphic": 561,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Wand",
@@ -765,7 +931,9 @@
             "height": 3,
             "dosNativeGraphic": 0,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Potion Empty",
@@ -774,7 +942,9 @@
             "height": 18,
             "dosNativeGraphic": 579,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ven Potion",
@@ -783,7 +953,9 @@
             "height": 18,
             "dosNativeGraphic": 566,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Ful Bomb",
@@ -792,7 +964,9 @@
             "height": 17,
             "dosNativeGraphic": 567,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Water Flask",
@@ -801,7 +975,9 @@
             "height": 18,
             "dosNativeGraphic": 501,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "Bones",
@@ -810,7 +986,9 @@
             "height": 20,
             "dosNativeGraphic": 540,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 0
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         },
         {
             "itemType": "ZOKATRA Spell",
@@ -819,7 +997,20 @@
             "height": 15,
             "dosNativeGraphic": 573,
             "dosFlipOnRight": false,
-            "dosCoordinateSet": 1
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Boots Of Speed",
+            "groundF1Path": "Assets/Art/Armor/Boots_Of_Speed_F1_48x28.png",
+            "width": 48,
+            "height": 28,
+            "dosNativeGraphic": 580,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }

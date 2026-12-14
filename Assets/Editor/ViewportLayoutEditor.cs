@@ -4973,7 +4973,8 @@ public partial class ViewportLayoutEditor : EditorWindow
           catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
         }
       }
-      else if (enabledAfter) GUILayout.Label("Missing verified DOS registration", EditorStyles.miniLabel);
+      else if (enabledAfter) GUILayout.Label("Missing Registration " + item.type.Trim().Replace(' ', '_')
+          + "_F1_WxH.png", EditorStyles.miniLabel);
       EditorGUILayout.EndHorizontal();
 
       if (inspectFloorItem)
