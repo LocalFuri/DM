@@ -125,6 +125,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Caster tabs** (2026-12-13, owner rule, not in DOS, approved): an inactive tab shows the first letter of the name, black on cyan (no champion colours on tabs).
 **Tools > Raise Skills / Revive** (2026-12-13, testing tools): Raise Skills gives mastery 15 and health, stamina, mana and attributes 999; Tools > Revive (Alt+E, replaces the ViewEdit button) restores the champions' own values.
 **Poison Bolt** (2026-12-13, owner approved for levels 1-6 and F1-F8): fireball algorithm with poison flight and explosion art, burst scaled to 27x17 (F2, level 6), bright at every distance; F1 green tiles 495-497 (496 matches DOS at level 6); no champion damage at F1 (owner DOS clip). Monster damage not built.
+**Poison Cloud** (OH VEN, owner approved 2026-12-14 for all levels and distances; level 6 DOS clips): F1 green tiles, damage to the party until the cloud ends, damage stops on stepping out; at F2 the cloud stays drawn and shrinks (poison explosion art, sizes from the DOS clip). F3-F5 drawn with the Poison Bolt distance factors (owner rule, not compared with DOS), nothing beyond F5; monster damage not built.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

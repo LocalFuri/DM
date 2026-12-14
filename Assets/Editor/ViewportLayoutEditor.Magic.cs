@@ -536,11 +536,13 @@ public partial class ViewportLayoutEditor
   // else 495 (CSBwin ProcessTT_25). Only the own-square view is built.
   private const double PoisonCloudFirstStepSeconds = 0.3;
   private const double PoisonCloudStepSeconds = 0.222;
+  private const double PoisonCloudChangesPerSecond = 6.0; // owner 2026-12-14
 
   private sealed class SpellMissile
   {
     internal bool cloud; // Poison Cloud: stays after impact
     internal bool spent; // cloud did its last hit, removed on the next step
+    internal double nextPattern; // when the standing cloud's pattern moves again
     internal bool poison; // Poison Bolt instead of Fireball
     internal int level, originX, originY, halfSteps, range, decay;
     internal int power; // spell power level 1-6
@@ -605,8 +607,6 @@ public partial class ViewportLayoutEditor
     if (missile.cloud)
     {
       missile.nextTime = now + PoisonCloudFirstStepSeconds;
-      if (!IsOnPartySquare(missile))
-        Debug.LogWarning("POISON CLOUD: the cloud is there but not drawn from a distance yet.");
       return;
     }
     if (missile.poison && IsOnPartySquare(missile))
@@ -662,6 +662,19 @@ public partial class ViewportLayoutEditor
         ExplodeSpellMissile(missile, now);
         changed = true;
         continue;
+      }
+      // Owner 2026-12-14: the standing cloud's pattern moves 6 times a second.
+      if (missile.cloud && missile.exploding && missile.level == previewDungeonLevel
+          && (IsOnPartySquare(missile) || CloudSquaresAhead(missile) > 0)
+          && now >= missile.nextPattern)
+      {
+        missile.nextPattern = now + 1.0 / PoisonCloudChangesPerSecond;
+        missile.fireOffset = UnityEngine.Random.Range(0, PoisonRingPixels);
+        // Always another of the four mirrorings, so the picture never stands still.
+        int turn = UnityEngine.Random.Range(1, 4);
+        missile.flipX ^= (turn & 1) != 0;
+        missile.flipY ^= (turn & 2) != 0;
+        changed = true;
       }
       if (now < missile.nextTime) continue;
       changed = true;
@@ -870,9 +883,6 @@ public partial class ViewportLayoutEditor
       return true;
     }
     missile.range -= 3;
-    // The DOS pattern moves now and then; how often is approximated.
-    if (UnityEngine.Random.value < 0.25f)
-      missile.fireOffset = UnityEngine.Random.Range(0, PoisonRingPixels);
     return true;
   }
 
@@ -1008,6 +1018,8 @@ public partial class ViewportLayoutEditor
       {
         if (IsOnPartySquare(missile))
           PaintOwnSquareFire(pixels, missile.range, missile.fireOffset, poison: true);
+        else if (CloudSquaresAhead(missile) > 0)
+          PaintCloudAhead(pixels, missile, CloudSquaresAhead(missile));
         continue;
       }
       if (missile.exploding && IsOnPartySquare(missile))
@@ -1152,6 +1164,76 @@ public partial class ViewportLayoutEditor
           if (color.a != 0)
             pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
         }
+      }
+    }
+  }
+
+  // Squares straight ahead of the party, 1 (F2) to 4 (F5), else 0.
+  private int CloudSquaresAhead(SpellMissile missile)
+  {
+    DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
+    DungeonMap.GetForwardOffset(previewFacing, out int ax, out int ay);
+    int dx = missile.originX + fx * (missile.halfSteps / 2) - previewX;
+    int dy = missile.originY + fy * (missile.halfSteps / 2) - previewY;
+    for (int squares = 1; squares <= 4; squares++)
+      if (dx == ax * squares && dy == ay * squares) return squares;
+    return 0;
+  }
+
+  // Poison cloud at F2 (owner DOS clip 2026-12-14, level 6): width, height, left
+  // and top (screen) for size 6, 8, ... 28 thirty-seconds of the 147 x 91 art.
+  private static readonly int[,] PoisonCloudAheadRects =
+  {
+    { 27, 17, 98, 81 }, { 36, 22, 94, 79 }, { 46, 28, 89, 76 }, { 55, 34, 84, 73 },
+    { 64, 40, 80, 70 }, { 73, 45, 75, 67 }, { 83, 51, 71, 64 }, { 92, 57, 66, 61 },
+    { 101, 63, 61, 59 }, { 111, 68, 57, 56 }, { 119, 75, 52, 53 }, { 130, 81, 47, 49 },
+  };
+
+  private void PaintCloudAhead(Color32[] pixels, SpellMissile missile, int squares)
+  {
+    Texture2D art = LoadSpellArt(ref poisonExplosionArt, PoisonExplosionArtPath);
+    if (art == null) return;
+    int size = Mathf.Clamp((missile.range + 1) / 16 * 2, 6, 32);
+    int width, height, left, top;
+    if (size <= 28)
+    {
+      int row = (size - 6) / 2;
+      width = PoisonCloudAheadRects[row, 0];
+      height = PoisonCloudAheadRects[row, 1];
+      left = PoisonCloudAheadRects[row, 2];
+      top = PoisonCloudAheadRects[row, 3];
+    }
+    else
+    {
+      // Sizes 30 and 32 are not in the DOS clip: art * size / 32, same centre.
+      width = art.width * size / 32;
+      height = art.height * size / 32;
+      left = 112 - width / 2;
+      top = 90 - height / 2;
+    }
+    // Owner 2026-12-14: F3 to F5 use the Poison Bolt's distance factors and
+    // heights (the fireball explosion's). Not compared with DOS.
+    if (squares > 1)
+    {
+      float factor = squares == 2 ? 2f / 3f : squares == 3 ? 0.39f : 0.263f;
+      width = Mathf.Max(1, Mathf.RoundToInt(width * factor));
+      height = Mathf.Max(1, Mathf.RoundToInt(height * factor));
+      float centerY = squares == 2 ? 81f : squares == 3 ? 83f : 79.5f;
+      left = 112 - width / 2;
+      top = Mathf.FloorToInt(centerY - height * 0.5f);
+    }
+    Color32[] source = art.GetPixels32();
+    for (int y = 0; y < height; y++) // y counts from the top, source rows from the bottom
+    {
+      int sourceY = (y * 2 + 1) * art.height / (height * 2);
+      if (!missile.flipY) sourceY = art.height - 1 - sourceY;
+      for (int x = 0; x < width; x++)
+      {
+        int sourceX = (x * 2 + 1) * art.width / (width * 2);
+        if (missile.flipX) sourceX = art.width - 1 - sourceX;
+        Color32 color = source[sourceY * art.width + sourceX];
+        if (color.a != 0)
+          pixels[(PreviewHeight - 1 - top - y) * PreviewWidth + left + x] = color;
       }
     }
   }
