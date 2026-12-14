@@ -1192,9 +1192,9 @@ public partial class ViewportLayoutEditor
         // scaled the same way: estimated, no DOS recording.
         if (missile.weaken)
         {
-          // DOS level 6 F3: 62 x 54 of the 112 x 97 art = 0.56; other distances keep the
-          // fireball's ratios (F2 0.84, estimated).
-          float factor = 0.84f * (measured == 1 ? 1f : measured == 2 ? 2f / 3f : measured == 3 ? 0.39f : 0.263f);
+          // DOS level 6 clips (opaque size of the 112 x 97 art): F3 62 x 54 = 0.56,
+          // F4 41 x 36 = 0.37, F5 20 x 17 = 0.185. F2 (0.84) is estimated from the ratios.
+          float factor = measured == 1 ? 0.84f : measured == 2 ? 0.56f : measured == 3 ? 0.37f : 0.185f;
           width = Mathf.Max(1, Mathf.RoundToInt(art.width * factor));
           height = Mathf.Max(1, Mathf.RoundToInt(art.height * factor));
         }
@@ -1214,7 +1214,9 @@ public partial class ViewportLayoutEditor
         }
         if (missile.poison) ShrinkPoisonBurst(ref width, ref height);
         float centerRight = measured == 1 ? 141f : measured == 2 ? 132.5f
-            : measured == 4 ? 122f : missile.power == 1 ? 129.5f : 127.5f;
+            : measured == 4 ? (missile.weaken ? 124.5f : 122f) // DOS F5 clip centre 99.5 from the left
+            : missile.weaken ? 130f // DOS F4 clip centre 94 from the left
+            : missile.power == 1 ? 129.5f : 127.5f;
         left = Mathf.FloorToInt(centerRight - width * 0.5f);
         if (!missile.right) left = 224 - left - width;
         float centerY2 = measured == 1 ? 90.5f : measured == 2 ? 81f
