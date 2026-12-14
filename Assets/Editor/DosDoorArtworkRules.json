@@ -31,6 +31,16 @@
     },
     {
       "graphicSet": 1,
+      "ornamentOrdinal": 1,
+      "level": 3,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Arched_Grid_30x19.png",
+      "ornamentWidth": 30,
+      "ornamentHeight": 19,
+      "cutOutColor10": true
+    },
+    {
+      "graphicSet": 1,
       "ornamentOrdinal": 3,
       "level": 1,
       "mode": "NativePerDistance",

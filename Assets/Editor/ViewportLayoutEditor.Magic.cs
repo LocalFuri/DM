@@ -630,6 +630,7 @@ public partial class ViewportLayoutEditor
   {
     internal bool lightning; // Lightning Bolt instead of Fireball
     internal bool weaken; // Weaken Nonmaterial Beings (DOS 0xff83): unseen, hurts only nonmaterial monsters
+    internal bool openDoor; // Open Door (DOS 0xff84): weaken art, works a door with a button
     internal bool cloud; // Poison Cloud: stays after impact
     internal bool spent; // cloud did its last hit, removed on the next step
     internal double nextPattern; // when the standing cloud's pattern moves again
@@ -652,7 +653,8 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D poisonExplosionArt;
 
   private void LaunchFireball(int partySlot, int range, int maximumMana, int power,
-      bool poison = false, bool cloud = false, bool lightning = false, bool weaken = false)
+      bool poison = false, bool cloud = false, bool lightning = false, bool weaken = false,
+      bool openDoor = false)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
@@ -669,7 +671,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
-      power = power, poison = poison, cloud = cloud, lightning = lightning, weaken = weaken, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
+      power = power, poison = poison, cloud = cloud, lightning = lightning, weaken = weaken, openDoor = openDoor, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -754,6 +756,7 @@ public partial class ViewportLayoutEditor
     float burstVolume = FireballExplosionVolume(missile);
     if (burstVolume > 0f)
       PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(PoisonExplosionSoundPath), burstVolume);
+    if (missile.openDoor) return; // the door was already worked; no damage built
     // Stopped at the edge of a square (odd half step): the target is the next one.
     DosMonsterPlacementRow monster = FindPreviewMonsterAt(level, x + fx * (missile.halfSteps % 2), y + fy * (missile.halfSteps % 2))
         ?? FindPreviewMonsterAt(level, x, y);
@@ -856,6 +859,7 @@ public partial class ViewportLayoutEditor
       DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
       int next = missile.halfSteps + 1;
       bool hit = missile.range <= missile.decay;
+      bool expired = hit;
       if (!hit && next / 2 != missile.halfSteps / 2)
       {
         int tx = missile.originX + fx * (next / 2), ty = missile.originY + fy * (next / 2);
@@ -864,6 +868,12 @@ public partial class ViewportLayoutEditor
         if (!hit && missile.weaken && FindPreviewMonsterAt(missile.level, tx, ty) != null)
         hit = true;
       }
+      // Open Door bursts on any door square it reaches, open or closed (CSBwin
+      // ProcessMissileEncounter), unless the spell has run out of range.
+      if (!expired && missile.openDoor && next / 2 != missile.halfSteps / 2
+          && TryHitDoorWithOpenDoorSpell(missile.originX + fx * (next / 2),
+              missile.originY + fy * (next / 2)))
+        hit = true;
       if (hit)
       {
         ExplodeSpellMissile(missile, now);
@@ -1094,6 +1104,22 @@ public partial class ViewportLayoutEditor
     // Door state 0 = open, 5 = destroyed.
     return previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door)
         && (door.CurrentState == 0 || door.CurrentState == 5);
+  }
+
+  // CSBwin: a door that is not destroyed stops the spell; with a button it is
+  // toggled, like pressing the button. A door already moving is left alone.
+  private bool TryHitDoorWithOpenDoorSpell(int x, int y)
+  {
+    if (previewMiniMap == null
+        || !previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door)
+        || door.CurrentState == 5)
+      return false;
+    if (previewMiniMap.TryToggleDoorFromButton(x, y))
+    {
+      lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      lastDoorVisualSignature = null;
+    }
+    return true;
   }
 
   // Quieter with distance. The steps are the owner's choice, not measured from DOS.
@@ -1879,17 +1905,21 @@ public partial class ViewportLayoutEditor
                 || recipe.EffectId == SpellEffect.PoisonCloud
                 || recipe.EffectId == SpellEffect.LightningBolt
                 || recipe.EffectId == SpellEffect.WeakenNonmaterial
+                || recipe.EffectId == SpellEffect.OpenDoor
                 ? "" : ": spell missile flight not built yet"));
         if (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
             || recipe.EffectId == SpellEffect.PoisonCloud
             || recipe.EffectId == SpellEffect.LightningBolt
-            || recipe.EffectId == SpellEffect.WeakenNonmaterial)
+            || recipe.EffectId == SpellEffect.WeakenNonmaterial
+            || recipe.EffectId == SpellEffect.OpenDoor)
           LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power,
               recipe.EffectId == SpellEffect.PoisonMissile
                   || recipe.EffectId == SpellEffect.PoisonCloud,
               recipe.EffectId == SpellEffect.PoisonCloud,
               recipe.EffectId == SpellEffect.LightningBolt,
-              recipe.EffectId == SpellEffect.WeakenNonmaterial);
+              recipe.EffectId == SpellEffect.WeakenNonmaterial
+                  || recipe.EffectId == SpellEffect.OpenDoor,
+              recipe.EffectId == SpellEffect.OpenDoor);
         break;
       }
       default:
