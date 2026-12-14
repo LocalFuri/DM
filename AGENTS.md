@@ -4,6 +4,9 @@ Read this file first. It replaces reading the full Progression.json at session s
 State as of 2026-12-14 (end of day 01:12).
 
 ## Next chat (end of day 2026-12-14)
+Evening (Claude): Open Door approved. Arched-grid door now drawn on level 3 (owner-checked: closed, opens by switch and ZO).
+Open: about 92 of 170 doors have no panel artwork registered and look open (registry: DosDoorPanelPreviewData.json, DosDoorArtworkRules.json).
+Open: owner remembers one door where ZO matters, on the level of the inscription "THIS IS MY PRISONER" (level 3); not identified.
 Fireball closed by the owner (2026-12-14). Lightning Bolt approved 2026-12-14 (see Approved).
 Poison Bolt and Poison Cloud: done and approved (see Approved); monster damage not built.
 Tools > Revive now keeps experience and sets all other values to 999 (owner request, not yet approved; its Approved line still describes the older behaviour).

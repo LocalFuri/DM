@@ -13835,5 +13835,19 @@
     "open": [
       "Poison spell monster damage"
     ]
+  },
+  "day_2026-12-14_open_door": {
+    "done": [
+      "Open Door (ZO): reuses Weaken Nonmaterial missile code; toggles a door with a button; approved",
+      "Level 3 arched-grid wooden door (set 1, ornament 1) registered: panel data, artwork rule, F3 right offset"
+    ],
+    "open": [
+      "About 92 of 170 doors have no panel registered",
+      "The door where ZO matters is not identified",
+      "Some floor-sensor doors also have a button (L3 1,13; L10 8,12; L11 23,11 24,12 25,11)"
+    ],
+    "not_confirmed": [
+      "ZO art and behaviour not compared with DOS"
+    ]
   }
 }
