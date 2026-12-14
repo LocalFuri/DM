@@ -1289,32 +1289,39 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  // F1: the burst is on the party's own square. Drawn at twice its art size over
-  // the middle of the view (placeholder look, not measured from DOS).
+  // F1: the burst is on the party's own square. Like the fireball it is one of three
+  // 48 x 30 tiles (492 thin, 493 medium, 494 dense by energy >> 5, as the fire tiles)
+  // read as an endless strip, 224 pixels per screen line. The owner's DOS clip
+  // (level 6) matches tile 494 exactly with a strip length of 1408 pixels, not 1440.
+  // Only the level 6 tile is measured; the lower tiles are assumed like the fireball's.
+  private const int WeakenRingPixels = 1408;
+  private static readonly string[] WeakenTileArtPaths =
+  {
+    "Assets/Art/Spells/Multicolor_effect_tile_492_48x31.png",
+    "Assets/Art/Spells/Multicolor_effect_tile_493_48x30.png",
+    "Assets/Art/Spells/Multicolor_effect_tile_494_48x31.png",
+  };
+  private readonly Texture2D[] weakenTileArt = new Texture2D[3];
+
   private void PaintWeakenOwnSquare(Color32[] pixels, SpellMissile missile)
   {
-    Texture2D art = LoadSpellArt(ref weakenBurstArt, WeakenBurstArtPath);
-    if (art == null) return;
-    int width = art.width * 2, height = art.height * 2;
-    int left = 112 - width / 2, top = 101 - height / 2;
-    Color32[] source = art.GetPixels32();
-    for (int y = 0; y < height; y++) // y counts from the top, source rows from the bottom
-    {
-      int screenY = top + y;
-      if (screenY < 33 || screenY >= 169) continue;
-      int sourceY = y / 2;
-      if (!missile.flipY) sourceY = art.height - 1 - sourceY;
-      for (int x = 0; x < width; x++)
+    // Owner 2026-12-14: the tile follows the spell level, not the caster's energy, so
+    // level 6 always looks like the DOS clip (494). Levels 1-2 thin, 3-4 medium, 5-6
+    // dense is an assumption; only level 6 is measured.
+    int density = missile.power <= 2 ? 0 : missile.power <= 4 ? 1 : 2;
+    Texture2D tile = LoadSpellArt(ref weakenTileArt[density], WeakenTileArtPaths[density]);
+    if (tile == null) return;
+    int ring = Mathf.Min(WeakenRingPixels, tile.width * tile.height);
+    int offset = missile.fireOffset % ring;
+    Color32[] source = tile.GetPixels32();
+    for (int y = 0; y < 136; y++)
+      for (int x = 0; x < 224; x++)
       {
-        int screenX = left + x;
-        if (screenX < 0 || screenX >= 224) continue;
-        int sourceX = x / 2;
-        if (missile.flipX) sourceX = art.width - 1 - sourceX;
-        Color32 color = source[sourceY * art.width + sourceX];
+        int at = (224 * y + x + offset) % ring;
+        Color32 color = source[(tile.height - 1 - at / tile.width) * tile.width + at % tile.width];
         if (color.a != 0)
-          pixels[(PreviewHeight - 1 - screenY) * PreviewWidth + screenX] = color;
+          pixels[(PreviewHeight - 1 - 33 - y) * PreviewWidth + x] = color;
       }
-    }
   }
 
   // Squares straight ahead of the party, 1 (F2) to 4 (F5), else 0.
