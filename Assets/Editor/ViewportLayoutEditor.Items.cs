@@ -1964,30 +1964,6 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // Test tool (owner 2026-12-12): a new torch on the floor ahead, as an
-  // ordinary floor item. On the party's own tile if the tile ahead is a wall.
-  private void DropTestTorch()
-  {
-    if (!TryResolveManualF1Drop(76f, 135f, out int x, out int y, out string corner)
-        && !TryResolveManualF1Drop(68f, 158f, out x, out y, out corner))
-    {
-      Debug.LogWarning("TORCH TEST: close the inventory and stand on a loaded map.");
-      return;
-    }
-    string id = "test-torch:" + (++previewItemInstanceSerial);
-    ItemInstance torch = EnsureWorldItemInstance(id, "Torch", "Floor",
-        previewDungeonLevel, x, y, corner);
-    if (torch == null) return;
-    torch.HasTorchState = true;
-    torch.RemainingFuel = 15;
-    previewMovedFloorItems.Add(id, new FloorItemPlacement {
-      level = previewDungeonLevel, type = "Torch", x = x, y = y,
-      cell = corner, instanceId = id
-    });
-    previewMovedFloorItemOrder.Add(id);
-    RefreshEditModePreview();
-  }
-
   private void DropTestBottle()
   {
     if (!TryResolveManualF1Drop(76f, 135f, out int x, out int y, out string corner)

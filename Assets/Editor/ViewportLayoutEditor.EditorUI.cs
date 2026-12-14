@@ -1877,13 +1877,6 @@ public partial class ViewportLayoutEditor
     }
     using (new EditorGUI.DisabledScope(Application.isPlaying))
     {
-      if (GUILayout.Button(new GUIContent("Torch",
-              "Drop a fresh torch on the floor in front of the party."),
-          GUILayout.Width(44f)))
-        DropTestTorch();
-    }
-    using (new EditorGUI.DisabledScope(Application.isPlaying))
-    {
       if (GUILayout.Button(new GUIContent("Bottle",
               "Drop an empty flask on the floor in front of the party."),
           GUILayout.Width(52f)))
