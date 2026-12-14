@@ -4,6 +4,7 @@ Read this file first. It replaces reading the full Progression.json at session s
 State as of 2026-12-14 (end of day 01:12).
 
 ## Next chat (end of day 2026-12-14)
+Fireball closed by the owner (2026-12-14). Next spell: Lightning Bolt (OH KATH RA), implement and test.
 Poison Bolt and Poison Cloud: done and approved (see Approved); monster damage not built.
 Tools > Revive now keeps experience and sets all other values to 999 (owner request, not yet approved; its Approved line still describes the older behaviour).
 Tools menu clean-up: six tools removed; four emptied .cs files may still need deleting (V17CombinationExplorer, DosOrnamentGeometryRegression, RenameOriginalFloorArtF0ToF1, FixSwordOriginalF1Registry). "Menu entry only" removals not decided.
@@ -76,6 +77,7 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 16. **ViewEdit toolbar rows:** a new control in an existing row goes directly right of that row's last entry, never pushed to the row's right edge (no FlexibleSpace before it).
 17. **No GitHub (owner rule, 2026-12-12):** never send or store anything on GitHub (no push, upload, pull request, issue or gist), and never fetch, pull, clone or restore files from GitHub. Never restore or overwrite a file from any source, including local Git history, without asking the owner first.
 18. **Rules apart from the editor (owner, 2026-12-12):** new game rules and game state go in `Assets/Scripts/` as plain C# (no `UnityEditor`, no EditorPrefs); ViewEdit calls them and keeps menus, buttons, input and (for now) drawing. Move old code in small steps, mainly when working on it anyway, one step per commit, with no behaviour change.
+19. **One download folder (owner, 2026-12-14):** `C:\download` is the only download folder.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file
@@ -158,8 +160,8 @@ Later, low priority (owner 2026-12-12): at light level L6, change the pure white
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
-First (2026-12-13): the whole party dies from a power 1 fireball; compare the damage with CSBwin (armor missing). Revive with item return, damage splashes and the Revive button are not yet tested.
-1. Fireball armor/wounds, monster damage, side views. No altar resurrection (owner 2026-12-13: players reload instead); check other distances; then Lightning Bolt; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions
+Fireball parked, not built: armor/wounds (a power 1 fireball kills the whole party), monster damage, side views. Not tested: Revive item return, damage splashes, Revive button.
+1. Lightning Bolt: implement and test; values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload)
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
 3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)

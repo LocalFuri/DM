@@ -538,8 +538,15 @@ public partial class ViewportLayoutEditor
   private const double PoisonCloudStepSeconds = 0.222;
   private const double PoisonCloudChangesPerSecond = 6.0; // owner 2026-12-14
 
+  // Lightning Bolt (DOS Oh Kath Ra): flies and explodes like the fireball
+  // (CSBwin DrawClouds uses the same explosion art). DOS graphic 463, the view
+  // along the line of flight; 464 (side view) is not drawn yet.
+  private const string LightningBoltArtPath = "Assets/Art/Spells/Lightning_bolt_short_45x15.png";
+  [System.NonSerialized] private Texture2D lightningBoltArt;
+
   private sealed class SpellMissile
   {
+    internal bool lightning; // Lightning Bolt instead of Fireball
     internal bool cloud; // Poison Cloud: stays after impact
     internal bool spent; // cloud did its last hit, removed on the next step
     internal double nextPattern; // when the standing cloud's pattern moves again
@@ -562,7 +569,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private Texture2D poisonExplosionArt;
 
   private void LaunchFireball(int partySlot, int range, int maximumMana, int power,
-      bool poison = false, bool cloud = false)
+      bool poison = false, bool cloud = false, bool lightning = false)
   {
     int cell = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 0;
@@ -579,7 +586,7 @@ public partial class ViewportLayoutEditor
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
       direction = previewFacing, range = range, decay = decay,
-      power = power, poison = poison, cloud = cloud, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
+      power = power, poison = poison, cloud = cloud, lightning = lightning, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
     });
@@ -590,6 +597,18 @@ public partial class ViewportLayoutEditor
 
   private void ExplodeSpellMissile(SpellMissile missile, double now)
   {
+    if (missile.lightning)
+    {
+      // CSBwin ProcessMissileEncounter: the explosion gets half the remaining
+      // energy; with none left there is no explosion.
+      missile.range /= 2;
+      if (missile.range == 0)
+      {
+        missile.level = -1; // not drawn, removed on the next update
+        missile.nextTime = now;
+        return;
+      }
+    }
     missile.exploding = true;
     damageSnapshotPending = true; // testing aid: one screenshot per explosion
     missile.flipX = UnityEngine.Random.value < 0.5f;
@@ -616,7 +635,7 @@ public partial class ViewportLayoutEditor
     }
     if (IsOnPartySquare(missile))
     {
-      DamagePreviewPartyByFire(missile.range);
+      DamagePreviewPartyByFire(missile.range, missile.lightning);
       missile.dropAt = now + 0.05;
     }
   }
@@ -761,10 +780,13 @@ public partial class ViewportLayoutEditor
     PassLeadershipFromDeadChampion();
   }
 
-  private void DamagePreviewPartyByFire(int energy)
+  private void DamagePreviewPartyByFire(int energy, bool lightning = false)
   {
     System.Func<int, int> random = limit => UnityEngine.Random.Range(0, limit);
-    int damage = FireDamageRules.ExplosionDamage(energy, random);
+    int damage = lightning
+        ? FireDamageRules.LightningExplosionDamage(energy, random)
+        : FireDamageRules.ExplosionDamage(energy, random);
+    if (damage == 0) return;
     bool anyoneDied = false;
     var dead = new List<string>();
     for (int slot = 0; slot < 4; slot++)
@@ -781,7 +803,8 @@ public partial class ViewportLayoutEditor
       previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
       if (lost > 0) ShowChampionDamage(hero.Name, lost);
       Debug.Log(hero.Name + " hurt by " + lost + " fire damage (health " + health + " -> "
-          + previewChampionHealth[hero.Name] + ", fireball energy " + energy + ")");
+          + previewChampionHealth[hero.Name] + (lightning ? ", lightning" : ", fireball")
+          + " energy " + energy + ")");
       if (previewChampionHealth[hero.Name] == 0)
       {
         anyoneDied = true;
@@ -1033,7 +1056,8 @@ public partial class ViewportLayoutEditor
         }
         // Owner rule 2026-12-13, differs from CSBwin: a level 1 fireball always
         // shows the thinnest pattern (489), whatever its energy.
-        PaintOwnSquareFire(pixels, missile.power == 1 ? 0 : missile.range, missile.fireOffset);
+        PaintOwnSquareFire(pixels, missile.power == 1 && !missile.lightning ? 0 : missile.range,
+            missile.fireOffset);
         continue;
       }
       if (missile.direction != previewFacing) continue;
@@ -1054,7 +1078,9 @@ public partial class ViewportLayoutEditor
               : LoadSpellArt(ref poisonBoltArt, PoisonBoltArtPath)
           : missile.exploding
               ? LoadSpellArt(ref fireballExplosionArt, FireballExplosionArtPath)
-              : LoadSpellArt(ref fireballArt, FireballArtPath);
+              : missile.lightning
+                  ? LoadSpellArt(ref lightningBoltArt, LightningBoltArtPath)
+                  : LoadSpellArt(ref fireballArt, FireballArtPath);
       if (art == null) continue;
       float scale = FireballPathW[Mathf.Min(stage, FireballPathW.Length - 1)]
           / (float)FireballPathW[0];
@@ -1082,7 +1108,7 @@ public partial class ViewportLayoutEditor
         // 0.39 at F4 and 0.263 at F5 (level 6 DOS recordings: 137 x 105, 90 x 70,
         // 54 x 41, 36 x 27), never smaller than level 1. Level 1 at F5 is
         // scaled the same way: estimated, no DOS recording.
-        if (missile.power == 1 && measured < 4)
+        if (missile.power == 1 && !missile.lightning && measured < 4)
         {
           width = measured == 1 ? 27 : 18;
           height = measured == 1 ? 20 : 13;
@@ -1135,8 +1161,8 @@ public partial class ViewportLayoutEditor
       Color32[] source = art.GetPixels32();
       // Darker with distance (DOS object palettes): half tiles 2-3 medium,
       // 4 and farther dark. The explosion keeps its colours.
-      // Poison keeps its bright colours at every distance (DOS clips).
-      int[] depthMap = missile.poison || missile.exploding || stage < 2 ? null
+      // Poison and lightning keep their bright colours at every distance (DOS clips).
+      int[] depthMap = missile.poison || missile.lightning || missile.exploding || stage < 2 ? null
           : GetFloorDepthPalette(stage >= 4, allowCustom: false);
       if (depthMap != null)
         for (int i = 0; i < source.Length; i++)
@@ -1149,7 +1175,10 @@ public partial class ViewportLayoutEditor
         {
           int screenX = left + x;
           if (screenX < clipLeft || screenX >= clipRight) continue;
-          Color32 color = source[y * art.height / height * art.width + x * art.width / width];
+          // CSBwin: the bolt is mirrored for a caster on the left.
+          int flightX = missile.lightning && !missile.exploding && !missile.right
+              ? width - 1 - x : x;
+          Color32 color = source[y * art.height / height * art.width + flightX * art.width / width];
           if (measured > 0)
           {
             // Sampling fitted to the DOS frames; source rows run bottom-up.
@@ -1616,12 +1645,16 @@ public partial class ViewportLayoutEditor
         ShowInfo(recipe.Name.ToUpperInvariant() + " missile, range " + range
             + (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
                 || recipe.EffectId == SpellEffect.PoisonCloud
+                || recipe.EffectId == SpellEffect.LightningBolt
                 ? "" : ": spell missile flight not built yet"));
         if (recipe.EffectId == SpellEffect.Fireball || recipe.EffectId == SpellEffect.PoisonMissile
-            || recipe.EffectId == SpellEffect.PoisonCloud)
+            || recipe.EffectId == SpellEffect.PoisonCloud
+            || recipe.EffectId == SpellEffect.LightningBolt)
           LaunchFireball(slot, range, GetPreviewChampionMaximumMana(caster), power,
-              recipe.EffectId != SpellEffect.Fireball,
-              recipe.EffectId == SpellEffect.PoisonCloud);
+              recipe.EffectId == SpellEffect.PoisonMissile
+                  || recipe.EffectId == SpellEffect.PoisonCloud,
+              recipe.EffectId == SpellEffect.PoisonCloud,
+              recipe.EffectId == SpellEffect.LightningBolt);
         break;
       }
       default:

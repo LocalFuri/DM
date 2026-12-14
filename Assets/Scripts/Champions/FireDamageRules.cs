@@ -12,6 +12,13 @@ namespace DM.Champions
       return damage + random(damage);
     }
 
+    // Damage of a lightning explosion; energy is already half the bolt's
+    // remaining energy. CSBwin CreateCloud halves the damage again.
+    public static int LightningExplosionDamage(int energy, System.Func<int, int> random)
+    {
+      return ExplosionDamage(energy, random) / 2;
+    }
+
     // Health one champion loses. shield = own shield plus party shield.
     public static int ChampionDamage(int damage, int antiFire, int vitality,
         int shield, int fireShield, System.Func<int, int> random)
