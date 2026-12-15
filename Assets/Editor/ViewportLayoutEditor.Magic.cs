@@ -1616,14 +1616,15 @@ public partial class ViewportLayoutEditor
   private bool TryCreatePoisonBomb(HeroDefinition hero, int power)
   {
     // Owner rule 2026-12-15: no empty flask needed. The Ven Potion goes into a
-    // free hand of the caster (action hand first, then ready hand).
+    // free hand of the caster (action hand first, then ready hand), else a free
+    // all-purpose (backpack) slot (owner 2026-12-15).
     Vector2Int slot;
     if (IsChampionHandEmpty(hero.Name, ChampionSheetRightHandX, ChampionSheetRightHandY))
       slot = new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
     else if (IsChampionHandEmpty(hero.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
       slot = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
-    else
-      return false;
+    else if (!TryFindFreeChampionBackpackSlot(hero, out slot))
+      return false; // both hands and all backpack slots are full
     string id = "poison-bomb:" + (++previewItemInstanceSerial);
     ItemInstance bomb = EnsureWorldItemInstance(id, "Ven Potion", "Floor",
         previewDungeonLevel, previewX, previewY, "N");
@@ -1905,7 +1906,7 @@ public partial class ViewportLayoutEditor
         {
           if (!TryCreatePoisonBomb(caster, PotionRules.NewPotionPower(power, Random.Range(0, 16))))
           {
-            ShowDosMessageAreaLine(casterName + " NEEDS A FREE HAND FOR POISON BOMB.", spellInk);
+            ShowDosMessageAreaLine(casterName + " NEEDS A FREE HAND OR SLOT FOR POISON BOMB.", spellInk);
             keepSpellDraftAfterCast = true;
             return true;
           }
