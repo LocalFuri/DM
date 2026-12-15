@@ -3715,6 +3715,7 @@ public partial class ViewportLayoutEditor
     BlitPressurePadF3IntoPreview(pixels);
     BlitPressurePadS1IntoPreview(pixels);
     BlitPressurePadF1LateralIntoPreview(pixels);
+    BlitMagicFootprintsIntoPreview(pixels);
 
     // Remaining feature layers retain their established post-map order.
     // S2 wall ornaments already composed at D2 must not be drawn again.

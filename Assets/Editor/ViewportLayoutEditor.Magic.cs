@@ -42,6 +42,87 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private int[] dosLevelExperienceMultipliers;
   [System.NonSerialized] private HashSet<string> previewTorchStateErrors;
 
+  // ------------------------------------------------------ magic footprints
+
+  // Tiles walked on while Magic Footprints was active, per dungeon level.
+  [System.NonSerialized] private HashSet<long> previewFootprintTiles;
+  [System.NonSerialized] private int footprintLastX = int.MinValue;
+  [System.NonSerialized] private int footprintLastY;
+  [System.NonSerialized] private int footprintLastLevel;
+  [System.NonSerialized] private HashSet<string> footprintArtWarned;
+
+  private static long FootprintKey(int level, int x, int y) =>
+      ((long)level << 32) | ((long)(y & 0xFFFF) << 16) | (long)(x & 0xFFFF);
+
+  // Records the tile the party stands on and, after a one-tile step, the one
+  // it left. Runs on every preview redraw while the spell is active.
+  private void TrackPreviewFootprints()
+  {
+    if (previewMagicFootprints <= 0)
+    {
+      footprintLastX = int.MinValue;
+      return;
+    }
+
+    previewFootprintTiles ??= new HashSet<long>();
+    bool hasLast = footprintLastX != int.MinValue && footprintLastLevel == previewDungeonLevel;
+    if (hasLast && footprintLastX == previewX && footprintLastY == previewY) return;
+
+    if (hasLast && Mathf.Abs(footprintLastX - previewX) + Mathf.Abs(footprintLastY - previewY) == 1)
+      previewFootprintTiles.Add(FootprintKey(previewDungeonLevel, footprintLastX, footprintLastY));
+    previewFootprintTiles.Add(FootprintKey(previewDungeonLevel, previewX, previewY));
+    footprintLastX = previewX;
+    footprintLastY = previewY;
+    footprintLastLevel = previewDungeonLevel;
+  }
+
+  private Texture2D LoadFootprintSprite(MagicFootprints.Sprite sprite)
+  {
+    string path = MagicFootprints.ArtFolder + sprite.File + ".png";
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (texture != null && texture.isReadable
+        && texture.width == sprite.Width && texture.height == sprite.Height)
+      return texture;
+
+    footprintArtWarned ??= new HashSet<string>();
+    if (footprintArtWarned.Add(path))
+      Debug.LogWarning("MAGIC FOOTPRINTS: missing or unreadable " + sprite.Width + "x" + sprite.Height + " artwork " + path);
+    return null;
+  }
+
+  // Floor layer: composed after the walls like the pits and pressure pads, so
+  // IsFloorPixelOccluded hides footprints behind nearer walls.
+  private void BlitMagicFootprintsIntoPreview(Color32[] pixels)
+  {
+    TrackPreviewFootprints();
+    if (pixels == null || previewMagicFootprints <= 0
+        || previewFootprintTiles == null || previewMiniMap == null) return;
+
+    // Centre sprites follow the floor's phase; side sprites never flip.
+    bool mirrorCentre = DM.Rendering.StraightF1WallLogic.IsEnvironmentPhaseB(
+        previewFacing, previewX, previewY);
+
+    for (int depth = 3; depth >= 1; depth--)
+    {
+      for (int lane = -1; lane <= 1; lane++)
+      {
+        Viewport17Cell cell = SampleViewport17Cell(lane, depth);
+        if (!cell.IsInside) continue;
+        if (!previewFootprintTiles.Contains(FootprintKey(previewDungeonLevel, cell.MapX, cell.MapY))) continue;
+
+        MagicFootprints.Sprite sprite = lane == 0
+            ? MagicFootprints.Centre[depth - 1] : MagicFootprints.Side[depth - 1];
+        Texture2D texture = LoadFootprintSprite(sprite);
+        if (texture == null) continue;
+
+        int left = lane > 0 ? sprite.RightX : sprite.LeftX;
+        bool mirror = lane == 0 ? mirrorCentre : lane > 0;
+        // The viewport starts 33 rows down the 200-row frame.
+        BlitGroundDecoration(pixels, texture, left, 33 + sprite.Y, mirror, depth);
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- clock
 
   // Called from OnInspectorUpdate (10 Hz). Advances whole DOS ticks
@@ -2003,7 +2084,7 @@ public partial class ViewportLayoutEditor
           {
             previewMagicFootprints++;
             AddPreviewSpellTimer(PreviewSpellTimerKind.MagicFootprints, 1, strength * strength);
-            ShowInfo("MAGIC FOOTPRINTS for " + strength * strength + " ticks (footprints not drawn yet)");
+            ShowInfo("MAGIC FOOTPRINTS for " + strength * strength + " ticks");
             break;
           }
           case SpellEffect.ShieldParty:
