@@ -513,6 +513,9 @@ public partial class ViewportLayoutEditor
 
   [System.NonSerialized] private int previewSeeThruWalls;
   [System.NonSerialized] private int previewInvisible;
+  // DOS d.Invisible > 0. The monster sight check (Blocked) will read this later;
+  // smell must NOT consult it. Monsters with seesInvisible ignore it.
+  private bool PreviewPartyIsInvisible => previewInvisible > 0;
   [System.NonSerialized] private int previewMagicFootprints;
 
   // Magic Vision (DOS see-through-wall spell): the wall directly ahead shows a
