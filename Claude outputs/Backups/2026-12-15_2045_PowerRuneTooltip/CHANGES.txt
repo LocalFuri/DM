@@ -1,0 +1,8 @@
+2026-12-15  Tooltip for the power runes (Lo Um On Ee Pal Mon)
+
+File changed: Assets\Editor\ViewportLayoutEditor.Hud.cs (spell rune tooltip, 1 condition + comment)
+Before: the rune name appeared under the hovered rune only for rune rows 2-4.
+After:  it also appears for the first row (power runes).
+
+Test: hover the mouse over the power runes in the spell panel: LO, UM, ON, EE, PAL, MON.
+Undo: copy ViewportLayoutEditor.Hud.cs from this folder back to Assets\Editor\.

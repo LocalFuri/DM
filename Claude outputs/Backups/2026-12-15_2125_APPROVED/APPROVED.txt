@@ -1,0 +1,18 @@
+APPROVED by the owner, 2026-12-15 21:23
+Known good state: Raise Skills toggle, Tools > Wizard level menu, power rune tooltip.
+(Files in this folder are the versions in Assets\Editor at that time.)
+
+Poison cloud calibration, Oh Ven at distance F2, same wizard (WUUF), DOS vs Unity:
+
+Mon (power 6):  DOS 109x66, about 3270 green px
+                Unity Wizard 9  = 100x60, 2740 px
+                Unity Wizard 10 = 109x65, 3296 px   <- matches DOS
+                Unity Wizard 11 = 117x72, 3842 px
+On (power 3):   DOS 63x38, about 1128 px
+                Unity Wizard 11 = 72x43, 1448 px   (Wizard 10 not yet measured)
+
+Result: the DOS party casts like Wizard level 10 (Um Master), although its sheet says
+ON MASTER (the poison sub-skill is averaged with the class experience).
+Use Tools > Wizard > 10 - Um Master to compare with DOS. It resets on a script reload.
+
+Restore: copy the four .cs files back to C:\Unity\DM\Assets\Editor\.

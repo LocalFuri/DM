@@ -395,27 +395,45 @@ public partial class ViewportLayoutEditor
   private static string ChampionSkillExperienceKey(string name, int skill) =>
       "ViewportLayoutEditor.SkillExperience." + skill + "." + NormalizeChampionAssetKey(name);
 
-  // Tools > Raise Skills, Alt+S (testing tool, owner 2026-12-13): every skill of every
-  // champion counts as mastery 15, so spells reach their full strength, as with
-  // the owner's levelled DOS save. Stored experience is not changed; a script
-  // reload switches it off. Mana is already 999 in the preview.
+  // Tools > Raise Skills, Alt+S (testing tool, owner 2026-12-13) is a toggle since
+  // 2026-12-15. ON: every skill of every champion counts as mastery 15, so spells
+  // reach their full strength, as with the owner's levelled DOS save. OFF: the
+  // skills the champion had when he was resurrected, plus experience earned since.
+  // Stored experience is never changed; a script reload switches it off.
+  // Mana is already 999 in the preview. Health, stamina, mana and attributes stay
+  // as they are when it is switched off.
   private const int RaisedSkillMastery = 15;
   private static bool previewRaisedSkills;
 
   [MenuItem("Tools/Raise Skills &s", false, 131)]
   private static void RaiseSkillsMenu()
   {
-    previewRaisedSkills = true;
-    previewRaisedValues = true;
-    Debug.Log("RAISE SKILLS: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue + ".");
+    previewRaisedSkills = !previewRaisedSkills;
+    string message;
+    if (previewRaisedSkills)
+    {
+      previewRaisedValues = true;
+      message = "RAISE SKILLS ON: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue;
+    }
+    else
+      message = "RAISE SKILLS OFF: skills as earned since the resurrection";
+    Debug.Log(message + ".");
     // ShowInfo is static; call it before the refresh so the picture includes it.
-    ShowInfo("RAISE SKILLS: mastery " + RaisedSkillMastery + ", attributes " + RaisedValue);
+    ShowInfo(message);
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
     {
-      window.RefillRaisedChampions();
+      if (previewRaisedSkills) window.RefillRaisedChampions();
       window.RefreshEditModePreview();
       window.Repaint();
     }
+  }
+
+  // Check mark in the Tools menu while the raised skills are on.
+  [MenuItem("Tools/Raise Skills &s", true, 131)]
+  private static bool RaiseSkillsMenuValidate()
+  {
+    Menu.SetChecked("Tools/Raise Skills", previewRaisedSkills);
+    return true;
   }
 
   // CSBwin DetermineMastery (without temporary adjustments and item bonuses,
@@ -423,6 +441,8 @@ public partial class ViewportLayoutEditor
   // (subskill + class experience) / 2. Then 1 + one level per doubling from 500.
   private static int GetDosSkillMastery(HeroDefinition hero, int skill)
   {
+    // Tools > Wizard: chosen wizard level; CSBwin mastery = rank + 1.
+    if (previewWizardLevel >= 0 && GetSkillClassIndex(skill) == 3) return previewWizardLevel + 1;
     if (previewRaisedSkills) return RaisedSkillMastery;
     int classIndex = GetSkillClassIndex(skill);
     int[] levels = GetHiddenSkillLevels(hero, classIndex);

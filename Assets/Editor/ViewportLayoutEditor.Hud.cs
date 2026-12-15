@@ -709,8 +709,8 @@ public partial class ViewportLayoutEditor
       font.DrawRune(pixels, PreviewWidth, PreviewHeight, draft[i], 241 + i * 9,
           PreviewHeight - 65 - 6, cyan);
 
-    // Names for rune groups 2-4; power runes stay unlabeled.
-    if (group != 0 && hoveredSpellRuneButton >= 0)
+    // Names for all four rune groups (power runes included since 2026-12-15).
+    if (hoveredSpellRuneButton >= 0)
     {
       string name = ((SpellRune)(group * SpellData.RunesPerGroup + hoveredSpellRuneButton))
           .ToString().ToUpperInvariant();

@@ -503,6 +503,7 @@ public partial class ViewportLayoutEditor
       int earnedExperience = 0)
   {
     int level = GetChampionSkillRank(levels, earnedExperience);
+    if (className == "WIZARD" && previewWizardLevel >= 0) level = previewWizardLevel; // Tools > Wizard
     if (level <= 0)
       return 0;
 

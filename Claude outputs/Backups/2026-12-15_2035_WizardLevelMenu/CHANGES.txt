@@ -1,0 +1,13 @@
+2026-12-15  Tools > Wizard submenu (set the wizard level 0-15 for DOS/Unity comparison)
+
+New file:   Assets\Editor\ViewportLayoutEditor.WizardLevel.cs  (undo: delete it, and its .meta)
+Changed:    Assets\Editor\ViewportLayoutEditor.Magic.cs        (GetDosSkillMastery, 1 line added)
+            Assets\Editor\ViewportLayoutEditor.ChampionStats.cs (DrawChampionRankLine, 1 line added)
+
+Tools > Wizard > "Real skills" (default) or a level 0..15 (NEOPHYTE ... ARCHMASTER).
+The chosen level is the wizard class level of every champion; it overrides Raise Skills for
+the wizard class. Fighter, ninja and priest are not affected.
+Spell mastery = level + 1 (CSBwin: 500 XP = rank 1 = mastery 2).
+
+Test: Tools > Wizard > 7 Adept: the champion sheet shows ADEPT WIZARD, Oh Ven range changes.
+Undo: copy the two files in this folder back to Assets\Editor\ and delete the new file.

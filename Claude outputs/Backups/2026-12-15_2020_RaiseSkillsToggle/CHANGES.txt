@@ -1,0 +1,13 @@
+2026-12-15 20:20  Tools > Raise Skills as a toggle
+
+File changed: Assets\Editor\ViewportLayoutEditor.Magic.cs
+  RaiseSkillsMenu(): now switches previewRaisedSkills on and off (before: only on).
+  New RaiseSkillsMenuValidate(): shows a check mark in the Tools menu while it is on.
+
+OFF = the skills the champion has from his resurrection plus experience earned since.
+Health, stamina, mana and attributes are not touched when switching off.
+
+Test: Tools > Raise Skills (Alt+S) twice. Check mark appears and disappears; cast Oh Ven
+and read the "range" line in the info panel: high when on, lower when off.
+
+Undo: copy ViewportLayoutEditor.Magic.cs from this folder back to Assets\Editor\.
