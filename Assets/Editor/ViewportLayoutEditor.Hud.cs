@@ -64,24 +64,49 @@ public partial class ViewportLayoutEditor
   // nothing in the weapon hand -> empty hand icon and the hand menu;
   // a weapon or an item with its own menu -> its icon (and its menu);
   // any other item (apple, ...) -> blank cyan box, not clickable.
+  // Owner rule 2026-12-15: a Ven Potion (poison bomb) held in EITHER hand is
+  // offered in the action box with THROW. An item with its own menu in the action
+  // (right) hand keeps priority; otherwise a Ven Potion in the ready (left) hand
+  // is the action item. Every other case is the action hand, as before.
+  private static bool IsVenPotionName(string name) =>
+      NormalizeChampionAssetKey(name) == "VENPOTION";
+
+  private Vector2Int GetPreviewActionSlot(HeroDefinition hero)
+  {
+    var right = new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
+    if (hero == null) return right;
+    string rightName = GetActionHandItemName(hero, right.x, right.y);
+    if (!string.IsNullOrEmpty(rightName)
+        && (IsVenPotionName(rightName) || IsActionIconItem(rightName)))
+      return right;
+    var left = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
+    return IsVenPotionName(GetActionHandItemName(hero, left.x, left.y)) ? left : right;
+  }
+
+  private string GetPreviewActionItemName(HeroDefinition hero)
+  {
+    Vector2Int slot = GetPreviewActionSlot(hero);
+    return GetActionHandItemName(hero, slot.x, slot.y);
+  }
+
   private bool IsPreviewActionHandEmpty(HeroDefinition hero)
   {
-    return string.IsNullOrEmpty(GetActionHandItemName(hero));
+    return string.IsNullOrEmpty(GetPreviewActionItemName(hero));
   }
 
   private bool IsPreviewActionHandBlank(HeroDefinition hero, out string itemName)
   {
-    itemName = GetActionHandItemName(hero);
+    itemName = GetPreviewActionItemName(hero);
     return !string.IsNullOrEmpty(itemName) && !IsActionIconItem(itemName);
   }
 
   private Texture2D GetPreviewActionIcon(HeroDefinition hero, out string itemName)
   {
-    itemName = GetActionHandItemName(hero);
+    itemName = GetPreviewActionItemName(hero);
     if (string.IsNullOrEmpty(itemName))
       return AssetDatabase.LoadAssetAtPath<Texture2D>(ActionEmptyHandAssetPath);
-    return GetPartyHandIcon(hero, ChampionSheetRightHandX, ChampionSheetRightHandY,
-        weaponsOnly: true);
+    Vector2Int slot = GetPreviewActionSlot(hero);
+    return GetPartyHandIcon(hero, slot.x, slot.y, weaponsOnly: true);
   }
 
   private HeroDefinition GetPreviewActingChampion()
@@ -101,7 +126,7 @@ public partial class ViewportLayoutEditor
   private string[] GetPreviewActionMenuActions(HeroDefinition hero)
   {
     if (IsPreviewActionHandEmpty(hero)) return PreviewEmptyHandActions;
-    string key = NormalizeChampionAssetKey(GetActionHandItemName(hero));
+    string key = NormalizeChampionAssetKey(GetPreviewActionItemName(hero));
     return PreviewWeaponActionMenus.TryGetValue(key, out string[] actions) ? actions : null;
   }
 
@@ -184,10 +209,12 @@ public partial class ViewportLayoutEditor
   private bool TryThrowActionHandItem(HeroDefinition acting, int partySlot,
       bool fromReadyHand = false, bool awardThrowingExperience = true)
   {
-    string thrownKey = fromReadyHand ? null : NormalizeChampionAssetKey(GetActionHandItemName(acting));
+    Vector2Int actionSlot = GetPreviewActionSlot(acting);
+    string thrownKey = fromReadyHand ? null
+        : NormalizeChampionAssetKey(GetActionHandItemName(acting, actionSlot.x, actionSlot.y));
     if (!(fromReadyHand
         ? TryPickActionHandItemOntoCursor(acting, ChampionSheetLeftHandX, ChampionSheetLeftHandY)
-        : TryPickActionHandItemOntoCursor(acting))) return false;
+        : TryPickActionHandItemOntoCursor(acting, actionSlot.x, actionSlot.y))) return false;
     int position = partySlot >= 0 && partySlot < partyFormationPositions.Length
         ? partyFormationPositions[partySlot] : 1;
     float throwX = position == 1 || position == 2 ? 160f : 80f;

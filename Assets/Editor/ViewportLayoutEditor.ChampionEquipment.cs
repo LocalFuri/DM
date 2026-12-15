@@ -235,6 +235,7 @@ public partial class ViewportLayoutEditor
       if (!canUseEitherHand
           || !IsChampionHandEmpty(target.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
         return false;
+      if (ItemSlotRules.IsRightHandOnlyWeapon(heldName)) return false; // no dual wielding
       destination = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
     }
     if (fromWorld)
@@ -692,6 +693,23 @@ public partial class ViewportLayoutEditor
     // floor item goes into any slot that accepts it; a filled slot swaps.
     if (TryGetHeldEquipItemName(out string placedName) && !HasPickedUpTorchOnCursor())
     {
+      // Owner rule 2026-12-15: a right-hand-only weapon dropped on the left hand
+      // goes into the right hand when that is empty, else into the first free
+      // all-purpose (backpack) slot; with none free it is refused below.
+      if (targetX == ChampionSheetLeftHandX && targetY == ChampionSheetLeftHandY
+          && ItemSlotRules.IsRightHandOnlyWeapon(placedName))
+      {
+        if (IsChampionHandEmpty(hero.Name, ChampionSheetRightHandX, ChampionSheetRightHandY))
+        {
+          targetX = ChampionSheetRightHandX;
+          targetY = ChampionSheetRightHandY;
+        }
+        else if (TryFindFreeChampionBackpackSlot(hero, out Vector2Int packSlot))
+        {
+          targetX = packSlot.x;
+          targetY = packSlot.y;
+        }
+      }
       bool returningToPickedSlot = previewHeldChampionCursor != null
           && string.Equals(previewHeldChampionName, hero.Name,
               System.StringComparison.OrdinalIgnoreCase)

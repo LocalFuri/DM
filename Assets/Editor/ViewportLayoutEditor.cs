@@ -757,6 +757,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     // lists it under Ninja Throw and Stab). Loader name 'Poison Dart'.
     { "POISONDART", new[] { "THROW", "STAB" } },
     { "DART", new[] { "THROW", "STAB" } },
+    // Ven Potion (poison bomb): THROW only, from either hand (owner 2026-12-15).
+    { "VENPOTION", new[] { "THROW" } },
     // Throwing Star handled like the Poison Dart (owner 2026-12-10). Note: the
     // dmweb training page lists it under Ninja Throw but not under Stab.
     { "THROWINGSTAR", new[] { "THROW", "STAB" } },

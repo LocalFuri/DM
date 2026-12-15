@@ -168,6 +168,26 @@ namespace DM.Champions
       }
     }
 
+    // Owner rule 2026-12-15: no dual wielding (the original game had none).
+    // Items used to attack in melee, and bows and slings, go in the right
+    // (action) hand only. Torches, ammunition, potions, boxes and everything
+    // else keep both hands.
+    public static bool IsRightHandOnlyWeapon(string name)
+    {
+      switch (NormalizeChampionAssetKey(name))
+      {
+        case "SWORD": case "SAMURAISWORD": case "FALCHION": case "RAPIER":
+        case "SABRE": case "SABER": case "AXE": case "HARDCLEAVE":
+        case "CLUB": case "STONECLUB": case "MACE": case "FLAIL":
+        case "MORNINGSTAR": case "STAFF": case "WAND": case "BOW":
+        case "SLING": case "DELTA": case "DIAMONDEDGE": case "VORPALBLADE":
+        case "EXECUTIONER": case "BOLTBLADE": case "FURY": case "INQUISITOR":
+        case "DRAGONFANG":
+          return true;
+        default: return false;
+      }
+    }
+
     // ZO KAT RA (owner 2026-12-14): the created spell lies on the floor or is on
     // the mouse pointer; no slot takes it, hands included.
     public const string ZokatraSpellType = "ZOKATRA Spell";
@@ -180,10 +200,11 @@ namespace DM.Champions
     {
       if (IsNeverStorable(itemName)) return false;
       string itemKey = NormalizeChampionAssetKey(itemName);
-      // Universal rule: every item is permitted in either hand.
+      // Every item is permitted in either hand, except right-hand-only weapons.
       // Other inventory slots retain their own eligibility restrictions.
       if (IsChampionHandSlot(targetX, targetY))
-        return true;
+        return !(targetX == ChampionSheetLeftHandX && targetY == ChampionSheetLeftHandY
+            && IsRightHandOnlyWeapon(itemName));
       // Restricted neck cell: only explicitly neck-authorized items qualify.
       // Check before the original-slot exception so no item can bypass it.
       if (targetX == 5 && targetY == 32)
