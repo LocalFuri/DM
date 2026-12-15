@@ -2647,7 +2647,7 @@ public partial class ViewportLayoutEditor
     bool previousEnabled = GUI.enabled;
     GUI.enabled = true;
     string entered = EditorGUI.DelayedTextField(rect, shown);
-    GUI.Label(rect, new GUIContent(string.Empty, "Seconds an explosion on your square stays"));
+    GUI.Label(rect, new GUIContent(string.Empty, "Explosion Length"));
     if (entered != shown
         && float.TryParse(entered.Replace(',', '.'), System.Globalization.NumberStyles.Float,
             culture, out float seconds))

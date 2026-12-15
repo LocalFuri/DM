@@ -733,10 +733,11 @@ public partial class ViewportLayoutEditor
     damageSnapshotPending = true; // testing aid: one screenshot per explosion
     missile.flipX = UnityEngine.Random.value < 0.5f;
     missile.flipY = UnityEngine.Random.value < 0.5f;
-    missile.nextTime = now + (IsOnPartySquare(missile)
-        ? OwnSquareSeconds
-        : missile.lightning ? LightningExplosionSeconds
-        : MeasuredExplosionSquares(missile) > 0 ? MeasuredExplosionSeconds : FireballExplosionSeconds);
+    // Owner rule 2026-12-15: every explosion, at any distance, stays for the
+    // ViewEdit time (OwnSquareSeconds). The DOS-measured 0.27 s and the 0.5 s
+    // guess (MeasuredExplosionSeconds, FireballExplosionSeconds,
+    // LightningExplosionSeconds) are no longer used here.
+    missile.nextTime = now + OwnSquareSeconds;
     // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
     // the party, except far away (see FireballExplosionVolume).
     float volume = FireballExplosionVolume(missile);

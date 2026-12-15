@@ -212,6 +212,26 @@ public partial class ViewportLayoutEditor
     Vector2Int actionSlot = GetPreviewActionSlot(acting);
     string thrownKey = fromReadyHand ? null
         : NormalizeChampionAssetKey(GetActionHandItemName(acting, actionSlot.x, actionSlot.y));
+    // Owner rule 2026-12-15: a Ven Potion thrown from the action menu acts like
+    // casting Oh Ven: the flask is used up and the poison missile flies at once,
+    // lands as the standing Poison Cloud. Its range is the potion's power.
+    if (!fromReadyHand && thrownKey == "VENPOTION")
+    {
+      string bombId = GetHandItemInstanceId(acting, actionSlot.x, actionSlot.y);
+      int bombPower = 120; // power level 3 if the record is missing
+      if (bombId != null && previewPotionPower != null
+          && previewPotionPower.TryGetValue(bombId, out int storedBombPower))
+        bombPower = storedBombPower;
+      UseUpActionHandItem(acting, actionSlot);
+      if (HasAnyItemOnCursor()) return false;
+      PlayItemThrowSound(); // the usual starting sound of a thrown item
+      LaunchFireball(partySlot, Mathf.Clamp(bombPower, 21, 255),
+          GetPreviewChampionMaximumMana(acting), PotionRules.PowerLevel(bombPower),
+          poison: true, cloud: true);
+      if (awardThrowingExperience)
+        AwardThrowingExperience(partySlot, "Ven Potion", fromActionMenu: true);
+      return true;
+    }
     if (!(fromReadyHand
         ? TryPickActionHandItemOntoCursor(acting, ChampionSheetLeftHandX, ChampionSheetLeftHandY)
         : TryPickActionHandItemOntoCursor(acting, actionSlot.x, actionSlot.y))) return false;
@@ -305,9 +325,11 @@ public partial class ViewportLayoutEditor
   // eaten food (Location "Consumed"); the action box then shows the empty hand.
   // The caller plays Magic03.wav (owner 2026-12-10). The freeze effect on
   // creatures (blue 30, green 125 ticks) is not implemented yet.
-  private void UseUpActionHandItem(HeroDefinition acting)
+  private void UseUpActionHandItem(HeroDefinition acting, Vector2Int? fromSlot = null)
   {
-    if (!TryPickActionHandItemOntoCursor(acting)) return;
+    if (!(fromSlot.HasValue
+        ? TryPickActionHandItemOntoCursor(acting, fromSlot.Value.x, fromSlot.Value.y)
+        : TryPickActionHandItemOntoCursor(acting))) return;
     ItemInstance physical = null;
     if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0)
     {
