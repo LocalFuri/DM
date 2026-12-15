@@ -1770,12 +1770,17 @@ public partial class ViewportLayoutEditor
         continue;
       }
       // Poison bomb (owner rule 2026-12-12): a thrown Ven Potion bursts and is
-      // gone, flask included. The poison cloud is not drawn yet.
+      // gone, flask included, leaving a Poison Cloud exactly like Oh Ven.
       if (!item.silentWallDrop && string.Equals(physical.ItemType, "Ven Potion",
               System.StringComparison.OrdinalIgnoreCase))
       {
         PlayItemLandingThudSound(item.impactCategory,
             Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance));
+        int bombPower = 120; // power level 3 if the record is missing
+        if (previewPotionPower != null
+            && previewPotionPower.TryGetValue(item.id, out int storedPower))
+          bombPower = storedPower;
+        SpawnPoisonBombCloud(item.level, item.tileX, item.tileY, item.direction, bombPower);
         previewItemInstances.Remove(item.id);
         suspendedThrownItems.RemoveAt(i);
         changed = true;

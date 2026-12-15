@@ -680,6 +680,36 @@ public partial class ViewportLayoutEditor
     PresentEditModePreviewToGameView();
   }
 
+  // Poison bomb (thrown Ven Potion): bursts into the same standing Poison Cloud
+  // as the Oh Ven spell, on the square where the flask lands. Its strength is
+  // the potion's power (CSBwin: a thrown poison flask makes cloud 0xff82).
+  private void SpawnPoisonBombCloud(int level, int x, int y, DungeonFacing direction, int potionPower)
+  {
+    double now = EditorApplication.timeSinceStartup;
+    var missile = new SpellMissile {
+      level = level, originX = x, originY = y, direction = direction,
+      halfSteps = 1, // odd: exploding on its own square, as a cloud after impact
+      range = Mathf.Clamp(potionPower, 0, 255), decay = 1,
+      power = PotionRules.PowerLevel(potionPower),
+      poison = true, cloud = true, exploding = true,
+      flipX = UnityEngine.Random.value < 0.5f, flipY = UnityEngine.Random.value < 0.5f,
+      fireOffset = UnityEngine.Random.Range(0, PoisonRingPixels),
+      nextTime = now + PoisonCloudFirstStepSeconds
+    };
+    damageSnapshotPending = true;
+    float volume = FireballExplosionVolume(missile);
+    if (volume > 0f)
+      PlayEditorPreviewClip(
+          AssetDatabase.LoadAssetAtPath<AudioClip>(PoisonExplosionSoundPath), volume);
+    spellMissiles ??= new List<SpellMissile>();
+    trackedPartyX = previewX;
+    trackedPartyY = previewY;
+    spellMissiles.Add(missile);
+    EditorApplication.update -= UpdateSpellMissiles;
+    EditorApplication.update += UpdateSpellMissiles;
+    PresentEditModePreviewToGameView();
+  }
+
   private void ExplodeSpellMissile(SpellMissile missile, double now)
   {
     if (missile.weaken)
@@ -1585,7 +1615,15 @@ public partial class ViewportLayoutEditor
   // first free all-purpose slot. It can only be thrown and is gone on impact.
   private bool TryCreatePoisonBomb(HeroDefinition hero, int power)
   {
-    if (!TryFindFreeChampionBackpackSlot(hero, out Vector2Int slot)) return false;
+    // Owner rule 2026-12-15: no empty flask needed. The Ven Potion goes into a
+    // free hand of the caster (action hand first, then ready hand).
+    Vector2Int slot;
+    if (IsChampionHandEmpty(hero.Name, ChampionSheetRightHandX, ChampionSheetRightHandY))
+      slot = new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
+    else if (IsChampionHandEmpty(hero.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
+      slot = new Vector2Int(ChampionSheetLeftHandX, ChampionSheetLeftHandY);
+    else
+      return false;
     string id = "poison-bomb:" + (++previewItemInstanceSerial);
     ItemInstance bomb = EnsureWorldItemInstance(id, "Ven Potion", "Floor",
         previewDungeonLevel, previewX, previewY, "N");
@@ -1862,12 +1900,12 @@ public partial class ViewportLayoutEditor
     {
       case 1: // potion: needs an empty flask in a hand
       {
-        // Owner rule 2026-12-12: the poison bomb needs no flask, only a free slot.
+        // Owner rules 2026-12-12 and 2026-12-15: the poison bomb needs no flask, only a free hand.
         if (recipe.EffectId == SpellEffect.PoisonPotion)
         {
           if (!TryCreatePoisonBomb(caster, PotionRules.NewPotionPower(power, Random.Range(0, 16))))
           {
-            ShowDosMessageAreaLine(casterName + " NEEDS A FREE SLOT FOR POISON BOMB.", spellInk);
+            ShowDosMessageAreaLine(casterName + " NEEDS A FREE HAND FOR POISON BOMB.", spellInk);
             keepSpellDraftAfterCast = true;
             return true;
           }
