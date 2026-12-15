@@ -680,36 +680,6 @@ public partial class ViewportLayoutEditor
     PresentEditModePreviewToGameView();
   }
 
-  // Poison bomb (thrown Ven Potion): bursts into the same standing Poison Cloud
-  // as the Oh Ven spell, on the square where the flask lands. Its strength is
-  // the potion's power (CSBwin: a thrown poison flask makes cloud 0xff82).
-  private void SpawnPoisonBombCloud(int level, int x, int y, DungeonFacing direction, int potionPower)
-  {
-    double now = EditorApplication.timeSinceStartup;
-    var missile = new SpellMissile {
-      level = level, originX = x, originY = y, direction = direction,
-      halfSteps = 1, // odd: exploding on its own square, as a cloud after impact
-      range = Mathf.Clamp(potionPower, 0, 255), decay = 1,
-      power = PotionRules.PowerLevel(potionPower),
-      poison = true, cloud = true, exploding = true,
-      flipX = UnityEngine.Random.value < 0.5f, flipY = UnityEngine.Random.value < 0.5f,
-      fireOffset = UnityEngine.Random.Range(0, PoisonRingPixels),
-      nextTime = now + PoisonCloudFirstStepSeconds
-    };
-    damageSnapshotPending = true;
-    float volume = FireballExplosionVolume(missile);
-    if (volume > 0f)
-      PlayEditorPreviewClip(
-          AssetDatabase.LoadAssetAtPath<AudioClip>(PoisonExplosionSoundPath), volume);
-    spellMissiles ??= new List<SpellMissile>();
-    trackedPartyX = previewX;
-    trackedPartyY = previewY;
-    spellMissiles.Add(missile);
-    EditorApplication.update -= UpdateSpellMissiles;
-    EditorApplication.update += UpdateSpellMissiles;
-    PresentEditModePreviewToGameView();
-  }
-
   private void ExplodeSpellMissile(SpellMissile missile, double now)
   {
     if (missile.weaken)

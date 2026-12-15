@@ -2145,6 +2145,11 @@ public partial class ViewportLayoutEditor
     // responsible for clicks outside the wall / throwing regions.
     if (frontWall && !silentWallDrop) return false;
 
+    // Owner rule 2026-12-15: a Ven Potion thrown with the mouse behaves exactly
+    // like one thrown from the action menu (poison missile flies at once).
+    // Clicking on the front wall still just puts the item down.
+    if (!silentWallDrop && !heldTorch && TryThrowHeldVenPotionAsPoisonBomb()) return true;
+
     string id;
     Texture2D texture;
     ItemInstance physical;
@@ -2231,6 +2236,68 @@ public partial class ViewportLayoutEditor
       UpdateSuspendedThrowLandings();
     }
     else RefreshEditModePreview();
+    return true;
+  }
+
+  // The Ven Potion on the cursor is used up and its poison missile launched,
+  // as THROW in the action menu does (see TryThrowActionHandItem). The thrower
+  // is the party leader.
+  private bool TryThrowHeldVenPotionAsPoisonBomb()
+  {
+    bool heldWorld = previewFloorPickupCompleted && previewHeldFloorItem != null
+        && !string.IsNullOrEmpty(previewHeldFloorItemId);
+    ItemInstance physical = null;
+    if (heldWorld)
+    {
+      if (!IsVenPotionName(previewHeldFloorItem.type)) return false;
+      previewItemInstances.TryGetValue(previewHeldFloorItemId, out physical);
+    }
+    else if (previewHeldChampionCursor != null && previewHeldChampionItemIndex >= 0
+        && !string.IsNullOrEmpty(previewHeldChampionName))
+    {
+      HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+      if (source?.StartingItems == null
+          || previewHeldChampionItemIndex >= source.StartingItems.Count) return false;
+      string itemType = GetChampionStartingItemName(source.StartingItems[previewHeldChampionItemIndex]);
+      if (!IsVenPotionName(itemType)) return false;
+      physical = EnsureChampionItemInstance(previewHeldChampionName,
+          previewHeldChampionItemIndex, itemType, previewHeldChampionSourceSlot);
+    }
+    else return false;
+
+    int bombPower = 120; // power level 3 if the record is missing
+    if (physical != null && previewPotionPower != null
+        && previewPotionPower.TryGetValue(physical.InstanceId, out int storedPower))
+      bombPower = storedPower;
+
+    // Use the flask up: clear the cursor and mark the instance consumed.
+    if (heldWorld)
+    {
+      previewHeldFloorItemId = null;
+      previewHeldFloorItem = null;
+      previewHeldFloorItemCursor = null;
+      previewFloorPickupCompleted = false;
+    }
+    else
+    {
+      if (physical != null)
+        previewReceivedChampionItems.Remove(ChampionItemSourceKey(
+            previewHeldChampionName, previewHeldChampionItemIndex));
+      previewHeldChampionName = null;
+      previewHeldChampionItemIndex = -1;
+      previewHeldChampionCursor = null;
+      previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
+    }
+    if (physical != null) MoveItemInstance(physical, "Consumed");
+    HideHeldItemPointerOverlay();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+
+    HeroDefinition thrower = GetResurrectedPartyChampion(partyLeaderIndex);
+    PlayItemThrowSound();
+    LaunchFireball(partyLeaderIndex, Mathf.Clamp(bombPower, 21, 255),
+        thrower != null ? GetPreviewChampionMaximumMana(thrower) : 0,
+        PotionRules.PowerLevel(bombPower), poison: true, cloud: true);
+    AwardPartyLeaderThrowingExperience("Ven Potion");
     return true;
   }
 
