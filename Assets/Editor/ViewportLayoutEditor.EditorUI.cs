@@ -1394,6 +1394,117 @@ public partial class ViewportLayoutEditor
     PlayResolvedEditorPreviewClip(adjusted);
   }
 
+  // Owner 2026-12-15: explosion sounds stack. The editor preview player plays a
+  // single clip at a time, so a new explosion is mixed with the part of the
+  // previous mix that is still to play, and the sum is played from its start.
+  private static float[] explosionMixSamples;
+  private static int explosionMixChannels, explosionMixFrequency;
+  private static double explosionMixStartTime;
+  private static AudioClip explosionMixClip;
+
+  // A failure in the mixing must never disturb the explosion itself: it is
+  // reported in the console and the sound plays the old single-clip way.
+  internal static void PlayStackedEditorPreviewClip(AudioClip clip, float volume = 1f)
+  {
+    try
+    {
+      PlayStackedEditorPreviewClipCore(clip, volume);
+    }
+    catch (System.Exception exception)
+    {
+      Debug.LogError("EXPLOSION SOUND STACK failed, playing without stacking: " + exception);
+      explosionMixSamples = null;
+      PlayEditorPreviewClip(clip, volume);
+    }
+  }
+
+  private static void PlayStackedEditorPreviewClipCore(AudioClip clip, float volume)
+  {
+    AudioClip originalClip = clip;
+    float originalVolume = volume;
+    clip = ResolvePreviewClip(clip, ref volume);
+    if (clip == null) return;
+    if (clip.loadState != AudioDataLoadState.Loaded) clip.LoadAudioData();
+    float[] added = new float[clip.samples * clip.channels];
+    if (!clip.GetData(added, 0))
+    {
+      Debug.LogWarning("EXPLOSION SOUND: cannot read '" + clip.name
+          + "' (needs Decompress On Load); played without stacking.");
+      PlayEditorPreviewClip(originalClip, originalVolume);
+      return;
+    }
+    for (int i = 0; i < added.Length; i++) added[i] *= volume;
+
+    double now = EditorApplication.timeSinceStartup;
+    int channels = clip.channels, frequency = clip.frequency;
+    float[] mix = added;
+    if (explosionMixSamples != null)
+    {
+      int offsetFrames = (int)((now - explosionMixStartTime) * explosionMixFrequency);
+      int restFrames = explosionMixSamples.Length / explosionMixChannels - offsetFrames;
+      if (restFrames > 0)
+      {
+        float[] rest = new float[restFrames * explosionMixChannels];
+        System.Array.Copy(explosionMixSamples, offsetFrames * explosionMixChannels,
+            rest, 0, rest.Length);
+        rest = ConvertAudioFormat(rest, explosionMixChannels, explosionMixFrequency,
+            channels, frequency);
+        float[] sum = new float[Mathf.Max(rest.Length, added.Length)];
+        for (int i = 0; i < sum.Length; i++)
+          sum[i] = Mathf.Clamp((i < rest.Length ? rest[i] : 0f)
+              + (i < added.Length ? added[i] : 0f), -1f, 1f);
+        mix = sum;
+      }
+    }
+    explosionMixSamples = mix;
+    explosionMixChannels = channels;
+    explosionMixFrequency = frequency;
+    explosionMixStartTime = now;
+
+    AudioClip mixClip = AudioClip.Create("ExplosionMix", mix.Length / channels,
+        channels, frequency, false);
+    mixClip.hideFlags = HideFlags.HideAndDontSave;
+    mixClip.SetData(mix, 0);
+    PlayResolvedEditorPreviewClip(mixClip);
+    if (explosionMixClip != null) Object.DestroyImmediate(explosionMixClip);
+    explosionMixClip = mixClip;
+  }
+
+  // Linear resampling and channel mapping (mono <-> stereo and the like).
+  private static float[] ConvertAudioFormat(float[] samples, int fromChannels,
+      int fromFrequency, int toChannels, int toFrequency)
+  {
+    if (fromChannels == toChannels && fromFrequency == toFrequency) return samples;
+    int fromFrames = samples.Length / fromChannels;
+    int toFrames = (int)((long)fromFrames * toFrequency / fromFrequency);
+    float[] result = new float[toFrames * toChannels];
+    for (int frame = 0; frame < toFrames; frame++)
+    {
+      double position = (double)frame * fromFrequency / toFrequency;
+      int a = Mathf.Min((int)position, fromFrames - 1);
+      int b = Mathf.Min(a + 1, fromFrames - 1);
+      float t = (float)(position - a);
+      for (int channel = 0; channel < toChannels; channel++)
+      {
+        float value;
+        if (toChannels >= fromChannels)
+        {
+          int c = Mathf.Min(channel, fromChannels - 1);
+          value = Mathf.Lerp(samples[a * fromChannels + c], samples[b * fromChannels + c], t);
+        }
+        else
+        {
+          float total = 0f;
+          for (int c = 0; c < fromChannels; c++)
+            total += Mathf.Lerp(samples[a * fromChannels + c], samples[b * fromChannels + c], t);
+          value = total / fromChannels;
+        }
+        result[frame * toChannels + channel] = value;
+      }
+    }
+    return result;
+  }
+
   private static void PlayResolvedEditorPreviewClip(AudioClip clip)
   {
     if (clip == null)
