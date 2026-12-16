@@ -139,6 +139,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Dungeon Features door thumbnail** (2026-12-16, owner approved): Red Triangle Lock doors (ornament id 8) get a map thumbnail and popup name (DungeonFeatureEditor GetDoorPreview/DoorName; ViewportLayoutEditor.Doors CreateRedTriangleLockDoorMapPreview). Door panel art itself not yet approved.
 **Tools > Give Key** (Alt+Y, 2026-12-16, owner approved): drops the key for the key lock straight ahead (F1) on the party square, like clicking the lock with an empty cursor (ViewportLayoutEditor.Doors GiveKeyMenu/GiveKeyForFrontLock). Alt+K stays Kill Monster.
 **See-through doors** (2026-12-16, owner approved): a closed door shows monsters behind it where its F1 panel has transparent pixels more than 4 px from the edge (portcullis, with or without the red triangle lock; checked with the screamer at 31,9 from 31,7 S); plain wooden, iron and black doors stay solid (IsDoorPanelSeeThrough, IsMonsterDrawTileOpen). Floor items behind such doors not checked.
+**Dungeon Features map keys** (2026-12-16, owner approved): at 1x zoom Down scrolls the map to the bottom, Up to the top (DungeonFeatureEditor, pendingMapArrowScroll); no effect at fit zoom.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

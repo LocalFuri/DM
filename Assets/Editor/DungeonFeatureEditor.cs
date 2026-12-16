@@ -1397,6 +1397,7 @@ public class DungeonFeatureEditor : EditorWindow
   }
   private string mapLoadError;
   private Vector2 mapScroll;
+  private int pendingMapArrowScroll; // +1 = bottom, -1 = top, set by the arrow keys at 1x
   private int mapZoomStep = 0;
   private int selectedX = 1;
   private int selectedY = 2;
@@ -1712,6 +1713,14 @@ public class DungeonFeatureEditor : EditorWindow
       current.Use();
       Close();
       return;
+    }
+    // At full size (1x) Down scrolls the map to its bottom edge, Up to its top.
+    if (current.type == EventType.KeyDown && mapZoomStep == 0
+        && (current.keyCode == KeyCode.DownArrow || current.keyCode == KeyCode.UpArrow))
+    {
+      pendingMapArrowScroll = current.keyCode == KeyCode.DownArrow ? 1 : -1;
+      current.Use();
+      Repaint();
     }
 
     if (map == null)
@@ -2147,6 +2156,13 @@ public class DungeonFeatureEditor : EditorWindow
           (LabelTopMargin + OutsideFeatureVerticalMargin) * mapZoom
           + (target.y + 0.5f) * CellSize - viewHeight * 0.5f);
       scrollToSearchTile = false;
+    }
+
+    if (pendingMapArrowScroll != 0)
+    {
+      float arrowViewHeight = Mathf.Max(1f, position.height - 125f);
+      mapScroll.y = pendingMapArrowScroll > 0 ? Mathf.Max(0f, contentHeight - arrowViewHeight) : 0f;
+      pendingMapArrowScroll = 0;
     }
 
     mapScroll = EditorGUILayout.BeginScrollView(mapScroll);
