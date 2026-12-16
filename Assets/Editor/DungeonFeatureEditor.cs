@@ -1187,6 +1187,7 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly Dictionary<int, Texture2D> archedGridDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> redTriangleLockDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> squareGridDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> ironBarsDoorPreviews = new Dictionary<int, Texture2D>();
 
   private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
@@ -1203,8 +1204,22 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 0;
   }
 
+  private bool IsIronBarsDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 1;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsIronBarsDoor(door))
+    {
+      if (!ironBarsDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D barsPreview))
+      {
+        barsPreview = ViewportLayoutEditor.CreateIronBarsDoorMapPreview(door.GraphicSet);
+        ironBarsDoorPreviews.Add(door.GraphicSet, barsPreview);
+      }
+      return barsPreview;
+    }
     if (IsSquareGridDoor(door))
     {
       if (!squareGridDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D gridPreview))
@@ -1235,6 +1250,12 @@ public class DungeonFeatureEditor : EditorWindow
 
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsIronBarsDoor(door))
+    {
+      if (door.GraphicSet == 1) return "Wooden Iron Bars Door";
+      if (door.GraphicSet == 0) return "Iron Bars Portcullis";
+      return "Iron Bars Door";
+    }
     if (IsSquareGridDoor(door))
     {
       if (door.GraphicSet == 1) return "Wooden Square Grid Door";
@@ -1496,6 +1517,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in squareGridDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     squareGridDoorPreviews.Clear();
+    foreach (Texture2D preview in ironBarsDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    ironBarsDoorPreviews.Clear();
   }
 
   private void OnDisable()

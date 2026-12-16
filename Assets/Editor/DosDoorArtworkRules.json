@@ -61,6 +61,15 @@
     {
       "graphicSet": 1,
       "ornamentOrdinal": 3,
+      "level": 2,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Iron_Bars_86x68.png",
+      "ornamentWidth": 86,
+      "ornamentHeight": 68
+    },
+    {
+      "graphicSet": 1,
+      "ornamentOrdinal": 3,
       "level": 1,
       "mode": "NativePerDistance",
       "ornamentPath": "Assets/Art/Doors/Wooden_Bars_92x72.png",

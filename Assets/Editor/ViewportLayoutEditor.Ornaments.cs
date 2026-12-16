@@ -472,7 +472,8 @@ public partial class ViewportLayoutEditor
         int wallDepth = entry.Key <= 6 ? 3 : entry.Key <= 11 ? 2 : 1;
         if (BlitStrictDosOrnamentRect(pixels, scaled, r, out Rect screenBounds,
             paintedWallDepths, wallDepth, wallSwitchHits,
-            IsWallSwitchOrLever(family) ? new WallSwitchHit(entry.Value, wallDepth) : default))
+            IsWallSwitchOrLever(family) ? new WallSwitchHit(entry.Value, wallDepth) : default,
+            paintedLateralDoorDepths))
           renderedDosWallOrnaments.Add(new RenderedDosWallOrnament {
             placement = entry.Value, family = family, view = entry.Key,
             screenBounds = screenBounds, width = r.Width, height = r.Height, dx = dx, dy = dy

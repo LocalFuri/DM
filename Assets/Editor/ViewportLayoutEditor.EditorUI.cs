@@ -3547,7 +3547,7 @@ public partial class ViewportLayoutEditor
               wallS3Texture,
               resolvedX,
               resolvedY,
-              handedMirror, paintedWallDepths, 3);
+              handedMirror, paintedWallDepths, 3, paintedLateralDoorDepths);
           RecordV17DrawnWall(piece.Name, resolvedX, resolvedY, wallS3Texture.width);
           continue;
         }

@@ -2627,7 +2627,7 @@ public partial class ViewportLayoutEditor
       int destinationX,
       int destinationY,
       bool mirrorHorizontally = false,
-      byte[] wallDepths = null, int wallDepth = -1)
+      byte[] wallDepths = null, int wallDepth = -1, byte[] nearerDepths = null)
   {
     if (!source.isReadable)
       return;
@@ -2659,6 +2659,10 @@ public partial class ViewportLayoutEditor
           continue;
 
         int index = targetY * PreviewWidth + targetX;
+        // A nearer lateral door already painted here hides this farther wall.
+        if (nearerDepths != null && wallDepth >= 0
+            && IsWallPixelOccluding(nearerDepths[index], wallDepth))
+          continue;
         dest[index] = sourceColour;
         if (wallDepths != null && wallDepth >= 0)
           RecordPaintedWallPixel(wallDepths, index, wallDepth);
