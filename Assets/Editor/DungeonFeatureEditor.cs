@@ -1186,6 +1186,7 @@ public class DungeonFeatureEditor : EditorWindow
   }
   private readonly Dictionary<int, Texture2D> archedGridDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> redTriangleLockDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> squareGridDoorPreviews = new Dictionary<int, Texture2D>();
 
   private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
@@ -1197,8 +1198,22 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 8;
   }
 
+  private bool IsSquareGridDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 0;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsSquareGridDoor(door))
+    {
+      if (!squareGridDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D gridPreview))
+      {
+        gridPreview = ViewportLayoutEditor.CreateSquareGridDoorMapPreview(door.GraphicSet);
+        squareGridDoorPreviews.Add(door.GraphicSet, gridPreview);
+      }
+      return gridPreview;
+    }
     if (IsRedTriangleLockDoor(door))
     {
       if (!redTriangleLockDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D lockPreview))
@@ -1220,6 +1235,12 @@ public class DungeonFeatureEditor : EditorWindow
 
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsSquareGridDoor(door))
+    {
+      if (door.GraphicSet == 1) return "Wooden Square Grid Door";
+      if (door.GraphicSet == 0) return "Square Grid Portcullis";
+      return "Square Grid Door";
+    }
     if (IsRedTriangleLockDoor(door))
     {
       if (door.GraphicSet == 0) return "Red Triangle Lock Portcullis";
@@ -1472,6 +1493,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in redTriangleLockDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     redTriangleLockDoorPreviews.Clear();
+    foreach (Texture2D preview in squareGridDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    squareGridDoorPreviews.Clear();
   }
 
   private void OnDisable()
