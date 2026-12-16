@@ -23,6 +23,15 @@
       "ornamentHeight": 19
     },
     {
+      "graphicSet": 0,
+      "ornamentOrdinal": 4,
+      "level": 2,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Corner_Lock_30x18.png",
+      "ornamentWidth": 30,
+      "ornamentHeight": 18
+    },
+    {
       "graphicSet": 1,
       "ornamentOrdinal": 0,
       "level": -1,

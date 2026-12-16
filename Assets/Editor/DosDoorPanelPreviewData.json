@@ -395,6 +395,48 @@
       "verticalLiftPerStep": 10,
       "ornamentOrdinal": 3,
       "level": 2
+    },
+    {
+      "graphicSet": 0,
+      "depth": 1,
+      "x": 64,
+      "y": 16,
+      "width": 96,
+      "height": 88,
+      "path": "Assets/Art/Doors/Door Portcullis_F1_96x88.png",
+      "ornament": { "x": 45, "y": 63, "width": 30, "height": 18 },
+      "caption": "Door Portcullis Corner Lock F1",
+      "verticalLiftPerStep": 22,
+      "ornamentOrdinal": 4,
+      "level": 2
+    },
+    {
+      "graphicSet": 0,
+      "depth": 2,
+      "x": 80,
+      "y": 24,
+      "width": 64,
+      "height": 61,
+      "path": "Assets/Art/Doors/Door Portcullis_F2_64x61.png",
+      "ornament": { "x": 30, "y": 42, "width": 20, "height": 12 },
+      "caption": "Door Portcullis Corner Lock F2",
+      "verticalLiftPerStep": 15,
+      "ornamentOrdinal": 4,
+      "level": 2
+    },
+    {
+      "graphicSet": 0,
+      "depth": 3,
+      "x": 90,
+      "y": 30,
+      "width": 44,
+      "height": 38,
+      "path": "Assets/Art/Doors/Door Portcullis_F3_44x38.png",
+      "ornament": { "x": 21, "y": 29, "width": 14, "height": 8 },
+      "caption": "Door Portcullis Corner Lock F3",
+      "verticalLiftPerStep": 10,
+      "ornamentOrdinal": 4,
+      "level": 2
     }
   ]
 }

@@ -1188,6 +1188,7 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly Dictionary<int, Texture2D> redTriangleLockDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> squareGridDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> ironBarsDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> cornerLockDoorPreviews = new Dictionary<int, Texture2D>();
 
   private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
@@ -1209,8 +1210,22 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 1;
   }
 
+  private bool IsCornerLockDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 6;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsCornerLockDoor(door))
+    {
+      if (!cornerLockDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D cornerPreview))
+      {
+        cornerPreview = ViewportLayoutEditor.CreateCornerLockDoorMapPreview(door.GraphicSet);
+        cornerLockDoorPreviews.Add(door.GraphicSet, cornerPreview);
+      }
+      return cornerPreview;
+    }
     if (IsIronBarsDoor(door))
     {
       if (!ironBarsDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D barsPreview))
@@ -1250,6 +1265,12 @@ public class DungeonFeatureEditor : EditorWindow
 
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsCornerLockDoor(door))
+    {
+      if (door.GraphicSet == 0) return "Corner Lock Portcullis";
+      if (door.GraphicSet == 1) return "Corner Lock Wooden Door";
+      return "Corner Lock Door";
+    }
     if (IsIronBarsDoor(door))
     {
       if (door.GraphicSet == 1) return "Wooden Iron Bars Door";
@@ -1520,6 +1541,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in ironBarsDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     ironBarsDoorPreviews.Clear();
+    foreach (Texture2D preview in cornerLockDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    cornerLockDoorPreviews.Clear();
   }
 
   private void OnDisable()
