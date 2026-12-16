@@ -38,3 +38,5 @@ Treat this as a rough guide. It may be incomplete: the listing of `Assets` was c
 - APPROVED by user (21:59): Iron Bars on wooden door level 2 (27,25), Dungeon Features thumbnails for Square Grid and Iron Bars; far S3 wall / wall ornaments no longer drawn over a nearer F1 lateral door (Walls.cs, EditorUI.cs, Ornaments.cs).
 - APPROVED by user (22:10): Corner Lock on portcullis, level 2 (31,25 sideways; 22,30 / 24,30 / 26,30). Graphic_0447 -> Corner_Lock_30x18.png, rule + 3 views, Dungeon Features thumbnail.
 - APPROVED by user (22:21): Wooden Bars on wooden door, level 4 (15,18), rule + 3 views; Dungeon Features thumbnail for Wooden Bars doors. Level 4 ordinal 1 (Block Lock) still open.
+- APPROVED earlier today: Ra door (level 6, set 3: base Graphic_0255-0257 + cyan ornament 0451) and Jewels on wooden door (level 6, 7,4) were registered but NOT yet approved by owner.
+- PRIORITY FOR TOMORROW: Ra door left lane F2 is 32 px too far left vs DOS (see AGENTS.md priority task). My calibration fix (dx +32, OrnamentCalibration.json) did not solve it; owner needs to give the pose + a fresh DOS shot.

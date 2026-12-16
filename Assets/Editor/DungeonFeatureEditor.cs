@@ -1190,6 +1190,8 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly Dictionary<int, Texture2D> ironBarsDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> cornerLockDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> woodenBarsDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> raDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> jewelsDoorPreviews = new Dictionary<int, Texture2D>();
 
   private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
@@ -1221,8 +1223,36 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 3;
   }
 
+  private bool IsRaDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 10;
+  }
+
+  private bool IsJewelsDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 2;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsJewelsDoor(door))
+    {
+      if (!jewelsDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D jewelsPreview))
+      {
+        jewelsPreview = ViewportLayoutEditor.CreateJewelsDoorMapPreview(door.GraphicSet);
+        jewelsDoorPreviews.Add(door.GraphicSet, jewelsPreview);
+      }
+      return jewelsPreview;
+    }
+    if (IsRaDoor(door))
+    {
+      if (!raDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D raPreview))
+      {
+        raPreview = ViewportLayoutEditor.CreateRaDoorMapPreview(door.GraphicSet);
+        raDoorPreviews.Add(door.GraphicSet, raPreview);
+      }
+      return raPreview;
+    }
     if (IsWoodenBarsDoor(door))
     {
       if (!woodenBarsDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D woodenBarsPreview))
@@ -1280,6 +1310,8 @@ public class DungeonFeatureEditor : EditorWindow
 
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsRaDoor(door)) return "Ra Door";
+    if (IsJewelsDoor(door)) return door.GraphicSet == 1 ? "Wooden Jewels Door" : "Jewels Door";
     if (IsCornerLockDoor(door))
     {
       if (door.GraphicSet == 0) return "Corner Lock Portcullis";
@@ -1562,6 +1594,12 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in woodenBarsDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     woodenBarsDoorPreviews.Clear();
+    foreach (Texture2D preview in raDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    raDoorPreviews.Clear();
+    foreach (Texture2D preview in jewelsDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    jewelsDoorPreviews.Clear();
   }
 
   private void OnDisable()

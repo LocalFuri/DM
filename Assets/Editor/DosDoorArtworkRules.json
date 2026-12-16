@@ -32,6 +32,30 @@
       "ornamentHeight": 18
     },
     {
+      "graphicSet": 3,
+      "ornamentOrdinal": 0,
+      "level": -1,
+      "mode": "NativePerDistance"
+    },
+    {
+      "graphicSet": 3,
+      "ornamentOrdinal": 1,
+      "level": 6,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Ra_Door_Ornament_96x88.png",
+      "ornamentWidth": 96,
+      "ornamentHeight": 88
+    },
+    {
+      "graphicSet": 1,
+      "ornamentOrdinal": 2,
+      "level": 6,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Jewels_96x88.png",
+      "ornamentWidth": 96,
+      "ornamentHeight": 88
+    },
+    {
       "graphicSet": 1,
       "ornamentOrdinal": 0,
       "level": -1,

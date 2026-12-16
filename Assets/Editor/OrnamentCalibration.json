@@ -138,6 +138,18 @@
             "dx": -2,
             "dy": -1,
             "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set3:F2:Left",
+            "dx": 32,
+            "dy": 0,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set3:L6:O1:F2:Left",
+            "dx": 32,
+            "dy": 0,
+            "doorTopMirror": false
         }
     ]
 }

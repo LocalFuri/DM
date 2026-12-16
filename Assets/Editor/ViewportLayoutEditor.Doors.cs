@@ -576,6 +576,56 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Same thumbnail as the Arched Grid one, using the Ra Door placement
+  // (door set 3, level 6, ordinal 1) on this door's own base panel.
+  internal static Texture2D CreateRaDoorMapPreview(int graphicSet)
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.schemaVersion != 2 || root.views == null)
+        throw new InvalidDataException("invalid door panel registry");
+      var template = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == 6 && candidate.graphicSet == 3 && candidate.ornamentOrdinal == 1);
+      var baseView = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
+      if (template == null || baseView == null)
+        throw new InvalidDataException("missing Ra Door or base panel entry");
+      Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
+      return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("door map preview: " + ex.Message);
+      return null;
+    }
+  }
+
+  // Same thumbnail as the Arched Grid one, using the Jewels placement
+  // (wooden door, level 6, ordinal 2) on this door's own base panel.
+  internal static Texture2D CreateJewelsDoorMapPreview(int graphicSet)
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.schemaVersion != 2 || root.views == null)
+        throw new InvalidDataException("invalid door panel registry");
+      var template = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == 6 && candidate.graphicSet == 1 && candidate.ornamentOrdinal == 2);
+      var baseView = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
+      if (template == null || baseView == null)
+        throw new InvalidDataException("missing Jewels or base panel entry");
+      Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
+      return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("door map preview: " + ex.Message);
+      return null;
+    }
+  }
+
   private static DosDoorArtworkRule FindDosDoorArtworkRule(DosDoorPanelView view)
   {
     var rules = JsonUtility.FromJson<DosDoorArtworkRulesRoot>(File.ReadAllText(DosDoorArtworkRulesPath));

@@ -146,6 +146,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Corner Lock portcullis** (level 2, set 0, ordinal 4, global ornament 6, doors 31,25 / 22,30 / 24,30 / 26,30; 2026-12-16, owner approved): DOS Graphic_0447 as Assets/Art/Doors/Corner_Lock_30x18.png, F1 offset (45,63), F2/F3 scaled from F1 (not compared with DOS); Dungeon Features thumbnail.
 **Wooden Bars wooden door, level 4** (set 1, ordinal 2, global ornament 3, door 15,18; 2026-12-16, owner approved): same Wooden_Bars_92x72.png and placements as level 1; Dungeon Features thumbnail for all Wooden Bars doors.
 
+**PRIORITY TASK (owner, 2026-12-16): Ra door (set 3) lateral lane position wrong on level 6.** Unity draws "Ra Base F2 L" 32 px too far left vs DOS (DOS panel starts at x=0, Unity at x=-32; same art, same Y). Added OrnamentCalibration entries DoorPanelProjection:Set3:F2:Left and :Set3:L6:O1:F2:Left (dx +32) but owner reports it is still wrong. Next: re-measure, check F3 left and the right lanes for set 3, and check left lanes of set 0/1 (no left-lane door panel calibration exists). DOS reference screenshots are with the owner (level 6, pose not given).
+
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
 - THROW launches the action-hand item; attack hand reloads after a throw
