@@ -34,3 +34,4 @@ Treat this as a rough guide. It may be incomplete: the listing of `Assets` was c
 - APPROVED by user (20:51): Dungeon Features map, at 1x zoom Down arrow scrolls to the bottom, Up to the top (DungeonFeatureEditor.cs).
 - Door art count: 170 doors, 84 without panel art (list in `Door_Artwork_Coverage_2026-12-16.md`). Owner checks level by level.
 - Red Triangle Lock (ornament id 8, level 1: 31,8 / 18,18 / 18,20 / 25,11) registered in DosDoorArtworkRules.json and DosDoorPanelPreviewData.json. F2/F3 placement estimated, not compared with DOS; panel art not yet approved.
+- APPROVED by user (21:25): Square Grid ornament on wooden door, level 2 (6,20; also 5,16 / 5,18 / 20,23). DOS Graphic_0441 -> Assets/Art/Doors/Square_Grid_30x19.png, rule + 3 views in DosDoorArtworkRules.json / DosDoorPanelPreviewData.json. Door count not yet recounted.

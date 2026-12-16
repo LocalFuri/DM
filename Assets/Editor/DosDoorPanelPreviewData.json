@@ -307,6 +307,50 @@
       "verticalLiftPerStep": 10,
       "ornamentOrdinal": 2,
       "level": 1
+    },
+    {
+      "graphicSet": 1,
+      "depth": 1,
+      "x": 64,
+      "y": 16,
+      "width": 96,
+      "height": 88,
+      "path": "Assets/Art/Doors/Door Wooden_F1_96x88.png",
+      "ornament": { "x": 33, "y": 22, "width": 30, "height": 19 },
+      "caption": "Door Wooden Square Grid F1",
+      "verticalLiftPerStep": 22,
+      "ornamentOrdinal": 2,
+      "level": 2,
+      "sourceBottomClipRows": 2
+    },
+    {
+      "graphicSet": 1,
+      "depth": 2,
+      "x": 80,
+      "y": 24,
+      "width": 64,
+      "height": 61,
+      "path": "Assets/Art/Doors/Door Wooden_F2_64x61.png",
+      "ornament": { "x": 22, "y": 15, "width": 21, "height": 13 },
+      "caption": "Door Wooden Square Grid F2",
+      "verticalLiftPerStep": 15,
+      "ornamentOrdinal": 2,
+      "level": 2,
+      "sourceBottomClipRows": 2
+    },
+    {
+      "graphicSet": 1,
+      "depth": 3,
+      "x": 90,
+      "y": 30,
+      "width": 44,
+      "height": 38,
+      "path": "Assets/Art/Doors/Door Wooden_F3_44x38.png",
+      "ornament": { "x": 15, "y": 10, "width": 15, "height": 10 },
+      "caption": "Door Wooden Square Grid F3",
+      "verticalLiftPerStep": 10,
+      "ornamentOrdinal": 2,
+      "level": 2
     }
   ]
 }
