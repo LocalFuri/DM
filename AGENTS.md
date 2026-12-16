@@ -5,7 +5,7 @@ State as of 2026-12-14 (end of day 01:12).
 
 ## Next chat (end of day 2026-12-14)
 Evening (Claude): Open Door approved. Arched-grid door now drawn on level 3 (owner-checked: closed, opens by switch and ZO).
-Open: about 92 of 170 doors have no panel artwork registered and look open (registry: DosDoorPanelPreviewData.json, DosDoorArtworkRules.json).
+Open: 84 of 170 doors have no panel artwork registered and look open (count 2026-12-16; list in `Claude outputs/Door_Artwork_Coverage_2026-12-16.md`; registry: DosDoorPanelPreviewData.json, DosDoorArtworkRules.json). Red Triangle Lock registered for level 1 (4 doors), F2/F3 scaled from F1, not compared with DOS.
 Open: owner remembers one door where ZO matters, on the level of the inscription "THIS IS MY PRISONER" (level 3); not identified.
 Fireball closed by the owner (2026-12-14). Lightning Bolt approved 2026-12-14 (see Approved).
 Poison Bolt and Poison Cloud: done and approved (see Approved); monster damage not built.
@@ -136,6 +136,9 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Lightning Bolt** (OH KATH RA, owner approved 2026-12-14 for all distances): flight and burst, shown 12 frames; level 6 F1 and F2 compared with the owner's DOS clips. Direct hit, monster damage and side view not built.
 **Zokatra spell** (ZO KAT RA, owner rule, differs from DOS; owner approved 2026-12-14): every power level creates the ZOKATRA Spell (0 kg) on a front floor corner of the party square, caster side; floor art Corbamite (DOS 573), cursor ZOKATRA_Spell_16x16; no slot accepts it, hands included; thrown it flies 6 squares (flight sizes not compared with DOS), thud, no experience.
 **Open Door** (ZO, owner approved 2026-12-14): flies and bursts like Weaken Nonmaterial, no damage; works the switch of a door that has one. Key doors have no switch.
+**Dungeon Features door thumbnail** (2026-12-16, owner approved): Red Triangle Lock doors (ornament id 8) get a map thumbnail and popup name (DungeonFeatureEditor GetDoorPreview/DoorName; ViewportLayoutEditor.Doors CreateRedTriangleLockDoorMapPreview). Door panel art itself not yet approved.
+**Tools > Give Key** (Alt+Y, 2026-12-16, owner approved): drops the key for the key lock straight ahead (F1) on the party square, like clicking the lock with an empty cursor (ViewportLayoutEditor.Doors GiveKeyMenu/GiveKeyForFrontLock). Alt+K stays Kill Monster.
+**See-through doors** (2026-12-16, owner approved): a closed door shows monsters behind it where its F1 panel has transparent pixels more than 4 px from the edge (portcullis, with or without the red triangle lock; checked with the screamer at 31,9 from 31,7 S); plain wooden, iron and black doors stay solid (IsDoorPanelSeeThrough, IsMonsterDrawTileOpen). Floor items behind such doors not checked.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
@@ -151,6 +154,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Game View clicks redraw a stale frame first (first mirror click after a script reload works)
 - Spells batch 1 (Light, Magic Torch, Darkness, Party Shield, Fire Shield): DOS success check + "NEEDS MORE PRACTICE", XP to skill and class, recovery; mana paid per rune; DOS light model (torches in hands, burn every 512 ticks, magic brightness, level 0 always lit) drives the new "Auto" light stage; shields have values and timers only (no frame art)
 - Bottle button (empty flask on the floor); spells cannot yet fill a floor flask
+- Sideways doors (2026-12-16; door 31,8 level 1 opens with the Iron Key, owner reports it correct): open/close in the four states, two halves drawn from CSBwin door tables (not DOS verified); buttons, key locks, switches, plates work (DungeonMap.cs, Doors.cs BlitSidewaysDoorHalves, Monsters.cs)
 - Ven Potion and Ful Bomb floor art registered (DOS graphics 566 / 567, pixel-matched)
 - Poison bomb throw: bursts and disappears (only creating it is approved)
 

@@ -265,6 +265,48 @@
         "width": 42,
         "height": 32
       }
+    },
+    {
+      "graphicSet": 0,
+      "depth": 1,
+      "x": 64,
+      "y": 16,
+      "width": 96,
+      "height": 88,
+      "path": "Assets/Art/Doors/Door Portcullis_F1_96x88.png",
+      "ornament": { "x": 32, "y": 22, "width": 32, "height": 19 },
+      "caption": "Door Portcullis Triangle Lock F1",
+      "verticalLiftPerStep": 22,
+      "ornamentOrdinal": 2,
+      "level": 1
+    },
+    {
+      "graphicSet": 0,
+      "depth": 2,
+      "x": 80,
+      "y": 24,
+      "width": 64,
+      "height": 61,
+      "path": "Assets/Art/Doors/Door Portcullis_F2_64x61.png",
+      "ornament": { "x": 21, "y": 15, "width": 22, "height": 13 },
+      "caption": "Door Portcullis Triangle Lock F2",
+      "verticalLiftPerStep": 15,
+      "ornamentOrdinal": 2,
+      "level": 1
+    },
+    {
+      "graphicSet": 0,
+      "depth": 3,
+      "x": 90,
+      "y": 30,
+      "width": 44,
+      "height": 38,
+      "path": "Assets/Art/Doors/Door Portcullis_F3_44x38.png",
+      "ornament": { "x": 14, "y": 10, "width": 16, "height": 10 },
+      "caption": "Door Portcullis Triangle Lock F3",
+      "verticalLiftPerStep": 10,
+      "ornamentOrdinal": 2,
+      "level": 1
     }
   ]
 }

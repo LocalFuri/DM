@@ -14,6 +14,15 @@
       "mode": "ScaledFromF1"
     },
     {
+      "graphicSet": 0,
+      "ornamentOrdinal": 2,
+      "level": 1,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Red_Triangle_Lock_32x19.png",
+      "ornamentWidth": 32,
+      "ornamentHeight": 19
+    },
+    {
       "graphicSet": 1,
       "ornamentOrdinal": 0,
       "level": -1,

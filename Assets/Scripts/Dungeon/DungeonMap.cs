@@ -67,7 +67,7 @@ namespace DM.Dungeon
     public bool TryOpenDoorFromButton(int x, int y)
     {
       if (!TryGetDoorData(x, y, out DoorData door) || !door.HasButton
-          || !door.OpensVertically || door.IsMoving
+          || door.IsMoving
           || door.CurrentState < 1 || door.CurrentState > 4) return false;
       BeginDoorOpening(new Vector2Int(x, y), door);
       return true;
@@ -75,7 +75,7 @@ namespace DM.Dungeon
 
     private void BeginDoorOpening(Vector2Int position, DoorData door, DoorExportLocation keySensor = null)
     {
-      door.Opening = door.OpensVertically;
+      door.Opening = true; // sideways doors animate through the same states (2026-12-16)
       door.OpeningElapsedSeconds = 0;
       if (keySensor != null) _openingKeySensors.Add(position, keySensor);
       if (!door.Opening)
@@ -147,7 +147,7 @@ namespace DM.Dungeon
 
     private bool TryToggleVerticalDoor(Vector2Int position, DoorData door)
     {
-      if (!door.OpensVertically || door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4)
+      if (door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4)
         return false;
       if (door.CurrentState != 0)
       {
@@ -170,13 +170,11 @@ namespace DM.Dungeon
         if (door.IsMoving || door.CurrentState < 0 || door.CurrentState > 4) continue;
         if (door.CurrentState != 0)
           BeginDoorOpening(entry.Key, door);
-        else if (door.OpensVertically)
+        else
         {
           door.Closing = true;
           door.OpeningElapsedSeconds = 0;
         }
-        else
-          door.CurrentState = 4;
         changed = true;
       }
       return changed;
@@ -327,7 +325,7 @@ namespace DM.Dungeon
       if (match == null) return false;
       var action = match.thing;
       if (!TryGetDoorData(action.TargetMapX, action.TargetMapY, out DoorData door)
-          || !door.OpensVertically || door.IsMoving
+          || door.IsMoving
           || door.CurrentState < 1 || door.CurrentState > 4) return false;
       // Same scheduler and sound steps as a door button; no button required.
       BeginDoorOpening(new Vector2Int(action.TargetMapX, action.TargetMapY), door, match);
@@ -377,13 +375,8 @@ namespace DM.Dungeon
             BeginDoorOpening(target, door);
           else if (!open && door.CurrentState < 4)
           {
-            if (door.OpensVertically)
-            {
-              door.Closing = true;
-              door.OpeningElapsedSeconds = 0;
-            }
-            else
-              door.CurrentState = 4;
+            door.Closing = true;
+            door.OpeningElapsedSeconds = 0;
           }
         }
       }
@@ -490,8 +483,7 @@ namespace DM.Dungeon
           _wallSwitchPressRules.TryGetValue(ruleKey, out bool existingOnceOnly);
           _wallSwitchPressRules[ruleKey] = existingOnceOnly || sensor.OnceOnly != 0;
           if (sensor.LocalEffect == 0 && sensor.RevertEffect == 0 && sensor.Effect == 2
-              && TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out DoorData switchDoor)
-              && switchDoor.OpensVertically)
+              && TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out DoorData switchDoor))
           {
             var switchFace = (record.x, record.y, record.cell);
             var doorPosition = new Vector2Int(sensor.TargetMapX, sensor.TargetMapY);
@@ -520,8 +512,7 @@ namespace DM.Dungeon
             && record.cell >= 0 && record.cell <= 3 && sensor.OrnamentOrdinal > 0
             && sensor.Value == 1 && sensor.LocalEffect == 0
             && sensor.RevertEffect == 0 && sensor.Effect == 0
-            && TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out DoorData target)
-            && target.OpensVertically)
+            && TryGetDoorData(sensor.TargetMapX, sensor.TargetMapY, out DoorData target))
         {
           var wallKey = new Vector2Int(record.x, record.y);
           if (!_keyDoorSensors.TryGetValue(wallKey, out var keySensors))

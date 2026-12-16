@@ -25,4 +25,11 @@ Treat this as a rough guide. It may be incomplete: the listing of `Assets` was c
 
 ## Today: 2026-12-16
 - APPROVED by user (18:29): wizard and priest spells are done.
-- Connected `C:\Unity\DM` with write access. No project changes made so far.
+- APPROVED by user (19:19): Dungeon Features draws a thumbnail for the red triangle lock doors (DungeonFeatureEditor.cs, ViewportLayoutEditor.Doors.cs).
+- Connected `C:\Unity\DM` with write access.
+- APPROVED by user (20:14): Tools > Give Key (Alt+Y), drops the key of the lock straight ahead.
+- Sideways doors implemented (not yet checked by owner): open/close animation, halves drawn from CSBwin tables, locks/buttons/switches work. Files: DungeonMap.cs, ViewportLayoutEditor.Doors.cs, ViewportLayoutEditor.Monsters.cs.
+- APPROVED by user (20:43): see-through doors, monsters show behind a closed portcullis (screamer 31,9 from 31,7 S). Files: ViewportLayoutEditor.Doors.cs, ViewportLayoutEditor.Monsters.cs.
+- Sideways door 31,8 (level 1) opens with the Iron Key, owner says correct (other sideways doors and DOS comparison still open).
+- Door art count: 170 doors, 84 without panel art (list in `Door_Artwork_Coverage_2026-12-16.md`). Owner checks level by level.
+- Red Triangle Lock (ornament id 8, level 1: 31,8 / 18,18 / 18,20 / 25,11) registered in DosDoorArtworkRules.json and DosDoorPanelPreviewData.json. F2/F3 placement estimated, not compared with DOS; panel art not yet approved.

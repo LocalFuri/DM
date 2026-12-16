@@ -1185,14 +1185,29 @@ public class DungeonFeatureEditor : EditorWindow
         ? doorOrnamentToc[index] : -1;
   }
   private readonly Dictionary<int, Texture2D> archedGridDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> redTriangleLockDoorPreviews = new Dictionary<int, Texture2D>();
 
   private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
     return DoorOrnamentId(door) == 4;
   }
 
+  private bool IsRedTriangleLockDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 8;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsRedTriangleLockDoor(door))
+    {
+      if (!redTriangleLockDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D lockPreview))
+      {
+        lockPreview = ViewportLayoutEditor.CreateRedTriangleLockDoorMapPreview(door.GraphicSet);
+        redTriangleLockDoorPreviews.Add(door.GraphicSet, lockPreview);
+      }
+      return lockPreview;
+    }
     if (!IsArchedGridDoor(door))
       return assetPath == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (!archedGridDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D preview))
@@ -1205,6 +1220,12 @@ public class DungeonFeatureEditor : EditorWindow
 
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsRedTriangleLockDoor(door))
+    {
+      if (door.GraphicSet == 0) return "Red Triangle Lock Portcullis";
+      if (door.GraphicSet == 1) return "Red Triangle Lock Wooden Door";
+      return "Red Triangle Lock Door";
+    }
     if (IsArchedGridDoor(door))
     {
       if (door.GraphicSet == 1) return "Wooden Arched Grid Door";
@@ -1447,6 +1468,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in archedGridDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     archedGridDoorPreviews.Clear();
+    foreach (Texture2D preview in redTriangleLockDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    redTriangleLockDoorPreviews.Clear();
   }
 
   private void OnDisable()

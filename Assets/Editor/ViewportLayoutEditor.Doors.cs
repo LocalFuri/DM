@@ -420,6 +420,7 @@ public partial class ViewportLayoutEditor
 
   private void ClearGeneratedDoorPanels()
   {
+    doorSeeThroughCache.Clear();
     foreach (var entry in generatedDoorPanels.Values)
       if (entry.texture != null) UnityEngine.Object.DestroyImmediate(entry.texture);
     generatedDoorPanels.Clear();
@@ -440,6 +441,31 @@ public partial class ViewportLayoutEditor
           && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
       if (template == null || baseView == null)
         throw new InvalidDataException("missing Arched Grid or base panel entry");
+      Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
+      return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("door map preview: " + ex.Message);
+      return null;
+    }
+  }
+
+  // Same thumbnail as the Arched Grid one, using the Red Triangle Lock placement
+  // (portcullis, level 1, ordinal 2) on this door's own base panel.
+  internal static Texture2D CreateRedTriangleLockDoorMapPreview(int graphicSet)
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.schemaVersion != 2 || root.views == null)
+        throw new InvalidDataException("invalid door panel registry");
+      var template = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == 1 && candidate.graphicSet == 0 && candidate.ornamentOrdinal == 2);
+      var baseView = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
+      if (template == null || baseView == null)
+        throw new InvalidDataException("missing Red Triangle Lock or base panel entry");
       Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
       return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
     }
@@ -712,8 +738,7 @@ public partial class ViewportLayoutEditor
         BlitDosDoorTopFrameAtDepth(pixels, depth, cell, lane);
       int presentationState = GetDoorPresentationState(door);
       if (presentationState == 0) continue;
-      if (presentationState < 1 || presentationState > 4
-          || (presentationState != 4 && !door.OpensVertically))
+      if (presentationState < 1 || presentationState > 4)
       { ReportDoorArtworkProblem("unsupported door state for current preview projection"); continue; }
       DosDoorPanelView view = null;
       Texture2D source = null;
@@ -777,7 +802,8 @@ public partial class ViewportLayoutEditor
       Vector2Int dest = reference + offset;
       int lift = 0;
       double fraction = GetQuantizedDoorFraction(door);
-      if (presentationState < 4 || fraction > 0)
+      bool sidewaysOpen = !door.OpensVertically && presentationState < 4;
+      if (!sidewaysOpen && (presentationState < 4 || fraction > 0))
       {
         if (view.verticalLiftPerStep <= 0 || 3 * view.verticalLiftPerStep >= view.height)
         { ReportDoorArtworkProblem("missing/invalid vertical door step for set " + door.GraphicSet + " F" + depth); continue; }
@@ -795,6 +821,11 @@ public partial class ViewportLayoutEditor
       foreach (Color32 pixel in art) if (pixel.a != 0) { hasVisiblePixel = true; break; }
       if (!hasVisiblePixel)
         ReportDoorArtworkProblem("all pixels transparent in " + view.path);
+      if (sidewaysOpen)
+      {
+        BlitSidewaysDoorHalves(pixels, art, source, view, dest, depth, lane, presentationState);
+        continue;
+      }
       // Source artwork remains native-sized; optional registry clipping excludes bottom rows.
       // Lift without scaling: skip the top source rows and clip at the closed panel's top.
       for (int y = 0; y < source.height - view.sourceBottomClipRows - lift; y++)
@@ -816,6 +847,83 @@ public partial class ViewportLayoutEditor
         }
       }
     }
+  }
+
+  // Sideways door, states 1-3 (CSBwin DrawDoor rect[4..9], values from
+  // Research_Results/Doors/CSBwin_Door_Tables.json, not compared with DOS):
+  // both halves are cut from the same closed panel and slide into the wall, so
+  // each half shows its inner end, state * quarter-half columns wide.
+  private void BlitSidewaysDoorHalves(Color32[] pixels, Color32[] art, Texture2D source,
+      DosDoorPanelView view, Vector2Int dest, int depth, int lane, int state)
+  {
+    int half = depth == 1 ? 48 : depth == 2 ? 32 : 24;
+    int dosLeft = depth == 1 ? 64 : depth == 2 ? 80 : 88;
+    int trimLeft = view.x - dosLeft;
+    int visible = state * (half / 4);
+    int rows = source.height - view.sourceBottomClipRows;
+    for (int side = 0; side < 2; side++)
+    {
+      int firstX = side == 0 ? dosLeft : dosLeft + 2 * half - visible;
+      int sourceStart = side == 0 ? half - visible : half;
+      for (int i = 0; i < visible; i++)
+      {
+        int sourceColumn = sourceStart + i - trimLeft;
+        if (sourceColumn < 0 || sourceColumn >= source.width) continue;
+        int dx = dest.x + (firstX + i - view.x);
+        if (dx < 0 || dx >= DungeonViewportWidth) continue;
+        for (int y = 0; y < rows; y++)
+        {
+          int dy = dest.y + y;
+          if (dy < 0 || dy >= DungeonViewportHeight) continue;
+          Color32 pixel = art[(source.height - 1 - y) * source.width + sourceColumn];
+          if (pixel.a == 0) continue;
+          pixel.a = 255;
+          int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
+          pixels[destination] = pixel;
+          if (lane != 0) RecordPaintedWallPixel(paintedLateralDoorDepths, destination, depth);
+          if (depth == 1) f1MonsterHitPixels[destination] = null;
+          if (depth <= wallSwitchHits[destination].depth) wallSwitchHits[destination] = default;
+        }
+      }
+    }
+  }
+
+  // A closed door shows what is behind it where its F1 panel is transparent
+  // (DOS draws the far side first, then the panel with colour 10 see-through).
+  // Interior = more than 4 px from the panel edge, so the transparent bottom
+  // rows and corners of the wooden and iron panels do not count.
+  private readonly Dictionary<string, bool> doorSeeThroughCache = new Dictionary<string, bool>();
+
+  private bool IsDoorPanelSeeThrough(DungeonMap.DoorData door)
+  {
+    string key = door.GraphicSet + "|" + door.OrnamentOrdinal + "|" + previewDungeonLevel;
+    if (doorSeeThroughCache.TryGetValue(key, out bool cached)) return cached;
+    bool seeThrough = false;
+    try
+    {
+      DosDoorPanelRoot root = ReadDosDoorPanelRegistry();
+      DosDoorPanelView view = null;
+      foreach (var entry in root.views)
+      {
+        if (entry == null || entry.graphicSet != door.GraphicSet || entry.depth != 1
+            || entry.ornamentOrdinal != door.OrnamentOrdinal
+            || (door.OrnamentOrdinal != 0 && entry.level != previewDungeonLevel)) continue;
+        view = entry;
+        break;
+      }
+      Texture2D source = view == null ? null : ResolveDosDoorPanelArtwork(root, view, generatedDoorPanels);
+      if (source != null)
+      {
+        Color32[] art = source.GetPixels32();
+        for (int y = 4; y < source.height - 4 && !seeThrough; y++)
+          for (int x = 4; x < source.width - 4; x++)
+            if (art[y * source.width + x].a == 0) { seeThrough = true; break; }
+      }
+    }
+    catch (System.Exception ex)
+    { ReportDoorArtworkProblem("door see-through check: " + ex.Message); }
+    doorSeeThroughCache[key] = seeThrough;
+    return seeThrough;
   }
 
   // Adjacent F1/F2 panels share the front artwork, state, lift and clipped blit.
@@ -1340,6 +1448,54 @@ public partial class ViewportLayoutEditor
     DungeonMap.GetRightOffset(towardLock, out int rx, out int ry);
     bool right = (door.x - x) * rx + (door.y - y) * ry > 0;
     return TryCreateDoorKeyDrop(door, keyIcon, x, y, towardLock, right, out placement);
+  }
+
+  // Tools > Give Key (Alt+Y): drops the key for the key lock straight ahead (F1)
+  // on the party square, like clicking that lock with an empty cursor.
+  [MenuItem("Tools/Give Key &y", false, 133)]
+  private static void GiveKeyMenu()
+  {
+    foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
+      if (window.GiveKeyForFrontLock()) return;
+    ShowInfo("GIVE KEY: open ViewEdit first");
+  }
+
+  [MenuItem("Tools/Give Key &y", true, 133)]
+  private static bool CanGiveKeyMenu() => !Application.isPlaying;
+
+  private bool GiveKeyForFrontLock()
+  {
+    if (championSheetVisible || previewMiniMap == null) return false;
+    bool found = false;
+    Vector2 point = default;
+    for (int i = renderedDosWallOrnaments.Count - 1; i >= 0 && !found; --i)
+    {
+      RenderedDosWallOrnament hit = renderedDosWallOrnaments[i];
+      if (hit.view != 14 || hit.family == null
+          || !(hit.family.EndsWith("Lock", System.StringComparison.OrdinalIgnoreCase)
+              || hit.family.EndsWith("Keyhole", System.StringComparison.OrdinalIgnoreCase))) continue;
+      point = hit.screenBounds.center;
+      found = true;
+    }
+    string problem = null;
+    if (!found || !TryGetRenderedFrontLock(point.x, point.y, out WallOrnamentPlacement lockPlacement))
+      problem = "no key lock straight ahead";
+    else if (!lockPlacement.wallTilePlacement
+        || !System.Enum.TryParse(lockPlacement.wall, out DungeonFacing face)
+        || !previewMiniMap.TryGetKeyForLock(lockPlacement.x, lockPlacement.y, (int)face,
+            lockPlacement.ornamentOrdinal, out Vector2Int door, out int keyIcon))
+      problem = "this lock needs no key now";
+    else if (TryCreateDoorKeyDrop(door, keyIcon, previewX, previewY, previewFacing,
+        point.x >= 112f, out FloorItemPlacement placement))
+    {
+      GiveDoorKey(placement);
+      return true;
+    }
+    else
+      problem = "the key was already dropped";
+    Debug.Log("GIVE KEY: " + problem + ".");
+    ShowInfo("GIVE KEY: " + problem);
+    return true;
   }
 
   private bool TryCreateDoorKeyDrop(Vector2Int door, int keyIcon, int x, int y,

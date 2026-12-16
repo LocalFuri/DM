@@ -672,13 +672,14 @@ public partial class ViewportLayoutEditor
     // Let the later center-panel pass mask the monster as a vertical door
     // lifts or closes. Use the same presentation state as the panel blit.
     int state = GetDoorPresentationState(door);
-    if (door.OpensVertically && (state < 4 || (state == 4 && GetQuantizedDoorFraction(door) > 0))
+    if ((state < 4 || (state == 4 && GetQuantizedDoorFraction(door) > 0))
         && state >= 0)
       return true;
 
     // Fully closed grates also let monsters show through their transparent gaps.
     return (door.GraphicSet == 0 && door.OrnamentOrdinal == 0)
-        || (previewDungeonLevel == 1 && door.GraphicSet == 1 && door.OrnamentOrdinal == 1);
+        || (previewDungeonLevel == 1 && door.GraphicSet == 1 && door.OrnamentOrdinal == 1)
+        || IsDoorPanelSeeThrough(door);
   }
 
   private bool IsMonsterPreviewLaneOpen(int depth, int lane, int fx, int fy)
