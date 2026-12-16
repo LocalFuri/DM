@@ -144,6 +144,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Iron Bars wooden door** (level 2, set 1, ordinal 3, global ornament 1, door 27,25; 2026-12-16, owner approved): DOS Graphic_0442 as Assets/Art/Doors/Iron_Bars_86x68.png, F1 offset (5,12), F2/F3 scaled from F1 (not compared with DOS); Dungeon Features thumbnail for Square Grid and Iron Bars doors.
 **Far walls behind nearer lateral doors** (2026-12-16, owner approved): LeftS3/RightS3 wall pieces and wall ornaments no longer paint over an F1 lateral door (BlitPieceIntoPreview nearerDepths, BlitStrictDosOrnamentRect lateralDoorDepths).
 **Corner Lock portcullis** (level 2, set 0, ordinal 4, global ornament 6, doors 31,25 / 22,30 / 24,30 / 26,30; 2026-12-16, owner approved): DOS Graphic_0447 as Assets/Art/Doors/Corner_Lock_30x18.png, F1 offset (45,63), F2/F3 scaled from F1 (not compared with DOS); Dungeon Features thumbnail.
+**Wooden Bars wooden door, level 4** (set 1, ordinal 2, global ornament 3, door 15,18; 2026-12-16, owner approved): same Wooden_Bars_92x72.png and placements as level 1; Dungeon Features thumbnail for all Wooden Bars doors.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD

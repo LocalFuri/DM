@@ -78,6 +78,15 @@
     },
     {
       "graphicSet": 1,
+      "ornamentOrdinal": 2,
+      "level": 4,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Wooden_Bars_92x72.png",
+      "ornamentWidth": 92,
+      "ornamentHeight": 72
+    },
+    {
+      "graphicSet": 1,
       "ornamentOrdinal": 3,
       "level": 1,
       "mode": "NativePerDistance",

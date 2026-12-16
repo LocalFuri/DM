@@ -551,6 +551,31 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Same thumbnail as the Arched Grid one, using the Wooden Bars placement
+  // (wooden door, level 1, ordinal 3) on this door's own base panel.
+  internal static Texture2D CreateWoodenBarsDoorMapPreview(int graphicSet)
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.schemaVersion != 2 || root.views == null)
+        throw new InvalidDataException("invalid door panel registry");
+      var template = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == 1 && candidate.graphicSet == 1 && candidate.ornamentOrdinal == 3);
+      var baseView = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
+      if (template == null || baseView == null)
+        throw new InvalidDataException("missing Wooden Bars or base panel entry");
+      Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
+      return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("door map preview: " + ex.Message);
+      return null;
+    }
+  }
+
   private static DosDoorArtworkRule FindDosDoorArtworkRule(DosDoorPanelView view)
   {
     var rules = JsonUtility.FromJson<DosDoorArtworkRulesRoot>(File.ReadAllText(DosDoorArtworkRulesPath));

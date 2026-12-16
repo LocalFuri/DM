@@ -1189,6 +1189,7 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly Dictionary<int, Texture2D> squareGridDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> ironBarsDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> cornerLockDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> woodenBarsDoorPreviews = new Dictionary<int, Texture2D>();
 
   private bool IsArchedGridDoor(DungeonMap.DoorData door)
   {
@@ -1215,8 +1216,22 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 6;
   }
 
+  private bool IsWoodenBarsDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 3;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsWoodenBarsDoor(door))
+    {
+      if (!woodenBarsDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D woodenBarsPreview))
+      {
+        woodenBarsPreview = ViewportLayoutEditor.CreateWoodenBarsDoorMapPreview(door.GraphicSet);
+        woodenBarsDoorPreviews.Add(door.GraphicSet, woodenBarsPreview);
+      }
+      return woodenBarsPreview;
+    }
     if (IsCornerLockDoor(door))
     {
       if (!cornerLockDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D cornerPreview))
@@ -1544,6 +1559,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in cornerLockDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     cornerLockDoorPreviews.Clear();
+    foreach (Texture2D preview in woodenBarsDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    woodenBarsDoorPreviews.Clear();
   }
 
   private void OnDisable()
