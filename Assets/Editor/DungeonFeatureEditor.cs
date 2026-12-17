@@ -1237,8 +1237,16 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 2;
   }
 
+  // Door set 3 without an ornament: the plain Ra panel (DOS graphic 257, F1).
+  private static bool IsPlainRaDoor(DungeonMap.DoorData door)
+  {
+    return door.GraphicSet == 3 && door.OrnamentOrdinal == 0;
+  }
+
   private Texture2D GetDoorPreview(DungeonMap.DoorData door, string assetPath)
   {
+    if (IsPlainRaDoor(door))
+      return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Doors/Ra Door_F1_96x88.png");
     if (IsJewelsDoor(door))
     {
       if (!jewelsDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D jewelsPreview))
@@ -1323,6 +1331,7 @@ public class DungeonFeatureEditor : EditorWindow
 
   private string DoorName(DungeonMap.DoorData door)
   {
+    if (IsPlainRaDoor(door)) return "Ra Door";
     if (IsRaDoor(door)) return "Ra Door";
     if (IsJewelsDoor(door)) return door.GraphicSet == 1 ? "Wooden Jewels Door" : "Jewels Door";
     if (IsBlockLockDoor(door))

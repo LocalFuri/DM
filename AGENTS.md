@@ -148,6 +148,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 
 **Door panels at F2 right lane, all registered doors** (2026-12-17, owner approved, checked at level 6, 3,6 north): right-lane F2 offset dx -28 / dy -1 for every door in DosDoorPanelPreviewData.json (OrnamentCalibration.json keys DoorPanelProjection:...:F2:Right, incl. Black Door). F2 left lane and F3 lanes of ornamented doors not done.
 
+**Ra door, plain (door set 3, ornament 0)** (level 6, door 4,4, checked facing north; 2026-12-17, owner confirmed): base panel DOS graphics 255-257 (Assets/Art/Doors/Ra Door_F1_96x88.png, Door Ra_F2_64x61.png, Door Ra_F3_44x38.png, identical to DOS). Distances and lanes beyond what the owner checked are not separately confirmed. The Ra door with the cyan ornament (ornament 1) is not approved.
+
 **PRIORITY TASK (owner, 2026-12-16): Ra door (set 3) lateral lane position wrong on level 6.** Unity draws "Ra Base F2 L" 32 px too far left vs DOS (DOS panel starts at x=0, Unity at x=-32; same art, same Y). Added OrnamentCalibration entries DoorPanelProjection:Set3:F2:Left and :Set3:L6:O1:F2:Left (dx +32) but owner reports it is still wrong. Next: re-measure, check F3 left and the right lanes for set 3, and check left lanes of set 0/1 (no left-lane door panel calibration exists). DOS reference screenshots are with the owner (level 6, pose not given).
 
 ## Implemented – waiting for owner check
