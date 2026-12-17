@@ -2236,7 +2236,7 @@ public class DungeonFeatureEditor : EditorWindow
         selectedOrnaments.Count > 0 ? 170f * mapZoom : 0f);
     if (!searchOverviewActive && TryGetInspectedDoor(out var reserveDoor))
       popupReserve = Mathf.Max(popupReserve, GetDoorPopupWidth(reserveDoor) + 16f);
-    if (!searchOverviewActive && HasInspectedFloorOrnament())
+    if (!searchOverviewActive && (HasInspectedFloorOrnament() || IsInspectedTeleporter()))
       popupReserve = Mathf.Max(popupReserve, 156f);
     FloorItemPlacementRecord reservedMonster = GetInspectedMonsterGroup();
     if (!searchOverviewActive && reservedMonster != null)
@@ -2372,6 +2372,7 @@ public class DungeonFeatureEditor : EditorWindow
         && GetInspectedFloorItems() != null
         && GetInspectedFloorItems().Count > 0;
     bool showWallOrnamentPopup = false;
+    bool showTeleporterPopup = false;
     if (!showDoorPopup && !showOrnamentPopup && !showMonsterPopup && !showFloorPopup && !searchOverviewActive)
     {
       if (GetInscriptionRecordsAt(inspectedInscriptionX, inspectedInscriptionY).Count > 0)
@@ -2379,6 +2380,7 @@ public class DungeonFeatureEditor : EditorWindow
       else
         // Drawn after EndScrollView with the orange connector (DrawSelectedWallOrnamentPopup).
         showWallOrnamentPopup = GetSelectedWallOrnaments().Count > 0;
+      showTeleporterPopup = !showWallOrnamentPopup && IsInspectedTeleporter();
     }
 
     // Paint the player tile above map artwork except during a held reveal.
@@ -2466,6 +2468,26 @@ public class DungeonFeatureEditor : EditorWindow
       Rect scrollViewport = GUILayoutUtility.GetLastRect();
       DrawSelectedWallOrnamentPopup(mapRect, scrollViewport);
     }
+    else if (showTeleporterPopup)
+    {
+      Rect scrollViewport = GUILayoutUtility.GetLastRect();
+      Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x,
+          29f, 156f, 110f);
+      Vector3 center = new Vector3(mapRect.x + (inspectedDoorX + .5f) * CellSize
+          - mapScroll.x + scrollViewport.x, mapRect.y + (inspectedDoorY + .5f) * CellSize
+          - mapScroll.y + scrollViewport.y, 0f);
+      Texture2D haze = AssetDatabase.LoadAssetAtPath<Texture2D>(ViewportLayoutEditor.TeleportHazePath);
+      if (haze == null) ReportMissingMapIcon(ViewportLayoutEditor.TeleportHazePath, "teleporter inspection icon");
+      DrawSelectedFeaturePopup(popup, center, "teleporter", "Teleporter",
+          "Teleporter " + inspectedDoorX + "," + inspectedDoorY, haze, "Teleporter");
+    }
+  }
+
+  // Owner 2026-12-17: the clicked tile is an active teleporter (same test as the map icon).
+  private bool IsInspectedTeleporter()
+  {
+    return map != null && map.IsInside(inspectedDoorX, inspectedDoorY)
+        && map.GetTile(inspectedDoorX, inspectedDoorY).HasVisibleTeleportHaze;
   }
 
   // Owner 2026-12-17: wall ornaments use the same popup as doors and floor items
