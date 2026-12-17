@@ -38,6 +38,21 @@
       "mode": "NativePerDistance"
     },
     {
+      "graphicSet": 2,
+      "ornamentOrdinal": 0,
+      "level": -1,
+      "mode": "NativePerDistance"
+    },
+    {
+      "graphicSet": 2,
+      "ornamentOrdinal": 1,
+      "level": 13,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Iron_Door_Ornament_94x86.png",
+      "ornamentWidth": 94,
+      "ornamentHeight": 86
+    },
+    {
       "graphicSet": 3,
       "ornamentOrdinal": 1,
       "level": 6,

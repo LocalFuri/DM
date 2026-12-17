@@ -701,6 +701,12 @@ public class DungeonFeatureEditor : EditorWindow
         && string.Equals(decodedName, "Shank", System.StringComparison.OrdinalIgnoreCase))
       return FindExactTextureByName("Drumstick_16x16");
 
+    // Floor torches are all unlit (Lit=0 in every record), and the art folder has
+    // no plain Torch_16x16. Explicit alias to the verified unlit torch icon.
+    if (string.Equals(recordType, "Weapon", System.StringComparison.OrdinalIgnoreCase)
+        && string.Equals(decodedName, "Torch", System.StringComparison.OrdinalIgnoreCase))
+      return FindExactTextureByName("Torch_Unlit_16x16");
+
     string sanitized = SanitizeItemNameForAsset(decodedName);
     string underscored = decodedName.Replace(" ", "_");
     string sanitizedUnderscored = SanitizeItemNameForAsset(underscored);
@@ -1189,6 +1195,7 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly Dictionary<int, Texture2D> cornerLockDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> woodenBarsDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> blockLockDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> bloodScratchesDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> raDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> jewelsDoorPreviews = new Dictionary<int, Texture2D>();
 
@@ -1225,6 +1232,11 @@ public class DungeonFeatureEditor : EditorWindow
   private bool IsBlockLockDoor(DungeonMap.DoorData door)
   {
     return DoorOrnamentId(door) == 5;
+  }
+
+  private bool IsBloodScratchesDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 11;
   }
 
   private bool IsRaDoor(DungeonMap.DoorData door)
@@ -1273,6 +1285,15 @@ public class DungeonFeatureEditor : EditorWindow
         blockLockDoorPreviews.Add(door.GraphicSet, blockPreview);
       }
       return blockPreview;
+    }
+    if (IsBloodScratchesDoor(door))
+    {
+      if (!bloodScratchesDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D bloodPreview))
+      {
+        bloodPreview = ViewportLayoutEditor.CreateBloodScratchesDoorMapPreview(door.GraphicSet);
+        bloodScratchesDoorPreviews.Add(door.GraphicSet, bloodPreview);
+      }
+      return bloodPreview;
     }
     if (IsWoodenBarsDoor(door))
     {
@@ -1334,6 +1355,8 @@ public class DungeonFeatureEditor : EditorWindow
     if (IsPlainRaDoor(door)) return "Ra Door";
     if (IsRaDoor(door)) return "Ra Door";
     if (IsJewelsDoor(door)) return door.GraphicSet == 1 ? "Wooden Jewels Door" : "Jewels Door";
+    if (IsBloodScratchesDoor(door))
+      return door.GraphicSet == 2 ? "Blood Scratches Iron Door" : "Blood Scratches Door";
     if (IsBlockLockDoor(door))
     {
       if (door.GraphicSet == 1) return "Block Lock Wooden Door";
@@ -1372,6 +1395,8 @@ public class DungeonFeatureEditor : EditorWindow
     // Set 1 is the wooden base panel; the unornamented variant is verified in CSBwin.
     if (door.GraphicSet == 1 && (door.OrnamentOrdinal == 0 || DoorOrnamentId(door) == 3)) return "Wooden Door";
     if (DoorOrnamentId(door) == 7) return "Black Door";
+    // Set 2 plain panel is the iron door (DOS screenshot level 13, door 22,5).
+    if (door.GraphicSet == 2 && door.OrnamentOrdinal == 0) return "Iron Door";
     if (door.OrnamentOrdinal == 0 && door.GraphicSet == 0) return "Portcullis";
     return "Door S" + door.GraphicSet + (door.OrnamentOrdinal == 0 ? ""
         : DoorOrnamentId(door) >= 0 ? " O" + DoorOrnamentId(door)
@@ -1391,6 +1416,7 @@ public class DungeonFeatureEditor : EditorWindow
     if (name == "Portcullis") return "Assets/Art/Doors/Door Portcullis_F1_96x88.png";
     if (name == "Black Door") return "Assets/Art/Doors/Black Door 96x88.png";
     if (name == "Wooden Door") return "Assets/Art/Doors/Door Wooden_F1_96x88.png";
+    if (name == "Iron Door") return "Assets/Art/Doors/Door Iron_F1_96x88.png";
     return null;
   }
   private void DrawDoorMapMarkers(Rect mapRect)
@@ -1504,14 +1530,16 @@ public class DungeonFeatureEditor : EditorWindow
         EditorStyles.miniBoldLabel);
     var style = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter,
         fontStyle = FontStyle.Bold, normal = { textColor = Color.green } };
-    GUI.Label(new Rect(popup.x+8f,popup.y+26f,popup.width-16f,26f),
+    // A name with line breaks (several wall ornaments on one tile) gets one row per line.
+    float extraNameHeight = 16f * (Mathf.Max(1, name.Split('\n').Length) - 1);
+    GUI.Label(new Rect(popup.x+8f,popup.y+26f,popup.width-16f,26f + extraNameHeight),
         new GUIContent(name, details),style);
     float rowWidth = count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap;
     float firstIconX = popup.center.x - rowWidth * .5f;
     for (int i = 0; i < count; i++)
     {
       Rect icon = new Rect(firstIconX + i * (FeaturePopupIconSize + FeaturePopupIconGap),
-          popup.y + 54f, FeaturePopupIconSize, FeaturePopupIconSize);
+          popup.y + 54f + extraNameHeight, FeaturePopupIconSize, FeaturePopupIconSize);
       Texture2D shown = icons != null && i < icons.Length ? icons[i] : texture;
       if (shown != null) GUI.DrawTexture(icon, shown, ScaleMode.ScaleToFit, true);
       else GUI.Label(icon, new GUIContent(fallback, details), EditorStyles.centeredGreyMiniLabel);
@@ -1628,6 +1656,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in blockLockDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     blockLockDoorPreviews.Clear();
+    foreach (Texture2D preview in bloodScratchesDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    bloodScratchesDoorPreviews.Clear();
     foreach (Texture2D preview in raDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     raDoorPreviews.Clear();
@@ -2266,6 +2297,16 @@ public class DungeonFeatureEditor : EditorWindow
         : 0f;
     float popupReserve = Mathf.Max(floorReserve,
         selectedOrnaments.Count > 0 ? 170f * mapZoom : 0f);
+    if (!searchOverviewActive && selectedOrnaments.Count > 0)
+    {
+      var ornamentNames = new List<string>();
+      foreach (OriginalWallOrnamentMarker ornament in selectedOrnaments)
+      {
+        string pretty = PrettyWallOrnamentName(ornament.Type);
+        if (!ornamentNames.Contains(pretty)) ornamentNames.Add(pretty);
+      }
+      popupReserve = Mathf.Max(popupReserve, GetWallOrnamentPopupWidth(ornamentNames, selectedOrnaments.Count) + 16f);
+    }
     if (!searchOverviewActive && TryGetInspectedDoor(out var reserveDoor))
       popupReserve = Mathf.Max(popupReserve, GetDoorPopupWidth(reserveDoor) + 16f);
     if (!searchOverviewActive && (HasInspectedFloorOrnament() || IsInspectedTeleporter()))
@@ -2522,6 +2563,20 @@ public class DungeonFeatureEditor : EditorWindow
         && map.GetTile(inspectedDoorX, inspectedDoorY).HasVisibleTeleportHaze;
   }
 
+  private static float GetWallOrnamentPopupWidth(List<string> names, int count)
+  {
+    float width = Mathf.Max(156f, 16f + count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap);
+    var nameStyle = new GUIStyle(EditorStyles.label) { fontStyle = FontStyle.Bold };
+    foreach (string line in names)
+      width = Mathf.Max(width, Mathf.Ceil(nameStyle.CalcSize(new GUIContent(line)).x) + 24f);
+    return width;
+  }
+
+  private static string PrettyWallOrnamentName(string type)
+  {
+    return System.Text.RegularExpressions.Regex.Replace(type, "(?<=[a-z])(?=[A-Z])", " ");
+  }
+
   // Owner 2026-12-17: wall ornaments use the same popup as doors and floor items
   // (name in green, icon, orange connector to the tile). One icon per ornament on the tile.
   private void DrawSelectedWallOrnamentPopup(Rect mapRect, Rect scrollViewport)
@@ -2538,17 +2593,18 @@ public class DungeonFeatureEditor : EditorWindow
       string type = ornaments[i].Type;
       icons[i] = GetOrnamentMapIcon(type);
       if (icons[i] == null) ReportMissingMapIcon(type, "wall ornament preview image");
-      string pretty = System.Text.RegularExpressions.Regex.Replace(type, "(?<=[a-z])(?=[A-Z])", " ");
+      string pretty = PrettyWallOrnamentName(type);
       if (!names.Contains(pretty)) names.Add(pretty);
       details.Add(pretty + " - Face: " + ornaments[i].Side);
     }
-    float width = Mathf.Max(156f, 16f + count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap);
-    Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x, 29f, width, 110f);
+    float width = GetWallOrnamentPopupWidth(names, count);
+    Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x, 29f, width,
+        110f + 16f * (names.Count - 1));
     Vector3 center = new Vector3(
         mapRect.x + (inspectedOrnamentX + .5f) * CellSize - mapScroll.x + scrollViewport.x,
         mapRect.y + (inspectedOrnamentY + .5f) * CellSize - mapScroll.y + scrollViewport.y, 0f);
     string kind = (count == 1 ? "wall ornament, " + ornaments[0].Side : "wall ornaments");
-    DrawSelectedFeaturePopup(popup, center, kind, string.Join(", ", names),
+    DrawSelectedFeaturePopup(popup, center, kind, string.Join("\n", names),
         string.Join("\n", details), null, "?", count,
         new Vector2Int(inspectedOrnamentX, inspectedOrnamentY), icons);
   }

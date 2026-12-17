@@ -601,6 +601,30 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Door ornament 11 (blood and scratches, DOS graphic 452), registered for level 13, set 2, ordinal 1.
+  internal static Texture2D CreateBloodScratchesDoorMapPreview(int graphicSet)
+  {
+    try
+    {
+      var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
+      if (root == null || root.schemaVersion != 2 || root.views == null)
+        throw new InvalidDataException("invalid door panel registry");
+      var template = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.level == 13 && candidate.graphicSet == 2 && candidate.ornamentOrdinal == 1);
+      var baseView = System.Array.Find(root.views, candidate => candidate != null && candidate.depth == 1
+          && candidate.graphicSet == graphicSet && candidate.ornamentOrdinal == 0);
+      if (template == null || baseView == null)
+        throw new InvalidDataException("missing Blood Scratches or base panel entry");
+      Texture2D panel = LoadDoorFrameTexture(baseView.path, baseView.width, baseView.height);
+      return panel == null ? null : CompositeDosDoorOrnament(panel, template, FindDosDoorArtworkRule(template), null);
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("door map preview: " + ex.Message);
+      return null;
+    }
+  }
+
   // Same thumbnail as the Arched Grid one, using the Ra Door placement
   // (door set 3, level 6, ordinal 1) on this door's own base panel.
   internal static Texture2D CreateRaDoorMapPreview(int graphicSet)
