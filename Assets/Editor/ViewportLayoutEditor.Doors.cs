@@ -900,6 +900,13 @@ public partial class ViewportLayoutEditor
       menu.DropDown(anchor);
       return;
     }
+    // Alphabetical by name, then by level.
+    views.Sort((a, b) =>
+    {
+      int byName = string.Compare(DoorComparisonLabel(a), DoorComparisonLabel(b),
+          System.StringComparison.OrdinalIgnoreCase);
+      return byName != 0 ? byName : a.level.CompareTo(b.level);
+    });
     foreach (Vector2Int spot in lanes)
     {
       int lane = spot.y;
