@@ -117,6 +117,15 @@
       "ornamentPath": "Assets/Art/Doors/Wooden_Bars_92x72.png",
       "ornamentWidth": 92,
       "ornamentHeight": 72
+    },
+    {
+      "graphicSet": 1,
+      "ornamentOrdinal": 1,
+      "level": 4,
+      "mode": "NativePerDistance",
+      "ornamentPath": "Assets/Art/Doors/Block_Lock_30x15.png",
+      "ornamentWidth": 30,
+      "ornamentHeight": 15
     }
   ]
 }

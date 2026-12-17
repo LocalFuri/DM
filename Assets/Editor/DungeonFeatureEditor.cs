@@ -1188,6 +1188,7 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly Dictionary<int, Texture2D> ironBarsDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> cornerLockDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> woodenBarsDoorPreviews = new Dictionary<int, Texture2D>();
+  private readonly Dictionary<int, Texture2D> blockLockDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> raDoorPreviews = new Dictionary<int, Texture2D>();
   private readonly Dictionary<int, Texture2D> jewelsDoorPreviews = new Dictionary<int, Texture2D>();
 
@@ -1221,6 +1222,11 @@ public class DungeonFeatureEditor : EditorWindow
     return DoorOrnamentId(door) == 3;
   }
 
+  private bool IsBlockLockDoor(DungeonMap.DoorData door)
+  {
+    return DoorOrnamentId(door) == 5;
+  }
+
   private bool IsRaDoor(DungeonMap.DoorData door)
   {
     return DoorOrnamentId(door) == 10;
@@ -1250,6 +1256,15 @@ public class DungeonFeatureEditor : EditorWindow
         raDoorPreviews.Add(door.GraphicSet, raPreview);
       }
       return raPreview;
+    }
+    if (IsBlockLockDoor(door))
+    {
+      if (!blockLockDoorPreviews.TryGetValue(door.GraphicSet, out Texture2D blockPreview))
+      {
+        blockPreview = ViewportLayoutEditor.CreateBlockLockDoorMapPreview(door.GraphicSet);
+        blockLockDoorPreviews.Add(door.GraphicSet, blockPreview);
+      }
+      return blockPreview;
     }
     if (IsWoodenBarsDoor(door))
     {
@@ -1310,6 +1325,11 @@ public class DungeonFeatureEditor : EditorWindow
   {
     if (IsRaDoor(door)) return "Ra Door";
     if (IsJewelsDoor(door)) return door.GraphicSet == 1 ? "Wooden Jewels Door" : "Jewels Door";
+    if (IsBlockLockDoor(door))
+    {
+      if (door.GraphicSet == 1) return "Block Lock Wooden Door";
+      return "Block Lock Door";
+    }
     if (IsCornerLockDoor(door))
     {
       if (door.GraphicSet == 0) return "Corner Lock Portcullis";
@@ -1596,6 +1616,9 @@ public class DungeonFeatureEditor : EditorWindow
     foreach (Texture2D preview in woodenBarsDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     woodenBarsDoorPreviews.Clear();
+    foreach (Texture2D preview in blockLockDoorPreviews.Values)
+      if (preview != null) DestroyImmediate(preview);
+    blockLockDoorPreviews.Clear();
     foreach (Texture2D preview in raDoorPreviews.Values)
       if (preview != null) DestroyImmediate(preview);
     raDoorPreviews.Clear();

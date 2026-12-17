@@ -294,6 +294,18 @@
             "dx": 29,
             "dy": -1,
             "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L4:O1:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L4:O1:F2:Left",
+            "dx": 28,
+            "dy": -1,
+            "doorTopMirror": false
         }
     ]
 }
