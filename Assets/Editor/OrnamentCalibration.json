@@ -150,6 +150,72 @@
             "dx": 32,
             "dy": 0,
             "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set0:L1:O2:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set0:L2:O4:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L1:O1:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L3:O1:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L1:O3:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L2:O2:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L2:O3:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L4:O2:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set1:L6:O2:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set3:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorPanelProjection:Set3:L6:O1:F2:Right",
+            "dx": -28,
+            "dy": -1,
+            "doorTopMirror": false
         }
     ]
 }
