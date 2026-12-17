@@ -399,6 +399,22 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  // Tools > Light (Alt+L): same as clicking the D1 button in ViewEdit.
+  [MenuItem("Tools/Light &l", false, 134)]
+  private static void LightMenu()
+  {
+    bool done = false;
+    foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
+    {
+      window.SetDarknessLevelByClick(1);
+      done = true;
+    }
+    if (!done) ShowInfo("LIGHT: open ViewEdit first");
+  }
+
+  [MenuItem("Tools/Light &l", true, 134)]
+  private static bool CanLightMenu() => !Application.isPlaying;
+
   // Moves every torch in a champion's hand to that champion's first free
   // backpack slot. It keeps its fuel. With a full backpack it stays in the hand.
   private void StowHeldTorches()
