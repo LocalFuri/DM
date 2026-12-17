@@ -147,7 +147,7 @@
         },
         {
             "key": "DoorPanelProjection:Set3:L6:O1:F2:Left",
-            "dx": 28,
+            "dx": 27,
             "dy": -1,
             "doorTopMirror": false
         },
@@ -213,7 +213,7 @@
         },
         {
             "key": "DoorPanelProjection:Set3:L6:O1:F2:Right",
-            "dx": -28,
+            "dx": -27,
             "dy": -1,
             "doorTopMirror": false
         },
@@ -285,7 +285,7 @@
         },
         {
             "key": "DoorPanelProjection:Set1:L6:O2:F2:Left",
-            "dx": 28,
+            "dx": 27,
             "dy": -1,
             "doorTopMirror": false
         },

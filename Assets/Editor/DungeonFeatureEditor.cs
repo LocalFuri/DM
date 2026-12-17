@@ -1456,7 +1456,8 @@ public class DungeonFeatureEditor : EditorWindow
     return TryGetInspectedFloorOrnament(out _, out _);
   }
   private void DrawSelectedFeaturePopup(Rect popup, Vector3 tileCenter,
-      string kind, string name, string details, Texture2D texture, string fallback, int count = 1)
+      string kind, string name, string details, Texture2D texture, string fallback, int count = 1,
+      Vector2Int? coordinates = null, Texture2D[] icons = null)
   {
     Handles.BeginGUI();
     Color previous = Handles.color;
@@ -1471,7 +1472,9 @@ public class DungeonFeatureEditor : EditorWindow
     EditorGUI.DrawRect(new Rect(popup.x,popup.y,1f,popup.height),border);
     EditorGUI.DrawRect(new Rect(popup.xMax-1f,popup.y,1f,popup.height),border);
     GUI.Label(new Rect(popup.x+8f,popup.y+8f,popup.width-16f,18f),
-        "(" + inspectedDoorX + "," + inspectedDoorY + ")  " + count + " " + kind, EditorStyles.miniBoldLabel);
+        "(" + (coordinates.HasValue ? coordinates.Value.x : inspectedDoorX) + ","
+            + (coordinates.HasValue ? coordinates.Value.y : inspectedDoorY) + ")  " + count + " " + kind,
+        EditorStyles.miniBoldLabel);
     var style = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter,
         fontStyle = FontStyle.Bold, normal = { textColor = Color.green } };
     GUI.Label(new Rect(popup.x+8f,popup.y+26f,popup.width-16f,26f),
@@ -1482,7 +1485,8 @@ public class DungeonFeatureEditor : EditorWindow
     {
       Rect icon = new Rect(firstIconX + i * (FeaturePopupIconSize + FeaturePopupIconGap),
           popup.y + 54f, FeaturePopupIconSize, FeaturePopupIconSize);
-      if (texture != null) GUI.DrawTexture(icon, texture, ScaleMode.ScaleToFit, true);
+      Texture2D shown = icons != null && i < icons.Length ? icons[i] : texture;
+      if (shown != null) GUI.DrawTexture(icon, shown, ScaleMode.ScaleToFit, true);
       else GUI.Label(icon, new GUIContent(fallback, details), EditorStyles.centeredGreyMiniLabel);
     }
   }
@@ -2369,12 +2373,14 @@ public class DungeonFeatureEditor : EditorWindow
         inspectedInscriptionX, inspectedInscriptionY).Count == 0
         && GetInspectedFloorItems() != null
         && GetInspectedFloorItems().Count > 0;
+    bool showWallOrnamentPopup = false;
     if (!showDoorPopup && !showOrnamentPopup && !showMonsterPopup && !showFloorPopup && !searchOverviewActive)
     {
       if (GetInscriptionRecordsAt(inspectedInscriptionX, inspectedInscriptionY).Count > 0)
         DrawSelectedInscriptionPreview(mapRect);
       else
-        DrawSelectedWallOrnamentPreview(mapRect);
+        // Drawn after EndScrollView with the orange connector (DrawSelectedWallOrnamentPopup).
+        showWallOrnamentPopup = GetSelectedWallOrnaments().Count > 0;
     }
 
     // Paint the player tile above map artwork except during a held reveal.
@@ -2457,6 +2463,42 @@ public class DungeonFeatureEditor : EditorWindow
         DrawSelectedFloorItemsPopup(popup, tileCenter, currentPopupRecords);
       }
     }
+    else if (showWallOrnamentPopup)
+    {
+      Rect scrollViewport = GUILayoutUtility.GetLastRect();
+      DrawSelectedWallOrnamentPopup(mapRect, scrollViewport);
+    }
+  }
+
+  // Owner 2026-12-17: wall ornaments use the same popup as doors and floor items
+  // (name in green, icon, orange connector to the tile). One icon per ornament on the tile.
+  private void DrawSelectedWallOrnamentPopup(Rect mapRect, Rect scrollViewport)
+  {
+    List<OriginalWallOrnamentMarker> ornaments = GetSelectedWallOrnaments();
+    if (ornaments.Count == 0) return;
+    EnsureOrnamentTexturesResolved();
+    int count = ornaments.Count;
+    var icons = new Texture2D[count];
+    var names = new List<string>();
+    var details = new List<string>();
+    for (int i = 0; i < count; i++)
+    {
+      string type = ornaments[i].Type;
+      icons[i] = GetOrnamentMapIcon(type);
+      if (icons[i] == null) ReportMissingMapIcon(type, "wall ornament preview image");
+      string pretty = System.Text.RegularExpressions.Regex.Replace(type, "(?<=[a-z])(?=[A-Z])", " ");
+      if (!names.Contains(pretty)) names.Add(pretty);
+      details.Add(pretty + " - Face: " + ornaments[i].Side);
+    }
+    float width = Mathf.Max(156f, 16f + count * FeaturePopupIconSize + (count - 1) * FeaturePopupIconGap);
+    Rect popup = new Rect(mapRect.xMax + 8f - mapScroll.x + scrollViewport.x, 29f, width, 110f);
+    Vector3 center = new Vector3(
+        mapRect.x + (inspectedOrnamentX + .5f) * CellSize - mapScroll.x + scrollViewport.x,
+        mapRect.y + (inspectedOrnamentY + .5f) * CellSize - mapScroll.y + scrollViewport.y, 0f);
+    string kind = (count == 1 ? "wall ornament, " + ornaments[0].Side : "wall ornaments");
+    DrawSelectedFeaturePopup(popup, center, kind, string.Join(", ", names),
+        string.Join("\n", details), null, "?", count,
+        new Vector2Int(inspectedOrnamentX, inspectedOrnamentY), icons);
   }
 
   private bool TryGetSelectedSearchTile(out Vector2Int tile)
