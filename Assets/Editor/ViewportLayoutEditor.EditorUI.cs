@@ -2750,14 +2750,23 @@ public partial class ViewportLayoutEditor
   // the F1 door the party faces (preview only, see ShowFrontDoorMenu).
   private void DrawFrontDoorDropdown()
   {
-    var label = new GUIContent("Doors");
-    float width = Mathf.Ceil(EditorStyles.popup.CalcSize(label).x);
+    // Owner 2026-12-17: light brown background, white text.
+    var label = new GUIContent("Doors \u25BC");
+    GUIStyle style = new GUIStyle(EditorStyles.miniButton);
+    style.normal.textColor = Color.white;
+    style.hover.textColor = Color.white;
+    style.focused.textColor = Color.white;
+    style.active.textColor = Color.white;
+    float width = Mathf.Ceil(style.CalcSize(label).x) + 8f;
     Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
     bool guiChangedBefore = GUI.changed;
     bool previousEnabled = GUI.enabled;
     GUI.enabled = true;
-    if (EditorGUI.DropdownButton(rect, label, FocusType.Passive, EditorStyles.popup))
+    Color previousBackground = GUI.backgroundColor;
+    GUI.backgroundColor = new Color(1.9f, 1.35f, 0.8f);
+    if (EditorGUI.DropdownButton(rect, label, FocusType.Passive, style))
       ShowFrontDoorMenu(rect);
+    GUI.backgroundColor = previousBackground;
     GUI.enabled = previousEnabled;
     GUI.changed = guiChangedBefore;
   }

@@ -863,49 +863,68 @@ public partial class ViewportLayoutEditor
     menu.DropDown(anchor);
   }
 
-  // ViewEdit "Doors" dropdown: changes the look of the door straight ahead (F1)
-  // by choosing any registered F1 door panel. Same preview override as Compare
-  // Door (comparisonDoor); "Map Door" returns to the door the map says.
+  // ViewEdit "Doors" dropdown: changes the look of the doors at F1 (straight
+  // ahead, left and right) by choosing any registered F1 door panel. Preview
+  // only; one choice per door square, kept until ViewEdit reloads.
+  // "Map Door" returns to the door the map says.
+  private readonly Dictionary<string, DosDoorPanelView> doorLookOverrides =
+      new Dictionary<string, DosDoorPanelView>();
+
+  private static string DoorLookKey(int level, int x, int y) => level + "|" + x + "|" + y;
+
   private void ShowFrontDoorMenu(Rect anchor)
   {
     var menu = new GenericMenu();
-    if (!TryGetDoorPanelCell(1, 0, out Viewport17Cell cell))
+    int level = previewDungeonLevel;
+    var lanes = new List<int>();
+    foreach (int lane in new[] { -1, 0, 1 })
+      if (TryGetDoorPanelCell(1, lane, out Viewport17Cell probe)) lanes.Add(lane);
+    if (lanes.Count == 0)
     {
-      menu.AddDisabledItem(new GUIContent("No door straight ahead"));
+      menu.AddDisabledItem(new GUIContent("No door at F1, F1L or F1R"));
       menu.DropDown(anchor);
       return;
     }
-    var tile = new Vector2Int(cell.MapX, cell.MapY);
-    int level = previewDungeonLevel;
-    bool overridden = comparisonDoor != null && comparisonLevel == level && comparisonDoorTile == tile;
-    menu.AddItem(new GUIContent("Map Door"), !overridden, () =>
-    {
-      comparisonDoor = null;
-      RefreshEditModePreview();
-      Repaint();
-    });
+    List<DosDoorPanelView> views = new List<DosDoorPanelView>();
     try
     {
       foreach (DosDoorPanelView view in ReadDosDoorPanelRegistry().views)
-      {
-        if (view == null || view.depth != 1 || string.IsNullOrEmpty(view.caption)) continue;
-        bool selected = overridden && comparisonDoor.graphicSet == view.graphicSet
-            && comparisonDoor.ornamentOrdinal == view.ornamentOrdinal && comparisonDoor.level == view.level;
-        string label = DoorComparisonLabel(view) + (view.ornamentOrdinal != 0 ? " (L" + view.level + ")" : "");
-        menu.AddItem(new GUIContent(label), selected, () =>
-        {
-          comparisonDoor = view;
-          comparisonDoorTile = tile;
-          comparisonLevel = level;
-          RefreshEditModePreview();
-          Repaint();
-        });
-      }
+        if (view != null && view.depth == 1 && !string.IsNullOrEmpty(view.caption)) views.Add(view);
     }
     catch (System.Exception ex)
     {
       ReportDoorArtworkProblem("front door menu: " + ex.Message);
       menu.AddDisabledItem(new GUIContent("Door artwork unavailable"));
+      menu.DropDown(anchor);
+      return;
+    }
+    foreach (int lane in lanes)
+    {
+      TryGetDoorPanelCell(1, lane, out Viewport17Cell cell);
+      var tile = new Vector2Int(cell.MapX, cell.MapY);
+      string key = DoorLookKey(level, tile.x, tile.y);
+      string prefix = lanes.Count == 1 ? "" : (lane < 0 ? "F1L/" : lane > 0 ? "F1R/" : "F1/");
+      doorLookOverrides.TryGetValue(key, out DosDoorPanelView current);
+      menu.AddItem(new GUIContent(prefix + "Map Door"), current == null, () =>
+      {
+        doorLookOverrides.Remove(key);
+        RefreshEditModePreview();
+        Repaint();
+      });
+      foreach (DosDoorPanelView view in views)
+      {
+        bool selected = current != null && current.graphicSet == view.graphicSet
+            && current.ornamentOrdinal == view.ornamentOrdinal && current.level == view.level;
+        string label = DoorComparisonLabel(view) + (view.ornamentOrdinal != 0 ? " (L" + view.level + ")" : "");
+        menu.AddItem(new GUIContent(prefix + label), selected, () =>
+        {
+          doorLookOverrides[key] = view;
+          if (comparisonDoor != null && comparisonLevel == level && comparisonDoorTile == tile)
+            comparisonDoor = null;
+          RefreshEditModePreview();
+          Repaint();
+        });
+      }
     }
     menu.DropDown(anchor);
   }
@@ -941,9 +960,11 @@ public partial class ViewportLayoutEditor
       Texture2D source = null;
       bool compare = comparisonDoor != null && comparisonLevel == previewDungeonLevel
           && comparisonDoorTile == new Vector2Int(cell.MapX, cell.MapY);
-      int graphicSet = compare ? comparisonDoor.graphicSet : door.GraphicSet;
-      int ornament = compare ? comparisonDoor.ornamentOrdinal : door.OrnamentOrdinal;
-      int artworkLevel = compare ? comparisonDoor.level : previewDungeonLevel;
+      DosDoorPanelView look = compare ? comparisonDoor : null;
+      if (look == null) doorLookOverrides.TryGetValue(DoorLookKey(previewDungeonLevel, cell.MapX, cell.MapY), out look);
+      int graphicSet = look != null ? look.graphicSet : door.GraphicSet;
+      int ornament = look != null ? look.ornamentOrdinal : door.OrnamentOrdinal;
+      int artworkLevel = look != null ? look.level : previewDungeonLevel;
       try
       {
         DosDoorPanelRoot root = ReadDosDoorPanelRegistry();
