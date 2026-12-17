@@ -252,8 +252,6 @@ public class DungeonFeatureEditor : EditorWindow
       new Color(0.2f, 0.85f, 1f, 1f);
   private static readonly Color StairDownTileColor =
       new Color(0f, 1f, 0f, 1f);
-  private static readonly Color ManaclesHighlightBackgroundColor =
-      new Color(1f, 165f / 255f, 0f, 1f);
   private static readonly Color LordOrderOutsideMarkerColor =
       new Color(0.6f, 0f, 0.8f, 1f);
 
@@ -3767,9 +3765,6 @@ public class DungeonFeatureEditor : EditorWindow
 
       if (texture != null)
       {
-        if (IsManaclesOrnamentType(marker.Type))
-          EditorGUI.DrawRect(iconRect, ManaclesHighlightBackgroundColor);
-
         GUI.DrawTexture(
             iconRect,
             texture,
@@ -3873,18 +3868,6 @@ public class DungeonFeatureEditor : EditorWindow
     return string.Equals(
                type,
                "WoodRing",
-               System.StringComparison.OrdinalIgnoreCase);
-  }
-
-  private static bool IsManaclesOrnamentType(string type)
-  {
-    return string.Equals(
-               type,
-               "Manacles",
-               System.StringComparison.OrdinalIgnoreCase)
-           || string.Equals(
-               type,
-               "WallManacles",
                System.StringComparison.OrdinalIgnoreCase);
   }
 
