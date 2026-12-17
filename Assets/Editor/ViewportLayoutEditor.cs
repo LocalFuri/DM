@@ -2301,6 +2301,7 @@ public partial class ViewportLayoutEditor : EditorWindow
       // Owner 2026-12-11: "Dismiss" directly right of the last entry in this row.
       DrawDismissPartyToggle();
       DrawSpellModeDropdown();
+      DrawFrontDoorDropdown();
       DrawOwnSquareSecondsField();
 
       EditorGUILayout.EndHorizontal();

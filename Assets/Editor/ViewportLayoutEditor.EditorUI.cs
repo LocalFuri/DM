@@ -2746,6 +2746,22 @@ public partial class ViewportLayoutEditor
     GUI.changed = guiChangedBefore;
   }
 
+  // Owner 2026-12-17: "Doors" dropdown right of the spell mode dropdown; changes
+  // the F1 door the party faces (preview only, see ShowFrontDoorMenu).
+  private void DrawFrontDoorDropdown()
+  {
+    var label = new GUIContent("Doors");
+    float width = Mathf.Ceil(EditorStyles.popup.CalcSize(label).x);
+    Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
+    bool guiChangedBefore = GUI.changed;
+    bool previousEnabled = GUI.enabled;
+    GUI.enabled = true;
+    if (EditorGUI.DropdownButton(rect, label, FocusType.Passive, EditorStyles.popup))
+      ShowFrontDoorMenu(rect);
+    GUI.enabled = previousEnabled;
+    GUI.changed = guiChangedBefore;
+  }
+
   // Owner 2026-12-14: seconds (0.1 - 9.9) that an explosion on the party's square
   // and the damage numbers stay. Saved in EditorPrefs; not a layout change.
   private void DrawOwnSquareSecondsField()

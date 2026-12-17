@@ -863,6 +863,53 @@ public partial class ViewportLayoutEditor
     menu.DropDown(anchor);
   }
 
+  // ViewEdit "Doors" dropdown: changes the look of the door straight ahead (F1)
+  // by choosing any registered F1 door panel. Same preview override as Compare
+  // Door (comparisonDoor); "Map Door" returns to the door the map says.
+  private void ShowFrontDoorMenu(Rect anchor)
+  {
+    var menu = new GenericMenu();
+    if (!TryGetDoorPanelCell(1, 0, out Viewport17Cell cell))
+    {
+      menu.AddDisabledItem(new GUIContent("No door straight ahead"));
+      menu.DropDown(anchor);
+      return;
+    }
+    var tile = new Vector2Int(cell.MapX, cell.MapY);
+    int level = previewDungeonLevel;
+    bool overridden = comparisonDoor != null && comparisonLevel == level && comparisonDoorTile == tile;
+    menu.AddItem(new GUIContent("Map Door"), !overridden, () =>
+    {
+      comparisonDoor = null;
+      RefreshEditModePreview();
+      Repaint();
+    });
+    try
+    {
+      foreach (DosDoorPanelView view in ReadDosDoorPanelRegistry().views)
+      {
+        if (view == null || view.depth != 1 || string.IsNullOrEmpty(view.caption)) continue;
+        bool selected = overridden && comparisonDoor.graphicSet == view.graphicSet
+            && comparisonDoor.ornamentOrdinal == view.ornamentOrdinal && comparisonDoor.level == view.level;
+        string label = DoorComparisonLabel(view) + (view.ornamentOrdinal != 0 ? " (L" + view.level + ")" : "");
+        menu.AddItem(new GUIContent(label), selected, () =>
+        {
+          comparisonDoor = view;
+          comparisonDoorTile = tile;
+          comparisonLevel = level;
+          RefreshEditModePreview();
+          Repaint();
+        });
+      }
+    }
+    catch (System.Exception ex)
+    {
+      ReportDoorArtworkProblem("front door menu: " + ex.Message);
+      menu.AddDisabledItem(new GUIContent("Door artwork unavailable"));
+    }
+    menu.DropDown(anchor);
+  }
+
   private static DosDoorPanelRoot ReadDosDoorPanelRegistry()
   {
     var root = JsonUtility.FromJson<DosDoorPanelRoot>(File.ReadAllText(DosDoorPanelPreviewDataPath));
