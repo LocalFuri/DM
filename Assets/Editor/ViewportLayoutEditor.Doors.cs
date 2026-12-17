@@ -864,7 +864,7 @@ public partial class ViewportLayoutEditor
   }
 
   // ViewEdit "Doors" dropdown: changes the look of the doors at F1 (straight
-  // ahead, left and right) by choosing any registered F1 door panel. Preview
+  // ahead, left and right) and F2 (left and right) by choosing any registered F1 door panel. Preview
   // only; one choice per door square, kept until ViewEdit reloads.
   // "Map Door" returns to the door the map says.
   private readonly Dictionary<string, DosDoorPanelView> doorLookOverrides =
@@ -876,12 +876,14 @@ public partial class ViewportLayoutEditor
   {
     var menu = new GenericMenu();
     int level = previewDungeonLevel;
-    var lanes = new List<int>();
-    foreach (int lane in new[] { -1, 0, 1 })
-      if (TryGetDoorPanelCell(1, lane, out Viewport17Cell probe)) lanes.Add(lane);
+    // Door squares in view: F1L, F1, F1R, F2L, F2R (depth, lane).
+    var lanes = new List<Vector2Int>();
+    foreach (Vector2Int spot in new[] { new Vector2Int(1, -1), new Vector2Int(1, 0), new Vector2Int(1, 1),
+        new Vector2Int(2, -1), new Vector2Int(2, 1) })
+      if (TryGetDoorPanelCell(spot.x, spot.y, out Viewport17Cell probe)) lanes.Add(spot);
     if (lanes.Count == 0)
     {
-      menu.AddDisabledItem(new GUIContent("No door at F1, F1L or F1R"));
+      menu.AddDisabledItem(new GUIContent("No door at F1, F1L, F1R, F2L or F2R"));
       menu.DropDown(anchor);
       return;
     }
@@ -898,12 +900,13 @@ public partial class ViewportLayoutEditor
       menu.DropDown(anchor);
       return;
     }
-    foreach (int lane in lanes)
+    foreach (Vector2Int spot in lanes)
     {
-      TryGetDoorPanelCell(1, lane, out Viewport17Cell cell);
+      int lane = spot.y;
+      TryGetDoorPanelCell(spot.x, lane, out Viewport17Cell cell);
       var tile = new Vector2Int(cell.MapX, cell.MapY);
       string key = DoorLookKey(level, tile.x, tile.y);
-      string prefix = lanes.Count == 1 ? "" : (lane < 0 ? "F1L/" : lane > 0 ? "F1R/" : "F1/");
+      string prefix = lanes.Count == 1 ? "" : ("F" + spot.x + (lane < 0 ? "L/" : lane > 0 ? "R/" : "/"));
       doorLookOverrides.TryGetValue(key, out DosDoorPanelView current);
       menu.AddItem(new GUIContent(prefix + "Map Door"), current == null, () =>
       {
