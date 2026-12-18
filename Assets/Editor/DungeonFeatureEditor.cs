@@ -604,6 +604,37 @@ public class DungeonFeatureEditor : EditorWindow
         }
       }
 
+      // Several floor items of the same kind (e.g. 2 Corn) show the item sprite with a
+      // count badge in the top-right corner, like a monster group on the map.
+      if (list.Count > 1)
+      {
+        Texture2D groupIcon = GetFloorItemInventoryMapIcon(list[0]);
+        bool sameKind = groupIcon != null;
+        for (int i = 1; sameKind && i < list.Count; i++)
+          sameKind = list[i].recordType == list[0].recordType
+              && list[i].thing != null && list[0].thing != null
+              && list[i].thing.Type == list[0].thing.Type;
+        if (sameKind)
+        {
+          float groupMargin = 2f * mapZoom;
+          float groupSize = Mathf.Max(1f, cell.width - groupMargin * 2f);
+          Rect groupRect = new Rect(cell.center.x - groupSize * .5f,
+              cell.center.y - groupSize * .5f, groupSize, groupSize);
+          GUI.DrawTexture(groupRect, groupIcon, ScaleMode.ScaleToFit, true);
+          float badgeSize = Mathf.Min(cell.width, Mathf.Max(8f, CellSize * 0.48f));
+          Rect badge = new Rect(cell.xMax - badgeSize, cell.y, badgeSize, badgeSize);
+          EditorGUI.DrawRect(badge, new Color(1f, 0.55f, 0f, 1f));
+          GUI.Label(badge, list.Count.ToString(), new GUIStyle(EditorStyles.whiteMiniLabel)
+          {
+            alignment = TextAnchor.MiddleCenter,
+            fontStyle = FontStyle.Bold,
+            normal = { textColor = Color.white },
+            fontSize = Mathf.Max(7, Mathf.RoundToInt(10 * mapZoom))
+          });
+          continue;
+        }
+      }
+
       // Multiple floor items fill the tile in orange with a centered white count.
       // A single item with missing artwork retains the existing small count marker.
       bool multipleItems = list.Count > 1;
