@@ -21,8 +21,16 @@ Nothing below has been compiled or run in Unity by Claude except where a Console
 - Standing rule (owner, 2026-12-18 22:26): picking up an item or torch from the floor, an alcove or a holder ALWAYS puts it on the mouse cursor (cursor changes). Never auto-store it in any party member's inventory. (An auto-store to the leader's pack was tried and removed.)
 - APPROVED (owner, 2026-12-18 22:20): monster strike/move sounds play through the editor preview player; the hidden AudioSource was silent in Edit Mode. No pan or rear muffling any more.
 
+- Screenshot: F12 or Tools/DM/Save Viewport Screenshot (224x136) saves the viewport to C:/download (ViewportLayoutEditor.Screenshot.cs). Works (owner confirmed). The cyan frames seen in screenshots were the owner's own markings, not a render bug.
+- Monsters in side lanes (APPROVED 23:26): at depth 2 and 3 (S2L/S2R/S3L/S3R) a monster is drawn only if at least 85% of its opaque pixels stay visible (viewport edge and wall occlusion counted). Depth 1 is unchanged (a clipped arm stays visible). Threshold 85% is an assumption, not a DOS value. Cause of the cases: groups with 4 mummies are drawn at all four corner positions, partly cut by the viewport or a wall.
+- Floor items: pure cyan margin connected to the sprite edge is treated as transparent (StripCyanEdgeKey in Items.cs). Not seen in use.
+
+- Two monsters on one tile (23:38, NOT yet tested by owner): shown side by side on near-left and near-right (native positions 3 and 2) in Monsters.cs, size class < 2 only. 3 or 4 monsters keep the four-corner layout. Check at Level 1, 0,19 East (mummies on 1,19).
+- Teleport and pickup rules, door/monster draw order, monster attack sound, screenshot (F12) are done and approved earlier today; see the entries above.
+
 ### Open
-- Debug output still in: [MONSTER SOUND] Console lines (Monsters.cs) and [THROW LAND] Console line and extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
+- Untested after the last compile: two-monster layout (see above); S2/S3 side-lane monster rule uses 85% visible pixels (approved).
+- Debug output still in: [PROBE] (Ornaments.cs, region check of blit stages), [FLOOR ITEM DRAWN] (Items.cs), screenshot diagnostic counts, [MONSTER SOUND] Console lines (Monsters.cs) and [THROW LAND] Console line and extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
 - Grate-type doors (portcullis) can let small items through in DOS (door type bit 2, random roll vs range, item fits in pouch, never a key). Not implemented.
 - Range case: an item whose range runs out on the tile before a closed door still lands on the far corner of that tile (not checked against DOS).
 - Pickup of items in a door tile and wall-depth masking of such items not tested.

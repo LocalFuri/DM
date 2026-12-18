@@ -877,6 +877,10 @@ public partial class ViewportLayoutEditor
           int corner = (item.cells >> (2 * member)) & 3;
           positionMask |= 1 << ((corner - (int)previewFacing) & 3);
         }
+      // Owner 2026-12-18: two monsters on one tile stand side by side on the near-left and
+      // near-right subtiles (native positions 3 and 2), not one in the back and one in front.
+      if (item.cells != 255 && type.sizeClass < 2 && item.count == 2)
+        positionMask = (1 << 2) | (1 << 3);
 
       // Native position indices are far-left, far-right, near-right,
       // near-left, then center. Paint the far corners first.
@@ -901,7 +905,7 @@ public partial class ViewportLayoutEditor
           strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
         };
         renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
-        // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which no more than half the
+        // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which less than 85% of the
         // opaque pixels remain visible (viewport edge or wall occlusion) is not shown at all.
         if (lane != 0 && depth >= 2)
         {
@@ -925,7 +929,7 @@ public partial class ViewportLayoutEditor
               opaqueVisible++;
             }
           }
-          if (opaqueVisible * 2 <= opaqueTotal) continue;
+          if (opaqueVisible * 100 < opaqueTotal * 85) continue;
         }
         F1MonsterHit hit = depth == 1 && monsterEnabled && item.count == 1 ? new F1MonsterHit
         {
