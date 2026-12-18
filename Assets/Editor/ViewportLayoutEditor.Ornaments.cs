@@ -191,7 +191,6 @@ public partial class ViewportLayoutEditor
     if (HasVisibleEnabledWallInscriptionAtPreviewPose())
       BlitWallInscriptionsIntoPreview(pixels);
     BlitFloorItemsIntoPreview(pixels);
-    BlitDosNativeMonstersIntoPreview(pixels);
     BlitMonsterDeathCloud(pixels);
     // At each depth, draw the center jambs, panel, then button.
     // Lateral doors are drawn in the depth-ordered wall pass above.
@@ -199,6 +198,9 @@ public partial class ViewportLayoutEditor
     BlitSpellMissiles(pixels);
     for (int depth = 3; depth >= 1; depth--)
     {
+      // Owner 2026-12-18: far to near. Monsters in this depth's tile (including a
+      // doorway) go under the door panel; nearer monsters are drawn after it.
+      BlitDosNativeMonstersIntoPreview(pixels, depth);
       BlitDosDoorJambsAtDepth(pixels, depth);
       BlitDosDoorPanels(pixels, lateralDepth: 0, centerDepth: depth);
       BlitClosingDoorOccupants(pixels, depth);

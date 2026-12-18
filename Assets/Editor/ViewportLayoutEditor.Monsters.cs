@@ -703,13 +703,16 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  private void BlitDosNativeMonstersIntoPreview(Color32[] pixels)
+  // onlyDepth 0 draws F3, F2 and F1. 1..3 draws just that depth so the caller can
+  // interleave monsters with door panels: a monster nearer than a door is drawn after it.
+  private void BlitDosNativeMonstersIntoPreview(Color32[] pixels, int onlyDepth = 0)
   {
     if (pixels == null || previewMiniMap == null)
     {
       dosMonsterPreviewStatus = "M4: missing preview buffer or map"; return;
     }
-    dosMonsterPreviewStatus = "M4: no F1/F2/F3 monster visible";
+    if (onlyDepth == 0 || onlyDepth == 3)
+      dosMonsterPreviewStatus = "M4: no F1/F2/F3 monster visible";
     if (IsPreviewPartyOnStairs())
       return;
 
@@ -718,6 +721,7 @@ public partial class ViewportLayoutEditor
     // Farther creatures first, including the two adjacent viewport lanes.
     for (int depth = 3; depth >= 1; depth--)
     {
+      if (onlyDepth != 0 && depth != onlyDepth) continue;
       foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(data))
       {
       if (item == null || item.level != previewDungeonLevel) continue;

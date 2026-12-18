@@ -2064,6 +2064,16 @@ public partial class ViewportLayoutEditor : EditorWindow
         || requestedY != previewY
         || requestedFacing != previewFacing)
     {
+      // Owner 2026-12-18: no teleport onto a door tile or a tile with a monster.
+      if ((requestedX != previewX || requestedY != previewY)
+          && previewMiniMap != null && previewMiniMap.IsInside(requestedX, requestedY)
+          && (IsDoorSourceTile(requestedX, requestedY)
+              || FindPreviewMonsterAt(requestedX, requestedY) != null))
+      {
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzzer01.wav"));
+        SaveSessionPrefs();
+        return;
+      }
       SwitchPreviewPose(
           requestedX,
           requestedY,
@@ -2076,6 +2086,8 @@ public partial class ViewportLayoutEditor : EditorWindow
           || previewY != requestedY
           || previewFacing != requestedFacing)
       {
+        // Owner 2026-12-18: a refused teleport plays Buzzer01.wav.
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzzer01.wav"));
         SaveSessionPrefs();
       }
     }

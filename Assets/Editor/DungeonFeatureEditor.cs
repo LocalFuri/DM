@@ -5116,8 +5116,13 @@ public class DungeonFeatureEditor : EditorWindow
 
     // Double-click navigation only accepts a walkable destination. A single
     // click still permits selecting map walls and inspecting their ornaments.
-    if (doubleClick && !map.CanEnter(x, y))
+    if (doubleClick && (!map.CanEnter(x, y)
+        || map.GetTile(x, y).SourceType == DungeonSourceTileType.Door
+        || monsterGroups.ContainsKey(PackFloorFeatureTile(x, y))))
     {
+      // Owner 2026-12-18: a refused teleport plays Buzzer01.wav.
+      ViewportLayoutEditor.PlayEditorPreviewClip(
+          AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzzer01.wav"));
       current.Use();
       return;
     }
