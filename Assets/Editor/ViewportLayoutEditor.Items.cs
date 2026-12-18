@@ -1432,6 +1432,16 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  private static Rect GetFloorItemPickupHitRect(FloorItemPlacement item, Rect spriteRect)
+  {
+    float tolerance = string.Equals(item.type, "Samurai Sword",
+        System.StringComparison.OrdinalIgnoreCase) ? 4f : 0f;
+    float yMin = Mathf.Min(spriteRect.yMin, 120f + 33f);
+    float yMax = Mathf.Max(spriteRect.yMax, 136f + 33f);
+    return Rect.MinMaxRect(spriteRect.xMin - tolerance, yMin,
+        spriteRect.xMax + tolerance, yMax);
+  }
+
   private bool TryPickupVisibleFloorItem(float x, float y)
   {
     if (championSheetVisible) return false;
@@ -1451,14 +1461,12 @@ public partial class ViewportLayoutEditor
           && GetViewEditFloorItemDistance(candidate) == "F1"
           && !IsFloorItemClickOccluded(candidate, x, y)
           && TryGetFloorItemScreenRect(candidate, out Rect hitRect)
-          // The sword is only a few pixels high at distance; allow a small
-          // click tolerance while retaining the item's true rendering rect.
-          && (string.Equals(candidate.type, "Samurai Sword",
-                System.StringComparison.OrdinalIgnoreCase)
-              ? new Rect(hitRect.xMin - 4f, hitRect.yMin - 5f,
-                    hitRect.width + 8f, hitRect.height + 10f)
-                    .Contains(new Vector2(x, y))
-              : hitRect.Contains(new Vector2(x, y))))
+          // Owner 2026-12-18: every floor item at F1 can be picked up anywhere in
+          // viewport rows 120-136 (+33 screen offset) across its own sprite width.
+          // Tall sprites keep their true rendering rect as well (union of both).
+          // The sword keeps its extra 4 px of horizontal tolerance.
+          && GetFloorItemPickupHitRect(candidate, hitRect)
+                .Contains(new Vector2(x, y)))
       {
         clicked = candidate;
         break;

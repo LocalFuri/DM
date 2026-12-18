@@ -604,16 +604,15 @@ public class DungeonFeatureEditor : EditorWindow
         }
       }
 
-      // Several floor items of the same kind (e.g. 2 Corn) show the item sprite with a
-      // count badge in the top-right corner, like a monster group on the map.
+      // Several floor items on one tile show the sprite of the first item that has art
+      // (the top of the pile) with a count badge in the top-right corner, like a monster
+      // group on the map. Only a pile with no artwork at all keeps the orange count tile.
       if (list.Count > 1)
       {
-        Texture2D groupIcon = GetFloorItemInventoryMapIcon(list[0]);
+        Texture2D groupIcon = null;
+        for (int i = 0; groupIcon == null && i < list.Count; i++)
+          groupIcon = GetFloorItemInventoryMapIcon(list[i]);
         bool sameKind = groupIcon != null;
-        for (int i = 1; sameKind && i < list.Count; i++)
-          sameKind = list[i].recordType == list[0].recordType
-              && list[i].thing != null && list[0].thing != null
-              && list[i].thing.Type == list[0].thing.Type;
         if (sameKind)
         {
           float groupMargin = 2f * mapZoom;
@@ -1947,6 +1946,17 @@ public class DungeonFeatureEditor : EditorWindow
       Repaint();
     }
 
+    // Left/Right step to the previous/next level whose map loads. Ignored while a
+    // text field (level number, search) has keyboard focus so caret movement still works.
+    if (current.type == EventType.KeyDown && !EditorGUIUtility.editingTextField
+        && (current.keyCode == KeyCode.LeftArrow || current.keyCode == KeyCode.RightArrow))
+    {
+      StepToValidDungeonLevel(current.keyCode == KeyCode.RightArrow ? 1 : -1);
+      current.Use();
+      Repaint();
+      GUIUtility.ExitGUI();
+    }
+
     if (map == null)
     {
       EditorGUILayout.HelpBox(
@@ -2286,6 +2296,21 @@ public class DungeonFeatureEditor : EditorWindow
     EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - thickness, rect.width, thickness), FeatureSearchBorderColor);
     EditorGUI.DrawRect(new Rect(rect.x, rect.y, thickness, rect.height), FeatureSearchBorderColor);
     EditorGUI.DrawRect(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height), FeatureSearchBorderColor);
+  }
+
+  // Walks from the current level in the given direction until a map loads.
+  // Stops silently at either end of the dungeon if no further valid map exists.
+  private void StepToValidDungeonLevel(int direction)
+  {
+    int start = currentDungeonLevel;
+    for (int level = start + direction;
+        level >= HallOfChampionsLevel && level <= MaxDungeonLevel;
+        level += direction)
+    {
+      SetDungeonLevelFromUi(level);
+      if (currentDungeonLevel != start)
+        return;
+    }
   }
 
   private void SetDungeonLevelFromUi(int requestedLevel)
@@ -3179,6 +3204,14 @@ public class DungeonFeatureEditor : EditorWindow
     GUIUtility.hotControl = control;
     revealPlayerTileControl = control;
     revealPlayerTileHeld = true;
+    // The press is consumed here, so HandleGridClick never sees it. Open the
+    // same floor-item details a click on any other tile would show.
+    if (!searchOverviewActive && showFloorItems
+        && resolvedFloorItems.TryGetValue(
+            PackFloorFeatureTile(selectedX, selectedY),
+            out List<FloorItemPlacementRecord> playerTileItems)
+        && playerTileItems != null && playerTileItems.Count > 0)
+      InspectClickedFloorItems(selectedX, selectedY);
     current.Use();
     Repaint();
   }
