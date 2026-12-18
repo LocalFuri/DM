@@ -204,11 +204,35 @@ public partial class ViewportLayoutEditor
     return created;
   }
 
+  private static readonly Dictionary<string, string> s_pickupFloorCorner =
+      new Dictionary<string, string>();
+
+  // True = right lane, false = left lane, from the floor corner the item was
+  // picked up from, seen from the current facing. False result: no corner known.
+  private bool TryGetPickupLane(string instanceId, out bool right)
+  {
+    right = false;
+    if (string.IsNullOrEmpty(instanceId)
+        || !s_pickupFloorCorner.TryGetValue(instanceId, out string cell)
+        || !TryGetFloorItemSubSquareOffset(cell, out int ox, out int oy)) return false;
+    GetFloorItemViewBasis(previewFacing, out _, out _, out int rx, out int ry);
+    int lateral = ox * rx + oy * ry;
+    if (lateral == 0) return false;
+    right = lateral > 0;
+    return true;
+  }
+
   private static void MoveItemInstance(ItemInstance item, string location,
       string owner = null, int slotX = -1, int slotY = -1,
       int level = -1, int tileX = -1, int tileY = -1, string corner = null)
   {
     // Immutable identity, item type, burning state and fuel are never touched.
+    // Remember the floor corner an item was picked up from, so a throw can use
+    // the same lane (owner rule 2026-12-18). Any other move forgets it.
+    if (location == "Cursor" && item.Location == "Floor" && !string.IsNullOrEmpty(item.FloorCorner))
+      s_pickupFloorCorner[item.InstanceId] = item.FloorCorner;
+    else if (location != "Cursor")
+      s_pickupFloorCorner.Remove(item.InstanceId);
     item.Location = location;
     item.OwnerChampion = owner;
     item.SlotX = slotX; item.SlotY = slotY;
@@ -553,7 +577,10 @@ public partial class ViewportLayoutEditor
     {
       for (int step = 1; step <= forwardDistance; step++)
       {
-        if (!PreviewTileIsOpen(previewX + forwardX * step, previewY + forwardY * step))
+        int stepX = previewX + forwardX * step, stepY = previewY + forwardY * step;
+        // The last tile may be a closed door: items rest on its near half.
+        if (!PreviewTileIsOpen(stepX, stepY)
+            && !(step == forwardDistance && IsDoorSourceTile(stepX, stepY)))
           return false;
       }
     }
@@ -1691,7 +1718,10 @@ public partial class ViewportLayoutEditor
       AwardThrowingExperience(throwerPartySlot, item.itemType, fromActionMenu: true);
     else
       AwardPartyLeaderThrowingExperience(item.itemType);
-    TraceUnityThrow("RELEASE", item, "mouse button released");
+    // DOS range and decay from the thrower and the item (ThrowByCharacter).
+    ApplyDosThrowRange(item, throwerPartySlot >= 0 ? throwerPartySlot : partyLeaderIndex);
+    TraceUnityThrow("RELEASE", item, "mouse button released; range=" + item.remainingRange
+        + " decay=" + item.decay);
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.
     RefreshEditModePreview();
@@ -1724,6 +1754,12 @@ public partial class ViewportLayoutEditor
   // Owner 2026-12-18: a thrown item (from the hand or the weapon slot) never
   // passes a door. Only an open (0) or destroyed (5) door lets it through;
   // otherwise it lands on the tile it is leaving, in front of the door.
+  private bool IsDoorSourceTile(int x, int y)
+  {
+    return previewMiniMap != null && previewMiniMap.IsInside(x, y)
+        && previewMiniMap.GetTile(x, y).SourceType == DungeonSourceTileType.Door;
+  }
+
   private bool IsClosedDoorForThrownItem(int x, int y)
   {
     if (previewMiniMap == null
@@ -1765,9 +1801,24 @@ public partial class ViewportLayoutEditor
           {
             // Stopped by a door: the item keeps the corner it flew along, which is
             // the tile edge touching the door.
+            // A closed door tile can be typed as a wall, so test the source type.
             item.doorBlocked = previewMiniMap != null
-                && PreviewTileIsOpen(nextX, nextY);
+                && previewMiniMap.IsInside(nextX, nextY)
+                && previewMiniMap.GetTile(nextX, nextY).SourceType == DungeonSourceTileType.Door;
             TraceUnityThrow("BLOCKED", item, "next tile=" + nextX + ":" + nextY);
+            // CSBwin MissileTimer: a missile is stopped by a closed door only
+            // INSIDE the door cell. It first steps into the door tile, onto the
+            // subsquare nearest to the thrower, and lands there.
+            if (item.doorBlocked && IsClosedDoorForThrownItem(nextX, nextY))
+            {
+              int enterCorner = ((dir & 1) == (oldCorner & 1))
+                  ? ((oldCorner + 3) & 3) : ((oldCorner + 1) & 3);
+              item.tileX = nextX;
+              item.tileY = nextY;
+              item.landingCorner = ThrowCornerName(enterCorner);
+              item.inDoorTile = true;
+              item.flightStage++;
+            }
             land = true;
           }
           else
@@ -1809,7 +1860,14 @@ public partial class ViewportLayoutEditor
       }
       // Door stop: the far (upper) left or right corner of the tile, next to the
       // door, in the lane the item was thrown along.
-      string corner = item.doorBlocked
+      // Also when the range ran out on the tile in front of a closed door.
+      bool closedDoorAhead = item.doorBlocked
+          || (!item.silentWallDrop && previewMiniMap != null
+              && previewMiniMap.IsInside(item.tileX + item.forwardX, item.tileY + item.forwardY)
+              && IsClosedDoorForThrownItem(item.tileX + item.forwardX, item.tileY + item.forwardY));
+      string corner = item.inDoorTile
+          ? item.landingCorner
+          : closedDoorAhead
           ? GetFarCornerNextToDoor(item.direction, item.right)
           : item.silentWallDrop
               ? item.landingCorner
@@ -1856,7 +1914,21 @@ public partial class ViewportLayoutEditor
         PlayItemLandingThudSound(item.impactCategory,
             Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance));
       TraceUnityThrow("LAND", item, item.silentWallDrop ? "silent wall drop" :
-          (item.remainingRange <= item.decay ? "range exhausted" : "blocked or other"));
+          (item.remainingRange <= item.decay ? "range exhausted" : "blocked or other")
+          + "; corner=" + corner + " closedDoorAhead=" + closedDoorAhead
+          + " doorBlocked=" + item.doorBlocked + " right=" + item.right
+          + " facing=" + item.direction + " tile=" + item.tileX + "," + item.tileY);
+      if (!item.silentWallDrop)
+        Debug.Log("[THROW LAND] " + item.itemType + (item.torch ? " (torch)" : "")
+            + " tile " + item.tileX + "," + item.tileY
+            + " facing " + item.direction
+            + " clicked " + (item.right ? "RIGHT" : "LEFT") + " half"
+            + " -> corner " + corner + " (" + FloorCornerDiagonalName(corner) + ")"
+            + " closedDoorAhead=" + closedDoorAhead + " doorBlocked=" + item.doorBlocked
+            + " forwardTile " + (item.tileX + item.forwardX) + "," + (item.tileY + item.forwardY)
+            + " range left " + item.remainingRange + "/decay " + item.decay
+            + " steps " + item.flightStage
+            + " reason: " + (item.remainingRange <= item.decay ? "range exhausted" : "blocked"));
       suspendedThrownItems.RemoveAt(i);
       changed = true;
     }
@@ -2163,6 +2235,19 @@ public partial class ViewportLayoutEditor
   // The corner on the far edge of a tile (the side the party looks toward), on the
   // left or right of the lane. Worked out from the view basis, so it does not
   // depend on how the corner letters were numbered.
+  // N/E/S/W corner names mean NW/NE/SE/SW.
+  private static string FloorCornerDiagonalName(string corner)
+  {
+    switch (corner)
+    {
+      case "N": return "NW";
+      case "E": return "NE";
+      case "S": return "SE";
+      case "W": return "SW";
+      default: return "?";
+    }
+  }
+
   private static string GetFarCornerNextToDoor(DungeonFacing facing, bool right)
   {
     GetFloorItemViewBasis(facing, out int forwardX, out int forwardY,

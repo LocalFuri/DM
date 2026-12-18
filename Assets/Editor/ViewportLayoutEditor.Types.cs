@@ -266,6 +266,7 @@ public partial class ViewportLayoutEditor
   private sealed class PreviewItemWeaponData
   {
     public int itemClass = 0;
+    public int strength = 0;
     public int kineticEnergy = 0;
   }
 
@@ -693,7 +694,8 @@ public partial class ViewportLayoutEditor
     internal float displayY;
     internal bool releaseCaptured;
     internal bool silentWallDrop;
-    internal bool doorBlocked; // stopped by a door: lands on its flight corner
+    internal bool doorBlocked; // stopped by a door
+    internal bool inDoorTile;  // stepped into the closed door tile; lands on its flight corner
     internal float wallStartY;
     internal double wallDropStartTime;
     internal double landingTime;

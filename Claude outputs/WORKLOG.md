@@ -2,7 +2,28 @@
 
 How this file works: it holds one day's notes only. At the start of the next session, Claude reads it and tells you what happened. After that it is overwritten with the new day's notes at the end of that session.
 
-## Day logged: 2026-12-17
+## Standing rule (owner, 2026-12-18)
+The original DOS game rules all distances and ranges: where items sit, how far they fly, which depth they are drawn at. CSBwin (C:\\Unity\\DM\\CSBWin_Code) is only a first-impression tool: it can teleport to any map tile and its source gives a quick idea, but it does not always match the original for subtiles. When CSBwin and a DOS picture or DOS data disagree, DOS wins. No invented test values.
+
+## Day logged: 2026-12-18
+
+Nothing below has been compiled or run in Unity by Claude except where a Console or trace line is quoted. The owner confirmed the door landing looks correct.
+
+### Done
+- Thrown-item range and decay now follow DOS: ViewportLayoutEditor.ThrowRange.cs (new). CSBwin Character.cpp DetermineThrowingDistance + Mouse.cpp ThrowByCharacter. Strength, stamina, item weight vs max load, weapon strength/class/kinetic energy, masteries. Called on release in CaptureSuspendedThrowRelease. Not modelled: wounded hand. The fixed test values 44/10 are no longer used for throws.
+- APPROVED (owner, 2026-12-18 21:22): closed door: a thrown item steps INTO the door tile (as in CSBwin MissileTimer) and lands on its near subsquare. Facing west: right lane = E of 6,5, left lane = S. Door tiles are now drawn and pickable as the last tile ahead (TryProjectFloorItem, IsDoorSourceTile).
+- Lane of a throw follows the floor corner the item was picked up from (MoveItemInstance remembers it); items from hands or holders follow the clicked half.
+- Game view fixed to !Coder_View 490x200 (GameViewFixedSize490x200.cs).
+- Light level D1 restored on recompile; Dungeon Features: stacked item icon with count badge on floor piles, Left/Right arrows step levels, items popup on the player tile; floor pickup click area y 120-136 for all F1 items.
+
+### Open
+- Debug output still in: [THROW LAND] Console line and extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
+- Grate-type doors (portcullis) can let small items through in DOS (door type bit 2, random roll vs range, item fits in pouch, never a key). Not implemented.
+- Range case: an item whose range runs out on the tile before a closed door still lands on the far corner of that tile (not checked against DOS).
+- Pickup of items in a door tile and wall-depth masking of such items not tested.
+- Level < > buttons in Dungeon Features do not skip invalid levels; no stairs-up icon in Dungeon Features.
+
+## Previous day, kept for the open items: 2026-12-17
 
 Nothing below has been compiled or run in Unity by me. Items marked APPROVED were confirmed by the owner.
 

@@ -2198,17 +2198,23 @@ public partial class ViewportLayoutEditor
       previewHeldChampionCursor = null;
       previewHeldChampionSourceSlot = new Vector2Int(-1, -1);
     }
+    // Items picked up from a floor corner fly in the lane of that corner;
+    // otherwise the clicked half of the viewport decides.
+    bool laneRight = x >= 112f;
+    bool pickupRight = false;
+    if (!silentWallDrop && TryGetPickupLane(physical.InstanceId, out pickupRight))
+      laneRight = pickupRight;
     int destX = previewX, destY = previewY;
     MoveItemInstance(physical, "SuspendedThrow", level: previewDungeonLevel,
         tileX: destX, tileY: destY);
     suspendedThrownItems.Add(new SuspendedThrownItem {
       id = id, texture = texture, level = previewDungeonLevel,
-      tileX = destX, tileY = destY, right = x >= 112f,
+      tileX = destX, tileY = destY, right = laneRight,
       // On a wall drop choose the two FRONT corners of the current tile.
       // N/E/S/W subtile names represent NW/NE/SE/SW, respectively.
       // Thus facing North uses N (front-left), E (front-right), not W.
       // Mouse Y never influences tile or corner.
-      landingCorner = FloorCornerForFacing(previewFacing, x >= 112f),
+      landingCorner = FloorCornerForFacing(previewFacing, laneRight),
       displayY = y, releaseCaptured = silentWallDrop,
       silentWallDrop = silentWallDrop, wallStartY = y,
       wallDropStartTime = EditorApplication.timeSinceStartup,
