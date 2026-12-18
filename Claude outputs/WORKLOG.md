@@ -15,9 +15,14 @@ Nothing below has been compiled or run in Unity by Claude except where a Console
 - Lane of a throw follows the floor corner the item was picked up from (MoveItemInstance remembers it); items from hands or holders follow the clicked half.
 - Game view fixed to !Coder_View 490x200 (GameViewFixedSize490x200.cs).
 - Light level D1 restored on recompile; Dungeon Features: stacked item icon with count badge on floor piles, Left/Right arrows step levels, items popup on the player tile; floor pickup click area y 120-136 for all F1 items.
+- Dungeon Features double-click teleport: faces the item/monster/ornament shown (several floor items: facing that shows most, repeat double-click rotates); wall ornaments viewed from the open side; floor ornaments from an open neighbour. Door tiles, monster tiles and non-ornament walls are refused with Buzzer01.wav (also in ViewEdit when a pose request is refused).
+- Level 1 10,-1 boundary-wall Fountain (O01111) removed from DungeonFeaturePlacements.json (DOS has none). 52 other randomBoundaryWall entries are unverified.
+- Monster in front of a portcullis: draw order is now depth by depth, monsters then door panel (Ornaments.cs loop, Monsters.cs onlyDepth).
+- Pickups (floor, alcove, wall torch holder, ground torch) go straight to the party leader's first free backpack slot (TryAutoStorePickupInLeaderPack).
+- APPROVED (owner, 2026-12-18 22:20): monster strike/move sounds play through the editor preview player; the hidden AudioSource was silent in Edit Mode. No pan or rear muffling any more.
 
 ### Open
-- Debug output still in: [THROW LAND] Console line and extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
+- Debug output still in: [MONSTER SOUND] Console lines (Monsters.cs) and [THROW LAND] Console line and extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
 - Grate-type doors (portcullis) can let small items through in DOS (door type bit 2, random roll vs range, item fits in pouch, never a key). Not implemented.
 - Range case: an item whose range runs out on the tile before a closed door still lands on the far corner of that tile (not checked against DOS).
 - Pickup of items in a door tile and wall-depth masking of such items not tested.

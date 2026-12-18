@@ -533,6 +533,9 @@ public partial class ViewportLayoutEditor
 
   private void PlayMonsterPreviewSound(string soundPath, int level, int x, int y, bool movement)
   {
+    if (!movement)
+      Debug.Log("[MONSTER SOUND] strike " + soundPath + " monster " + x + "," + y
+          + " party " + previewX + "," + previewY + " level " + level + "/" + previewDungeonLevel);
     if (level != previewDungeonLevel || string.IsNullOrEmpty(soundPath)) return;
     DungeonAudioSettings settings = GetDungeonAudioSettings();
     bool stereo = settings?.amigaStereoMonsterSound == true;
@@ -543,7 +546,12 @@ public partial class ViewportLayoutEditor
       ReportDosMonsterPreview("missing monster sound distance data " + soundPath);
       return;
     }
-    if (gains.x == 0 && gains.y == 0) return;
+    if (gains.x == 0 && gains.y == 0)
+    {
+      if (!movement) Debug.Log("[MONSTER SOUND] silent: gains are 0 at distance "
+          + (Mathf.Abs(x - previewX) + Mathf.Abs(y - previewY)));
+      return;
+    }
     AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
     if (clip == null)
     {
@@ -552,7 +560,11 @@ public partial class ViewportLayoutEditor
     }
     float clipVolume = 1f;
     clip = ResolvePreviewClip(clip, ref clipVolume);
-    if (clipVolume <= 0f) return;
+    if (clipVolume <= 0f)
+    {
+      if (!movement) Debug.Log("[MONSTER SOUND] silent: AudioSettings clip volume is 0 for " + soundPath);
+      return;
+    }
     gains *= clipVolume;
     AudioClip generated = stereo && !enhanced ? DosMonsterSound.CreateStereoClip(clip, gains) : null;
     if (stereo && !enhanced && generated == null)
@@ -560,26 +572,57 @@ public partial class ViewportLayoutEditor
       ReportDosMonsterPreview("unable to read mono samples for monster stereo sound " + soundPath);
       return;
     }
-    if (movement) StopMonsterPreviewSounds(movementOnly: true);
-    var soundObject = new GameObject("MonsterSound_EditPreview");
-    soundObject.hideFlags = HideFlags.HideAndDontSave;
-    AudioSource source = soundObject.AddComponent<AudioSource>();
-    source.playOnAwake = false;
-    source.loop = false;
-    source.spatialBlend = 0f;
-    source.clip = generated != null ? generated : clip;
-    source.volume = stereo ? 1f : gains.x;
-    AudioLowPassFilter rearFilter = null;
-    if (enhanced)
+    // Owner 2026-12-18: the hidden AudioSource played silently in Edit Mode (log said
+    // isPlaying True, nothing audible). Use the same editor preview player as every
+    // other sound. It has no pan, so the loudest channel sets the volume; the
+    // stereo-only clip is played when the plain Amiga stereo mode is on.
+    float playVolume = Mathf.Clamp01(Mathf.Max(gains.x, gains.y));
+    AudioClip toPlay = generated != null
+        ? generated
+        : GetVolumeAdjustedPreviewClip(clip, playVolume, ref cachedLibraryPreviewClip,
+            ref cachedLibraryPreviewVolume, resolveLibraryOverride: false);
+    if (toPlay == null) return;
+    PlayResolvedEditorPreviewClip(toPlay);
+    if (!movement)
     {
-      rearFilter = soundObject.AddComponent<AudioLowPassFilter>();
-      rearFilter.cutoffFrequency = 1500f;
-      ApplyLiveMonsterSoundDirection(source, rearFilter, gains, muffleBehind);
+      // Diagnostics: what was handed to the preview player, and is it playing now?
+      string peak = "n/a";
+      try
+      {
+        float[] data = new float[toPlay.samples * toPlay.channels];
+        if (toPlay.GetData(data, 0))
+        {
+          float max = 0f;
+          for (int i = 0; i < data.Length; i++) max = Mathf.Max(max, Mathf.Abs(data[i]));
+          peak = max.ToString("0.000");
+        }
+      }
+      catch (System.Exception) { }
+      string playing = "unknown";
+      try
+      {
+        System.Type audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
+        System.Reflection.MethodInfo isPlaying = audioUtil?.GetMethod("IsPreviewClipPlaying",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public
+            | System.Reflection.BindingFlags.NonPublic, null, System.Type.EmptyTypes, null);
+        if (isPlaying != null) playing = isPlaying.Invoke(null, null).ToString();
+        else playing = "IsPreviewClipPlaying not found";
+      }
+      catch (System.Exception e) { playing = "error " + e.Message; }
+      Debug.Log("[MONSTER SOUND] played " + soundPath + " via editor preview player: handed over '"
+          + toPlay.name + "' " + toPlay.length.ToString("0.00") + "s " + toPlay.channels + "ch "
+          + toPlay.frequency + "Hz volume " + playVolume.ToString("0.00") + " peak " + peak
+          + " previewIsPlaying " + playing);
     }
-    monsterPreviewSounds.Add((source, generated, level, EditorApplication.timeSinceStartup + clip.length,
-        movement, soundPath, x, y, rearFilter, clipVolume));
-    source.Play();
+    // Keep the clip alive while it plays; free the one before it.
+    if (generated != null)
+    {
+      if (lastMonsterStereoClip != null) Object.DestroyImmediate(lastMonsterStereoClip);
+      lastMonsterStereoClip = generated;
+    }
   }
+
+  private static AudioClip lastMonsterStereoClip;
 
   private static void ApplyLiveMonsterSoundDirection(AudioSource source, AudioLowPassFilter rearFilter,
       Vector2 gains, bool muffleBehind)

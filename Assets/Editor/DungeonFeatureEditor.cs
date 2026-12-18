@@ -4479,6 +4479,39 @@ public class DungeonFeatureEditor : EditorWindow
     GUI.contentColor = previousContentColor;
   }
 
+  // Owner 2026-12-18: a floor ornament (puddle, moss, pressure pad) is drawn
+  // only on a tile ahead, never under the player. Stand on an open neighbour
+  // and face the ornament tile.
+  private static int s_lastFacingTile = -1, s_lastFacingTurn;
+
+  private bool TryTeleportToFloorOrnament(int tileX, int tileY)
+  {
+    int key = PackFloorFeatureTile(tileX, tileY);
+    if (!resolvedPressurePadFloors.Contains(key) && !resolvedPuddleFloors.Contains(key)
+        && !resolvedMossFloors.Contains(key))
+      return false;
+    DungeonFacing[] order =
+        { DungeonFacing.North, DungeonFacing.East, DungeonFacing.South, DungeonFacing.West };
+    foreach (DungeonFacing facing in order)
+    {
+      DungeonMap.GetForwardOffset(facing, out int dx, out int dy);
+      int standX = tileX - dx, standY = tileY - dy;
+      if (!map.IsInside(standX, standY) || !map.CanEnter(standX, standY)
+          || map.GetTile(standX, standY).SourceType == DungeonSourceTileType.Door
+          || monsterGroups.ContainsKey(PackFloorFeatureTile(standX, standY)))
+        continue;
+      selectedX = standX;
+      selectedY = standY;
+      selectedFacing = facing;
+      EditorPrefs.SetInt(ViewEditPreviewLevelKey, currentDungeonLevel);
+      EditorPrefs.SetInt(ViewEditPreviewXKey, standX);
+      EditorPrefs.SetInt(ViewEditPreviewYKey, standY);
+      EditorPrefs.SetInt(ViewEditPreviewFacingKey, (int)facing);
+      return true;
+    }
+    return false;
+  }
+
   private bool TryTeleportToWallOrnament(int tileX, int tileY)
   {
     OriginalWallOrnamentMarker marker = null;
@@ -5116,6 +5149,19 @@ public class DungeonFeatureEditor : EditorWindow
 
     // Double-click navigation only accepts a walkable destination. A single
     // click still permits selecting map walls and inspecting their ornaments.
+    // Owner 2026-12-18: a wall tile that carries an ornament is viewed from the
+    // open side, facing the ornament. Other non-walkable tiles are refused.
+    if (doubleClick && !map.CanEnter(x, y)
+        && map.GetTile(x, y).SourceType != DungeonSourceTileType.Door
+        && !monsterGroups.ContainsKey(PackFloorFeatureTile(x, y))
+        && TryTeleportToWallOrnament(x, y))
+    {
+      current.Use();
+      GUI.changed = true;
+      Repaint();
+      CloseAfterGridTeleport();
+      return;
+    }
     if (doubleClick && (!map.CanEnter(x, y)
         || map.GetTile(x, y).SourceType == DungeonSourceTileType.Door
         || monsterGroups.ContainsKey(PackFloorFeatureTile(x, y))))
@@ -5190,6 +5236,40 @@ public class DungeonFeatureEditor : EditorWindow
         current.Use();
         return;
       }
+      // Owner 2026-12-18: several items on one tile. Facing a direction shows the two
+      // far corners (N: N,E  E: E,S  S: S,W  W: W,N). Use the facing that shows the most
+      // items, searched items counting extra. Double-clicking the same tile again
+      // turns to the next facing that still shows at least one item.
+      if (f1Items.Count > 1)
+      {
+        string searchText = string.IsNullOrWhiteSpace(featureSearchText)
+            ? null : featureSearchText.Trim();
+        DungeonFacing[] compass =
+            { DungeonFacing.North, DungeonFacing.East, DungeonFacing.South, DungeonFacing.West };
+        int[] score = new int[4];
+        foreach (FloorItemPlacementRecord candidate in f1Items)
+        {
+          if (candidate == null || !TryFloorItemFacing(candidate.direction, out DungeonFacing corner))
+            continue;
+          int weight = searchText != null
+              && FeatureNameMatches(GetFloorItemDisplayName(candidate), searchText) ? 100 : 1;
+          int c = System.Array.IndexOf(compass, corner);
+          score[c] += weight;               // facing == corner letter shows it
+          score[(c + 3) & 3] += weight;     // the facing before it shows it too
+        }
+        List<int> ranked = new List<int>();
+        for (int f = 0; f < 4; f++)
+          if (score[f] > 0) ranked.Add(f);
+        ranked.Sort((p, q) => score[q] != score[p] ? score[q].CompareTo(score[p]) : p.CompareTo(q));
+        if (ranked.Count > 0)
+        {
+          int tileKey = currentDungeonLevel * 10000 + y * 100 + x;
+          int turn = (tileKey == s_lastFacingTile) ? s_lastFacingTurn + 1 : 0;
+          s_lastFacingTile = tileKey;
+          s_lastFacingTurn = turn;
+          itemFacing = compass[ranked[turn % ranked.Count]];
+        }
+      }
       selectedX = x;
       selectedY = y;
       selectedFacing = itemFacing;
@@ -5204,7 +5284,7 @@ public class DungeonFeatureEditor : EditorWindow
       return;
     }
 
-    if (TryTeleportToWallOrnament(x, y))
+    if (TryTeleportToWallOrnament(x, y) || (doubleClick && TryTeleportToFloorOrnament(x, y)))
     {
       current.Use();
       GUI.changed = true;

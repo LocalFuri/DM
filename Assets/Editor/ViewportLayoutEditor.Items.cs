@@ -1603,6 +1603,7 @@ public partial class ViewportLayoutEditor
         previewHeldTorchId = id;
         previewHeldTorchCursor = cursor;
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+        TryAutoStorePickupInLeaderPack();
         RefreshEditModePreview();
         return true;
       }
@@ -1616,11 +1617,30 @@ public partial class ViewportLayoutEditor
       previewHeldFloorItemCursor = cursor;
       previewFloorPickupCompleted = true;
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+      TryAutoStorePickupInLeaderPack();
       RefreshEditModePreview();
       return true;
     }
     return false;
   }
+
+  // Owner 2026-12-18: an item or torch picked up from the floor, an alcove or a
+  // wall holder goes straight to the first free backpack slot of the party
+  // leader. With no leader, no free slot or an unstorable item it stays on the cursor.
+  private void TryAutoStorePickupInLeaderPack()
+  {
+    if (partyLeaderIndex < 0) return;
+    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
+    if (leader == null || GetPreviewChampionHealth(leader) <= 0) return;
+    if (!TryFindFreeChampionBackpackSlot(leader, out Vector2Int slot)) return;
+    bool torch = HasPickedUpTorchOnCursor();
+    if (!torch && !(previewFloorPickupCompleted && previewHeldFloorItem != null)) return;
+    if (!torch && IsHoldingUnstorableItem()) return;
+    if (torch) ConvertHeldTorchToItem();
+    if (!TrySwapHeldItemWithSlot(leader, slot.x, slot.y)) return;
+    SaveSessionPrefs();
+  }
+
   private static string UnityThrowTraceCsv(string value)
   {
     return "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
@@ -2392,6 +2412,7 @@ public partial class ViewportLayoutEditor
       previewDroppedTorches.Remove(item.id);
       previewDroppedTorchOrder.RemoveAt(i);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+      TryAutoStorePickupInLeaderPack();
       RefreshEditModePreview();
       return true;
     }
