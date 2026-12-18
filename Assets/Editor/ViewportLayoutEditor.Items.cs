@@ -1721,6 +1721,18 @@ public partial class ViewportLayoutEditor
 
   // After the original missile ticks, transfer the SAME physical item
   // instance into the normal floor system. Timing is configured by ViewEdit.
+  // Owner 2026-12-18: a thrown item (from the hand or the weapon slot) never
+  // passes a door. Only an open (0) or destroyed (5) door lets it through;
+  // otherwise it lands on the tile it is leaving, in front of the door.
+  private bool IsClosedDoorForThrownItem(int x, int y)
+  {
+    if (previewMiniMap == null
+        || previewMiniMap.GetTile(x, y).SourceType != DungeonSourceTileType.Door)
+      return false;
+    return !(previewMiniMap.TryGetDoorData(x, y, out DungeonMap.DoorData door)
+        && (door.CurrentState == 0 || door.CurrentState == 5));
+  }
+
   private void UpdateSuspendedThrowLandings()
   {
     if (suspendedThrownItems.Count == 0) return;
@@ -1748,8 +1760,13 @@ public partial class ViewportLayoutEditor
           int nextX = item.tileX + item.forwardX;
           int nextY = item.tileY + item.forwardY;
           EnsurePreviewMiniMapLoaded();
-          if (previewMiniMap == null || !PreviewTileIsOpen(nextX, nextY))
+          if (previewMiniMap == null || !PreviewTileIsOpen(nextX, nextY)
+              || IsClosedDoorForThrownItem(nextX, nextY))
           {
+            // Stopped by a door: the item keeps the corner it flew along, which is
+            // the tile edge touching the door.
+            item.doorBlocked = previewMiniMap != null
+                && PreviewTileIsOpen(nextX, nextY);
             TraceUnityThrow("BLOCKED", item, "next tile=" + nextX + ":" + nextY);
             land = true;
           }
@@ -1790,9 +1807,13 @@ public partial class ViewportLayoutEditor
         changed = true;
         continue;
       }
-      string corner = item.silentWallDrop
-          ? item.landingCorner
-          : FloorForwardVisibleCornerForFacing(item.direction, item.right);
+      // Door stop: the far (upper) left or right corner of the tile, next to the
+      // door, in the lane the item was thrown along.
+      string corner = item.doorBlocked
+          ? GetFarCornerNextToDoor(item.direction, item.right)
+          : item.silentWallDrop
+              ? item.landingCorner
+              : FloorForwardVisibleCornerForFacing(item.direction, item.right);
       // Prefer the physical item's saved type, not a newly allocated object.
       if (item.torch)
       {
@@ -2137,6 +2158,23 @@ public partial class ViewportLayoutEditor
       case DungeonFacing.South: return right ? "W" : "S";
       default:                  return right ? "N" : "W";
     }
+  }
+
+  // The corner on the far edge of a tile (the side the party looks toward), on the
+  // left or right of the lane. Worked out from the view basis, so it does not
+  // depend on how the corner letters were numbered.
+  private static string GetFarCornerNextToDoor(DungeonFacing facing, bool right)
+  {
+    GetFloorItemViewBasis(facing, out int forwardX, out int forwardY,
+        out int rightX, out int rightY);
+    foreach (string name in new[] { "N", "E", "S", "W" })
+    {
+      if (!TryGetFloorItemSubSquareOffset(name, out int ox, out int oy)) continue;
+      int forward = ox * forwardX + oy * forwardY;
+      int lateral = ox * rightX + oy * rightY;
+      if (forward > 0 && (lateral > 0) == right) return name;
+    }
+    return FloorForwardVisibleCornerForFacing(facing, right);
   }
 
   private static string FloorForwardVisibleCornerForFacing(DungeonFacing facing, bool right)

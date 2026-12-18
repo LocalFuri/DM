@@ -384,6 +384,21 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  private const string PrefsLightBrightnessKey = "ViewportLayoutEditor.LightBrightness";
+  private const string PrefsLightStageKey = "ViewportLayoutEditor.LightStage";
+
+  // Puts back the level of the last D1-D6 click (called on enable). Without a
+  // stored click the level is D1. The brightness is recomputed from the level in
+  // the same way as the click does, so it also fits the current party.
+  private void RestoreStoredLightLevel()
+  {
+    int stage = Mathf.Clamp(EditorPrefs.GetInt(PrefsLightStageKey, 1), 1, 6);
+    previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
+    previewMagicBrightness = Mathf.Max(0,
+        DosPaletteBrightnessThresholds[stage - 1] - ComputeDosIllumuletLight());
+    previewDungeonLightStage = stage;
+  }
+
   // Testing aid for a D1-D6 click: cancels all light and darkness timers, puts
   // held torches into the backpack and sets the level. The light it leaves does
   // not fade; later spells and torches add to it.
@@ -394,6 +409,9 @@ public partial class ViewportLayoutEditor
     previewMagicBrightness = Mathf.Max(0,
         DosPaletteBrightnessThresholds[stage - 1] - ComputeDosIllumuletLight());
     UpdateAutomaticLightStage();
+    // Owner 2026-12-18: the level set by a D1-D6 click survives script recompiles.
+    EditorPrefs.SetInt(PrefsLightBrightnessKey, previewMagicBrightness);
+    EditorPrefs.SetInt(PrefsLightStageKey, previewDungeonLightStage);
     SaveSessionPrefs();
     PresentEditModePreviewToGameView();
     Repaint();

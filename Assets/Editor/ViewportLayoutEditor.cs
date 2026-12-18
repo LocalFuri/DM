@@ -3586,6 +3586,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     selectedPieceIndex = EditorPrefs.GetInt(PrefsSelectedPieceIndexKey, 0);
     ClampSelectedPieceIndex();
     RestoreChampionPartySession();
+    RestoreStoredLightLevel();
   }
 
   private void SaveSessionPrefs()

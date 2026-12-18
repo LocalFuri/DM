@@ -693,6 +693,7 @@ public partial class ViewportLayoutEditor
     internal float displayY;
     internal bool releaseCaptured;
     internal bool silentWallDrop;
+    internal bool doorBlocked; // stopped by a door: lands on its flight corner
     internal float wallStartY;
     internal double wallDropStartTime;
     internal double landingTime;
