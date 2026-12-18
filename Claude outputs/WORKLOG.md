@@ -18,7 +18,7 @@ Nothing below has been compiled or run in Unity by Claude except where a Console
 - Dungeon Features double-click teleport: faces the item/monster/ornament shown (several floor items: facing that shows most, repeat double-click rotates); wall ornaments viewed from the open side; floor ornaments from an open neighbour. Door tiles, monster tiles and non-ornament walls are refused with Buzzer01.wav (also in ViewEdit when a pose request is refused).
 - Level 1 10,-1 boundary-wall Fountain (O01111) removed from DungeonFeaturePlacements.json (DOS has none). 52 other randomBoundaryWall entries are unverified.
 - Monster in front of a portcullis: draw order is now depth by depth, monsters then door panel (Ornaments.cs loop, Monsters.cs onlyDepth).
-- Pickups (floor, alcove, wall torch holder, ground torch) go straight to the party leader's first free backpack slot (TryAutoStorePickupInLeaderPack).
+- Standing rule (owner, 2026-12-18 22:26): picking up an item or torch from the floor, an alcove or a holder ALWAYS puts it on the mouse cursor (cursor changes). Never auto-store it in any party member's inventory. (An auto-store to the leader's pack was tried and removed.)
 - APPROVED (owner, 2026-12-18 22:20): monster strike/move sounds play through the editor preview player; the hidden AudioSource was silent in Edit Mode. No pan or rear muffling any more.
 
 ### Open

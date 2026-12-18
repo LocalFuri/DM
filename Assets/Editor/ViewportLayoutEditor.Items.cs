@@ -803,6 +803,7 @@ public partial class ViewportLayoutEditor
     return -1;
   }
 
+  private static readonly HashSet<string> s_loggedDrawnFloorItems = new HashSet<string>();
   private void BlitFloorItemsIntoPreview(Color32[] pixels)
   {
     if (pixels == null)
@@ -856,6 +857,11 @@ public partial class ViewportLayoutEditor
       {
         Color32[] before = trace ? (Color32[])pixels.Clone() : null;
         BlitNativeDosFloorItem(pixels, item, texture, indexInPile, maskByWalls: true);
+        string drawnKey = previewDungeonLevel + ":" + previewX + ":" + previewY + ":" + previewFacing + ":" + GetFloorItemInstanceId(item);
+        if (s_loggedDrawnFloorItems.Add(drawnKey))
+          Debug.Log("[FLOOR ITEM DRAWN] viewer " + previewX + "," + previewY + " " + previewFacing + ": '" + item.type
+              + "' id " + GetFloorItemInstanceId(item) + " at " + item.x + "," + item.y + " cell " + item.cell
+              + (item.inWallRecess ? " (wall recess)" : "") + " depth " + depth + (isRight ? " right" : ""));
         if (trace)
         {
           floorTraceIndices = new List<int>();
@@ -1001,6 +1007,7 @@ public partial class ViewportLayoutEditor
       int pileOrder, bool maskByWalls = false)
   {
     Texture2D scaled = null;
+    Texture2D keyedCopy = null;
     try
     {
       var r = ResolveNativeDosFloorItem(item, pileOrder);
@@ -1029,7 +1036,8 @@ public partial class ViewportLayoutEditor
         if (!exact && !(WaterContainerCapacity(item.type) == 1 && TryGetMonsterSourcePaletteIndex(c, out _)))
           throw new InvalidDataException("Non-DOS native artwork colour");
       }
-      scaled=GenerateDmScaledWallDecoration(texture,r.Width,r.Height,map,"DOS floor "+item.type);
+      keyedCopy = StripCyanEdgeKey(texture);
+      scaled=GenerateDmScaledWallDecoration(keyedCopy != null ? keyedCopy : texture,r.Width,r.Height,map,"DOS floor "+item.type);
       if(scaled==null) throw new InvalidDataException("DOS sampling failed");
       BlitStrictDosOrnamentRect(pixels, scaled, r, out _,
           maskByWalls ? paintedWallDepths : null,
@@ -1037,7 +1045,48 @@ public partial class ViewportLayoutEditor
           lateralDoorDepths: maskByWalls ? paintedLateralDoorDepths : null);
     }
     catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
-    finally { if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled); }
+    finally
+    {
+      if(scaled!=null) UnityEngine.Object.DestroyImmediate(scaled);
+      if(keyedCopy!=null) UnityEngine.Object.DestroyImmediate(keyedCopy);
+    }
+  }
+
+  // Some original item PNGs carry a pure-cyan (0,255,255) margin used as a transparency key.
+  // Only cyan connected to the sprite edge is made transparent; cyan inside the art stays.
+  // Returns null when the sprite has no such edge key.
+  private static Texture2D StripCyanEdgeKey(Texture2D source)
+  {
+    int w = source.width, h = source.height;
+    Color32[] px = source.GetPixels32();
+    bool[] seen = new bool[px.Length];
+    var stack = new Stack<int>();
+    System.Action<int> push = i =>
+    {
+      if (seen[i]) return;
+      Color32 c = px[i];
+      if (c.a == 0 || (c.r == 0 && c.g == 255 && c.b == 255)) { seen[i] = true; stack.Push(i); }
+    };
+    for (int x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (int y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    bool any = false;
+    while (stack.Count > 0)
+    {
+      int i = stack.Pop();
+      if (px[i].a != 0) { px[i] = new Color32(0, 0, 0, 0); any = true; }
+      int x = i % w, y = i / w;
+      if (x > 0) push(i - 1);
+      if (x < w - 1) push(i + 1);
+      if (y > 0) push(i - w);
+      if (y < h - 1) push(i + w);
+    }
+    if (!any) return null;
+    var t = new Texture2D(w, h, TextureFormat.RGBA32, false);
+    t.hideFlags = HideFlags.HideAndDontSave;
+    t.filterMode = FilterMode.Point;
+    t.SetPixels32(px);
+    t.Apply(false, false);
+    return t;
   }
 
   private void BlitProjectedFloorItem(Color32[] pixels, FloorItemPlacement item, Texture2D texture, FloorItemDepth depth, bool isRight, Vector2Int pileOffset, int pileOrder = 0)
@@ -1603,7 +1652,6 @@ public partial class ViewportLayoutEditor
         previewHeldTorchId = id;
         previewHeldTorchCursor = cursor;
         Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-        TryAutoStorePickupInLeaderPack();
         RefreshEditModePreview();
         return true;
       }
@@ -1617,30 +1665,11 @@ public partial class ViewportLayoutEditor
       previewHeldFloorItemCursor = cursor;
       previewFloorPickupCompleted = true;
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-      TryAutoStorePickupInLeaderPack();
       RefreshEditModePreview();
       return true;
     }
     return false;
   }
-
-  // Owner 2026-12-18: an item or torch picked up from the floor, an alcove or a
-  // wall holder goes straight to the first free backpack slot of the party
-  // leader. With no leader, no free slot or an unstorable item it stays on the cursor.
-  private void TryAutoStorePickupInLeaderPack()
-  {
-    if (partyLeaderIndex < 0) return;
-    HeroDefinition leader = GetResurrectedPartyChampion(partyLeaderIndex);
-    if (leader == null || GetPreviewChampionHealth(leader) <= 0) return;
-    if (!TryFindFreeChampionBackpackSlot(leader, out Vector2Int slot)) return;
-    bool torch = HasPickedUpTorchOnCursor();
-    if (!torch && !(previewFloorPickupCompleted && previewHeldFloorItem != null)) return;
-    if (!torch && IsHoldingUnstorableItem()) return;
-    if (torch) ConvertHeldTorchToItem();
-    if (!TrySwapHeldItemWithSlot(leader, slot.x, slot.y)) return;
-    SaveSessionPrefs();
-  }
-
   private static string UnityThrowTraceCsv(string value)
   {
     return "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
@@ -2412,7 +2441,6 @@ public partial class ViewportLayoutEditor
       previewDroppedTorches.Remove(item.id);
       previewDroppedTorchOrder.RemoveAt(i);
       Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-      TryAutoStorePickupInLeaderPack();
       RefreshEditModePreview();
       return true;
     }

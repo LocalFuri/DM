@@ -182,25 +182,44 @@ public partial class ViewportLayoutEditor
   // Ordinary standard wall slots use the regression-tested DOS resolver.
   // Champion frames and F1 portraits use the same standard slots.
   // Special faces and floor decorations remain unresolved.
+  // Diagnostic: which blit stage touches the right-edge region x 205..223, y 95..125 (screen).
+  private static readonly HashSet<string> s_probeLogged = new HashSet<string>();
+  private static Color32[] ProbeRegion(Color32[] pixels)
+  {
+    var r = new Color32[19 * 31];
+    for (int y = 0; y < 31; y++) for (int x = 0; x < 19; x++)
+      r[y * 19 + x] = pixels[(PreviewHeight - 1 - (95 + y)) * PreviewWidth + 205 + x];
+    return r;
+  }
+  private void ProbeReport(Color32[] before, Color32[] pixels, string stage)
+  {
+    int changed = 0;
+    for (int y = 0; y < 31; y++) for (int x = 0; x < 19; x++)
+      if (!pixels[(PreviewHeight - 1 - (95 + y)) * PreviewWidth + 205 + x].Equals(before[y * 19 + x])) changed++;
+    if (changed == 0) return;
+    string key = previewDungeonLevel + ":" + previewX + ":" + previewY + ":" + previewFacing + ":" + stage;
+    if (s_probeLogged.Add(key))
+      Debug.Log("[PROBE] viewer " + previewX + "," + previewY + " " + previewFacing + " stage " + stage + " changed " + changed + " px in right-edge region");
+  }
   private void BlitPostMapFeaturesAndOrnamentsIntoPreview(Color32[] pixels, bool side2OrnamentsDrawn)
   {
-    BlitStrictDosWallOrnaments(pixels, skipSide2: side2OrnamentsDrawn);
-    BlitDosNativeFloorOrnaments(pixels);
-    BlitDroppedTorchesIntoPreview(pixels);
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitStrictDosWallOrnaments(pixels, skipSide2: side2OrnamentsDrawn); ProbeReport(probeBefore, pixels, "WallOrnaments"); }
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitDosNativeFloorOrnaments(pixels); ProbeReport(probeBefore, pixels, "FloorOrnaments"); }
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitDroppedTorchesIntoPreview(pixels); ProbeReport(probeBefore, pixels, "DroppedTorches"); }
     PatchAltarInscriptionMortarJoint(pixels);
     if (HasVisibleEnabledWallInscriptionAtPreviewPose())
-      BlitWallInscriptionsIntoPreview(pixels);
-    BlitFloorItemsIntoPreview(pixels);
-    BlitMonsterDeathCloud(pixels);
+      { Color32[] probeBefore = ProbeRegion(pixels); BlitWallInscriptionsIntoPreview(pixels); ProbeReport(probeBefore, pixels, "Inscriptions"); }
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitFloorItemsIntoPreview(pixels); ProbeReport(probeBefore, pixels, "FloorItems"); }
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitMonsterDeathCloud(pixels); ProbeReport(probeBefore, pixels, "DeathCloud"); }
     // At each depth, draw the center jambs, panel, then button.
     // Lateral doors are drawn in the depth-ordered wall pass above.
-    BlitSuspendedThrownItemsIntoPreview(pixels);
-    BlitSpellMissiles(pixels);
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitSuspendedThrownItemsIntoPreview(pixels); ProbeReport(probeBefore, pixels, "ThrownItems"); }
+    { Color32[] probeBefore = ProbeRegion(pixels); BlitSpellMissiles(pixels); ProbeReport(probeBefore, pixels, "SpellMissiles"); }
     for (int depth = 3; depth >= 1; depth--)
     {
       // Owner 2026-12-18: far to near. Monsters in this depth's tile (including a
       // doorway) go under the door panel; nearer monsters are drawn after it.
-      BlitDosNativeMonstersIntoPreview(pixels, depth);
+      { Color32[] probeBefore = ProbeRegion(pixels); BlitDosNativeMonstersIntoPreview(pixels, depth); ProbeReport(probeBefore, pixels, "Monsters D"+depth+""); }
       BlitDosDoorJambsAtDepth(pixels, depth);
       BlitDosDoorPanels(pixels, lateralDepth: 0, centerDepth: depth);
       BlitClosingDoorOccupants(pixels, depth);
