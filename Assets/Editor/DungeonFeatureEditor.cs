@@ -5119,11 +5119,27 @@ public class DungeonFeatureEditor : EditorWindow
     {
       // Multiple floor records can share a tile; start with the first one.
       // Their cell directions are supplied by DungeonFeaturePlacements.json.
-      if (!TryFloorItemFacing(f1Items[0].direction, out DungeonFacing itemFacing))
+      // Owner 2026-12-18: face the item the user is looking for. With an
+      // active search, pick the record on this tile that matches the query.
+      FloorItemPlacementRecord facingItem = f1Items[0];
+      if (!string.IsNullOrWhiteSpace(featureSearchText))
+      {
+        string facingQuery = featureSearchText.Trim();
+        foreach (FloorItemPlacementRecord candidate in f1Items)
+        {
+          if (candidate != null
+              && FeatureNameMatches(GetFloorItemDisplayName(candidate), facingQuery))
+          {
+            facingItem = candidate;
+            break;
+          }
+        }
+      }
+      if (!TryFloorItemFacing(facingItem.direction, out DungeonFacing itemFacing))
       {
         Debug.LogError("Dungeon Features: Invalid floor-item direction for "
-            + f1Items[0].id + " at (" + x + "," + y + "): '"
-            + f1Items[0].direction + "'. Teleport cancelled.");
+            + facingItem.id + " at (" + x + "," + y + "): '"
+            + facingItem.direction + "'. Teleport cancelled.");
         current.Use();
         return;
       }
