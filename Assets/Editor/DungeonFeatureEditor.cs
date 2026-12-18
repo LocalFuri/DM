@@ -4481,11 +4481,23 @@ public class DungeonFeatureEditor : EditorWindow
 
   private bool TryTeleportToWallOrnament(int tileX, int tileY)
   {
-    OriginalWallOrnamentMarker marker =
-        FindWallOrnamentAtTile(
-            resolvedWallOrnaments,
-            tileX,
-            tileY);
+    OriginalWallOrnamentMarker marker = null;
+    // Owner 2026-12-18: with an active search, face the matching ornament.
+    if (!string.IsNullOrWhiteSpace(featureSearchText) && resolvedWallOrnaments != null)
+    {
+      string ornamentQuery = featureSearchText.Trim();
+      foreach (OriginalWallOrnamentMarker candidate in resolvedWallOrnaments)
+      {
+        if (candidate != null && candidate.X == tileX && candidate.Y == tileY
+            && FeatureNameMatches(candidate.Type, ornamentQuery))
+        {
+          marker = candidate;
+          break;
+        }
+      }
+    }
+    if (marker == null)
+      marker = FindWallOrnamentAtTile(resolvedWallOrnaments, tileX, tileY);
 
     if (marker == null)
       return false;
@@ -5113,6 +5125,36 @@ public class DungeonFeatureEditor : EditorWindow
     // Floor objects use the CURRENT tile for F1. One tile ahead is F2.
     // Use the placement's own CSBwin cell direction to orient the player.
     // Single-click floor-item inspection is handled above without teleporting.
+    // Owner 2026-12-18: monsters are handled like floor items - face the
+    // monster group's own cell direction.
+    if (doubleClick && monsterGroups.TryGetValue(
+            PackFloorFeatureTile(x, y), out FloorItemPlacementRecord monsterHere)
+        && monsterHere != null)
+    {
+      bool hasItems = resolvedFloorItems.TryGetValue(
+          PackFloorFeatureTile(x, y), out List<FloorItemPlacementRecord> itemsHere)
+          && itemsHere != null && itemsHere.Count > 0;
+      bool searchWantsMonster = !string.IsNullOrWhiteSpace(featureSearchText)
+          && (FeatureNameMatches(GetMonsterMapName(monsterHere.thing.Type), featureSearchText.Trim())
+              || string.Equals("Monster", featureSearchText.Trim(), System.StringComparison.OrdinalIgnoreCase));
+      if ((!hasItems || searchWantsMonster)
+          && TryFloorItemFacing(monsterHere.direction, out DungeonFacing monsterFacing))
+      {
+        selectedX = x;
+        selectedY = y;
+        selectedFacing = monsterFacing;
+        EditorPrefs.SetInt(ViewEditPreviewLevelKey, currentDungeonLevel);
+        EditorPrefs.SetInt(ViewEditPreviewXKey, x);
+        EditorPrefs.SetInt(ViewEditPreviewYKey, y);
+        EditorPrefs.SetInt(ViewEditPreviewFacingKey, (int)selectedFacing);
+        current.Use();
+        GUI.changed = true;
+        Repaint();
+        CloseAfterGridTeleport();
+        return;
+      }
+    }
+
     if (doubleClick && resolvedFloorItems.TryGetValue(
             PackFloorFeatureTile(x, y), out List<FloorItemPlacementRecord> f1Items)
         && f1Items != null && f1Items.Count > 0)

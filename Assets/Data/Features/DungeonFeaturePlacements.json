@@ -77239,31 +77239,6 @@
       }
     },
     {
-      "id": "O01111",
-      "source": "randomBoundaryWall",
-      "level": 1,
-      "localX": 10,
-      "localY": -1,
-      "globalX": 10,
-      "globalY": 13,
-      "direction": "S",
-      "recordType": "RandomWallOrnament",
-      "ornamentOrdinal": 3,
-      "domain": "Wall",
-      "normalisedX": 10,
-      "normalisedY": -1,
-      "normalisedGlobalX": 10,
-      "normalisedGlobalY": 13,
-      "normalisedFace": "S",
-      "classificationBasis": "DOS virtual boundary wall next to corridor/pit; local coordinate deterministic hash; alcoves excluded",
-      "resolved": {
-        "sourceId": 35,
-        "type": "Fountain",
-        "sourceName": "Fountain",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O01112",
       "source": "randomBoundaryWall",
       "level": 1,
