@@ -25,7 +25,36 @@ public partial class ViewportLayoutEditor
     windows[0].SaveViewportScreenshot();
   }
 
-  private void SaveViewportScreenshot()
+  // Tools/DM/Capture Throw Frames: one 224x136 PNG per flight stage of every
+  // throw, in C:/download/throw (for measuring flight sprites).
+  private const string CaptureThrowFramesPref = "DM.CaptureThrowFrames";
+  private readonly System.Collections.Generic.Dictionary<string, int> capturedThrowStages
+      = new System.Collections.Generic.Dictionary<string, int>();
+
+  [MenuItem("Tools/Capture Throw Frames &c")]
+  private static void ToggleCaptureThrowFrames()
+  {
+    EditorPrefs.SetBool(CaptureThrowFramesPref, !EditorPrefs.GetBool(CaptureThrowFramesPref, false));
+  }
+
+  [MenuItem("Tools/Capture Throw Frames &c", true)]
+  private static bool ToggleCaptureThrowFramesValidate()
+  {
+    Menu.SetChecked("Tools/Capture Throw Frames", EditorPrefs.GetBool(CaptureThrowFramesPref, false));
+    return true;
+  }
+
+  private void CaptureThrowFrame(SuspendedThrownItem item)
+  {
+    if (item == null || item.silentWallDrop || !EditorPrefs.GetBool(CaptureThrowFramesPref, false)) return;
+    if (capturedThrowStages.TryGetValue(item.id, out int done) && done == item.flightStage) return;
+    capturedThrowStages[item.id] = item.flightStage;
+    string name = "Throw_" + (item.itemType ?? "item").Replace(' ', '_') + "_"
+        + (item.right ? "R" : "L") + "_" + item.id + "_s" + item.flightStage.ToString("00") + ".png";
+    SaveViewportScreenshot("throw/" + name, true);
+  }
+
+  private void SaveViewportScreenshot(string customName = null, bool quiet = false)
   {
     if (editModePreviewTexture == null
         || editModePreviewTexture.width != PreviewWidth
@@ -71,11 +100,12 @@ public partial class ViewportLayoutEditor
       Object.DestroyImmediate(texture);
 
       Directory.CreateDirectory(ViewportScreenshotFolder);
-      string name = "DM_L" + previewDungeonLevel + "_" + previewX + "_" + previewY + "_"
+      string name = customName ?? "DM_L" + previewDungeonLevel + "_" + previewX + "_" + previewY + "_"
           + previewFacing + "_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
       string path = ViewportScreenshotFolder + "/" + name;
+      Directory.CreateDirectory(Path.GetDirectoryName(path));
       File.WriteAllBytes(path, png);
-      Debug.Log("SCREENSHOT: saved " + DungeonViewportWidth + "x" + DungeonViewportHeight
+      if (!quiet) Debug.Log("SCREENSHOT: saved " + DungeonViewportWidth + "x" + DungeonViewportHeight
           + " viewport to " + path + " | pixels with alpha<255: " + transparentCount + transparentSample
           + " | pure cyan pixels: " + cyanCount + (cyanCount > 0 ? " x " + cyanMinX + ".." + cyanMaxX + " y " + cyanMinY + ".." + cyanMaxY : ""));
     }

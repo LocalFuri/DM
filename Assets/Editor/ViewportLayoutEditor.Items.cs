@@ -1768,6 +1768,7 @@ public partial class ViewportLayoutEditor
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.
     RefreshEditModePreview();
+    CaptureThrowFrame(item);
     RepaintGameViews();
     Repaint();
     ScheduleThrowSoundWithReleaseFrame();
@@ -1901,6 +1902,16 @@ public partial class ViewportLayoutEditor
         changed = true;
         continue;
       }
+      // ThrowRanges.json "landing": "vanish" removes the item on impact.
+      if (!item.silentWallDrop && ThrowLandingVanishes(physical.ItemType))
+      {
+        PlayItemLandingThudSound(item.impactCategory,
+            Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance));
+        previewItemInstances.Remove(item.id);
+        suspendedThrownItems.RemoveAt(i);
+        changed = true;
+        continue;
+      }
       // Door stop: the far (upper) left or right corner of the tile, next to the
       // door, in the lane the item was thrown along.
       // Also when the range ran out on the tile in front of a closed door.
@@ -1965,6 +1976,8 @@ public partial class ViewportLayoutEditor
       changed = true;
     }
     if (changed) { RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
+    for (int f = 0; f < suspendedThrownItems.Count; ++f)
+      if (suspendedThrownItems[f].releaseCaptured) CaptureThrowFrame(suspendedThrownItems[f]);
   }
 
   private static bool DispatchGameViewSuspendedThrowRelease(

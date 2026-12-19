@@ -5282,6 +5282,19 @@ public partial class ViewportLayoutEditor : EditorWindow
     float scale = DosAppleFlightW[stage] / (float)DosAppleFlightW[0];
     int width = Mathf.Max(1, Mathf.RoundToInt(vis.width * scale));
     int height = Mathf.Max(1, Mathf.RoundToInt(vis.height * scale));
+    // Measured DOS sizes from Assets/Data/ThrowRanges.json override the Apple ratio.
+    if (TryGetThrowBehavior(item.itemType, out ThrowRangeRow row)
+        && row.flightWidths != null && row.flightWidths.Length > 0
+        && row.flightWidths[0] > 0)
+    {
+      int last = row.flightWidths.Length - 1;
+      int s = Mathf.Min(item.flightStage, last);
+      scale = row.flightWidths[s] / (float)row.flightWidths[0];
+      width = Mathf.Max(1, row.flightWidths[s]);
+      height = row.flightHeights != null && row.flightHeights.Length > 0
+          ? Mathf.Max(1, row.flightHeights[Mathf.Min(s, row.flightHeights.Length - 1)])
+          : Mathf.Max(1, Mathf.RoundToInt(vis.height * scale));
+    }
     float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * scale;
     float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * scale;
     if (!item.right) centerX = 224f - centerX;

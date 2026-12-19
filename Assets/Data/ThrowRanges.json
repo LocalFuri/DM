@@ -1,5 +1,6 @@
 {
-  "note": "Maximum throw range in tiles per item, measured in the DOS original. Items not listed use the CSBwin formula. Add one row per item.",
+  "note": "Throw behaviour per item, DOS-measured values only. Fields (all optional): maxTiles = maximum range in tiles; flightWidths/flightHeights = sprite size in pixels per flight stage; landing = stay (default) or vanish. Items or fields not listed use the CSBwin formula and the Apple flight path.",
   "items": [
+    { "item": "Boulder", "landing": "stay" }
   ]
 }

@@ -124,26 +124,47 @@ public partial class ViewportLayoutEditor
     item.remainingRange = range;
   }
 
-  [System.Serializable] private class ThrowRangeRow { public string item; public int maxTiles; }
+  [System.Serializable] private class ThrowRangeRow
+  {
+    public string item;
+    public int maxTiles;          // 0 = use the formula
+    public int[] flightWidths;    // optional: measured DOS sprite width per flight stage
+    public int[] flightHeights;   // optional: matching heights
+    public string landing;        // "stay" (default) or "vanish"
+  }
   [System.Serializable] private class ThrowRangeTable { public ThrowRangeRow[] items; }
 
-  // Items missing from the table keep the formula. Read on every throw so
-  // edits to the JSON apply without a recompile.
-  private static bool TryGetThrowRangeCapTiles(string itemType, out int maxTiles)
+  // Items missing from the table keep the formula and default behaviour. Read on
+  // every call so edits to the JSON apply without a recompile.
+  private static bool TryGetThrowBehavior(string itemType, out ThrowRangeRow row)
   {
-    maxTiles = 0;
+    row = null;
     if (string.IsNullOrEmpty(itemType)) return false;
     TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ThrowRanges.json");
     ThrowRangeRow[] rows = asset != null ? JsonUtility.FromJson<ThrowRangeTable>(asset.text)?.items : null;
     if (rows == null) return false;
     string key = NormalizeChampionAssetKey(itemType);
-    foreach (ThrowRangeRow row in rows)
-      if (!string.IsNullOrEmpty(row.item) && row.maxTiles > 0
-          && NormalizeChampionAssetKey(row.item) == key)
+    foreach (ThrowRangeRow candidate in rows)
+      if (!string.IsNullOrEmpty(candidate.item)
+          && NormalizeChampionAssetKey(candidate.item) == key)
       {
-        maxTiles = row.maxTiles;
+        row = candidate;
         return true;
       }
     return false;
+  }
+
+  private static bool TryGetThrowRangeCapTiles(string itemType, out int maxTiles)
+  {
+    maxTiles = 0;
+    if (!TryGetThrowBehavior(itemType, out ThrowRangeRow row) || row.maxTiles <= 0) return false;
+    maxTiles = row.maxTiles;
+    return true;
+  }
+
+  private static bool ThrowLandingVanishes(string itemType)
+  {
+    return TryGetThrowBehavior(itemType, out ThrowRangeRow row)
+        && string.Equals(row.landing, "vanish", System.StringComparison.OrdinalIgnoreCase);
   }
 }
