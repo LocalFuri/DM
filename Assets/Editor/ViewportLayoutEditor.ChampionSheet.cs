@@ -925,6 +925,7 @@ public partial class ViewportLayoutEditor
       TryAutoEquipHeldArmor(championName);
     championSheetName = championName;
     championSheetVisible = true;
+    SyncPartyLeaderToChampionSheet(championName);
     championEyeMoved = false;
     championEyeMiddle = false;
     championEyeStatsVisible = false;
@@ -1161,6 +1162,7 @@ public partial class ViewportLayoutEditor
   {
     championSheetName = hero.Name;
     championSheetVisible = true;
+    SyncPartyLeaderToChampionSheet(hero.Name);
     championEyeMoved = false;
     championHeldItemOverEye = false;
     championEyeMiddle = false;
@@ -1186,6 +1188,21 @@ public partial class ViewportLayoutEditor
       SaveSessionPrefs();
       return;
     }
+  }
+
+  // Opening a champion's inventory: the spell panel tab and the action menu on
+  // the right show the same champion (owner 2026-12-19). Silent.
+  private void SyncPartyLeaderToChampionSheet(string championName)
+  {
+    int slot = recruitedChampionNames?.IndexOf(championName) ?? -1;
+    if (slot < 0) return;
+    HeroDefinition hero = GetResurrectedPartyChampion(slot);
+    if (hero == null || hero.Resources == null || GetPreviewChampionHealth(hero) <= 0) return;
+    previewSpellcasterName = hero.Name;
+    if (previewActingChampionSlot >= 0)
+      previewActingChampionSlot = IsPreviewActionDisabled(hero.Name)
+          || GetPreviewActionMenuActions(hero) == null ? -1 : slot;
+    SaveChampionPartySession();
   }
 
   private void SelectPreviewPartyLeader(int slot)

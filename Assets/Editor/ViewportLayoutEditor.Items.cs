@@ -1768,7 +1768,6 @@ public partial class ViewportLayoutEditor
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.
     RefreshEditModePreview();
-    CaptureThrowFrame(item);
     RepaintGameViews();
     Repaint();
     ScheduleThrowSoundWithReleaseFrame();
@@ -1976,8 +1975,6 @@ public partial class ViewportLayoutEditor
       changed = true;
     }
     if (changed) { RefreshEditModePreview(); RepaintGameViews(); Repaint(); }
-    for (int f = 0; f < suspendedThrownItems.Count; ++f)
-      if (suspendedThrownItems[f].releaseCaptured) CaptureThrowFrame(suspendedThrownItems[f]);
   }
 
   private static bool DispatchGameViewSuspendedThrowRelease(

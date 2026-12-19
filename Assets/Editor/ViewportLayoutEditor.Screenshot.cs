@@ -25,33 +25,119 @@ public partial class ViewportLayoutEditor
     windows[0].SaveViewportScreenshot();
   }
 
-  // Tools/DM/Capture Throw Frames: one 224x136 PNG per flight stage of every
-  // throw, in C:/download/throw (for measuring flight sprites).
-  private const string CaptureThrowFramesPref = "DM.CaptureThrowFrames";
-  private readonly System.Collections.Generic.Dictionary<string, int> capturedThrowStages
-      = new System.Collections.Generic.Dictionary<string, int>();
+  // Tools/Capture Throw Frames (Alt+T): toggles an AVI recording of the 224x136
+  // dungeon viewport, 25 fps, uncompressed 24-bit, saved in C:/download as
+  // DM_Throw_<time>.avi when switched off.
+  private const int ThrowAviFps = 25;
+  private static System.IO.FileStream s_aviStream;
+  private static string s_aviPath;
+  private static int s_aviFrames;
+  private static double s_aviLastFrame;
+  private static readonly System.Collections.Generic.List<int> s_aviOffsets
+      = new System.Collections.Generic.List<int>();
 
-  [MenuItem("Tools/Capture Throw Frames &c")]
+  [MenuItem("Tools/Capture Throw Frames &t", false, 135)]
   private static void ToggleCaptureThrowFrames()
   {
-    EditorPrefs.SetBool(CaptureThrowFramesPref, !EditorPrefs.GetBool(CaptureThrowFramesPref, false));
+    if (s_aviStream != null) { StopThrowAvi(); return; }
+    Directory.CreateDirectory(ViewportScreenshotFolder);
+    s_aviPath = ViewportScreenshotFolder + "/DM_Throw_"
+        + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".avi";
+    s_aviStream = new FileStream(s_aviPath, FileMode.Create, FileAccess.ReadWrite);
+    s_aviFrames = 0;
+    s_aviOffsets.Clear();
+    s_aviLastFrame = 0;
+    WriteAviHeader();
+    EditorApplication.update += AviUpdate;
+    AssemblyReloadEvents.beforeAssemblyReload += StopThrowAvi;
   }
 
-  [MenuItem("Tools/Capture Throw Frames &c", true)]
+  [MenuItem("Tools/Capture Throw Frames &t", true, 135)]
   private static bool ToggleCaptureThrowFramesValidate()
   {
-    Menu.SetChecked("Tools/Capture Throw Frames", EditorPrefs.GetBool(CaptureThrowFramesPref, false));
+    Menu.SetChecked("Tools/Capture Throw Frames", s_aviStream != null);
     return true;
   }
 
-  private void CaptureThrowFrame(SuspendedThrownItem item)
+  private static void AviUpdate()
   {
-    if (item == null || item.silentWallDrop || !EditorPrefs.GetBool(CaptureThrowFramesPref, false)) return;
-    if (capturedThrowStages.TryGetValue(item.id, out int done) && done == item.flightStage) return;
-    capturedThrowStages[item.id] = item.flightStage;
-    string name = "Throw_" + (item.itemType ?? "item").Replace(' ', '_') + "_"
-        + (item.right ? "R" : "L") + "_" + item.id + "_s" + item.flightStage.ToString("00") + ".png";
-    SaveViewportScreenshot("throw/" + name, true);
+    if (s_aviStream == null) return;
+    double now = EditorApplication.timeSinceStartup;
+    if (now - s_aviLastFrame < 1.0 / ThrowAviFps) return;
+    s_aviLastFrame = now;
+    ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
+    if (windows == null || windows.Length == 0) return;
+    Texture2D tex = windows[0].editModePreviewTexture;
+    if (tex == null || tex.width != PreviewWidth || tex.height != PreviewHeight) return;
+    Color32[] frame = tex.GetPixels32();
+    int w = DungeonViewportWidth, h = DungeonViewportHeight;
+    int firstRow = PreviewHeight - ViewportScreenshotScreenTop - h;
+    byte[] data = new byte[w * h * 3];
+    for (int r = 0; r < h; r++)          // bottom-up rows, as AVI stores them
+      for (int x = 0; x < w; x++)
+      {
+        Color32 c = frame[(firstRow + r) * PreviewWidth + x];
+        int i = (r * w + x) * 3;
+        data[i] = c.b; data[i + 1] = c.g; data[i + 2] = c.r;
+      }
+    var bw = new BinaryWriter(s_aviStream);
+    s_aviOffsets.Add((int)s_aviStream.Position - 220);
+    bw.Write(new byte[] { (byte)'0', (byte)'0', (byte)'d', (byte)'b' });
+    bw.Write(data.Length);
+    bw.Write(data);
+    s_aviFrames++;
+  }
+
+  private static void AviFourCC(BinaryWriter bw, string cc)
+  {
+    bw.Write(System.Text.Encoding.ASCII.GetBytes(cc));
+  }
+
+  private static void WriteAviHeader()
+  {
+    int w = DungeonViewportWidth, h = DungeonViewportHeight, size = w * h * 3;
+    var bw = new BinaryWriter(s_aviStream);
+    AviFourCC(bw, "RIFF"); bw.Write(0); AviFourCC(bw, "AVI ");
+    AviFourCC(bw, "LIST"); bw.Write(192); AviFourCC(bw, "hdrl");
+    AviFourCC(bw, "avih"); bw.Write(56);
+    bw.Write(1000000 / ThrowAviFps); bw.Write(size * ThrowAviFps); bw.Write(0);
+    bw.Write(0x10); bw.Write(0); bw.Write(0); bw.Write(1); bw.Write(size);
+    bw.Write(w); bw.Write(h); bw.Write(0); bw.Write(0); bw.Write(0); bw.Write(0);
+    AviFourCC(bw, "LIST"); bw.Write(116); AviFourCC(bw, "strl");
+    AviFourCC(bw, "strh"); bw.Write(56);
+    AviFourCC(bw, "vids"); bw.Write(0); bw.Write(0); bw.Write(0); bw.Write(0);
+    bw.Write(1); bw.Write(ThrowAviFps); bw.Write(0); bw.Write(0); bw.Write(size);
+    bw.Write(-1); bw.Write(0); bw.Write((short)0); bw.Write((short)0);
+    bw.Write((short)w); bw.Write((short)h);
+    AviFourCC(bw, "strf"); bw.Write(40);
+    bw.Write(40); bw.Write(w); bw.Write(h); bw.Write((short)1); bw.Write((short)24);
+    bw.Write(0); bw.Write(size); bw.Write(0); bw.Write(0); bw.Write(0); bw.Write(0);
+    AviFourCC(bw, "LIST"); bw.Write(0); AviFourCC(bw, "movi");
+  }
+
+  private static void StopThrowAvi()
+  {
+    if (s_aviStream == null) return;
+    EditorApplication.update -= AviUpdate;
+    AssemblyReloadEvents.beforeAssemblyReload -= StopThrowAvi;
+    try
+    {
+      var bw = new BinaryWriter(s_aviStream);
+      int idxPos = (int)s_aviStream.Position;
+      AviFourCC(bw, "idx1"); bw.Write(16 * s_aviFrames);
+      int size = DungeonViewportWidth * DungeonViewportHeight * 3;
+      foreach (int off in s_aviOffsets)
+      { AviFourCC(bw, "00db"); bw.Write(0x10); bw.Write(off); bw.Write(size); }
+      int end = (int)s_aviStream.Position;
+      s_aviStream.Position = 4; bw.Write(end - 8);
+      s_aviStream.Position = 48; bw.Write(s_aviFrames);
+      s_aviStream.Position = 140; bw.Write(s_aviFrames);
+      s_aviStream.Position = 216; bw.Write(idxPos - 220);
+      bw.Flush();
+      Debug.Log("THROW AVI: saved " + s_aviFrames + " frames to " + s_aviPath);
+    }
+    catch (System.Exception ex) { Debug.LogError("THROW AVI: could not save: " + ex.Message); }
+    finally { s_aviStream.Dispose(); s_aviStream = null; }
   }
 
   private void SaveViewportScreenshot(string customName = null, bool quiet = false)
