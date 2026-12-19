@@ -2024,10 +2024,7 @@ public partial class ViewportLayoutEditor
       // The silent wall drop is transferred instantly; it must never enter
       // this visual-flight path.
       if (item.silentWallDrop) continue;
-      bool dosApple = previewItemInstances.TryGetValue(item.id,
-          out ItemInstance spriteInstance) && spriteInstance != null
-          && string.Equals(spriteInstance.ItemType, "Apple",
-              System.StringComparison.OrdinalIgnoreCase);
+      bool dosApple = !ItemSlotRules.IsNeverStorable(item.itemType);
       if (!TryGetActiveFlyingRect(item, out Rect sprite)) continue;
       RectInt visible = new RectInt(0, 0, tex.width, tex.height);
       if (dosApple && !TryGetFlyingVisiblePixels(src, tex.width, tex.height,

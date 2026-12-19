@@ -115,7 +115,35 @@ public partial class ViewportLayoutEditor
     // ThrowByCharacter: add the missile bonus, then random and mastery terms.
     int range = distance + missileBonus;
     range = range + Random.Range(0, 16) + range / 2 + throwMastery;
-    item.remainingRange = range;
     item.decay = decay;
+
+    // Owner table Assets/Data/ThrowRanges.json: measured DOS maximum in tiles
+    // per item. Two flight stages per tile, decay per stage.
+    if (TryGetThrowRangeCapTiles(item.itemType, out int maxTiles))
+      range = Mathf.Min(range, maxTiles * 2 * decay);
+    item.remainingRange = range;
+  }
+
+  [System.Serializable] private class ThrowRangeRow { public string item; public int maxTiles; }
+  [System.Serializable] private class ThrowRangeTable { public ThrowRangeRow[] items; }
+
+  // Items missing from the table keep the formula. Read on every throw so
+  // edits to the JSON apply without a recompile.
+  private static bool TryGetThrowRangeCapTiles(string itemType, out int maxTiles)
+  {
+    maxTiles = 0;
+    if (string.IsNullOrEmpty(itemType)) return false;
+    TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ThrowRanges.json");
+    ThrowRangeRow[] rows = asset != null ? JsonUtility.FromJson<ThrowRangeTable>(asset.text)?.items : null;
+    if (rows == null) return false;
+    string key = NormalizeChampionAssetKey(itemType);
+    foreach (ThrowRangeRow row in rows)
+      if (!string.IsNullOrEmpty(row.item) && row.maxTiles > 0
+          && NormalizeChampionAssetKey(row.item) == key)
+      {
+        maxTiles = row.maxTiles;
+        return true;
+      }
+    return false;
   }
 }

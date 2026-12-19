@@ -5265,9 +5265,31 @@ public partial class ViewportLayoutEditor : EditorWindow
       return TryGetDosAppleFlightRect(item, out rect);
     if (item != null && ItemSlotRules.IsNeverStorable(item.itemType))
       return TryGetZokatraFlightRect(item, out rect);
+    // Every other thrown item (boulder, rock, ...): its visible sprite follows the
+    // measured Apple path, scaled by the Apple's per-stage width ratio.
+    return TryGetGenericFlightRect(item, out rect);
+  }
+
+  private bool TryGetGenericFlightRect(SuspendedThrownItem item, out Rect rect)
+  {
     rect = new Rect();
-    // No measured DOS projection for this item: not drawn in flight, no fallback, no Console report.
-    return false;
+    if (item == null || item.flightStage < 0 || item.texture == null
+        || !item.texture.isReadable) return false;
+    Texture2D tex = item.texture;
+    if (!TryGetFlyingVisiblePixels(tex.GetPixels32(), tex.width, tex.height,
+        out RectInt vis)) return false;
+    int stage = Mathf.Clamp(item.flightStage, 0, DosAppleFlightW.Length - 1);
+    float scale = DosAppleFlightW[stage] / (float)DosAppleFlightW[0];
+    int width = Mathf.Max(1, Mathf.RoundToInt(vis.width * scale));
+    int height = Mathf.Max(1, Mathf.RoundToInt(vis.height * scale));
+    float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * scale;
+    float centerY = DosAppleVanishingY + (DosAppleStartCenterY - DosAppleVanishingY) * scale;
+    if (!item.right) centerX = 224f - centerX;
+    int x = Mathf.RoundToInt(centerX - width * 0.5f);
+    int y = Mathf.RoundToInt(centerY - height * 0.5f);
+    if (stage == 5) { x += item.right ? -3 : 3; y += 1; }
+    rect = new Rect(x, y, width, height);
+    return true;
   }
 
   private static UnityEngine.UIElements.VisualElement s_heldItemPointerOverlay;
