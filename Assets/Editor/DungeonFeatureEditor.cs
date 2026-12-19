@@ -3212,6 +3212,16 @@ public class DungeonFeatureEditor : EditorWindow
             out List<FloorItemPlacementRecord> playerTileItems)
         && playerTileItems != null && playerTileItems.Count > 0)
       InspectClickedFloorItems(selectedX, selectedY);
+    // A door on the player tile is shown too: its marker is revealed by the hold and the
+    // same door panel as a click on any other door opens.
+    if (!searchOverviewActive && map.TryGetDoorData(selectedX, selectedY, out _))
+    {
+      inspectedFloorItemX = inspectedFloorItemY = -1;
+      inspectedOrnamentX = inspectedOrnamentY = -1;
+      inspectedInscriptionX = inspectedInscriptionY = -1;
+      inspectedDoorX = selectedX;
+      inspectedDoorY = selectedY;
+    }
     current.Use();
     Repaint();
   }
