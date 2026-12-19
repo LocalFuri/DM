@@ -2303,7 +2303,9 @@ public partial class ViewportLayoutEditor
       case DungeonFacing.North: return right ? "S" : "W";
       case DungeonFacing.East:  return right ? "W" : "N";
       case DungeonFacing.South: return right ? "N" : "E";
-      default:                  return right ? "S" : "E";
+      // West: the visible corners are the east edge, NE ("E") and SE ("S"); the
+      // right lane is north. (Was swapped: right throws landed on the left.)
+      default:                  return right ? "E" : "S";
     }
   }
 
