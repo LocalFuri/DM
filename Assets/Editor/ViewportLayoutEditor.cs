@@ -5266,7 +5266,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     if (item != null && ItemSlotRules.IsNeverStorable(item.itemType))
       return TryGetZokatraFlightRect(item, out rect);
     rect = new Rect();
-    ReportFloorItemTextureProblem("Projectile", ItemArtworkRegistryPath, "DOS missile projection not verified");
+    // No measured DOS projection for this item: not drawn in flight, no fallback, no Console report.
     return false;
   }
 

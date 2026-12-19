@@ -803,7 +803,6 @@ public partial class ViewportLayoutEditor
     return -1;
   }
 
-  private static readonly HashSet<string> s_loggedDrawnFloorItems = new HashSet<string>();
   private void BlitFloorItemsIntoPreview(Color32[] pixels)
   {
     if (pixels == null)
@@ -857,11 +856,6 @@ public partial class ViewportLayoutEditor
       {
         Color32[] before = trace ? (Color32[])pixels.Clone() : null;
         BlitNativeDosFloorItem(pixels, item, texture, indexInPile, maskByWalls: true);
-        string drawnKey = previewDungeonLevel + ":" + previewX + ":" + previewY + ":" + previewFacing + ":" + GetFloorItemInstanceId(item);
-        if (s_loggedDrawnFloorItems.Add(drawnKey))
-          Debug.Log("[FLOOR ITEM DRAWN] viewer " + previewX + "," + previewY + " " + previewFacing + ": '" + item.type
-              + "' id " + GetFloorItemInstanceId(item) + " at " + item.x + "," + item.y + " cell " + item.cell
-              + (item.inWallRecess ? " (wall recess)" : "") + " depth " + depth + (isRight ? " right" : ""));
         if (trace)
         {
           floorTraceIndices = new List<int>();
@@ -1967,17 +1961,6 @@ public partial class ViewportLayoutEditor
           + "; corner=" + corner + " closedDoorAhead=" + closedDoorAhead
           + " doorBlocked=" + item.doorBlocked + " right=" + item.right
           + " facing=" + item.direction + " tile=" + item.tileX + "," + item.tileY);
-      if (!item.silentWallDrop)
-        Debug.Log("[THROW LAND] " + item.itemType + (item.torch ? " (torch)" : "")
-            + " tile " + item.tileX + "," + item.tileY
-            + " facing " + item.direction
-            + " clicked " + (item.right ? "RIGHT" : "LEFT") + " half"
-            + " -> corner " + corner + " (" + FloorCornerDiagonalName(corner) + ")"
-            + " closedDoorAhead=" + closedDoorAhead + " doorBlocked=" + item.doorBlocked
-            + " forwardTile " + (item.tileX + item.forwardX) + "," + (item.tileY + item.forwardY)
-            + " range left " + item.remainingRange + "/decay " + item.decay
-            + " steps " + item.flightStage
-            + " reason: " + (item.remainingRange <= item.decay ? "range exhausted" : "blocked"));
       suspendedThrownItems.RemoveAt(i);
       changed = true;
     }
@@ -2122,15 +2105,6 @@ public partial class ViewportLayoutEditor
     if (!TryResolveManualF1Drop(x, y,
         out int dropX, out int dropY, out string dropCorner))
     {
-      EnsurePreviewMiniMapLoaded();
-      Debug.LogWarning("F1 FLOOR DROP REJECTED: held=" + previewHeldFloorItemId
-          + ", click=(" + x + "," + y + ")"
-          + ", sheetVisible=" + championSheetVisible
-          + ", tile=(" + previewX + "," + previewY + ")"
-          + ", mapLoaded=" + (previewMiniMap != null)
-          + ", tileOpen=" + (previewMiniMap != null
-              && PreviewTileIsOpen(previewX, previewY))
-          + ". Item stays on cursor. Drop requires a valid floor click.");
       return false;
     }
 

@@ -28,9 +28,10 @@ Nothing below has been compiled or run in Unity by Claude except where a Console
 - Two monsters on one tile (23:38, NOT yet tested by owner): shown side by side on near-left and near-right (native positions 3 and 2) in Monsters.cs, size class < 2 only. 3 or 4 monsters keep the four-corner layout. Check at Level 1, 0,19 East (mummies on 1,19).
 - Teleport and pickup rules, door/monster draw order, monster attack sound, screenshot (F12) are done and approved earlier today; see the entries above.
 
+- Dungeon Features (2026-12-19, APPROVED): holding the left mouse button on the cyan player tile reveals the tile and, if a door lies there, opens the door panel as a click on any door does.
 ### Open
+- Debug lines [PROBE], [FLOOR ITEM DRAWN], [MONSTER SOUND] and [THROW LAND] removed (2026-12-19). Still in: the screenshot Console line with alpha and cyan pixel counts, and the extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
 - Untested after the last compile: two-monster layout (see above); S2/S3 side-lane monster rule uses 85% visible pixels (approved).
-- Debug output still in: [PROBE] (Ornaments.cs, region check of blit stages), [FLOOR ITEM DRAWN] (Items.cs), screenshot diagnostic counts, [MONSTER SOUND] Console lines (Monsters.cs) and [THROW LAND] Console line and extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.
 - Grate-type doors (portcullis) can let small items through in DOS (door type bit 2, random roll vs range, item fits in pouch, never a key). Not implemented.
 - Range case: an item whose range runs out on the tile before a closed door still lands on the far corner of that tile (not checked against DOS).
 - Pickup of items in a door tile and wall-depth masking of such items not tested.

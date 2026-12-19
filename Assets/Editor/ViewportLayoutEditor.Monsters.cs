@@ -533,9 +533,6 @@ public partial class ViewportLayoutEditor
 
   private void PlayMonsterPreviewSound(string soundPath, int level, int x, int y, bool movement)
   {
-    if (!movement)
-      Debug.Log("[MONSTER SOUND] strike " + soundPath + " monster " + x + "," + y
-          + " party " + previewX + "," + previewY + " level " + level + "/" + previewDungeonLevel);
     if (level != previewDungeonLevel || string.IsNullOrEmpty(soundPath)) return;
     DungeonAudioSettings settings = GetDungeonAudioSettings();
     bool stereo = settings?.amigaStereoMonsterSound == true;
@@ -548,8 +545,6 @@ public partial class ViewportLayoutEditor
     }
     if (gains.x == 0 && gains.y == 0)
     {
-      if (!movement) Debug.Log("[MONSTER SOUND] silent: gains are 0 at distance "
-          + (Mathf.Abs(x - previewX) + Mathf.Abs(y - previewY)));
       return;
     }
     AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath);
@@ -562,7 +557,6 @@ public partial class ViewportLayoutEditor
     clip = ResolvePreviewClip(clip, ref clipVolume);
     if (clipVolume <= 0f)
     {
-      if (!movement) Debug.Log("[MONSTER SOUND] silent: AudioSettings clip volume is 0 for " + soundPath);
       return;
     }
     gains *= clipVolume;
@@ -609,10 +603,6 @@ public partial class ViewportLayoutEditor
         else playing = "IsPreviewClipPlaying not found";
       }
       catch (System.Exception e) { playing = "error " + e.Message; }
-      Debug.Log("[MONSTER SOUND] played " + soundPath + " via editor preview player: handed over '"
-          + toPlay.name + "' " + toPlay.length.ToString("0.00") + "s " + toPlay.channels + "ch "
-          + toPlay.frequency + "Hz volume " + playVolume.ToString("0.00") + " peak " + peak
-          + " previewIsPlaying " + playing);
     }
     // Keep the clip alive while it plays; free the one before it.
     if (generated != null)
