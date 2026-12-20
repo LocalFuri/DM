@@ -562,6 +562,72 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Ekkhard Cross",
+            "groundF1Path": "Assets/Art/Amulets/Ekkhard_Cross_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Eye Of Time (Full)",
+            "groundF1Path": "Assets/Art/Misc/Eye_of_Time_6x3.png",
+            "width": 6,
+            "height": 3,
+            "dosNativeGraphic": 537,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Eye Of Time (Empty)",
+            "groundF1Path": "Assets/Art/Misc/Eye_of_Time_6x3.png",
+            "width": 6,
+            "height": 3,
+            "dosNativeGraphic": 537,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Fine Robe (Body)",
+            "groundF1Path": "Assets/Art/Armor/Fine_Robe_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Fine Robe (Legs)",
+            "groundF1Path": "Assets/Art/Armor/Fine_Robe_64x16.png",
+            "width": 64,
+            "height": 16,
+            "dosNativeGraphic": 523,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Flamebain",
+            "groundF1Path": "Assets/Art/Armor/Flamebain_59x21.png",
+            "width": 59,
+            "height": 21,
+            "dosNativeGraphic": 518,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Armet",
             "groundF1Path": "Assets/Art/Armor/Armet_Floor_34x20.png",
             "width": 34,
