@@ -331,6 +331,12 @@ public partial class ViewportLayoutEditor
         return "Magical Box (Blue)";
       case "BERSERKERHELM":
         return "Bezerker Helm";
+      // Item-table name "Chest (Closed)": inventory art is Chest_16x16.png.
+      case "CHESTCLOSED":
+        return "Chest";
+      // Item-table name "Chest (Opened)": inventory art is Chest_Open_16x16.png.
+      case "CHESTOPENED":
+        return "Chest Open";
       case "EMPTYPOTIONFLASK":
       case "EMPTYPOTION":
       case "EMPTYFLASK":
