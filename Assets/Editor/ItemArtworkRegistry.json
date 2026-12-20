@@ -166,6 +166,39 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Orange Gem",
+            "groundF1Path": "Assets/Art/Misc/Orange_Gem_11x8.png",
+            "width": 11,
+            "height": 8,
+            "dosNativeGraphic": 559,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Green Gem",
+            "groundF1Path": "Assets/Art/Misc/Green_Gem_11x8.png",
+            "width": 11,
+            "height": 8,
+            "dosNativeGraphic": 560,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Blue Gem",
+            "groundF1Path": "Assets/Art/Misc/Blue_Gem_11x8.png",
+            "width": 11,
+            "height": 8,
+            "dosNativeGraphic": 502,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Armet",
             "groundF1Path": "Assets/Art/Armor/Armet_Floor_34x20.png",
             "width": 34,
