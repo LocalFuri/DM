@@ -628,6 +628,28 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Flamitt (Full)",
+            "groundF1Path": "Assets/Art/Armor/Flamitt_24x8.png",
+            "width": 24,
+            "height": 8,
+            "dosNativeGraphic": 536,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Flamitt (Empty)",
+            "groundF1Path": "Assets/Art/Armor/Flamitt_24x8.png",
+            "width": 24,
+            "height": 8,
+            "dosNativeGraphic": 536,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Armet",
             "groundF1Path": "Assets/Art/Armor/Armet_Floor_34x20.png",
             "width": 34,
