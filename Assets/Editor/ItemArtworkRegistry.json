@@ -144,8 +144,41 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Ashes",
+            "groundF1Path": "Assets/Art/Misc/Ashes_48x14.png",
+            "width": 48,
+            "height": 14,
+            "dosNativeGraphic": 539,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Basinet",
+            "groundF1Path": "Assets/Art/Armor/Basinet_32x20.png",
+            "width": 32,
+            "height": 20,
+            "dosNativeGraphic": 508,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Armet",
+            "groundF1Path": "Assets/Art/Armor/Armet_Floor_34x20.png",
+            "width": 34,
+            "height": 20,
+            "dosNativeGraphic": 551,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Bezerker Helm",
-            "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
+            "groundF1Path": "Assets/Art/Armor/Bezerker_Helmet_32x20.png",
             "width": 32,
             "height": 20,
             "dosNativeGraphic": 508,
@@ -156,7 +189,7 @@
         },
         {
             "itemType": "Berserker Helm",
-            "groundF1Path": "Assets/Art/Armor/Berzerker_Helmet_32x20.png",
+            "groundF1Path": "Assets/Art/Armor/Bezerker_Helmet_32x20.png",
             "width": 32,
             "height": 20,
             "dosNativeGraphic": 508,
