@@ -36,6 +36,9 @@ Nothing below has been compiled or run in Unity by Claude except where a Console
   - Thrown items without a measured projection now fly on the Apple path (width ratios 15,13,10,8,6,6), unrotated. Not DOS-measured for the boulder; left/right mirror unconfirmed.
   - Tools > Capture Throw Frames (Alt+T): toggles a 25 fps uncompressed AVI of the 224x136 viewport to C:/download/DM_Throw_<time>.avi. Alt+T may only open the Tools menu; bind it in Edit > Shortcuts if so.
   - APPROVED: opening a champion's inventory switches the spell panel tab (previewSpellcasterName) and an open action menu to that champion.
+  - APPROVED: thrown-item lane = side of the mouse at RELEASE (x >= 112 right), not the pickup corner (CaptureSuspendedThrowRelease releaseX; ChampionEquipment no longer uses TryGetPickupLane for throws). Action-menu throws unchanged.
+  - APPROVED: landing corner for facing West was swapped (right lane landed left); FloorForwardVisibleCornerForFacing default now right ? "E" : "S".
+  - Measured from the first AVI (boulder, facing West): flight stage 0 = 23x14 px at x144..167, y35..49 (viewport coords); stage 1 = 20x12. Landing sprite 19x12. Only the Apple ratio is used; no DOS boulder measurement yet.
   - Open: a key picked up with the mouse vanished while moving the cursor (cause unknown, console text not yet seen).
 ### Open
 - Debug lines [PROBE], [FLOOR ITEM DRAWN], [MONSTER SOUND] and [THROW LAND] removed (2026-12-19). Still in: the screenshot Console line with alpha and cyan pixel counts, and the extra detail in the LAND row of Unity_DOS_Flight_Trace.csv.

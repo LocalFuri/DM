@@ -1746,7 +1746,7 @@ public partial class ViewportLayoutEditor
   // throwerPartySlot: party slot of the champion who threw from his action
   // hand (action menu THROW); -1 = a cursor throw by the party leader.
   private bool CaptureSuspendedThrowRelease(float y, int throwerPartySlot = -1,
-      bool awardThrowingExperience = true)
+      bool awardThrowingExperience = true, float releaseX = -1f)
   {
     SuspendedThrownItem item = null;
     for (int i = suspendedThrownItems.Count - 1; i >= 0; --i)
@@ -1755,6 +1755,13 @@ public partial class ViewportLayoutEditor
     if (item == null) return false;
     item.displayY = Mathf.Clamp(y, 0f, PreviewHeight - 1f);
     item.releaseCaptured = true;
+    // Owner 2026-12-19: the stone flies on the side of the mouse at RELEASE
+    // (left or right of the viewport centre), not on the side it was picked up.
+    if (releaseX >= 0f && !item.silentWallDrop)
+    {
+      item.right = releaseX >= 112f;
+      item.landingCorner = FloorCornerForFacing(item.direction, item.right);
+    }
     item.landingTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds;
     if (!awardThrowingExperience) { }
     else if (throwerPartySlot >= 0)
@@ -1984,7 +1991,7 @@ public partial class ViewportLayoutEditor
     if (window == null || gameView == null) return false;
     if (!window.TryGetLogical320x200FromGameView(
         gameView, windowMouse, out Vector2 logical)) return false;
-    bool captured = window.CaptureSuspendedThrowRelease(logical.y);
+    bool captured = window.CaptureSuspendedThrowRelease(logical.y, releaseX: logical.x);
     if (captured) { gameView.Repaint(); window.Repaint(); RepaintGameViews(); }
     return captured;
   }

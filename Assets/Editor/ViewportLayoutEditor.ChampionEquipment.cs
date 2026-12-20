@@ -2200,10 +2200,8 @@ public partial class ViewportLayoutEditor
     }
     // Items picked up from a floor corner fly in the lane of that corner;
     // otherwise the clicked half of the viewport decides.
+    // Lane = side of the mouse (press now, release later); not the pickup corner.
     bool laneRight = x >= 112f;
-    bool pickupRight = false;
-    if (!silentWallDrop && TryGetPickupLane(physical.InstanceId, out pickupRight))
-      laneRight = pickupRight;
     int destX = previewX, destY = previewY;
     MoveItemInstance(physical, "SuspendedThrow", level: previewDungeonLevel,
         tileX: destX, tileY: destY);
