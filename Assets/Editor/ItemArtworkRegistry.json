@@ -1649,6 +1649,50 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Greave Of Darc",
+            "groundF1Path": "Assets/Art/Armor/Greave_of_Dark_64x25.png",
+            "width": 64,
+            "height": 25,
+            "dosNativeGraphic": 555,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Dragon Greave",
+            "groundF1Path": "Assets/Art/Armor/Greave_of_Dark_64x25.png",
+            "width": 64,
+            "height": 25,
+            "dosNativeGraphic": 555,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Greave Of Lyte",
+            "groundF1Path": "Assets/Art/Armor/Greave_of_Lyte_64x25.png",
+            "width": 64,
+            "height": 25,
+            "dosNativeGraphic": 555,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Greave Of Ra",
+            "groundF1Path": "Assets/Art/Armor/Greave_of_Lyte_64x25.png",
+            "width": 64,
+            "height": 25,
+            "dosNativeGraphic": 555,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }

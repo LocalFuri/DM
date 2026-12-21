@@ -1519,12 +1519,12 @@ public partial class ViewportLayoutEditor
     // GIMP Circle_Mask.png is a measurement guide only, not runtime artwork.
     // Its 16x16 green target occupies local X=6..21, Y=6..21 in the 32x27
     // circle. Use this SAME offset for every inspected 16x16 inventory item.
-    const int circleX = 104;
+    const int circleX = 103; // 1 px left (owner 2026-12-21)
     const int circleY = 87;
     const int circleWidth = 32;
     const int circleHeight = 27;
     const int itemSize = 16;
-    const int itemX = circleX + 6; // 110
+    const int itemX = circleX + 6; // 109
     const int itemY = circleY + 6; // 93
     // Paint circle first, then item, respecting transparent pixels.
     Color32[] circlePixels = circle.GetPixels32();
@@ -1590,11 +1590,11 @@ public partial class ViewportLayoutEditor
       }
     Dictionary<char, Color32[]> glyphs = BuildChampionSheetStatusGlyphs();
     // Start the item name immediately to the right of the description circle
-    // with a 1 px gap, and vertically center the 5 px font against the 27 px
+    // with no extra gap (owner 2026-12-21), and vertically center the 5 px font against the 27 px
     // circle artwork.
     // The 32 px sprite includes 5 transparent columns on its right edge.
     // Match the visible circle edge rather than the texture bounds.
-    const int itemNameGap = 1;
+    const int itemNameGap = 0;
     const int circleTransparentRightPadding = 5;
     // One space before the name (owner 2026-12-21).
     int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap
