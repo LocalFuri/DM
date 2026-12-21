@@ -1561,6 +1561,17 @@
             "dosCoordinateSet": 0,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Foot Plate",
+            "groundF1Path": "Assets/Art/Armor/Foot_Plate_64x25.png",
+            "width": 64,
+            "height": 25,
+            "dosNativeGraphic": 555,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
