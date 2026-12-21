@@ -1572,6 +1572,39 @@
             "dosCoordinateSet": 0,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Fury (Full)",
+            "groundF1Path": "Assets/Art/Potions/Fury_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Fury (Empty)",
+            "groundF1Path": "Assets/Art/Potions/Fury_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Gem Of Ages",
+            "groundF1Path": "Assets/Art/Armor/Gem_of_Ages_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
