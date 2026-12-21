@@ -1605,6 +1605,50 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Gold Coin",
+            "groundF1Path": "Assets/Art/Misc/Coin_Gold_F1_10x4.png",
+            "width": 10,
+            "height": 4,
+            "dosNativeGraphic": 503,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Gor Coin",
+            "groundF1Path": "Assets/Art/Misc/Coin_Gold_F1_10x4.png",
+            "width": 10,
+            "height": 4,
+            "dosNativeGraphic": 503,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Sar Coin",
+            "groundF1Path": "Assets/Art/Misc/Copper_Coin_10x4.png",
+            "width": 10,
+            "height": 4,
+            "dosNativeGraphic": 503,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Silver Coin",
+            "groundF1Path": "Assets/Art/Misc/Silver_Coin_9x4.png",
+            "width": 9,
+            "height": 4,
+            "dosNativeGraphic": 582,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
