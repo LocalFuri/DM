@@ -1596,7 +1596,9 @@ public partial class ViewportLayoutEditor
     // Match the visible circle edge rather than the texture bounds.
     const int itemNameGap = 1;
     const int circleTransparentRightPadding = 5;
-    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap;
+    // One space before the name (owner 2026-12-21).
+    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap
+        + ChampionSheetGlyphAdvance;
     int itemNameY = circleY + (circleHeight - ChampionSheetGlyphHeight) / 2;
     // Potions (owner 2026-12-12): power symbol (level 1-6) before the name, as in
     // CSBwin, and "(CONSUMABLE)" above the weight.
@@ -1625,7 +1627,7 @@ public partial class ViewportLayoutEditor
     int weight = dungeonItem ? GetWorldItemLoadTenths(previewHeldFloorItem.type)
         : item.WeightTenths;
     string weightText = "WEIGHS " + (weight / 10).ToString()
-        + "." + Mathf.Abs(weight % 10).ToString() + " KG.";
+        + "." + Mathf.Abs(weight % 10).ToString() + " KG";
     const int weightX = 109;
     // Potions: one line lower, below (CONSUMABLE).
     int weightY = IsDosSpellPotionName(name) ? 127 : 119;
