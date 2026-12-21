@@ -739,7 +739,7 @@
         },
         {
             "itemType": "Gunna",
-            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
+            "groundF1Path": "Assets/Art/Armor/Gunna_F1_61x18.png",
             "width": 61,
             "height": 18,
             "dosNativeGraphic": 568,
@@ -816,7 +816,7 @@
         },
         {
             "itemType": "Tunic",
-            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
+            "groundF1Path": "Assets/Art/Armor/Gunna_F1_61x18.png",
             "width": 61,
             "height": 18,
             "dosNativeGraphic": 568,
@@ -1058,7 +1058,7 @@
         },
         {
             "itemType": "Kirtle",
-            "groundF1Path": "Assets/Art/DOSFloor/Graphic_0568_61x18.png",
+            "groundF1Path": "Assets/Art/Armor/Gunna_F1_61x18.png",
             "width": 61,
             "height": 18,
             "dosNativeGraphic": 568,
