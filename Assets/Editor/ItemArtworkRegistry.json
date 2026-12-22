@@ -1718,7 +1718,7 @@
         },
         {
             "itemType": "Ruby Key",
-            "groundF1Path": "Assets/Art/Keys/Gold_Key_F1_16x5.png",
+            "groundF1Path": "Assets/Art/Keys/Ruby_Key_F1_16x5.png",
             "width": 16,
             "height": 5,
             "dosNativeGraphic": 561,
