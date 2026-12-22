@@ -221,6 +221,61 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Helmet",
+            "groundF1Path": "Assets/Art/Armor/Helmet_32x20.png",
+            "width": 32,
+            "height": 20,
+            "dosNativeGraphic": 508,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Horn Of Fear",
+            "groundF1Path": "Assets/Art/Weapons/Horn_of_Fear_32x14.png",
+            "width": 32,
+            "height": 14,
+            "dosNativeGraphic": 564,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Jewel Symal",
+            "groundF1Path": "Assets/Art/Amulets/Jewel_Symal_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Jewel Symal (Unequipped)",
+            "groundF1Path": "Assets/Art/Amulets/Jewel_Symal_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Jewel Symal (Equipped)",
+            "groundF1Path": "Assets/Art/Amulets/Jewel_Symal_32x9.png",
+            "width": 32,
+            "height": 9,
+            "dosNativeGraphic": 514,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Orange Gem",
             "groundF1Path": "Assets/Art/Misc/Orange_Gem_11x8.png",
             "width": 11,
@@ -1532,6 +1587,17 @@
         {
             "itemType": "Ful Bomb",
             "groundF1Path": "Assets/Art/Potions/Ful_Bomb_16x17.png",
+            "width": 16,
+            "height": 17,
+            "dosNativeGraphic": 567,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Kath Bomb",
+            "groundF1Path": "Assets/Art/Potions/Kath_Bomb_16x17.png",
             "width": 16,
             "height": 17,
             "dosNativeGraphic": 567,
