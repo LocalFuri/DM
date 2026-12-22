@@ -1420,6 +1420,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Rapier",
+            "groundF1Path": "Assets/Art/Weapons/Rapier_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Falchion",
             "groundF1Path": "Assets/Art/Weapons/Sword_72x8.png",
             "width": 72,
@@ -1784,6 +1795,17 @@
         },
         {
             "itemType": "Kath Bomb",
+            "groundF1Path": "Assets/Art/Potions/Kath_Bomb_16x17.png",
+            "width": 16,
+            "height": 17,
+            "dosNativeGraphic": 567,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Ra Bomb",
             "groundF1Path": "Assets/Art/Potions/Kath_Bomb_16x17.png",
             "width": 16,
             "height": 17,
