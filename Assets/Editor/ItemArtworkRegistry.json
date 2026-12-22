@@ -177,6 +177,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Lock Picks",
+            "groundF1Path": "Assets/Art/Misc/Lock_Picks_15x8.png",
+            "width": 15,
+            "height": 8,
+            "dosNativeGraphic": 576,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Hosen",
             "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
             "width": 59,
