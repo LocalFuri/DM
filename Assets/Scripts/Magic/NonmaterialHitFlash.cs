@@ -192,7 +192,7 @@ namespace DM.Magic
     // dependency on DM.Rendering internals.
     private static RawImage FindDungeonViewport()
     {
-      RawImage[] images = FindObjectsByType<RawImage>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+      RawImage[] images = FindObjectsByType<RawImage>(FindObjectsInactive.Exclude);
       foreach (RawImage image in images)
       {
         if (image != null && image.gameObject.name == "DungeonViewport")
