@@ -540,6 +540,28 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Helm Of Darc",
+            "groundF1Path": "Assets/Art/Armor/Helm_of_Darc_34x20.png",
+            "width": 34,
+            "height": 20,
+            "dosNativeGraphic": 551,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Helm Of Lyte",
+            "groundF1Path": "Assets/Art/Armor/Helm_of_Lyte_34x20.png",
+            "width": 34,
+            "height": 20,
+            "dosNativeGraphic": 551,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Diamond Edge",
             "groundF1Path": "Assets/Art/Weapons/Diamond Edge_72x8.png",
             "width": 72,
