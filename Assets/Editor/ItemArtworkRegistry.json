@@ -287,6 +287,28 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Plate Of Lyte",
+            "groundF1Path": "Assets/Art/Armor/Plate_of_Lyte_59x25.png",
+            "width": 59,
+            "height": 25,
+            "dosNativeGraphic": 519,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Poleyn Of Darc",
+            "groundF1Path": "Assets/Art/Armor/Poleyn of Darc_55x26.png",
+            "width": 55,
+            "height": 26,
+            "dosNativeGraphic": 521,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Hosen",
             "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
             "width": 59,
