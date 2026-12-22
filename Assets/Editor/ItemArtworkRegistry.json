@@ -1431,6 +1431,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Sabre",
+            "groundF1Path": "Assets/Art/Weapons/Sabre_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Falchion",
             "groundF1Path": "Assets/Art/Weapons/Sword_72x8.png",
             "width": 72,
