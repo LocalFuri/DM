@@ -1532,7 +1532,8 @@ public partial class ViewportLayoutEditor
       for (int sx = 0; sx < circleWidth; sx++)
       {
         Color32 pixel = circlePixels[sy * circleWidth + sx];
-        if (pixel.a != 0)
+        // The circle art is opaque: keep it off the panel's left border.
+        if (pixel.a != 0 && circleX + sx > x)
           SetChampionSheetPixel(pixels, circleX + sx, circleY + circleHeight - 1 - sy, pixel);
       }
     Color32[] sprite = art.GetPixels32();
