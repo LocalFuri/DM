@@ -128,6 +128,12 @@ public partial class ViewportLayoutEditor
       instance.HasTorchState = true;
       instance.RemainingFuel = 15;
     }
+    // Owner 2026-12-22: a dropped test potion is made at power level 1.
+    if (IsDosSpellPotionName(itemName) || IsStaminaPotionName(itemName))
+    {
+      previewPotionPower ??= new Dictionary<string, int>();
+      previewPotionPower[id] = PotionRules.NewPotionPower(1, Random.Range(0, 16));
+    }
     previewMovedFloorItems.Add(id, new FloorItemPlacement {
       level = previewDungeonLevel, type = type, x = x, y = y,
       cell = corner, instanceId = id

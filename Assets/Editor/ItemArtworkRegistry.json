@@ -155,6 +155,28 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Mithral Aketon",
+            "groundF1Path": "Assets/Art/Armor/Mithral_Aketon_59x21.png",
+            "width": 59,
+            "height": 21,
+            "dosNativeGraphic": 518,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Mithral Mail",
+            "groundF1Path": "Assets/Art/Armor/Mithral_Mail_59x21.png",
+            "width": 59,
+            "height": 21,
+            "dosNativeGraphic": 518,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Leg Mail",
             "groundF1Path": "Assets/Art/Armor/Leg_Mail_59x21.png",
             "width": 59,

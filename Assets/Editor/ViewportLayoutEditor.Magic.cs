@@ -1695,6 +1695,14 @@ public partial class ViewportLayoutEditor
     { SpellEffect.PoisonPotion, "Ven Potion" },
   };
 
+  // Owner 2026-12-22: "Mon Potion" drinks as the stamina potion, like "Ma Potion"
+  // (DOS Mon Potion).
+  private static bool IsStaminaPotionName(string itemName)
+  {
+    return string.Equals(itemName, "Ma Potion", System.StringComparison.OrdinalIgnoreCase)
+        || string.Equals(itemName, "Mon Potion", System.StringComparison.OrdinalIgnoreCase);
+  }
+
   private static bool IsDosSpellPotionName(string itemName)
   {
     if (string.IsNullOrEmpty(itemName)) return false;
@@ -1840,16 +1848,30 @@ public partial class ViewportLayoutEditor
         || x < ChampionMouthX || x >= ChampionMouthX + ChampionMouthSize
         || y < ChampionMouthY || y >= ChampionMouthY + ChampionMouthSize)
       return false;
-    if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
-        || string.IsNullOrEmpty(previewHeldChampionName) || string.IsNullOrEmpty(championSheetName))
-      return false;
-    HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
-    if (source?.StartingItems == null || previewHeldChampionItemIndex >= source.StartingItems.Count)
-      return false;
-    HeroStartingItem item = source.StartingItems[previewHeldChampionItemIndex];
-    string name = GetChampionStartingItemName(item);
-    if (!IsDosSpellPotionName(name)) return false;
-    bool isStamina = string.Equals(name, "Ma Potion", System.StringComparison.OrdinalIgnoreCase);
+    if (string.IsNullOrEmpty(championSheetName)) return false;
+    // A potion picked up from the dungeon is held as a floor item and has no
+    // champion starting-item entry.
+    bool fromFloor = previewHeldChampionCursor == null && previewFloorPickupCompleted
+        && previewHeldFloorItem != null && !string.IsNullOrEmpty(previewHeldFloorItemId);
+    HeroStartingItem item = null;
+    string name;
+    if (fromFloor)
+    {
+      name = previewHeldFloorItem.type;
+    }
+    else
+    {
+      if (previewHeldChampionCursor == null || previewHeldChampionItemIndex < 0
+          || string.IsNullOrEmpty(previewHeldChampionName))
+        return false;
+      HeroDefinition source = HeroDatabase.GetByName(previewHeldChampionName);
+      if (source?.StartingItems == null || previewHeldChampionItemIndex >= source.StartingItems.Count)
+        return false;
+      item = source.StartingItems[previewHeldChampionItemIndex];
+      name = GetChampionStartingItemName(item);
+    }
+    bool isStamina = IsStaminaPotionName(name);
+    if (!isStamina && !IsDosSpellPotionName(name)) return false;
     bool isCurePoison = string.Equals(name, "Bro Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isMana = string.Equals(name, "Ee Potion", System.StringComparison.OrdinalIgnoreCase);
     bool isShield = string.Equals(name, "Ya Potion", System.StringComparison.OrdinalIgnoreCase);
@@ -1867,7 +1889,9 @@ public partial class ViewportLayoutEditor
       ShowInfo(name.ToUpperInvariant() + ": drinking this potion is not built yet");
       return true;
     }
-    ItemInstance physical = EnsureChampionItemInstance(previewHeldChampionName,
+    ItemInstance physical = null;
+    if (fromFloor) previewItemInstances.TryGetValue(previewHeldFloorItemId, out physical);
+    else physical = EnsureChampionItemInstance(previewHeldChampionName,
         previewHeldChampionItemIndex, name, previewHeldChampionSourceSlot);
     if (physical == null || previewPotionPower == null
         || !previewPotionPower.TryGetValue(physical.InstanceId, out int power))
@@ -1937,9 +1961,23 @@ public partial class ViewportLayoutEditor
           + $"{health} -> {healed} of {maximum}");
     }
     previewPotionPower.Remove(physical.InstanceId);
-    item.ObjectType = "Empty Flask";
     physical.ItemType = "Empty Flask";
-    previewHeldChampionCursor = emptyFlaskCursor;
+    if (fromFloor)
+    {
+      // A new record: the source placement must not change.
+      previewHeldFloorItem = new FloorItemPlacement {
+        level = previewHeldFloorItem.level, type = "Empty Flask",
+        x = previewHeldFloorItem.x, y = previewHeldFloorItem.y,
+        cell = previewHeldFloorItem.cell, instanceId = previewHeldFloorItemId,
+        inWallRecess = previewHeldFloorItem.inWallRecess
+      };
+      previewHeldFloorItemCursor = emptyFlaskCursor;
+    }
+    else
+    {
+      item.ObjectType = "Empty Flask";
+      previewHeldChampionCursor = emptyFlaskCursor;
+    }
     DungeonAudioSettings audio = GetDungeonAudioSettings();
     if (audio != null && audio.swallowEatingSound != null)
       PlayEditorPreviewClip(audio.swallowEatingSound, audio.swallowEatingVolume);
