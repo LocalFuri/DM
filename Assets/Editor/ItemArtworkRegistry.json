@@ -1693,6 +1693,28 @@
             "dosCoordinateSet": 0,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Hardcleave",
+            "groundF1Path": "Assets/Art/Weapons/Hardcleave_64x17.png",
+            "width": 64,
+            "height": 17,
+            "dosNativeGraphic": 512,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Executioner",
+            "groundF1Path": "Assets/Art/Weapons/Hardcleave_64x17.png",
+            "width": 64,
+            "height": 17,
+            "dosNativeGraphic": 512,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
