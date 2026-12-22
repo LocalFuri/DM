@@ -309,6 +309,28 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Poleyn Of Lyte",
+            "groundF1Path": "Assets/Art/Armor/Poleyn_of_Lyte_55x26.png",
+            "width": 55,
+            "height": 26,
+            "dosNativeGraphic": 521,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Powertowers",
+            "groundF1Path": "Assets/Art/Armor/Powertowers_55x26.png",
+            "width": 55,
+            "height": 26,
+            "dosNativeGraphic": 521,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Hosen",
             "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
             "width": 59,

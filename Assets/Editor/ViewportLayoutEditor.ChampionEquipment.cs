@@ -1601,6 +1601,9 @@ public partial class ViewportLayoutEditor
     int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap
         + ChampionSheetGlyphAdvance;
     int itemNameY = circleY + (circleHeight - ChampionSheetGlyphHeight) / 2;
+    // "Poleyn Of ..." names 1 px left (owner 2026-12-22).
+    if (name.StartsWith("Poleyn Of ", System.StringComparison.OrdinalIgnoreCase))
+      itemNameX -= 1;
     // Potions (owner 2026-12-12): power symbol (level 1-6) before the name, as in
     // CSBwin, and "(CONSUMABLE)" above the weight.
     if (IsDosSpellPotionName(name))
