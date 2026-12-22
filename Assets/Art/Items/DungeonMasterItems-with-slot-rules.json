@@ -4522,7 +4522,7 @@
       ],
       "spriteKey": "Mon Potion",
       "actions": [],
-      "notes": "Not consumable",
+      "notes": "Consumable Stamina",
       "locations": "Only available by hacking",
       "weapon": {
         "strength": 0,
@@ -4539,7 +4539,7 @@
         "hasPotionData": true
       },
       "slotRestrictions": {
-        "carryMask": "0x0500",
+        "carryMask": "0x0501",
         "allowedSlots": [
           "Hands",
           "Backpack",

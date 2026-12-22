@@ -254,6 +254,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Morningstar",
+            "groundF1Path": "Assets/Art/Weapons/Morningstar_77x16.png",
+            "width": 77,
+            "height": 16,
+            "dosNativeGraphic": 532,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Hosen",
             "groundF1Path": "Assets/Art/Armor/Mail_Aketon_F1_59x21.png",
             "width": 59,
