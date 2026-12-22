@@ -1606,7 +1606,7 @@ public partial class ViewportLayoutEditor
       itemNameX -= 1;
     // Potions (owner 2026-12-12): power symbol (level 1-6) before the name, as in
     // CSBwin, and "(CONSUMABLE)" above the weight.
-    if (IsDosSpellPotionName(name))
+    if (IsDosSpellPotionName(name) || IsStaminaPotionName(name))
     {
       string potionKey = ChampionItemSourceKey(previewHeldChampionName,
           previewHeldChampionItemIndex);
@@ -1634,7 +1634,7 @@ public partial class ViewportLayoutEditor
         + "." + Mathf.Abs(weight % 10).ToString() + " KG";
     const int weightX = 109;
     // Potions: one line lower, below (CONSUMABLE).
-    int weightY = IsDosSpellPotionName(name) ? 127 : 119;
+    int weightY = IsDosSpellPotionName(name) || IsStaminaPotionName(name) ? 127 : 119;
     DrawChampionSheetText(pixels, glyphs, weightX, weightY, weightText);
     // Moonstone bonus starts at the same X as WEIGHS, below the weight line.
     if (string.Equals(name.Trim(), "Moonstone", System.StringComparison.OrdinalIgnoreCase))
