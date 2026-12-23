@@ -984,6 +984,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Eating animation is independent of the mouse-button state.
   private double championEatAnimationStarted = -1;
   // Match the chewing cycle to the audio clip selected for this meal.
+  // Owner 2026-12-23: every eaten or drunk item shows the whole chew. 0.83 s is
+  // the length of Eating.wav; a longer sound keeps the longer animation.
+  private const double ChampionMinimumChewSeconds = 0.83;
   private double championEatAnimationDurationSeconds = 0.48;
   private readonly Texture2D[] championEatFrames = new Texture2D[3];
 

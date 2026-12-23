@@ -698,7 +698,7 @@ public partial class ViewportLayoutEditor
       if (preview != null) PlayResolvedEditorPreviewClip(preview);
     }
     // The same resolved clip that was played determines the animation length.
-    championEatAnimationDurationSeconds = System.Math.Max(0.01, (double)sound.length);
+    championEatAnimationDurationSeconds = System.Math.Max(ChampionMinimumChewSeconds, (double)sound.length);
     int actualNutritionGained = updatedFood - oldFood;
     Debug.Log("EATING: " + championSheetName + " ate " + foodName
         + " [" + physical.InstanceId + "]"

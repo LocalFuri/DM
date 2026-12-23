@@ -864,7 +864,7 @@ public partial class ViewportLayoutEditor
     previewChampionWater[championSheetName] = Mathf.Min(ChampionMaximumWater,
         GetChampionWater(championSheetName) + ContainerWaterPerDrink);
     championEatAnimationStarted = now;
-    championEatAnimationDurationSeconds = System.Math.Max(0.01, swallow.length);
+    championEatAnimationDurationSeconds = System.Math.Max(ChampionMinimumChewSeconds, swallow.length);
     nextWaterDrinkTime = now + System.Math.Max(WaterDrinkCooldownSeconds, championEatAnimationDurationSeconds);
     PlayEditorPreviewClip(swallow);
     PresentEditModePreviewToGameView();

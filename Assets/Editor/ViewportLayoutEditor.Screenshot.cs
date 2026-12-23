@@ -25,6 +25,51 @@ public partial class ViewportLayoutEditor
     windows[0].SaveViewportScreenshot();
   }
 
+  // Owner 2026-12-23: the whole native 320x200 ViewEdit frame, Shift+F12.
+  [MenuItem("Tools/Save Native Screenshot (320x200) #F12")]
+  private static void SaveNativeScreenshotMenu()
+  {
+    ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
+    if (windows == null || windows.Length == 0)
+    {
+      Debug.LogError("SCREENSHOT: ViewEdit window is not open; nothing saved.");
+      return;
+    }
+    windows[0].SaveNativeScreenshot();
+  }
+
+  private void SaveNativeScreenshot()
+  {
+    if (editModePreviewTexture == null
+        || editModePreviewTexture.width != PreviewWidth
+        || editModePreviewTexture.height != PreviewHeight)
+    {
+      Debug.LogError("SCREENSHOT: no ViewEdit preview frame yet; nothing saved.");
+      return;
+    }
+    try
+    {
+      Color32[] frame = editModePreviewTexture.GetPixels32();
+      for (int i = 0; i < frame.Length; i++)
+        frame[i].a = 255;
+      var texture = new Texture2D(PreviewWidth, PreviewHeight, TextureFormat.RGBA32, false);
+      texture.SetPixels32(frame);
+      texture.Apply(false);
+      byte[] png = texture.EncodeToPNG();
+      Object.DestroyImmediate(texture);
+
+      Directory.CreateDirectory(ViewportScreenshotFolder);
+      string path = ViewportScreenshotFolder + "/DM_Native_"
+          + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
+      File.WriteAllBytes(path, png);
+      Debug.Log("SCREENSHOT: saved " + PreviewWidth + "x" + PreviewHeight + " frame to " + path);
+    }
+    catch (System.Exception ex)
+    {
+      Debug.LogError("SCREENSHOT: could not save: " + ex.Message);
+    }
+  }
+
   // Tools/Capture Throw Frames (Alt+T): toggles an AVI recording of the 224x136
   // dungeon viewport, 25 fps, uncompressed 24-bit, saved in C:/download as
   // DM_Throw_<time>.avi when switched off.

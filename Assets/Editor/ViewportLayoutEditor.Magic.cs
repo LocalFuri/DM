@@ -1982,6 +1982,8 @@ public partial class ViewportLayoutEditor
     if (audio != null && audio.swallowEatingSound != null)
       PlayEditorPreviewClip(audio.swallowEatingSound, audio.swallowEatingVolume);
     championMouthPressed = true;
+    championEatAnimationDurationSeconds = System.Math.Max(ChampionMinimumChewSeconds,
+        audio != null && audio.swallowEatingSound != null ? audio.swallowEatingSound.length : 0f);
     championEatAnimationStarted = EditorApplication.timeSinceStartup;
     PresentEditModePreviewToGameView();
     Repaint();
