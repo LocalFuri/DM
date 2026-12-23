@@ -1597,9 +1597,8 @@ public partial class ViewportLayoutEditor
     // Match the visible circle edge rather than the texture bounds.
     const int itemNameGap = 0;
     const int circleTransparentRightPadding = 5;
-    // One space before the name (owner 2026-12-21).
-    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap
-        + ChampionSheetGlyphAdvance;
+    // No space between the circle and the name (owner 2026-12-23).
+    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap;
     int itemNameY = circleY + (circleHeight - ChampionSheetGlyphHeight) / 2;
     // "Poleyn Of ..." names 1 px left (owner 2026-12-22).
     if (name.StartsWith("Poleyn Of ", System.StringComparison.OrdinalIgnoreCase))
