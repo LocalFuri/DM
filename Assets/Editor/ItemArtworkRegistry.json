@@ -2089,6 +2089,72 @@
             "dosCoordinateSet": 2,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Staff Of Claws",
+            "groundF1Path": "Assets/Art/Weapons/Staff_of_Claws_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Staff Of Claws (Full)",
+            "groundF1Path": "Assets/Art/Weapons/Staff_of_Claws_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Staff Of Claws (Empty)",
+            "groundF1Path": "Assets/Art/Weapons/Staff_of_Claws_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Staff Of Manar",
+            "groundF1Path": "Assets/Art/Weapons/Staff_of_Manar_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Staff Of Irra",
+            "groundF1Path": "Assets/Art/Weapons/Staff_of_Manar_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Stick",
+            "groundF1Path": "Assets/Art/Weapons/Stick_60x11.png",
+            "width": 60,
+            "height": 11,
+            "dosNativeGraphic": 549,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
