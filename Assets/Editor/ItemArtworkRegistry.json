@@ -2012,6 +2012,17 @@
             "dosCoordinateSet": 0,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Sceptre Of Lyf",
+            "groundF1Path": "Assets/Art/Weapons/Sceptre_of_Lyf_73x9.png",
+            "width": 73,
+            "height": 9,
+            "dosNativeGraphic": 529,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
