@@ -2199,6 +2199,72 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Teo Wand",
+            "groundF1Path": "Assets/Art/Weapons/Teowand_22x3.png",
+            "width": 22,
+            "height": 3,
+            "dosNativeGraphic": 530,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Teowand",
+            "groundF1Path": "Assets/Art/Weapons/Teowand_22x3.png",
+            "width": 22,
+            "height": 3,
+            "dosNativeGraphic": 530,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Serpent Staff",
+            "groundF1Path": "Assets/Art/Weapons/Conduit_64x14.png",
+            "width": 64,
+            "height": 14,
+            "dosNativeGraphic": 550,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Conduit",
+            "groundF1Path": "Assets/Art/Weapons/Conduit_64x14.png",
+            "width": 64,
+            "height": 14,
+            "dosNativeGraphic": 550,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Firestaff A",
+            "groundF1Path": "Assets/Art/Weapons/Firestaff_Incomplete_71x9.png",
+            "width": 71,
+            "height": 9,
+            "dosNativeGraphic": 538,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Firestaff",
+            "groundF1Path": "Assets/Art/Weapons/Firestaff_Incomplete_71x9.png",
+            "width": 71,
+            "height": 9,
+            "dosNativeGraphic": 538,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
