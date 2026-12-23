@@ -1531,7 +1531,7 @@
         },
         {
             "itemType": "Scroll",
-            "groundF1Path": "Assets/Scroll_F1_39x8.png",
+            "groundF1Path": "Assets/Art/Misc/Scroll_F1_39x8.png",
             "width": 39,
             "height": 8,
             "dosNativeGraphic": 500,
@@ -2019,6 +2019,39 @@
             "width": 73,
             "height": 9,
             "dosNativeGraphic": 529,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Shield Of Darc",
+            "groundF1Path": "Assets/Art/Armor/Shield_of_Darc_70x20.png",
+            "width": 70,
+            "height": 20,
+            "dosNativeGraphic": 509,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Shield Of Lyte",
+            "groundF1Path": "Assets/Art/Armor/Shield_of_Lyte_70x20.png",
+            "width": 70,
+            "height": 20,
+            "dosNativeGraphic": 509,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Slayer",
+            "groundF1Path": "Assets/Art/Weapons/Slayer_47x7.png",
+            "width": 47,
+            "height": 7,
+            "dosNativeGraphic": 545,
             "dosFlipOnRight": false,
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
