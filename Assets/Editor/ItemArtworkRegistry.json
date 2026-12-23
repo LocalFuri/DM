@@ -2067,6 +2067,28 @@
             "dosCoordinateSet": 0,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Snake Staff",
+            "groundF1Path": "Assets/Art/Weapons/Snake_Staff_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Speedbow",
+            "groundF1Path": "Assets/Speedbow_73x25.png",
+            "width": 73,
+            "height": 25,
+            "dosNativeGraphic": 544,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
