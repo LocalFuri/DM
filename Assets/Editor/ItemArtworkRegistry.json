@@ -2056,6 +2056,17 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Small Shield",
+            "groundF1Path": "Assets/Art/Ornaments/Small_Shield_57x23.png",
+            "width": 57,
+            "height": 23,
+            "dosNativeGraphic": 553,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
