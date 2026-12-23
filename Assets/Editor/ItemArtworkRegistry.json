@@ -2155,6 +2155,17 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Stone Club",
+            "groundF1Path": "Assets/Art/Weapons/Stone_Club_63x19.png",
+            "width": 63,
+            "height": 19,
+            "dosNativeGraphic": 543,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 0,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
