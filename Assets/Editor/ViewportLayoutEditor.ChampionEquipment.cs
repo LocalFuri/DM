@@ -1474,7 +1474,7 @@ public partial class ViewportLayoutEditor
       return;
     }
     // All dimensions use the full 320x200 screen, origin top-left.
-    const int x = 103, y = 85, w = 116, h = 73;
+    const int x = 99, y = 85, w = 120, h = 73;
     Color32 panel = new Color32(73, 73, 73, 255);
     Color32 border = new Color32(109, 109, 109, 255);
     FillChampionSheetRect(pixels, x, y, w, h, panel);
@@ -1519,7 +1519,7 @@ public partial class ViewportLayoutEditor
     // GIMP Circle_Mask.png is a measurement guide only, not runtime artwork.
     // Its 16x16 green target occupies local X=6..21, Y=6..21 in the 32x27
     // circle. Use this SAME offset for every inspected 16x16 inventory item.
-    const int circleX = 103; // 1 px left (owner 2026-12-21)
+    const int circleX = 102; // 1 px left (owner 2026-12-21, again 2026-12-23)
     const int circleY = 87;
     const int circleWidth = 32;
     const int circleHeight = 27;
@@ -1597,8 +1597,9 @@ public partial class ViewportLayoutEditor
     // Match the visible circle edge rather than the texture bounds.
     const int itemNameGap = 0;
     const int circleTransparentRightPadding = 5;
-    // No space between the circle and the name (owner 2026-12-23).
-    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap;
+    // One space between the circle and the name (owner 2026-12-23).
+    int itemNameX = circleX + circleWidth - circleTransparentRightPadding + itemNameGap
+        + ChampionSheetGlyphAdvance;
     int itemNameY = circleY + (circleHeight - ChampionSheetGlyphHeight) / 2;
     // "Poleyn Of ..." names 1 px left (owner 2026-12-22).
     if (name.StartsWith("Poleyn Of ", System.StringComparison.OrdinalIgnoreCase))

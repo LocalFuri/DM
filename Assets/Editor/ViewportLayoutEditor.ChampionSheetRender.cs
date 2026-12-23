@@ -1225,9 +1225,10 @@ public partial class ViewportLayoutEditor
       return;
     }
 
-    const int panelX = 104;
+    // Left frame line 5 px left, right edge unchanged (owner 2026-12-23).
+    const int panelX = 99;
     const int panelY = 85;
-    const int panelWidth = 115;
+    const int panelWidth = 120;
     const int panelHeight = 73;
 
     Color32 panel = new Color32(73, 73, 73, 255);

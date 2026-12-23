@@ -434,11 +434,11 @@ public partial class ViewportLayoutEditor
     if (hero == null || hero.Attributes == null)
       return;
 
-    // Same 116x73 screen rectangle as the Resurrect/Reincarnate panel.
+    // Same 120x73 screen rectangle as the food/water panel (owner 2026-12-23).
     // Coordinates are screen-top based, matching the original 320x200 view.
-    const int panelX = 103;
+    const int panelX = 99;
     const int panelY = 85;
-    const int panelWidth = 116;
+    const int panelWidth = 120;
     const int panelHeight = 73;
 
     Color32 panel = new Color32(73, 73, 73, 255);
