@@ -2265,6 +2265,28 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Firestaff B",
+            "groundF1Path": "Assets/Art/Weapons/Firestaff_complete_73x13.png",
+            "width": 73,
+            "height": 13,
+            "dosNativeGraphic": 581,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Firestaff (Complete)",
+            "groundF1Path": "Assets/Art/Weapons/Firestaff_complete_73x13.png",
+            "width": 73,
+            "height": 13,
+            "dosNativeGraphic": 581,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
