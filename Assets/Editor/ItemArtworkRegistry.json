@@ -606,17 +606,6 @@
             "dosAlcoveImagePath": ""
         },
         {
-            "itemType": "Sar Potion",
-            "groundF1Path": "Assets/Art/Potions/Ven_Potion_F1_16x18.png",
-            "width": 16,
-            "height": 18,
-            "dosNativeGraphic": 566,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
             "itemType": "Um Potion",
             "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
             "width": 16,

@@ -4624,43 +4624,6 @@
       }
     },
     {
-      "id": "sar_potion",
-      "name": "Sar Potion",
-      "category": "Potion",
-      "weight": 0.3,
-      "variants": [
-        "Sar Potion"
-      ],
-      "spriteKey": "Sar Potion",
-      "actions": [],
-      "notes": "Not consumable",
-      "locations": "Only available by hacking",
-      "weapon": {
-        "strength": 0,
-        "kineticEnergy": 0,
-        "shootDamage": 0,
-        "itemClass": 0,
-        "deltaEnergy": 0
-      },
-      "armour": {
-        "armourStrength": 0,
-        "sharpResistance": 0
-      },
-      "potion": {
-        "hasPotionData": true
-      },
-      "slotRestrictions": {
-        "carryMask": "0x0500",
-        "allowedSlots": [
-          "Hands",
-          "Backpack",
-          "Chest",
-          "Quiver1",
-          "Pouch1"
-        ]
-      }
-    },
-    {
       "id": "um_potion",
       "name": "Um Potion",
       "category": "Potion",

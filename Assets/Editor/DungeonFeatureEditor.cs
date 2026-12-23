@@ -993,7 +993,6 @@ public class DungeonFeatureEditor : EditorWindow
           case 1: return "Um Potion";
           case 2: return "Des Potion";
           case 3: return "Ven Potion";
-          case 4: return "Sar Potion";
           case 5: return "Zo Potion";
           case 6: return "Ros Potion";
           case 7: return "Ku Potion";
