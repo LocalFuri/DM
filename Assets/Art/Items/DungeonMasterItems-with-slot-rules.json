@@ -5400,43 +5400,6 @@
       }
     },
     {
-      "id": "water",
-      "name": "Water",
-      "category": "Miscellaneou",
-      "weight": 0,
-      "variants": [
-        "Water"
-      ],
-      "spriteKey": "Water",
-      "actions": [],
-      "notes": "Water Value: 800",
-      "locations": "(00,04,15) (01,13,43) (03,23,31) They all have Charges=3",
-      "weapon": {
-        "strength": 0,
-        "kineticEnergy": 0,
-        "shootDamage": 0,
-        "itemClass": 0,
-        "deltaEnergy": 0
-      },
-      "armour": {
-        "armourStrength": 0,
-        "sharpResistance": 0
-      },
-      "potion": {
-        "hasPotionData": false
-      },
-      "slotRestrictions": {
-        "carryMask": "0x0501",
-        "allowedSlots": [
-          "Hands",
-          "Backpack",
-          "Chest",
-          "Quiver1",
-          "Pouch1"
-        ]
-      }
-    },
-    {
       "id": "waterskin",
       "name": "Waterskin",
       "category": "Miscellaneou",
