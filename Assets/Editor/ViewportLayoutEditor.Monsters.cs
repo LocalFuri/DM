@@ -656,6 +656,18 @@ public partial class ViewportLayoutEditor
     if (EditorApplication.isPlayingOrWillChangePlaymode || previewMiniMap == null || layout == null || graphics == null)
       return;
     bool cloudChanged = AdvanceMonsterDeathCloud(now);
+    // FREEZE LIFE: monsters do not move, turn or attack; a death cloud goes on.
+    if (previewFreezeLifeTicks > 0)
+    {
+      DosMonsterBehaviourPreview.Pause(now);
+      if (cloudChanged)
+      {
+        RefreshEditModePreview();
+        RepaintGameViews();
+        Repaint();
+      }
+      return;
+    }
     bool moved = TryReleasePreviewStairPursuer();
     if (!cloudChanged && !moved && !HasViewEditMonsterPlacements())
       return;

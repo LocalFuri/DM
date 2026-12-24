@@ -1629,7 +1629,21 @@ public partial class ViewportLayoutEditor
       // 115 = second letter position of the WEIGHS line.
       DrawChampionSheetText(pixels, glyphs, 109, 119, "(CONSUMABLE)");
     }
-    DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY, name.ToUpperInvariant());
+    // A name too wide for the panel breaks between words onto a second line
+    // (owner 2026-12-24); both lines stay centered against the circle.
+    string nameText = name.ToUpperInvariant();
+    int nameMaxChars = (x + w - itemNameX) / ChampionSheetGlyphAdvance;
+    int nameBreak = nameText.Length > nameMaxChars
+        ? nameText.LastIndexOf(' ', nameMaxChars) : -1;
+    if (nameBreak > 0)
+    {
+      DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY - 4,
+          nameText.Substring(0, nameBreak));
+      DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY + 4,
+          nameText.Substring(nameBreak + 1));
+    }
+    else
+      DrawChampionSheetText(pixels, glyphs, itemNameX, itemNameY, nameText);
     // WeightTenths is stored in tenths of a kilogram in champion JSON.
     int weight = dungeonItem ? GetWorldItemLoadTenths(previewHeldFloorItem.type)
         : item.WeightTenths;

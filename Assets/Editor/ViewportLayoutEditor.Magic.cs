@@ -140,6 +140,7 @@ public partial class ViewportLayoutEditor
       for (int i = 0; i < ticks; i++)
       {
         previewGameTick++;
+        if (previewFreezeLifeTicks > 0) previewFreezeLifeTicks--;
         RunDuePreviewSpellTimers();
         // Poison, attribute boosts and champion shields (rule 18).
         if (championState.RunDueTimers(previewGameTick, GetPreviewChampionMaximumHealth))
@@ -153,6 +154,20 @@ public partial class ViewportLayoutEditor
     }
     AdvancePreviewShieldFrames();
     UpdateAutomaticLightStage();
+  }
+
+  // FREEZE LIFE (CSBwin atk_FREEZELIFE): Eye of Time 70 ticks, Magical Box A
+  // (blue) 30, B (green) 125; uses add up to at most 200. Monsters skip their
+  // actions while it runs. The Eye has unlimited charges (owner 2026-12-24).
+  [System.NonSerialized] private int previewFreezeLifeTicks;
+
+  private void AddPreviewFreezeLife(string itemKey)
+  {
+    int ticks = 70;
+    if (itemKey.Contains("MAGICALBOX"))
+      ticks = itemKey.Contains("GREEN") || itemKey.EndsWith("BOXB") ? 125 : 30;
+    previewFreezeLifeTicks = Mathf.Min(200, previewFreezeLifeTicks + ticks);
+    ShowInfo("FREEZE LIFE: " + previewFreezeLifeTicks + " TICKS");
   }
 
   private void AddPreviewSpellTimer(PreviewSpellTimerKind kind, int value, long delayTicks)
@@ -816,6 +831,30 @@ public partial class ViewportLayoutEditor
     EditorApplication.update -= UpdateSpellMissiles;
     EditorApplication.update += UpdateSpellMissiles;
     PresentEditModePreviewToGameView();
+  }
+
+  // LIGHTNING action of a charged weapon (owner 2026-12-24), CSBwin
+  // AttackWithSpell: one charge, mana 7 - min(6, Air mastery), range 180; short
+  // of mana the bolt still flies, with less range. False = no charge left.
+  private bool ShootActionHandLightning(HeroDefinition hero, int partySlot)
+  {
+    if (!TryUseActionHandItemCharge(hero))
+    {
+      ShowInfo("LIGHTNING: NO CHARGES LEFT");
+      return false;
+    }
+    int needed = 7 - Mathf.Min(6, GetDosSkillMastery(hero, 17));
+    int mana = GetPreviewChampionMana(hero);
+    int range = 180;
+    if (mana < needed)
+    {
+      range = Mathf.Max(2, range * mana / needed);
+      needed = mana;
+    }
+    previewChampionMana[hero.Name] = mana - needed;
+    // Power 6: only decides how far the explosion is heard.
+    LaunchFireball(partySlot, range, GetPreviewChampionMaximumMana(hero), 6, lightning: true);
+    return true;
   }
 
   private void ExplodeSpellMissile(SpellMissile missile, double now)

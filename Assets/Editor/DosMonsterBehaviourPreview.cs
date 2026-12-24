@@ -91,6 +91,13 @@ public static class DosMonsterBehaviourPreview
     tickClock = 0;
   }
 
+  // Freeze Life: the frozen time must not be caught up afterwards.
+  public static void Pause(double realTimeSeconds)
+  {
+    pendingStrikeSounds.Clear();
+    if (lastRealTime >= 0) lastRealTime = realTimeSeconds;
+  }
+
   public static void ReloadData()
   {
     dataWriteTime = null;

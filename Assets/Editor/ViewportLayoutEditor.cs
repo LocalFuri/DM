@@ -1163,9 +1163,10 @@ public partial class ViewportLayoutEditor : EditorWindow
   private readonly Dictionary<string, int> previewItemCharges =
       new Dictionary<string, int>(System.StringComparer.Ordinal);
   // Starting charges by item key. dmweb item table: Wand (Tiggy's and the
-  // Level 2 wand) Charges=15.
+  // Level 2 wand) Charges=15; Stormring Charges=4.
   private static readonly Dictionary<string, int> PreviewItemInitialCharges =
-      new Dictionary<string, int> { { "WAND", 15 } };
+      new Dictionary<string, int> { { "WAND", 15 },
+        { "STORMRING", 4 }, { "STORMRINGFULL", 4 }, { "STORMRINGEMPTY", 0 } };
   private Dictionary<string, int> previewWorldItemWeights;
   // Throw experience data per item key: weapon?, weapon class, kinetic energy.
   private Dictionary<string, (bool isWeapon, int itemClass, int kineticEnergy)> previewItemThrowInfo;

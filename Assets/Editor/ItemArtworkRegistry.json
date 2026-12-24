@@ -771,6 +771,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Eye Of Time",
+            "groundF1Path": "Assets/Art/Misc/Eye_of_Time_6x3.png",
+            "width": 6,
+            "height": 3,
+            "dosNativeGraphic": 537,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Eye Of Time (Full)",
             "groundF1Path": "Assets/Art/Misc/Eye_of_Time_6x3.png",
             "width": 6,

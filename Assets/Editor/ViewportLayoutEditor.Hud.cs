@@ -416,10 +416,16 @@ public partial class ViewportLayoutEditor
           else if (action == "SPELLSHIELD" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
             performed = TryUseActionHandItemCharge(acting);
+          // Only items with a known charge count (Storm Ring) fire the bolt.
+          else if (action == "LIGHTNING" && PreviewItemInitialCharges.ContainsKey(
+              NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
+            performed = ShootActionHandLightning(acting, previewActingChampionSlot);
           else if (action == "FREEZE LIFE")
           {
             // Only a magical box is used up; the Eye of Time stays in the hand.
-            if (NormalizeChampionAssetKey(GetPreviewActionItemName(acting)).Contains("MAGICALBOX"))
+            string freezeKey = NormalizeChampionAssetKey(GetPreviewActionItemName(acting));
+            AddPreviewFreezeLife(freezeKey);
+            if (freezeKey.Contains("MAGICALBOX"))
               UseUpActionHandItem(acting);
             // Owner 2026-12-10: using a magical box plays Magic03.wav.
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Magic03.wav"));
