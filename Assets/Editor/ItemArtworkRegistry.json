@@ -529,17 +529,6 @@
             "dosAlcoveImagePath": ""
         },
         {
-            "itemType": "Des Potion",
-            "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
-            "width": 16,
-            "height": 18,
-            "dosNativeGraphic": 579,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
             "itemType": "Ee Potion",
             "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
             "width": 16,
@@ -573,17 +562,6 @@
             "dosAlcoveImagePath": ""
         },
         {
-            "itemType": "Mon Potion",
-            "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
-            "width": 16,
-            "height": 18,
-            "dosNativeGraphic": 579,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
             "itemType": "Neta Potion",
             "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
             "width": 16,
@@ -606,17 +584,6 @@
             "dosAlcoveImagePath": ""
         },
         {
-            "itemType": "Um Potion",
-            "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
-            "width": 16,
-            "height": 18,
-            "dosNativeGraphic": 579,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
             "itemType": "Vi Potion",
             "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
             "width": 16,
@@ -629,17 +596,6 @@
         },
         {
             "itemType": "Ya Potion",
-            "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
-            "width": 16,
-            "height": 18,
-            "dosNativeGraphic": 579,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
-            "itemType": "Zo Potion",
             "groundF1Path": "Assets/Art/Potions/Flask_full_potion_16x18.png",
             "width": 16,
             "height": 18,
@@ -1785,28 +1741,6 @@
         {
             "itemType": "Ful Bomb",
             "groundF1Path": "Assets/Art/Potions/Ful_Bomb_16x17.png",
-            "width": 16,
-            "height": 17,
-            "dosNativeGraphic": 567,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
-            "itemType": "Kath Bomb",
-            "groundF1Path": "Assets/Art/Potions/Kath_Bomb_16x17.png",
-            "width": 16,
-            "height": 17,
-            "dosNativeGraphic": 567,
-            "dosFlipOnRight": false,
-            "dosCoordinateSet": 1,
-            "dosHasAlcoveImage": false,
-            "dosAlcoveImagePath": ""
-        },
-        {
-            "itemType": "Ra Bomb",
-            "groundF1Path": "Assets/Art/Potions/Kath_Bomb_16x17.png",
             "width": 16,
             "height": 17,
             "dosNativeGraphic": 567,

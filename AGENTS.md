@@ -99,7 +99,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **ViewEdit / HUD**: champion sheet F1 interaction; unapplied-coordinate reset; spell rune clicks; reincarnation ORIG key; caster tab and action menu always show the same champion; action cooldown checkerboard shading; info panel with skill overview (170 px, name frame, aligned XP).
 **Actions**: Arrow THROW/STAB; Bow SHOOT and NEED AMMO; ammo auto-placement order and reload after a shot; Wand HEAL (heals only the champion who uses the wand).
 **Experience**: throwing XP to the thrower, CSBwin ThrowByCharacter formula (8; weapon +4; class <= 12 + kinetic energy / 4) with DOS weapon data; menu THROW +5 (2026-12-11).
-**Potions**: Vi Potion drinking, Swallow.wav playback, and empty flask on the cursor (2026-12-12).
+**Potions**: Vi Potion drinking, Swallow.wav playback, and empty flask on the cursor (approved 2026-12-12, Vi Potion reconfirmed 2026-12-24).
 **Spell runes**: hover tooltip with rune name (groups 2-4) at all Game View scales (2026-12-12).
 **Champion sheet**: food / water / POISONED panel layout with poison bar (look approved 2026-12-12).
 **Poison** (owner rule, differs from DOS): bar full at 240 (Giant Scorpion); Cure Poison removes 40 strength per power level, partial cures add up; damage per CSBwin PoisonCharacter. Approved 2026-12-12; fine-tune when poison creatures are met.
