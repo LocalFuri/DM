@@ -1751,10 +1751,10 @@
         },
         {
             "itemType": "Wand",
-            "groundF1Path": "Assets/Art/Weapons/Wand_F1_22x3.png",
+            "groundF1Path": "Assets/Art/Weapons/Wand_22x3.png",
             "width": 22,
             "height": 3,
-            "dosNativeGraphic": 0,
+            "dosNativeGraphic": 530,
             "dosFlipOnRight": false,
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
@@ -1839,7 +1839,7 @@
         },
         {
             "itemType": "ZOKATRA Spell",
-            "groundF1Path": "Assets/Art/Spells/Corbamite_16x15.png",
+            "groundF1Path": "Assets/Art/Spells/ZoKathRa_Spell_16x15.png",
             "width": 16,
             "height": 15,
             "dosNativeGraphic": 573,
