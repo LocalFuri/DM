@@ -651,11 +651,13 @@ public partial class ViewportLayoutEditor
     if (action == "HEAL")
     {
       // DOS Heal case: 2, plus 2 per healed chunk; 0 when nothing was healed.
-      if (healedSteps > 0) AwardChampionClassExperience(partySlot, "PRIEST", 2 + 2 * healedSteps);
+      if (healedSteps > 0)
+        AwardChampionSkillExperience(partySlot, PreviewActionSkill[action], 2 + 2 * healedSteps);
       return;
     }
     if (PreviewActionExperience.TryGetValue(action, out (string className, int amount) grant))
-      AwardChampionClassExperience(partySlot, grant.className, grant.amount);
+      // DOS: the hidden skill and its class both gain (unlocks further actions).
+      AwardChampionSkillExperience(partySlot, PreviewActionSkill[action], grant.amount);
   }
 
   private static string GetChampionRankName(int level)

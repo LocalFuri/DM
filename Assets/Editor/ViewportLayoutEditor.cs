@@ -710,7 +710,14 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "FREEZE LIFE", 20 }, // dmweb actions table: Fatigue 20
     { "SHOOT", 14 }, // owner-supplied list 2026-12-09, unconfirmed
     { "BASH", 20 }, // owner-supplied list 2026-12-09 (Melee/Bash 20), unconfirmed
-    { "CHOP", 8 } // owner-supplied list 2026-12-09 (Chop/Hack 8), unconfirmed
+    { "CHOP", 8 }, // owner-supplied list 2026-12-09 (Chop/Hack 8), unconfirmed
+    // Remaining weapon actions: DOS cooldown table (Byte19914,
+    // Research_Results/07_Combat_Mechanics.md).
+    { "BLOW HORN", 6 }, { "BRANDISH", 10 }, { "CONFUSE", 10 }, { "JAB", 2 },
+    { "THRUST", 16 }, { "BERZERK", 30 }, { "FIREBALL", 42 }, { "DISPELL", 31 },
+    { "LIGHTNING", 38 }, { "DISRUPT", 9 }, { "MELEE", 20 }, { "INVOKE", 16 },
+    { "CLEAVE", 12 }, { "STUN", 7 }, { "FIRESHIELD", 35 }, { "FLUXCAGE", 2 },
+    { "LIGHT", 10 }, { "WINDOW", 15 }, { "FUSE", 2 }
   };
   // DOS action experience: graphic 0x230 experienceForAttacking and SkillNumber
   // (Research_Results/07_Combat_Mechanics.md); class = major skill of SkillNumber.
@@ -736,17 +743,81 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "CLIMB DOWN", ("NINJA", 15) },    // skill 8 Steal
     { "FREEZE LIFE", ("PRIEST", 22) },  // skill 14 Influence
     { "SPELLSHIELD", ("PRIEST", 20) },  // skill 15 Defend
-    { "CALM", ("PRIEST", 35) }          // skill 14 Influence, table 0 + WarCryEtc 35
+    { "CALM", ("PRIEST", 35) },         // skill 14 Influence, table 0 + WarCryEtc 35
+    // Remaining weapon actions, same DOS table. BLOW HORN, CONFUSE and
+    // BRANDISH have a flat grant of 0 and are not listed.
+    { "JAB", ("FIGHTER", 11) },         // skill 5 Thrust
+    { "THRUST", ("FIGHTER", 19) },      // skill 5 Thrust
+    { "BERZERK", ("FIGHTER", 40) },     // skill 4 Swing
+    { "CLEAVE", ("FIGHTER", 12) },      // skill 4 Swing
+    { "MELEE", ("FIGHTER", 24) },       // skill 6 Club
+    { "STUN", ("FIGHTER", 10) },        // skill 6 Club
+    { "FIRESHIELD", ("PRIEST", 20) },   // skill 15 Defend
+    { "FIREBALL", ("WIZARD", 35) },     // skill 16 Fire
+    { "DISPELL", ("WIZARD", 25) },      // skill 17 Air
+    { "LIGHTNING", ("WIZARD", 30) },    // skill 17 Air
+    { "DISRUPT", ("WIZARD", 10) },      // skill 17 Air
+    { "LIGHT", ("WIZARD", 20) },        // skill 17 Air
+    { "WINDOW", ("WIZARD", 30) },       // skill 18 Earth
+    { "INVOKE", ("WIZARD", 25) },       // skill 3 Wizard
+    { "FLUXCAGE", ("WIZARD", 12) },     // skill 3 Wizard
+    { "FUSE", ("WIZARD", 1) }           // skill 3 Wizard
   };
-  // Weapon action menus by NormalizeChampionAssetKey(item name). Owner 2026-12-09:
-  // the Samurai Sword offers only SLASH and PARRY at the start (MELEE needs more skill).
+  // DOS skill of each action (graphic 0x230 SkillNumber, Research_Results/
+  // 07_Combat_Mechanics.md). STAB is action 9, the one weapons use.
+  private static readonly Dictionary<string, int> PreviewActionSkill = new Dictionary<string, int>
+  {
+    { "PUNCH", 9 }, { "KICK", 9 }, { "WAR CRY", 14 }, { "STAB", 9 },
+    { "SLASH", 4 }, { "SWING", 4 }, { "PARRY", 7 }, { "CHOP", 6 },
+    { "BASH", 6 }, { "SHOOT", 11 }, { "THROW", 10 }, { "CLIMB DOWN", 8 },
+    { "FREEZE LIFE", 14 }, { "SPELLSHIELD", 15 }, { "CALM", 14 }, { "HEAL", 13 },
+    { "JAB", 5 }, { "THRUST", 5 }, { "BERZERK", 4 }, { "CLEAVE", 4 },
+    { "MELEE", 6 }, { "STUN", 6 }, { "FIRESHIELD", 15 }, { "FIREBALL", 16 },
+    { "DISPELL", 17 }, { "LIGHTNING", 17 }, { "DISRUPT", 17 }, { "LIGHT", 17 },
+    { "WINDOW", 18 }, { "INVOKE", 3 }, { "FLUXCAGE", 3 }, { "FUSE", 3 },
+    { "BRANDISH", 14 }, { "CONFUSE", 14 }, { "BLOW HORN", 14 }
+  };
+  // Minimum mastery of each menu row (DOS 3.4 action sets, FIRES_UNPACKED.EXE
+  // offset 165228, level bytes), by the full menu. 0 = always shown. Mastery 2
+  // is Neophyte. Menus not listed have no locked rows.
+  private static readonly Dictionary<string, int[]> PreviewActionMinimumMastery =
+      new Dictionary<string, int[]>
+  {
+    { "SWING,LIGHTNING", new[] { 0, 3 } },
+    { "SWING,FIREBALL", new[] { 0, 7 } },
+    { "SLASH,BRANDISH,CONFUSE", new[] { 0, 2, 3 } },
+    { "JAB,CHOP,LIGHTNING", new[] { 0, 0, 4 } },
+    { "CHOP,MELEE,FIREBALL", new[] { 0, 2, 6 } },
+    { "PARRY,BRANDISH,FIRESHIELD", new[] { 0, 3, 5 } },
+    { "THROW,STAB,SLASH", new[] { 0, 0, 2 } },
+    { "SWING,PARRY,CHOP", new[] { 0, 2, 3 } },
+    { "JAB,PARRY,THRUST", new[] { 0, 1, 5 } },
+    { "SLASH,PARRY,MELEE", new[] { 0, 1, 5 } },
+    { "CHOP,MELEE,THRUST", new[] { 0, 5, 6 } },
+    { "STAB,CHOP,CLEAVE", new[] { 0, 2, 5 } },
+    { "JAB,CLEAVE,DISRUPT", new[] { 0, 2, 4 } },
+    { "SWING,THRUST,BERZERK", new[] { 0, 5, 7 } },
+    { "SWING,CHOP,MELEE", new[] { 0, 0, 5 } },
+    { "CHOP,CLEAVE,BERZERK", new[] { 0, 3, 8 } },
+    { "SWING,BASH,STUN", new[] { 0, 2, 4 } },
+    { "SWING,STUN,MELEE", new[] { 0, 3, 6 } },
+    { "CALM,SPELLSHIELD,HEAL", new[] { 0, 2, 3 } },
+    { "CALM,SPELLSHIELD,FIRESHIELD", new[] { 0, 3, 4 } },
+    { "PARRY,LIGHT,DISPELL", new[] { 0, 0, 3 } },
+    { "SWING,DISPELL,FIRESHIELD", new[] { 0, 3, 4 } },
+    { "HEAL,CALM,BRANDISH", new[] { 0, 2, 3 } },
+    { "SWING,LIGHTNING,WINDOW", new[] { 0, 2, 4 } },
+    { "PARRY,HEAL,LIGHT", new[] { 0, 3, 4 } }
+  };
+  // Weapon action menus by NormalizeChampionAssetKey(item name). Each entry lists
+  // every row; PreviewActionMinimumMastery hides rows that need more skill.
   private static readonly Dictionary<string, string[]> PreviewWeaponActionMenus =
       new Dictionary<string, string[]>
   {
-    { "SAMURAISWORD", new[] { "SLASH", "PARRY" } },
+    { "SAMURAISWORD", new[] { "SLASH", "PARRY", "MELEE" } },
     { "ROCK", new[] { "THROW" } }, // owner 2026-12-09
-    // Dagger (dmweb: Throw (0,0), Stab (48,0), Slash (16,2)); SLASH waits for skill levels.
-    { "DAGGER", new[] { "THROW", "STAB" } },
+    // Dagger (dmweb: Throw (0,0), Stab (48,0), Slash (16,2)).
+    { "DAGGER", new[] { "THROW", "STAB", "SLASH" } },
     // Staff (dmweb: Swing (16,0); action set 5 like Torch and Stick). Owner 2026-12-10.
     { "STAFF", new[] { "SWING" } },
     // Torch: same action set 5 as Staff and Stick (dmweb Torch damage 8). Owner 2026-12-10.
@@ -784,18 +855,103 @@ public partial class ViewportLayoutEditor : EditorWindow
     // climb itself (pit in front -> party down one level, no fall damage) is a
     // todo in Progression.json next_actions.
     { "ROPE", new[] { "CLIMB DOWN" } },
-    // Sword (Weapon subtype 10, action set 13). Owner 2026-12-10: all three rows
-    // for now; in DOS a beginner sees only SWING, PARRY and CHOP unlock with skill
-    // (todo in next_actions: gate the rows by skill level).
+    // Sword (Weapon subtype 10, action set 13).
     { "SWORD", new[] { "SWING", "PARRY", "CHOP" } },
     // Axe (Weapon subtype 18, action set 20). DOS 3.4 action sets
     // (FIRES_UNPACKED.EXE offset 165228): SWING, CHOP, MELEE with level bytes
-    // 0 and 5. MELEE (level 5) waits for the skill gating like the Samurai
-    // Sword's MELEE. Owner 2026-12-11.
-    { "AXE", new[] { "SWING", "CHOP" } },
+    // 0 and 5. Owner 2026-12-11.
+    { "AXE", new[] { "SWING", "CHOP", "MELEE" } },
     // Wand (Junk/Weapon subtype 35, action set 28). Owner 2026-12-10: all three
     // rows; effects, charges, sounds and skill gating are todo (next_actions).
-    { "WAND", new[] { "CALM", "SPELLSHIELD", "HEAL" } }
+    { "WAND", new[] { "CALM", "SPELLSHIELD", "HEAL" } },
+    // All other weapons: DOS 3.4 action sets (FIRES_UNPACKED.EXE offset 165228),
+    // Both the dungeon loader name and
+    // the item table name of a weapon are listed.
+    // Eye of Time
+    { "EYEOFTIME", new[] { "PUNCH", "FREEZE LIFE" } },
+    { "EYEOFTIMEFULL", new[] { "PUNCH", "FREEZE LIFE" } },
+    { "EYEOFTIMEEMPTY", new[] { "PUNCH", "FREEZE LIFE" } },
+    // Storm Ring
+    { "STORMRING", new[] { "SWING", "LIGHTNING" } },
+    { "STORMRINGFULL", new[] { "SWING", "LIGHTNING" } },
+    { "STORMRINGEMPTY", new[] { "SWING", "LIGHTNING" } },
+    // Flamitt
+    { "FLAMITT", new[] { "SWING", "FIREBALL" } },
+    { "FLAMITTFULL", new[] { "SWING", "FIREBALL" } },
+    { "FLAMITTEMPTY", new[] { "SWING", "FIREBALL" } },
+    // Staff of Claws
+    { "STAFFOFCLAWS", new[] { "SLASH", "BRANDISH", "CONFUSE" } },
+    { "STAFFOFCLAWSFULL", new[] { "SLASH", "BRANDISH", "CONFUSE" } },
+    { "STAFFOFCLAWSEMPTY", new[] { "SLASH", "BRANDISH", "CONFUSE" } },
+    // Bolt Blade (dungeon name 'Storm')
+    { "BOLTBLADE", new[] { "JAB", "CHOP", "LIGHTNING" } },
+    { "BOLTBLADEFULL", new[] { "JAB", "CHOP", "LIGHTNING" } },
+    { "BOLTBLADEEMPTY", new[] { "JAB", "CHOP", "LIGHTNING" } },
+    { "STORM", new[] { "JAB", "CHOP", "LIGHTNING" } },
+    // Fury (Ra Blade)
+    { "FURY", new[] { "CHOP", "MELEE", "FIREBALL" } },
+    { "FURYFULL", new[] { "CHOP", "MELEE", "FIREBALL" } },
+    { "FURYEMPTY", new[] { "CHOP", "MELEE", "FIREBALL" } },
+    { "RABLADE", new[] { "CHOP", "MELEE", "FIREBALL" } },
+    // The Firestaff, incomplete
+    { "THEFIRESTAFF", new[] { "PARRY", "BRANDISH", "FIRESHIELD" } },
+    { "THEFIRESTAFFA", new[] { "PARRY", "BRANDISH", "FIRESHIELD" } },
+    // Falchion
+    { "FALCHION", new[] { "SWING", "PARRY", "CHOP" } },
+    // Rapier
+    { "RAPIER", new[] { "JAB", "PARRY", "THRUST" } },
+    // Sabre (Biter)
+    { "SABRE", new[] { "SLASH", "PARRY", "MELEE" } },
+    { "BITER", new[] { "SLASH", "PARRY", "MELEE" } },
+    // Delta (Side Splitter)
+    { "DELTA", new[] { "CHOP", "MELEE", "THRUST" } },
+    { "SIDESPLITTER", new[] { "CHOP", "MELEE", "THRUST" } },
+    // Diamond Edge
+    { "DIAMONDEDGE", new[] { "STAB", "CHOP", "CLEAVE" } },
+    // Vorpal Blade
+    { "VORPALBLADE", new[] { "JAB", "CLEAVE", "DISRUPT" } },
+    // The Inquisitor (Dragon Fang)
+    { "THEINQUISITOR", new[] { "SWING", "THRUST", "BERZERK" } },
+    { "INQUISITOR", new[] { "SWING", "THRUST", "BERZERK" } },
+    { "DRAGONFANG", new[] { "SWING", "THRUST", "BERZERK" } },
+    // Hardcleave (Executioner)
+    { "HARDCLEAVE", new[] { "CHOP", "CLEAVE", "BERZERK" } },
+    { "EXECUTIONER", new[] { "CHOP", "CLEAVE", "BERZERK" } },
+    // Mace, Mace of Order
+    { "MACE", new[] { "SWING", "BASH", "STUN" } },
+    { "MACEOFORDER", new[] { "SWING", "BASH", "STUN" } },
+    // Morningstar
+    { "MORNINGSTAR", new[] { "SWING", "STUN", "MELEE" } },
+    // Crossbow, Speedbow, Claw Bow
+    { "CROSSBOW", new[] { "SHOOT" } },
+    { "SPEEDBOW", new[] { "SHOOT" } },
+    { "CLAWBOW", new[] { "SHOOT" } },
+    // Slayer
+    { "SLAYER", new[] { "THROW", "STAB" } },
+    { "SLAYERARROW", new[] { "THROW", "STAB" } },
+    // Stick, Dragon Spit
+    { "STICK", new[] { "SWING" } },
+    { "DRAGONSPIT", new[] { "SWING" } },
+    // Teo Wand
+    { "TEOWAND", new[] { "CALM", "SPELLSHIELD", "FIRESHIELD" } },
+    // Yew Staff
+    { "YEWSTAFF", new[] { "PARRY", "LIGHT", "DISPELL" } },
+    // Staff of Manar (Staff of Irra)
+    { "STAFFOFMANAR", new[] { "SWING", "DISPELL", "FIRESHIELD" } },
+    { "STAFFOFIRRA", new[] { "SWING", "DISPELL", "FIRESHIELD" } },
+    // Snake Staff (Cross of Neta)
+    { "SNAKESTAFF", new[] { "HEAL", "CALM", "BRANDISH" } },
+    { "CROSSOFNETA", new[] { "HEAL", "CALM", "BRANDISH" } },
+    // The Conduit (Serpent Staff)
+    { "THECONDUIT", new[] { "SWING", "LIGHTNING", "WINDOW" } },
+    { "SERPENTSTAFF", new[] { "SWING", "LIGHTNING", "WINDOW" } },
+    // Sceptre of Lyf
+    { "SCEPTREOFLYF", new[] { "PARRY", "HEAL", "LIGHT" } },
+    // Horn of Fear
+    { "HORNOFFEAR", new[] { "BLOW HORN" } },
+    // The Firestaff, complete
+    { "THEFIRESTAFFCOMPLETE", new[] { "INVOKE", "FUSE", "FLUXCAGE" } },
+    { "THEFIRESTAFFB", new[] { "INVOKE", "FUSE", "FLUXCAGE" } }
   };
   // SHOOT ammunition per launcher, by NormalizeChampionAssetKey; must be held in
   // the ready hand (left hand on screen). Owner 2026-12-10: the sling shoots rocks.
@@ -806,7 +962,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     // Bows: used by the ammo auto-placement (left hand first); no SHOOT menu yet.
     { "BOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
     { "CROSSBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
-    { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
+    { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
+    { "CLAWBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
   };
   // Ammunition that goes into the empty off (left) hand first when the attack
   // hand holds this launcher: only what the launcher can shoot, as in the
@@ -818,7 +975,8 @@ public partial class ViewportLayoutEditor : EditorWindow
     { "SLING", new[] { "ROCK" } },
     { "BOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
     { "CROSSBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
-    { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
+    { "SPEEDBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } },
+    { "CLAWBOW", new[] { "ARROW", "SLAYER", "SLAYERARROW" } }
   };
   // Owner 2026-12-10: throwable ammunition that is auto-placed when dropped on a
   // champion (status box, mirror, open sheet outside a slot).

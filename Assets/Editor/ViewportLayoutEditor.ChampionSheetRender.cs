@@ -346,6 +346,27 @@ public partial class ViewportLayoutEditor
       // Item-table name "Dragon Spit": inventory art is Dragon_Spit_16x16.png.
       case "DRAGONSPIT":
         return "Dragon Spit";
+      // Dungeon loader weapon names whose inventory art has the item-table name.
+      case "EYEOFTIME":
+        return "Eye Of Time (Full)";
+      case "FLAMITT":
+        return "Flamitt (Full)";
+      case "STORM":
+        return "Bolt Blade (Full)";
+      case "RABLADE":
+        return "Fury (Full)";
+      case "BITER":
+        return "Sabre";
+      case "SIDESPLITTER":
+        return "Delta";
+      case "EXECUTIONER":
+        return "Hardcleave";
+      case "CLAWBOW":
+        return "Bow";
+      case "STAFFOFIRRA":
+        return "Staff Of Manar";
+      case "CROSSOFNETA":
+        return "Snake Staff";
       case "EMPTYPOTIONFLASK":
       case "EMPTYPOTION":
       case "EMPTYFLASK":

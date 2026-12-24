@@ -127,7 +127,23 @@ public partial class ViewportLayoutEditor
   {
     if (IsPreviewActionHandEmpty(hero)) return PreviewEmptyHandActions;
     string key = NormalizeChampionAssetKey(GetPreviewActionItemName(hero));
-    return PreviewWeaponActionMenus.TryGetValue(key, out string[] actions) ? actions : null;
+    if (!PreviewWeaponActionMenus.TryGetValue(key, out string[] actions)) return null;
+    // DOS: a row appears once the champion's mastery in that action's skill
+    // reaches the row's level; the rows below move up.
+    var offered = new List<string>(actions.Length);
+    for (int row = 0; row < actions.Length; row++)
+    {
+      int needed = GetPreviewActionMinimumMastery(actions, row);
+      if (needed == 0 || GetDosSkillMastery(hero, PreviewActionSkill[actions[row]]) >= needed)
+        offered.Add(actions[row]);
+    }
+    return offered.ToArray();
+  }
+
+  private static int GetPreviewActionMinimumMastery(string[] menu, int row)
+  {
+    return PreviewActionMinimumMastery.TryGetValue(string.Join(",", menu), out int[] needed)
+        ? needed[row] : 0;
   }
 
   private void PaintPreviewActionMenu(Color32[] pixels)
@@ -396,11 +412,15 @@ public partial class ViewportLayoutEditor
           // effect yet); CALM has no effect yet. Nothing spent = no cooldown.
           else if (action == "HEAL")
             performed = HealChampionWithMana(acting, out healedSteps);
-          else if (action == "SPELLSHIELD")
+          // Only items with a known charge count (Wand) spend a charge.
+          else if (action == "SPELLSHIELD" && PreviewItemInitialCharges.ContainsKey(
+              NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
             performed = TryUseActionHandItemCharge(acting);
           else if (action == "FREEZE LIFE")
           {
-            UseUpActionHandItem(acting);
+            // Only a magical box is used up; the Eye of Time stays in the hand.
+            if (NormalizeChampionAssetKey(GetPreviewActionItemName(acting)).Contains("MAGICALBOX"))
+              UseUpActionHandItem(acting);
             // Owner 2026-12-10: using a magical box plays Magic03.wav.
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Magic03.wav"));
           }
