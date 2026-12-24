@@ -1068,6 +1068,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Yew Staff",
+            "groundF1Path": "Assets/Art/Weapons/Yew_Staff_64x4.png",
+            "width": 64,
+            "height": 4,
+            "dosNativeGraphic": 510,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "Robe",
             "groundF1Path": "Assets/Art/Armor/Ghi_Trousers_64x16.png",
             "width": 64,
