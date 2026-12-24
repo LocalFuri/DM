@@ -2300,6 +2300,17 @@
             "dosAlcoveImagePath": ""
         },
         {
+            "itemType": "Vorpal Blade",
+            "groundF1Path": "Assets/Art/Weapons/Vorpal_Blade_80x15.png",
+            "width": 80,
+            "height": 15,
+            "dosNativeGraphic": 541,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
             "itemType": "The Inquisitor",
             "groundF1Path": "Assets/Art/Weapons/The_Inquisitor_72x8.png",
             "width": 72,
