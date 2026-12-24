@@ -133,11 +133,22 @@ public partial class ViewportLayoutEditor
     var offered = new List<string>(actions.Length);
     for (int row = 0; row < actions.Length; row++)
     {
+      // LIGHTNING is left out once the charges are used up (owner 2026-12-24).
+      if (actions[row] == "LIGHTNING" && !HasActionHandItemCharge(hero, key)) continue;
       int needed = GetPreviewActionMinimumMastery(actions, row);
       if (needed == 0 || GetDosSkillMastery(hero, PreviewActionSkill[actions[row]]) >= needed)
         offered.Add(actions[row]);
     }
     return offered.ToArray();
+  }
+
+  // False only for an item with a known charge count that has none left.
+  private bool HasActionHandItemCharge(HeroDefinition hero, string key)
+  {
+    if (!PreviewItemInitialCharges.TryGetValue(key, out int initial)) return true;
+    string id = GetHandItemInstanceId(hero);
+    int charges = id != null && previewItemCharges.TryGetValue(id, out int left) ? left : initial;
+    return charges > 0;
   }
 
   private static int GetPreviewActionMinimumMastery(string[] menu, int row)

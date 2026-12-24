@@ -1663,6 +1663,25 @@ public partial class ViewportLayoutEditor
             System.StringComparison.Ordinal))
       DrawChampionSheetTextWithInk(pixels, glyphs, weightX, weightY + 12,
           "LUCK +10", new Color32(0, 255, 0, 255));
+    // Charged items show what is left (owner 2026-12-24). An item not used yet
+    // has its full count; the Eye of Time is unlimited (owner 2026-12-24).
+    string chargeKey = NormalizeChampionAssetKey(name);
+    string chargeText = null;
+    if (chargeKey.StartsWith("EYEOFTIME", System.StringComparison.Ordinal))
+      chargeText = "CHARGES UNLIMITED";
+    else if (PreviewItemInitialCharges.TryGetValue(chargeKey, out int initialCharges))
+    {
+      string chargeId = previewHeldFloorItemId;
+      if (!dungeonItem)
+        previewChampionItemInstanceIds.TryGetValue(ChampionItemSourceKey(
+            previewHeldChampionName, previewHeldChampionItemIndex), out chargeId);
+      int charges = chargeId != null && previewItemCharges.TryGetValue(chargeId, out int left)
+          ? left : initialCharges;
+      chargeText = "CHARGES " + charges + "/" + initialCharges;
+    }
+    if (chargeText != null)
+      DrawChampionSheetTextWithInk(pixels, glyphs, weightX, weightY + 12,
+          chargeText, new Color32(0, 255, 0, 255));
     // Inspect the physical torch instance, not the hero's starting-item template.
     // The state is persistent across slot transfers and opening this panel never
     // resets or consumes fuel. Missing instance/state is a Console error.
