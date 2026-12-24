@@ -2231,7 +2231,7 @@ public partial class ViewportLayoutEditor
       championSourceSlot = thrownChampionSlot,
       flightStage = 0,
       remainingRange = ItemSlotRules.IsNeverStorable(physical.ItemType)
-          ? ZokatraThrowRange : TestThrowInitialRange,
+          ? ZokathraThrowRange : TestThrowInitialRange,
       decay = TestThrowDecay, direction = previewFacing,
       impactCategory = ThrowImpactCategoryForItem(physical.ItemType),
       itemType = physical.ItemType,
@@ -2314,9 +2314,9 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // Owner 2026-12-14: the ZOKATRA spell flies at most 6 squares. Two movement
+  // Owner 2026-12-14: the ZOKATHRA spell flies at most 6 squares. Two movement
   // events per square; it lands on reaching the near half of the sixth.
-  private const int ZokatraThrowRange = 11 * TestThrowDecay;
+  private const int ZokathraThrowRange = 11 * TestThrowDecay;
 
   private bool TryDropHeldItemInRecess(float x, float y)
   {

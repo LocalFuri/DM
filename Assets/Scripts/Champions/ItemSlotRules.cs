@@ -188,12 +188,12 @@ namespace DM.Champions
       }
     }
 
-    // ZO KAT RA (owner 2026-12-14): the created spell lies on the floor or is on
+    // ZO KATH RA (owner 2026-12-14): the created spell lies on the floor or is on
     // the mouse pointer; no slot takes it, hands included.
-    public const string ZokatraSpellType = "ZOKATRA Spell";
+    public const string ZokathraSpellType = "Zokathra Spell";
 
     public static bool IsNeverStorable(string itemName) =>
-        NormalizeChampionAssetKey(itemName) == NormalizeChampionAssetKey(ZokatraSpellType);
+        NormalizeChampionAssetKey(itemName) == NormalizeChampionAssetKey(ZokathraSpellType);
 
     public static bool IsPermittedChampionItemSlot(
         string itemName, int originalX, int originalY, int targetX, int targetY)

@@ -5237,17 +5237,17 @@ public partial class ViewportLayoutEditor : EditorWindow
     return maxX >= minX;
   }
 
-  // ZOKATRA spell flight (owner 2026-12-14): DOS object scales per square of
+  // ZOKATHRA spell flight (owner 2026-12-14): DOS object scales per square of
   // distance on the measured Apple path. Not compared with DOS.
-  private static readonly int[] ZokatraFlightScales = { 32, 27, 21, 18, 14, 12 };
+  private static readonly int[] ZokathraFlightScales = { 32, 27, 21, 18, 14, 12 };
 
-  private bool TryGetZokatraFlightRect(SuspendedThrownItem item, out Rect rect)
+  private bool TryGetZokathraFlightRect(SuspendedThrownItem item, out Rect rect)
   {
     rect = new Rect();
     if (item.flightStage < 0 || item.texture == null) return false;
     int squaresAhead = Mathf.Min((item.flightStage + 1) / 2,
-        ZokatraFlightScales.Length - 1);
-    float scale = ZokatraFlightScales[squaresAhead] / 32f;
+        ZokathraFlightScales.Length - 1);
+    float scale = ZokathraFlightScales[squaresAhead] / 32f;
     int width = Mathf.RoundToInt(item.texture.width * scale);
     int height = Mathf.RoundToInt(item.texture.height * scale);
     float centerX = DosAppleVanishingX + (DosAppleStartCenterX - DosAppleVanishingX) * scale;
@@ -5258,7 +5258,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     return true;
   }
 
-  // Only measured DOS projectile projection is permitted (ZOKATRA: owner request).
+  // Only measured DOS projectile projection is permitted (ZOKATHRA: owner request).
   private bool TryGetActiveFlyingRect(SuspendedThrownItem item, out Rect rect)
   {
     if (item != null && previewItemInstances.TryGetValue(item.id,
@@ -5267,7 +5267,7 @@ public partial class ViewportLayoutEditor : EditorWindow
             System.StringComparison.OrdinalIgnoreCase))
       return TryGetDosAppleFlightRect(item, out rect);
     if (item != null && ItemSlotRules.IsNeverStorable(item.itemType))
-      return TryGetZokatraFlightRect(item, out rect);
+      return TryGetZokathraFlightRect(item, out rect);
     // Every other thrown item (boulder, rock, ...): its visible sprite follows the
     // measured Apple path, scaled by the Apple's per-stage width ratio.
     return TryGetGenericFlightRect(item, out rect);

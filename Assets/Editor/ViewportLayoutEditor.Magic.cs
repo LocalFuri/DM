@@ -1758,24 +1758,24 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // ZO KAT RA (owner 2026-12-14, differs from DOS): every power level puts the
-  // same ZOKATRA spell on a front corner of the party square (the lower left or
+  // ZO KATH RA (owner 2026-12-14, differs from DOS): every power level puts the
+  // same ZOKATHRA spell on a front corner of the party square (the lower left or
   // right floor spot of the view), on the caster's side of the formation.
-  private void CreateZokatraSpellOnFloor(int partySlot)
+  private void CreateZokathraSpellOnFloor(int partySlot)
   {
     EnsurePreviewMiniMapLoaded();
     int position = partyFormationPositions[partySlot];
     string corner = FloorCornerForFacing(previewFacing, position == 1 || position == 2);
     int x = previewX;
     int y = previewY;
-    string id = "zokatra:" + (++previewItemInstanceSerial);
+    string id = "zokathra:" + (++previewItemInstanceSerial);
     var placement = new FloorItemPlacement {
-      level = previewDungeonLevel, type = ItemSlotRules.ZokatraSpellType,
+      level = previewDungeonLevel, type = ItemSlotRules.ZokathraSpellType,
       x = x, y = y, cell = corner, instanceId = id
     };
     if (GetFloorItemTexture(placement) == null)
     {
-      LogMissingArtworkCyan("ZO KAT RA: missing floor artwork; no spell created.");
+      LogMissingArtworkCyan("ZO KATH RA: missing floor artwork; no spell created.");
       return;
     }
     if (EnsureWorldItemInstance(id, placement.type, "Floor",
@@ -2182,7 +2182,7 @@ public partial class ViewportLayoutEditor
             break;
           }
           case SpellEffect.Zokathra:
-            CreateZokatraSpellOnFloor(slot);
+            CreateZokathraSpellOnFloor(slot);
             break;
         }
         break;

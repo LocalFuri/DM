@@ -81,7 +81,7 @@ public partial class ViewportLayoutEditor
 
     if (ItemSlotRules.IsNeverStorable(item.itemType))
     {
-      // Zokatra spell: not an item, keeps its fixed 11 steps.
+      // Zokathra spell: not an item, keeps its fixed 11 steps.
       item.decay = decay;
       item.remainingRange = 11 * decay;
       return;
