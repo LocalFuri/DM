@@ -2320,6 +2320,17 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Torso Plate",
+            "groundF1Path": "Assets/Art/Armor/Torso_Plate_59x25.png",
+            "width": 59,
+            "height": 25,
+            "dosNativeGraphic": 519,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 2,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
