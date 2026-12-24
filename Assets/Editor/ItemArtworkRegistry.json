@@ -2287,6 +2287,39 @@
             "dosCoordinateSet": 1,
             "dosHasAlcoveImage": false,
             "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Hellion",
+            "groundF1Path": "Assets/Art/Weapons/The_Hellion_16x7.png",
+            "width": 16,
+            "height": 7,
+            "dosNativeGraphic": 558,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "The Inquisitor",
+            "groundF1Path": "Assets/Art/Weapons/The_Inquisitor_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
+        },
+        {
+            "itemType": "Dragon Fang",
+            "groundF1Path": "Assets/Art/Weapons/The_Inquisitor_72x8.png",
+            "width": 72,
+            "height": 8,
+            "dosNativeGraphic": 511,
+            "dosFlipOnRight": false,
+            "dosCoordinateSet": 1,
+            "dosHasAlcoveImage": false,
+            "dosAlcoveImagePath": ""
         }
     ]
 }
