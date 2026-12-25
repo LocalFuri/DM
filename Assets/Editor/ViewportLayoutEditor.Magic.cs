@@ -942,6 +942,16 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // Window (The Conduit): see through the wall ahead, as Magic Vision does.
+  // Duration is the owner's Magic Vision time at power 6 (60 s); the DOS
+  // duration of this action is unconfirmed.
+  private void UseWindowAction()
+  {
+    previewSeeThruWalls++;
+    AddPreviewSpellTimer(PreviewSpellTimerKind.SeeThruWalls, 1, 360);
+    PresentEditModePreviewToGameView();
+  }
+
   // LIGHT action of a charged staff: one charge, then two steps of the light
   // table that fade after 2500 ticks. From CSBwin as remembered, not yet
   // checked against DOS.

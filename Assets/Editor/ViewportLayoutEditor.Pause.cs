@@ -43,6 +43,29 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  private static double s_lastUnfreezeClickTime = -1.0;
+
+  // A left click on the game picture resumes a frozen game and does nothing
+  // else (owner 2026-12-25). Returns true when the click is used up here.
+  private static bool TryHandleFrozenGameClick(EditorWindow gameView, Vector2 windowMouse)
+  {
+    // Two editor event paths can deliver the same click.
+    double now = EditorApplication.timeSinceStartup;
+    if (now - s_lastUnfreezeClickTime < 0.2) return true;
+    if (!IsGamePaused) return false;
+
+    ViewportLayoutEditor window = FindOpenViewEditWindow();
+    if (window != null
+        && window.TryGetLogical320x200FromGameView(gameView, windowMouse, out Vector2 logical)
+        && logical.x >= -InfoPanelWidth && logical.x < PreviewWidth
+        && logical.y >= 0f && logical.y < PreviewHeight)
+    {
+      s_lastUnfreezeClickTime = now;
+      TogglePauseMenu();
+    }
+    return true;
+  }
+
   [MenuItem(PauseMenuPath, false, 133)]
   private static void TogglePauseMenu()
   {

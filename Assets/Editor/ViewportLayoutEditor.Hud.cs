@@ -447,6 +447,8 @@ public partial class ViewportLayoutEditor
           else if (action == "LIGHT" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
             performed = UseLightAction(acting);
+          else if (action == "WINDOW")
+            UseWindowAction();
           else if (action == "FREEZE LIFE")
           {
             // Only a magical box is used up; the Eye of Time stays in the hand.

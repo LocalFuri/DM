@@ -1049,7 +1049,7 @@ private static void HandleGameViewPointerDown(
       Event imguiEvent,
       UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
-    if (IsGamePaused) // F9: only unpausing works
+    if (TryHandleFrozenGameClick(gameView, windowMouse))
     {
       imguiEvent?.Use();
       pointerEvent?.StopPropagation();
