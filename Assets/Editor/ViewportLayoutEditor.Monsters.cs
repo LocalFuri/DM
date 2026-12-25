@@ -644,7 +644,7 @@ public partial class ViewportLayoutEditor
 
   private void UpdateDosMonsterBehaviourPreview()
   {
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     for (int i = monsterPreviewSounds.Count - 1; i >= 0; i--)
     {
       var sound = monsterPreviewSounds[i];
@@ -1049,7 +1049,7 @@ public partial class ViewportLayoutEditor
       depth = anchor.depth,
       depthScale = anchor.depthScale,
       strength = anchor.strength,
-      nextTick = EditorApplication.timeSinceStartup + MonsterDeathCloudTickSeconds
+      nextTick = GameTime + MonsterDeathCloudTickSeconds
     });
   }
 

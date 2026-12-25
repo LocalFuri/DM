@@ -2032,7 +2032,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     EditorApplication.update += UpdateDosMonsterBehaviourPreview;
     EditorApplication.update -= UpdateTeleportHazePreview;
     EditorApplication.update += UpdateTeleportHazePreview;
-    lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+    lastDoorOpeningPreviewTime = GameTime;
     EditorApplication.update -= UpdateSuspendedThrowLandings;
     EditorApplication.update += UpdateSuspendedThrowLandings;
     RecordGroundRegistryFileStamp();
@@ -2934,21 +2934,16 @@ public partial class ViewportLayoutEditor : EditorWindow
     if (type != EventType.KeyDown)
       return;
 
-    if (keyCode == KeyCode.Escape)
+    if (keyCode == KeyCode.Escape && TryHandleViewEditEscape())
     {
-      ViewportLayoutEditor window = FindOpenViewEditWindow();
-      if (window != null && (window.partyFormationCursor != null || window.championSheetVisible))
+      Event escapeEvent = Event.current;
+      if (escapeEvent != null
+          && escapeEvent.type == EventType.KeyDown
+          && escapeEvent.keyCode == KeyCode.Escape)
       {
-        if (!window.TryReleasePartyFormationCursor()) window.CloseChampionSheetByPlayer();
-        Event escapeEvent = Event.current;
-        if (escapeEvent != null
-            && escapeEvent.type == EventType.KeyDown
-            && escapeEvent.keyCode == KeyCode.Escape)
-        {
-          escapeEvent.Use();
-        }
-        return;
+        escapeEvent.Use();
       }
+      return;
     }
 
     // Fast Game View zoom shortcuts.

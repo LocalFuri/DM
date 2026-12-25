@@ -52,7 +52,7 @@ public partial class ViewportLayoutEditor
     }
     doorMotionBlockedSoundPlayed = false;
     if (!NavigationDelayEnabled) return true;
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     if (isTurn)
     {
       if (now < s_nextTurningAllowedTime) return false;
@@ -415,6 +415,7 @@ public partial class ViewportLayoutEditor
 
   private void HandlePreviewFacingKeyboard()
   {
+    if (IsGamePaused) return;
     Event current = Event.current;
     if (current.type != EventType.KeyDown)
       return;
@@ -467,6 +468,7 @@ public partial class ViewportLayoutEditor
 
   private void HandlePreviewStrafeKeyboard()
   {
+    if (IsGamePaused) return;
     Event current = Event.current;
     if (current.type != EventType.KeyDown)
       return;
@@ -499,6 +501,7 @@ public partial class ViewportLayoutEditor
 
   private void HandlePreviewMoveKeyboard()
   {
+    if (IsGamePaused) return;
     Event current = Event.current;
     if (current.type != EventType.KeyDown)
       return;
@@ -649,15 +652,11 @@ public partial class ViewportLayoutEditor
 
     if (current != null
         && current.type == EventType.KeyDown
-        && current.keyCode == KeyCode.Escape)
+        && current.keyCode == KeyCode.Escape
+        && TryHandleViewEditEscape())
     {
-      ViewportLayoutEditor window = FindOpenViewEditWindow();
-      if (window != null && (window.partyFormationCursor != null || window.championSheetVisible))
-      {
-        if (!window.TryReleasePartyFormationCursor()) window.CloseChampionSheetByPlayer();
-        current.Use();
-        return;
-      }
+      current.Use();
+      return;
     }
 
     if (current != null
@@ -990,6 +989,12 @@ private static void HandleGameViewPointerDown(
   private static bool DispatchGameViewRightClick(EditorWindow gameView, Vector2 windowMouse,
       Event imguiEvent, UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
+    if (IsGamePaused) // F9: only unpausing works
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
     ViewportLayoutEditor window = FindOpenViewEditWindow();
     if (window != null && (EditorApplication.timeSinceStartup - window.partyFormationRightHandledAt
         < PartyFormationDuplicatePressSeconds || window.partyFormationCursor != null))
@@ -1044,6 +1049,12 @@ private static void HandleGameViewPointerDown(
       Event imguiEvent,
       UnityEngine.UIElements.PointerDownEvent pointerEvent)
   {
+    if (IsGamePaused) // F9: only unpausing works
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
     ViewportLayoutEditor window = FindOpenViewEditWindow();
     if (window == null || window.layout == null)
       return false;
@@ -1611,6 +1622,7 @@ private static void HandleGameViewPointerDown(
 
   private static bool TryDispatchViewEditTurnKeyDirect(KeyCode keyCode)
   {
+    if (IsGamePaused) return false;
     if (Application.isPlaying)
       return false;
 
@@ -1960,7 +1972,7 @@ private static void HandleGameViewPointerDown(
     // Trigger original party-entry sensors only on a real navigation step.
     if (positionChanged && previewMiniMap != null)
     {
-      lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      lastDoorOpeningPreviewTime = GameTime;
       if (previewMiniMap.ActivatePartyEntrySensors(previewX, previewY))
         PlayPressureSwitchSound();
     }
@@ -2033,7 +2045,7 @@ private static void HandleGameViewPointerDown(
     // Default 140 ms = 0.28 s per square, the party's top speed measured in
     // the owner's DOS recording.
     if (NavigationDelayEnabled)
-      s_nextMovementAllowedTime = EditorApplication.timeSinceStartup
+      s_nextMovementAllowedTime = GameTime
           + movementTicks * GenericThrowStepSeconds;
 
     // Backward input on any staircase takes the linked stairs, just like
@@ -2405,7 +2417,7 @@ private static void HandleGameViewPointerDown(
 
   private static int GetTeleportHazeTick()
   {
-    return (int)(EditorApplication.timeSinceStartup / TeleportHazeTickSeconds);
+    return (int)(GameTime / TeleportHazeTickSeconds);
   }
 
   private int NextTeleportHazeRandom(int limit)
@@ -2585,7 +2597,7 @@ private static void HandleGameViewPointerDown(
       PlayEditorPreviewClip(undoKeySound);
     else
       LogMissingArtworkCyan("UNDO KEY: missing audio " + KeyDropSoundPath + ".");
-    lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+    lastDoorOpeningPreviewTime = GameTime;
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
@@ -2652,7 +2664,7 @@ private static void HandleGameViewPointerDown(
     }
     HideHeldItemPointerOverlay();
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-    lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+    lastDoorOpeningPreviewTime = GameTime;
     if (audible) PlayPressureSwitchSound();
     RefreshEditModePreview();
     return true;

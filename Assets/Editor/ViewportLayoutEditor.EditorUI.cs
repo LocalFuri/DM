@@ -1920,7 +1920,7 @@ public partial class ViewportLayoutEditor
       {
         previewMiniMap.ToggleDoorsForPreview();
         lastDoorVisualSignature = GetDoorVisualSignature();
-        lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+        lastDoorOpeningPreviewTime = GameTime;
         RefreshEditModePreview();
         Repaint();
       }
@@ -3108,7 +3108,9 @@ public partial class ViewportLayoutEditor
       {
         ComposeCharacterSheetModePreview(pixels);
         PaintResurrectedChampionStatus(pixels, inventoryOpen: true);
+        DrawPreviewHeldItemName(pixels);
         DrawDosMessageArea(pixels);
+        PaintGameFrozen(pixels);
         editModePreviewTexture.SetPixels32(pixels);
         editModePreviewTexture.Apply(false);
         return;
@@ -3785,6 +3787,7 @@ public partial class ViewportLayoutEditor
     PaintResurrectedChampionStatus(pixels);
     DrawPreviewPosePixelText(pixels);
     DrawDosMessageArea(pixels);
+    PaintGameFrozen(pixels);
     editModePreviewTexture.SetPixels32(pixels);
     editModePreviewTexture.Apply(false);
   }

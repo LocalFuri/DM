@@ -21,7 +21,7 @@ public partial class ViewportLayoutEditor
   private void ShowDosMessageAreaLine(string text, Color32 ink, bool partySleeping = false,
       Color32? background = null)
   {
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     dosMessageAreaLines.RemoveAll(line => line.expiresAt <= now);
     if (dosMessageAreaLines.Count == DosMessageAreaCapacity)
       dosMessageAreaLines.RemoveAt(0);
@@ -36,7 +36,7 @@ public partial class ViewportLayoutEditor
 
   private void ExpireDosMessageAreaLines()
   {
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     int removed = dosMessageAreaLines.RemoveAll(line => line.expiresAt <= now);
     if (dosMessageAreaLines.Count == 0) EditorApplication.update -= ExpireDosMessageAreaLines;
     if (removed > 0) PresentEditModePreviewToGameView();
@@ -187,14 +187,14 @@ public partial class ViewportLayoutEditor
   private bool IsPreviewActionDisabled(string championName)
   {
     return previewActionDisabledUntil.TryGetValue(championName, out double until)
-        && EditorApplication.timeSinceStartup < until;
+        && GameTime < until;
   }
 
   private void StartPreviewActionCooldown(string championName, int ticks)
   {
     if (ticks <= 0) return;
     previewActionDisabledUntil[championName] =
-        EditorApplication.timeSinceStartup + ticks * PreviewDosClockTickSeconds;
+        GameTime + ticks * PreviewDosClockTickSeconds;
     EditorApplication.update -= UpdatePreviewActionCooldowns;
     EditorApplication.update += UpdatePreviewActionCooldowns;
   }
@@ -202,7 +202,7 @@ public partial class ViewportLayoutEditor
   // Redraws when a cooldown ends, then unregisters once none is running.
   private void UpdatePreviewActionCooldowns()
   {
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     List<string> expired = null;
     foreach (var entry in previewActionDisabledUntil)
       if (now >= entry.Value)

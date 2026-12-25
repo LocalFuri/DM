@@ -183,7 +183,7 @@ public partial class ViewportLayoutEditor
 
   private void UpdateDoorOpeningPreview()
   {
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     double elapsed = now - lastDoorOpeningPreviewTime;
     lastDoorOpeningPreviewTime = now;
     if (dosDoorButtonBlockedPressGameView != null
@@ -405,7 +405,7 @@ public partial class ViewportLayoutEditor
     owner.CancelDosDoorButtonPress(false);
     if (activate && owner.previewMiniMap.TryToggleDoorFromButton(tile.x, tile.y))
     {
-      owner.lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      owner.lastDoorOpeningPreviewTime = GameTime;
       owner.lastDoorVisualSignature = null;
     }
     owner.PresentEditModePreviewToGameView();

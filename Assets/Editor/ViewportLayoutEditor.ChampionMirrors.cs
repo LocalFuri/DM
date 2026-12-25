@@ -456,7 +456,7 @@ public partial class ViewportLayoutEditor
     if (previewPartyFootsteps.Count == MaxPreviewPartyFootsteps)
       previewPartyFootsteps.RemoveAt(0);
     previewPartyFootsteps.Add((new Vector2Int(previewX, previewY), new Vector2Int(nextX, nextY),
-        EditorApplication.timeSinceStartup, ++previewPartyFootstepSequence));
+        GameTime, ++previewPartyFootstepSequence));
   }
 
   private MonsterStepResult TryFollowPreviewPartyFootstep(DosMonsterPlacementRow monster, double now)
@@ -850,7 +850,7 @@ public partial class ViewportLayoutEditor
     if (!TryGetHeldWaterContainer(out ItemInstance item, out bool fromChampion, out int capacity))
       return false;
     int servings = GetWaterServings(item);
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     if (servings == 0 || now < nextWaterDrinkTime || string.IsNullOrEmpty(championSheetName))
       return true;
     AudioClip swallow = AssetDatabase.LoadAssetAtPath<AudioClip>(WaterDrinkSoundPath);

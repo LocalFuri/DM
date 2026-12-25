@@ -1762,7 +1762,7 @@ public partial class ViewportLayoutEditor
       item.right = releaseX >= 112f;
       item.landingCorner = FloorCornerForFacing(item.direction, item.right);
     }
-    item.landingTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds;
+    item.landingTime = GameTime + GenericThrowStepSeconds;
     if (!awardThrowingExperience) { }
     else if (throwerPartySlot >= 0)
       AwardThrowingExperience(throwerPartySlot, item.itemType, fromActionMenu: true);
@@ -1822,7 +1822,7 @@ public partial class ViewportLayoutEditor
   private void UpdateSuspendedThrowLandings()
   {
     if (suspendedThrownItems.Count == 0) return;
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     bool changed = false;
     for (int i = suspendedThrownItems.Count - 1; i >= 0; --i)
     {

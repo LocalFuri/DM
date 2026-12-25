@@ -1155,7 +1155,7 @@ public partial class ViewportLayoutEditor
   private void UpdateChampionEatAnimation()
   {
     if (championEatAnimationStarted < 0) return;
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     if (!championSheetVisible || now - championEatAnimationStarted >= championEatAnimationDurationSeconds)
       championEatAnimationStarted = -1;
     PresentEditModePreviewToGameView();
@@ -1207,7 +1207,7 @@ public partial class ViewportLayoutEditor
     int frameIndex = 2; // Wide-open mouth is the resting frame.
     if (championEatAnimationStarted >= 0)
     {
-      double elapsed = EditorApplication.timeSinceStartup - championEatAnimationStarted;
+      double elapsed = GameTime - championEatAnimationStarted;
       frameIndex = GetChampionMouthFrame(elapsed, championEatAnimationDurationSeconds);
     }
 

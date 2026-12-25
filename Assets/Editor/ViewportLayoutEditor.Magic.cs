@@ -131,7 +131,7 @@ public partial class ViewportLayoutEditor
   private void AdvancePreviewGameClock()
   {
     if (Application.isPlaying) return;
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     if (previewGameClockLastTime < 0) previewGameClockLastTime = now;
     int ticks = (int)((now - previewGameClockLastTime) / PreviewDosClockTickSeconds);
     if (ticks > 0)
@@ -826,7 +826,7 @@ public partial class ViewportLayoutEditor
       direction = previewFacing, range = range, decay = decay,
       power = power, poison = poison, cloud = cloud, lightning = lightning, weaken = weaken, openDoor = openDoor, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
-      nextTime = EditorApplication.timeSinceStartup + GenericThrowStepSeconds
+      nextTime = GameTime + GenericThrowStepSeconds
     });
     EditorApplication.update -= UpdateSpellMissiles;
     EditorApplication.update += UpdateSpellMissiles;
@@ -974,7 +974,7 @@ public partial class ViewportLayoutEditor
       EditorApplication.update -= UpdateSpellMissiles;
       return;
     }
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     bool changed = false;
     bool partyMoved = previewX != trackedPartyX || previewY != trackedPartyY;
     int movedX = previewX - trackedPartyX, movedY = previewY - trackedPartyY;
@@ -1081,7 +1081,7 @@ public partial class ViewportLayoutEditor
     if (deathsBefore == 0) { pendingDeadPanels?.Remove(championName); return; }
     pendingDeadPanels ??= new Dictionary<string, double>();
     pendingDeadPanels[championName] =
-        EditorApplication.timeSinceStartup + deathsBefore * DeadPanelStepSeconds;
+        GameTime + deathsBefore * DeadPanelStepSeconds;
     EditorApplication.update -= ShowPendingDeadPanels;
     EditorApplication.update += ShowPendingDeadPanels;
   }
@@ -1096,7 +1096,7 @@ public partial class ViewportLayoutEditor
     var due = new List<string>();
     if (pendingDeadPanels != null)
       foreach (var entry in pendingDeadPanels)
-        if (EditorApplication.timeSinceStartup >= entry.Value) due.Add(entry.Key);
+        if (GameTime >= entry.Value) due.Add(entry.Key);
     foreach (string name in due) pendingDeadPanels.Remove(name);
     if (pendingDeadPanels == null || pendingDeadPanels.Count == 0)
       EditorApplication.update -= ShowPendingDeadPanels;
@@ -1183,7 +1183,7 @@ public partial class ViewportLayoutEditor
   {
     damageSnapshotPending = true;
     if (shownDamage == null) shownDamage = new Dictionary<string, (int, double)>();
-    shownDamage[championName] = (lost, EditorApplication.timeSinceStartup + OwnSquareSeconds);
+    shownDamage[championName] = (lost, GameTime + OwnSquareSeconds);
     EditorApplication.update -= ExpireChampionDamage;
     EditorApplication.update += ExpireChampionDamage;
   }
@@ -1193,7 +1193,7 @@ public partial class ViewportLayoutEditor
     var expired = new List<string>();
     if (shownDamage != null)
       foreach (var entry in shownDamage)
-        if (EditorApplication.timeSinceStartup >= entry.Value.until) expired.Add(entry.Key);
+        if (GameTime >= entry.Value.until) expired.Add(entry.Key);
     foreach (string name in expired) shownDamage.Remove(name);
     if (shownDamage == null || shownDamage.Count == 0)
       EditorApplication.update -= ExpireChampionDamage;
@@ -1294,7 +1294,7 @@ public partial class ViewportLayoutEditor
       return false;
     if (previewMiniMap.TryToggleDoorFromButton(x, y))
     {
-      lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      lastDoorOpeningPreviewTime = GameTime;
       lastDoorVisualSignature = null;
     }
     return true;
@@ -2023,7 +2023,7 @@ public partial class ViewportLayoutEditor
     championMouthPressed = true;
     championEatAnimationDurationSeconds = System.Math.Max(ChampionMinimumChewSeconds,
         audio != null && audio.swallowEatingSound != null ? audio.swallowEatingSound.length : 0f);
-    championEatAnimationStarted = EditorApplication.timeSinceStartup;
+    championEatAnimationStarted = GameTime;
     PresentEditModePreviewToGameView();
     Repaint();
     return true;

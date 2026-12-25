@@ -153,6 +153,9 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
+  // Monsters made with the picker, so a new pick can replace one.
+  [System.NonSerialized] private HashSet<DosMonsterPlacementRow> previewSpawnedMonsters;
+
   // One monster, centred on the tile straight ahead, facing the party. Kept in
   // memory only: a script recompile removes it. Health as a DOS monster
   // generator makes it; level 0 has multiplier 0, so 1 is used there.
@@ -161,6 +164,11 @@ public partial class ViewportLayoutEditor
     int facing = (int)previewFacing;
     int x = previewX + (facing == 1 ? 1 : facing == 3 ? -1 : 0);
     int y = previewY + (facing == 2 ? 1 : facing == 0 ? -1 : 0);
+    previewSpawnedMonsters ??= new HashSet<DosMonsterPlacementRow>();
+    // Owner 2026-12-25: a spawned monster ahead is replaced by the new pick.
+    // Dungeon monsters are never replaced. It leaves nothing behind.
+    DosMonsterPlacementRow old = FindPreviewMonsterAt(x, y);
+    if (old != null && previewSpawnedMonsters.Contains(old)) DefeatPreviewMonster(old);
     if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
         || previewMiniMap == null || !CanPreviewMonsterEnter(x, y))
     {
@@ -173,7 +181,7 @@ public partial class ViewportLayoutEditor
         count => Random.Range(0, count));
     var monsters = new List<DosMonsterPlacementRow>(
         data.dungeonPlacements ?? new DosMonsterPlacementRow[0]);
-    monsters.Add(new DosMonsterPlacementRow
+    var spawned = new DosMonsterPlacementRow
     {
       name = DungeonFeatureEditor.GetMonsterMapName(type),
       level = previewDungeonLevel,
@@ -186,7 +194,9 @@ public partial class ViewportLayoutEditor
       health = new[] { health },
       originalLevel = previewDungeonLevel,
       originalPosition = new Vector2Int(x, y)
-    });
+    };
+    monsters.Add(spawned);
+    previewSpawnedMonsters.Add(spawned);
     data.dungeonPlacements = monsters.ToArray();
     Debug.Log("SPAWN MONSTER: " + DungeonFeatureEditor.GetMonsterMapName(type) + " at "
         + x + "," + y + ", health " + health + ".");

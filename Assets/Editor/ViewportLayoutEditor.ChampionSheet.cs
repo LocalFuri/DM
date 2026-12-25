@@ -449,7 +449,7 @@ public partial class ViewportLayoutEditor
   private void BeginChampionAutoHighlight(string hero, Vector2Int slot)
   {
     string key = ChampionHighlightKey(hero, slot);
-    previewAutoPlacementHighlights[key] = EditorApplication.timeSinceStartup
+    previewAutoPlacementHighlights[key] = GameTime
         + ChampionAutoPlacementHighlightSeconds;
     EditorApplication.update -= UpdateChampionAutoHighlights;
     EditorApplication.update += UpdateChampionAutoHighlights;
@@ -457,7 +457,7 @@ public partial class ViewportLayoutEditor
 
   private void UpdateChampionAutoHighlights()
   {
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     var expired = new List<string>();
     foreach (var highlight in previewAutoPlacementHighlights)
       if (highlight.Value <= now) expired.Add(highlight.Key);
@@ -474,7 +474,7 @@ public partial class ViewportLayoutEditor
   private void PaintChampionAutoHighlights(Color32[] pixels, string hero)
   {
     Color32 green = new Color32(0, 255, 0, 255);
-    double now = EditorApplication.timeSinceStartup;
+    double now = GameTime;
     foreach (Vector2Int slot in ChampionSheetAllItemSlots)
     {
       if (!previewAutoPlacementHighlights.TryGetValue(
@@ -803,7 +803,7 @@ public partial class ViewportLayoutEditor
         }
         bool eaten = TryConsumeHeldFood(heldFoodName, nutrition);
         championMouthPressed = eaten;
-        if (eaten) championEatAnimationStarted = EditorApplication.timeSinceStartup;
+        if (eaten) championEatAnimationStarted = GameTime;
         championEyePressed = false;
         championEyeMoved = false;
         championEyeMiddle = false;

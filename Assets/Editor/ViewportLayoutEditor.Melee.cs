@@ -94,12 +94,12 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private double actionDamageUntil;
 
   private bool IsActionDamageBurstShown =>
-      EditorApplication.timeSinceStartup < actionDamageUntil;
+      GameTime < actionDamageUntil;
 
   private void ShowActionDamageBurst(int damage)
   {
     actionDamageShown = damage;
-    actionDamageUntil = EditorApplication.timeSinceStartup + ActionDamageBurstSeconds;
+    actionDamageUntil = GameTime + ActionDamageBurstSeconds;
     EditorApplication.update -= ExpireActionDamageBurst;
     EditorApplication.update += ExpireActionDamageBurst;
   }
