@@ -167,6 +167,8 @@ public partial class ViewportLayoutEditor
     // Loader names such as "Storm" are listed under their item-table name.
     string tableName = TryGetThrowWeaponData(item, out _)
         ? item : ResolveChampionInventorySpriteKey(item);
+    // The item picker calls the incomplete Firestaff "The Firestaff A".
+    if (NormalizeChampionAssetKey(item) == "THEFIRESTAFFA") tableName = "The Firestaff";
     attacker.ItemWeight = GetWorldItemLoadTenths(tableName);
     if (!TryGetThrowWeaponData(tableName, out ThrowWeaponData data))
     {

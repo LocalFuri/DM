@@ -439,6 +439,10 @@ public partial class ViewportLayoutEditor
           else if (action == "FIREBALL" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
             performed = ShootActionHandFireball(acting, previewActingChampionSlot);
+          // Firestaff only: other FIRESHIELD items use charges, not set up yet.
+          else if (action == "FIRESHIELD" && NormalizeChampionAssetKey(
+              GetPreviewActionItemName(acting)).StartsWith("THEFIRESTAFF", System.StringComparison.Ordinal))
+            performed = UsePartyFireShieldAction(acting);
           else if (action == "FREEZE LIFE")
           {
             // Only a magical box is used up; the Eye of Time stays in the hand.

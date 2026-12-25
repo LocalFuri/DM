@@ -886,6 +886,27 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // FIRESHIELD action of a weapon: the party fire shield of the spell for 280
+  // ticks, 4 mana; with less mana half as long, with none it fails. From CSBwin
+  // as remembered, not yet checked against DOS.
+  private bool UsePartyFireShieldAction(HeroDefinition hero)
+  {
+    int mana = GetPreviewChampionMana(hero);
+    if (mana <= 0)
+    {
+      ShowInfo("FIRESHIELD: NO MANA");
+      return false;
+    }
+    int ticks = mana < 4 ? 140 : 280;
+    previewChampionMana[hero.Name] = Mathf.Max(0, mana - 4);
+    int value = ticks / 32;
+    if (previewFireShield > 50) value /= 4;
+    previewFireShield += value;
+    AddPreviewSpellTimer(PreviewSpellTimerKind.FireShield, value, ticks);
+    ShowInfo("FIRE SHIELD +" + value + " = " + previewFireShield + " for " + ticks + " ticks");
+    return true;
+  }
+
   private void ExplodeSpellMissile(SpellMissile missile, double now)
   {
     if (missile.weaken)
