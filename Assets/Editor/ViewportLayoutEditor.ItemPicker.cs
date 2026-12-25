@@ -5,7 +5,8 @@ using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). The ViewEdit item picker:
 // a green button that opens a search box with a scrolling item list.
-// Picking an item drops a new copy on the floor in front of the party.
+// Picking an item drops a new copy on the floor in front of the party. Picking
+// a monster puts one on the tile straight ahead (testing damage).
 public partial class ViewportLayoutEditor
 {
   private const string ItemTablePath = "Assets/Art/Items/DungeonMasterItems-with-slot-rules.json";
@@ -71,7 +72,7 @@ public partial class ViewportLayoutEditor
           new string('0', ItemPickerButtonChars))).x + 4f;
       if (EditorGUILayout.DropdownButton(new GUIContent(label,
               string.IsNullOrEmpty(lastDroppedItemName)
-                  ? "Search or scroll for an item and drop it on the floor in front of the party."
+                  ? "Search or scroll for an item or monster and put it in front of the party."
                   : lastDroppedItemName),
           FocusType.Passive, style, GUILayout.Width(width)))
       {
@@ -97,6 +98,9 @@ public partial class ViewportLayoutEditor
       if (!string.IsNullOrEmpty(row.name))
         itemPickerEntries.Add(new KeyValuePair<string, string>(
             string.IsNullOrEmpty(row.category) ? "Other" : row.category, row.name));
+    for (int type = 0; type < MeleeDamageRules.MonsterTypeCount; type++)
+      itemPickerEntries.Add(new KeyValuePair<string, string>(
+          "Monster", DungeonFeatureEditor.GetMonsterMapName(type)));
     itemPickerEntries.Sort((a, b) =>
         string.Compare(a.Value, b.Value, System.StringComparison.OrdinalIgnoreCase));
     return itemPickerEntries;
@@ -108,6 +112,12 @@ public partial class ViewportLayoutEditor
   {
     if (string.IsNullOrEmpty(itemName)) return;
     lastDroppedItemName = itemName;
+    for (int monsterType = 0; monsterType < MeleeDamageRules.MonsterTypeCount; monsterType++)
+      if (DungeonFeatureEditor.GetMonsterMapName(monsterType) == itemName)
+      {
+        SpawnTestMonster(monsterType);
+        return;
+      }
     // Lower left of the view (drop slot 0, the near left corner of the party's
     // own tile). The forward-left corner is only a fallback.
     if (!TryResolveManualF1Drop(68f, 158f, out int x, out int y, out string corner)
@@ -139,6 +149,48 @@ public partial class ViewportLayoutEditor
       cell = corner, instanceId = id
     });
     previewMovedFloorItemOrder.Add(id);
+    RefreshEditModePreview();
+    Repaint();
+  }
+
+  // One monster, centred on the tile straight ahead, facing the party. Kept in
+  // memory only: a script recompile removes it. Health as a DOS monster
+  // generator makes it; level 0 has multiplier 0, so 1 is used there.
+  private void SpawnTestMonster(int type)
+  {
+    int facing = (int)previewFacing;
+    int x = previewX + (facing == 1 ? 1 : facing == 3 ? -1 : 0);
+    int y = previewY + (facing == 2 ? 1 : facing == 0 ? -1 : 0);
+    if (!TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
+        || previewMiniMap == null || !CanPreviewMonsterEnter(x, y))
+    {
+      Debug.LogWarning("SPAWN MONSTER: the tile ahead (" + x + "," + y + ") is not free.");
+      ShowInfo("SPAWN: NO FREE TILE AHEAD");
+      return;
+    }
+    int health = MeleeDamageRules.NewMonsterHealth(type,
+        Mathf.Max(1, MeleeDamageRules.LevelDifficulty(previewDungeonLevel)),
+        count => Random.Range(0, count));
+    var monsters = new List<DosMonsterPlacementRow>(
+        data.dungeonPlacements ?? new DosMonsterPlacementRow[0]);
+    monsters.Add(new DosMonsterPlacementRow
+    {
+      name = DungeonFeatureEditor.GetMonsterMapName(type),
+      level = previewDungeonLevel,
+      x = x,
+      y = y,
+      type = type,
+      facing = ((DM.Dungeon.DungeonFacing)((facing + 2) & 3)).ToString(),
+      count = 1,
+      cells = 255,
+      health = new[] { health },
+      originalLevel = previewDungeonLevel,
+      originalPosition = new Vector2Int(x, y)
+    });
+    data.dungeonPlacements = monsters.ToArray();
+    Debug.Log("SPAWN MONSTER: " + DungeonFeatureEditor.GetMonsterMapName(type) + " at "
+        + x + "," + y + ", health " + health + ".");
+    lastDoorVisualSignature = null;
     RefreshEditModePreview();
     Repaint();
   }

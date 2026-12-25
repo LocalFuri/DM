@@ -70,6 +70,17 @@ namespace DM.Champions
       { 3, 2, 0, 1 }, { 2, 3, 1, 0 }, { 0, 3, 1, 2 }, { 3, 0, 2, 1 }
     };
 
+    // Base health per monster type (same descriptors).
+    private static readonly int[] BaseHealth =
+    {
+      150, 110, 10, 40, 101, 60, 165, 50, 30, 120, 33, 80, 20, 39,
+      44, 70, 20, 8, 60, 33, 144, 77, 100, 180, 255, 180, 180
+    };
+
+    // CSBwin CreateMonster: base * multiplier + random(base / 4 + 1).
+    public static int NewMonsterHealth(int type, int multiplier, Func<int, int> random) =>
+        BaseHealth[type] * multiplier + random(BaseHealth[type] / 4 + 1);
+
     public static int MonsterTypeCount => Monsters.GetLength(0);
 
     public static Monster MonsterOfType(int type) => new Monster

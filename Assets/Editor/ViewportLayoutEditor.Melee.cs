@@ -33,7 +33,7 @@ public partial class ViewportLayoutEditor
       int place = partyFormationPositions[partySlot];
       if (place >= 2 && IsLivingChampionAtPlace(place == 2 ? 1 : 0))
       {
-        ShowInfo(hero.Name + " CAN'T REACH");
+        ShowActionDamageBurst(-1); // DOS: -1 writes CAN'T REACH instead
         Debug.Log("MELEE: " + hero.Name + " cannot reach past the champion in front.");
         return false;
       }
@@ -118,12 +118,23 @@ public partial class ViewportLayoutEditor
 
   private void PaintActionDamageBurst(Color32[] pixels, Dictionary<char, Color32[]> glyphs)
   {
+    Color32 cyan = DungeonViewportLightPalettes[0][4];
+    if (actionDamageShown < 0)
+    {
+      // DOS _FlashAttackDamage: black action area, cyan text at 242,100.
+      for (int y = 0; y < PreviewActionAreaHeight; y++)
+        for (int x = 0; x < PreviewActionAreaWidth; x++)
+          SetChampionSheetPixel(pixels, PreviewActionAreaX + x, PreviewActionAreaY + y,
+              new Color32(0, 0, 0, 255));
+      DrawPreviewStatusLine(pixels, glyphs, "CAN'T REACH", 97, cyan, screenX: 242);
+      return;
+    }
     // The art is 88 wide, one more than the menu: it starts one pixel further left.
     BlitPartyHudTexture(pixels, LoadSpellArt(ref actionDamageBurstArt,
         "Assets/Art/Effects/Damage_burst_outline_88x45.png"),
         PreviewActionAreaX - 1, PreviewActionAreaY);
     string number = actionDamageShown.ToString();
-    DrawPreviewStatusLine(pixels, glyphs, number, 97, DungeonViewportLightPalettes[0][4],
+    DrawPreviewStatusLine(pixels, glyphs, number, 97, cyan,
         screenX: 274 - 3 * number.Length);
   }
 
@@ -197,13 +208,14 @@ public partial class ViewportLayoutEditor
     RefreshEditModePreview();
   }
 
-  // Stamina is stored in tenths; action costs are whole points. DOS: what is
-  // missing below zero comes off health at half the amount.
-  private void SpendPreviewChampionStamina(HeroDefinition hero, int points)
+  // Action and swing costs are in the same tenths as the stored stamina
+  // (CSBwin AdjustStamina). DOS: what is missing below zero comes off health at
+  // half the amount.
+  private void SpendPreviewChampionStamina(HeroDefinition hero, int tenths)
   {
-    int left = GetChampionStaminaTenths(hero) - points * 10;
+    int left = GetChampionStaminaTenths(hero) - tenths;
     previewChampionStamina[hero.Name] = Mathf.Max(0, left);
-    int lost = left < 0 ? -left / 10 / 2 : 0;
+    int lost = left < 0 ? -left / 2 : 0;
     if (lost <= 0) return;
     int health = GetPreviewChampionHealth(hero);
     // Exhaustion does not kill here: death handling for it is not built.

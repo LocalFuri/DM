@@ -2013,6 +2013,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     // reload. EditorWindow state may survive compilation, including picked-up
     // IDs or hidden feature flags from an earlier test session.
     RestoreOriginalFloorTestItemsAfterReload();
+    RestoreItemSession();
     LoadPressurePadF1AcceptedCalibration();
     LoadPressurePadF2AcceptedCalibration();
     LoadPressurePadF3AcceptedCalibration();
@@ -2079,6 +2080,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     SaveAssetGuid(PrefsLayoutGuidKey, layout);
     SaveAssetGuid(PrefsGraphicsGuidKey, graphics);
     SaveSessionPrefs();
+    SaveItemSession();
 
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
