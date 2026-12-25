@@ -1168,7 +1168,10 @@ public partial class ViewportLayoutEditor : EditorWindow
       new Dictionary<string, int> { { "WAND", 15 },
         { "STORMRING", 4 }, { "STORMRINGFULL", 4 }, { "STORMRINGEMPTY", 0 },
         // dmweb DM item table: the Level 12 Flamitt has Charges=7.
-        { "FLAMITT", 7 }, { "FLAMITTFULL", 7 }, { "FLAMITTEMPTY", 0 } };
+        { "FLAMITT", 7 }, { "FLAMITTFULL", 7 }, { "FLAMITTEMPTY", 0 },
+        // Item data file: Bolt Blade ("Storm") Charges=14, Fury ("Ra Blade") 8.
+        { "STORM", 14 }, { "BOLTBLADE", 14 }, { "BOLTBLADEFULL", 14 }, { "BOLTBLADEEMPTY", 0 },
+        { "RABLADE", 8 }, { "FURY", 8 }, { "FURYFULL", 8 }, { "FURYEMPTY", 0 } };
   private Dictionary<string, int> previewWorldItemWeights;
   // Throw experience data per item key: weapon?, weapon class, kinetic energy.
   private Dictionary<string, (bool isWeapon, int itemClass, int kineticEnergy)> previewItemThrowInfo;

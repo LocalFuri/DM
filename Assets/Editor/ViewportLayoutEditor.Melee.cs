@@ -164,8 +164,11 @@ public partial class ViewportLayoutEditor
     Vector2Int hand = GetPreviewActionSlot(hero);
     string item = GetActionHandItemName(hero, hand.x, hand.y);
     if (string.IsNullOrEmpty(item)) return true;
-    attacker.ItemWeight = GetWorldItemLoadTenths(item);
-    if (!TryGetThrowWeaponData(item, out ThrowWeaponData data))
+    // Loader names such as "Storm" are listed under their item-table name.
+    string tableName = TryGetThrowWeaponData(item, out _)
+        ? item : ResolveChampionInventorySpriteKey(item);
+    attacker.ItemWeight = GetWorldItemLoadTenths(tableName);
+    if (!TryGetThrowWeaponData(tableName, out ThrowWeaponData data))
     {
       Debug.LogError("MELEE: no item data for '" + item + "'; no attack.");
       return false;

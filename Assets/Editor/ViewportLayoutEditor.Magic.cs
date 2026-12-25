@@ -401,6 +401,7 @@ public partial class ViewportLayoutEditor
 
   private const string PrefsLightBrightnessKey = "ViewportLayoutEditor.LightBrightness";
   private const string PrefsLightStageKey = "ViewportLayoutEditor.LightStage";
+  private const string PrefsLevelZeroStageKey = "ViewportLayoutEditor.LevelZeroLightStage";
 
   // Puts back the level of the last D1-D6 click (called on enable). Without a
   // stored click the level is D1. The brightness is recomputed from the level in
@@ -423,6 +424,8 @@ public partial class ViewportLayoutEditor
     StowHeldTorches();
     previewMagicBrightness = Mathf.Max(0,
         DosPaletteBrightnessThresholds[stage - 1] - ComputeDosIllumuletLight());
+    if (GetDosLevelExperienceMultiplier(previewDungeonLevel) == 0)
+      EditorPrefs.SetInt(PrefsLevelZeroStageKey, stage);
     UpdateAutomaticLightStage();
     // Owner 2026-12-18: the level set by a D1-D6 click survives script recompiles.
     EditorPrefs.SetInt(PrefsLightBrightnessKey, previewMagicBrightness);
@@ -496,6 +499,10 @@ public partial class ViewportLayoutEditor
     int palette = ComputeDosLightPalette();
     if (palette < 0) return;
     int stage = palette + 1;
+    // Testing aid (owner 2026-12-25): DOS keeps level 0 fully lit; there the
+    // last D1-D6 click made on level 0 is shown instead.
+    if (GetDosLevelExperienceMultiplier(previewDungeonLevel) == 0)
+      stage = Mathf.Clamp(EditorPrefs.GetInt(PrefsLevelZeroStageKey, 1), 1, 6);
     if (stage == previewDungeonLightStage) return;
     previewDungeonLightStage = stage;
     RefreshEditModePreview();
