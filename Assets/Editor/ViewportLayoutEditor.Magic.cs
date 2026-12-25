@@ -999,11 +999,22 @@ public partial class ViewportLayoutEditor
   private const int FluxcageSideFrames = 18;
   private const double FluxcageSeconds = 100.0 / 6.0;
   private const double FluxcageFrameSeconds = 0.22; // 15-16 video frames at 70 Hz
-  // Cage ahead and to one side (F2 left or right): one DOS picture from the
-  // owner; its colours were set to those of the other frames.
+  // Cage two squares ahead (F3): seven frames from the owner's DOS video.
+  private const string FluxcageFarArtPath = "Assets/Art/Spells/Fluxcage_f3_frames_106x518.png";
+  private const int FluxcageFarFrames = 7, FluxcageFarWidth = 106, FluxcageFarHeight = 74;
+  private const int FluxcageFarX = 59, FluxcageFarDisplayY = 52;
+  [System.NonSerialized] private Color32[] fluxcageFarArt;
+  // Party inside a cage (F1): one DOS picture from the owner, the whole view.
+  private const string FluxcageOwnArtPath = "Assets/Art/Spells/Fluxcage_own_square_224x136.png";
+  [System.NonSerialized] private Color32[] fluxcageOwnArt;
+  // Cage ahead and to one side (F2 left or right): a DOS picture from the owner
+  // each with and without a wall ahead; colours set to those of the other frames.
   private const string FluxcageDiagonalArtPath = "Assets/Art/Spells/Fluxcage_front_side_32x111.png";
-  private const int FluxcageDiagonalWidth = 32;
-  [System.NonSerialized] private Color32[] fluxcageArt, fluxcageSideArt, fluxcageDiagonalArt;
+  private const string FluxcageDiagonalOpenArtPath =
+      "Assets/Art/Spells/Fluxcage_front_side_open_60x111.png";
+  private const int FluxcageDiagonalWidth = 32, FluxcageDiagonalOpenWidth = 60;
+  [System.NonSerialized] private Color32[] fluxcageArt, fluxcageSideArt, fluxcageDiagonalArt,
+      fluxcageDiagonalOpenArt;
   [System.NonSerialized] private List<(int level, int x, int y, double until)> fluxcages;
   [System.NonSerialized] private long fluxcageShownFrame;
 
@@ -1040,6 +1051,10 @@ public partial class ViewportLayoutEditor
     if (fluxcages == null || championSheetVisible) return;
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     long tick = (long)(GameTime / FluxcageFrameSeconds);
+    // Farthest first. A wall or closed door ahead hides the square behind it.
+    if (HasFluxcageAt(previewX + 2 * fx, previewY + 2 * fy)
+        && IsOpenForSpellMissile(previewX + fx, previewY + fy))
+      PaintFluxcageFar(pixels, tick);
     if (HasFluxcageAt(previewX + fx, previewY + fy)
         && LoadFluxcageArt(ref fluxcageArt, FluxcageArtPath,
             FluxcageWidth, FluxcageHeight * FluxcageFrames))
@@ -1067,6 +1082,7 @@ public partial class ViewportLayoutEditor
     }
     if (HasFluxcageAt(previewX - rx, previewY - ry)) PaintFluxcageSide(pixels, tick, false);
     if (HasFluxcageAt(previewX + rx, previewY + ry)) PaintFluxcageSide(pixels, tick, true);
+    if (HasFluxcageAt(previewX, previewY)) PaintFluxcageOwnSquare(pixels, tick);
   }
 
   // The right side is the left one mirrored (no DOS recording of it yet).
@@ -1090,19 +1106,73 @@ public partial class ViewportLayoutEditor
   // It shimmers by its four mirrorings; the right side mirrors the left.
   private void PaintFluxcageDiagonal(Color32[] pixels, long tick, bool rightSide)
   {
-    if (!LoadFluxcageArt(ref fluxcageDiagonalArt, FluxcageDiagonalArtPath,
-        FluxcageDiagonalWidth, FluxcageHeight)) return;
-    bool flipX = (tick & 1) != 0, flipY = (tick & 2) != 0;
+    // Without a wall ahead more of the cage shows.
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    bool wallAhead = !previewMiniMap.IsInside(previewX + fx, previewY + fy)
+        || previewMiniMap.GetTile(previewX + fx, previewY + fy).Type == DungeonTileType.Wall;
+    int width = wallAhead ? FluxcageDiagonalWidth : FluxcageDiagonalOpenWidth;
+    if (wallAhead
+        ? !LoadFluxcageArt(ref fluxcageDiagonalArt, FluxcageDiagonalArtPath, width, FluxcageHeight)
+        : !LoadFluxcageArt(ref fluxcageDiagonalOpenArt, FluxcageDiagonalOpenArtPath,
+            width, FluxcageHeight))
+      return;
+    Color32[] art = wallAhead ? fluxcageDiagonalArt : fluxcageDiagonalOpenArt;
+    // The open strip has a shaped edge, so its pattern slides down inside each
+    // column instead of being mirrored.
+    bool flipX = wallAhead && (tick & 1) != 0;
+    bool flipY = wallAhead && (tick & 2) != 0;
     int bottom = DisplayYToUnityY(FluxcageDisplayY, FluxcageHeight);
-    for (int row = 0; row < FluxcageHeight; row++)
-      for (int column = 0; column < FluxcageDiagonalWidth; column++)
+    for (int column = 0; column < width; column++)
+    {
+      int low = 0, high = FluxcageHeight - 1;
+      if (!wallAhead) // the rows this column of the picture covers
       {
-        Color32 dot = fluxcageDiagonalArt[
-            (flipY ? FluxcageHeight - 1 - row : row) * FluxcageDiagonalWidth
-            + (flipX ? FluxcageDiagonalWidth - 1 - column : column)];
+        while (low < high && art[low * width + column].a == 0) low++;
+        while (high > low && art[high * width + column].a == 0) high--;
+      }
+      int span = high - low + 1;
+      int slide = wallAhead ? 0 : (int)(tick % 97 * 37 % span);
+      for (int row = low; row <= high; row++)
+      {
+        int from = flipY ? FluxcageHeight - 1 - row : low + (row - low + slide) % span;
+        Color32 dot = art[from * width + (flipX ? width - 1 - column : column)];
         if (dot.a > 0)
           pixels[(bottom + row) * PreviewWidth
               + (rightSide ? DungeonViewportWidth - 1 - column : column)] = dot;
+      }
+    }
+  }
+
+  // Drawn over everything else; it shimmers by its four mirrorings.
+  private void PaintFluxcageOwnSquare(Color32[] pixels, long tick)
+  {
+    if (!LoadFluxcageArt(ref fluxcageOwnArt, FluxcageOwnArtPath,
+        DungeonViewportWidth, FluxcageSideHeight)) return;
+    bool flipX = (tick & 1) != 0, flipY = (tick & 2) != 0;
+    int bottom = DisplayYToUnityY(FluxcageSideDisplayY, FluxcageSideHeight);
+    for (int row = 0; row < FluxcageSideHeight; row++)
+      for (int column = 0; column < DungeonViewportWidth; column++)
+      {
+        Color32 dot = fluxcageOwnArt[
+            (flipY ? FluxcageSideHeight - 1 - row : row) * DungeonViewportWidth
+            + (flipX ? DungeonViewportWidth - 1 - column : column)];
+        if (dot.a > 0) pixels[(bottom + row) * PreviewWidth + column] = dot;
+      }
+  }
+
+  private void PaintFluxcageFar(Color32[] pixels, long tick)
+  {
+    if (!LoadFluxcageArt(ref fluxcageFarArt, FluxcageFarArtPath,
+        FluxcageFarWidth, FluxcageFarHeight * FluxcageFarFrames)) return;
+    int first = (FluxcageFarFrames - 1 - (int)(tick % FluxcageFarFrames))
+        * FluxcageFarHeight * FluxcageFarWidth;
+    int bottom = DisplayYToUnityY(FluxcageFarDisplayY, FluxcageFarHeight);
+    for (int row = 0; row < FluxcageFarHeight; row++)
+      for (int column = 0; column < FluxcageFarWidth; column++)
+      {
+        Color32 dot = fluxcageFarArt[first + row * FluxcageFarWidth + column];
+        if (dot.a > 0)
+          pixels[(bottom + row) * PreviewWidth + FluxcageFarX + column] = dot;
       }
   }
 
