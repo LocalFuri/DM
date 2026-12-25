@@ -963,6 +963,108 @@ public partial class ViewportLayoutEditor
         poison: roll == 0 || roll == 1, cloud: roll == 1, weaken: roll == 2);
   }
 
+  // FUSE action of the complete Firestaff: a full-power Dispell burst (the
+  // weaken missile) on the square ahead, no mana, no charges; nothing on a wall
+  // or closed door. From research the owner gave (2026-12-25), not yet checked
+  // against DOS. The Lord Chaos ending is not built.
+  private void FuseFirestaffAction()
+  {
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    if (!IsOpenForSpellMissile(previewX + fx, previewY + fy)) return;
+    var burst = new SpellMissile {
+      level = previewDungeonLevel, originX = previewX, originY = previewY,
+      direction = previewFacing, halfSteps = 2, range = 255, power = 6, weaken = true
+    };
+    spellMissiles ??= new List<SpellMissile>();
+    trackedPartyX = previewX;
+    trackedPartyY = previewY;
+    spellMissiles.Add(burst);
+    ExplodeSpellMissile(burst, GameTime);
+    EditorApplication.update -= UpdateSpellMissiles;
+    EditorApplication.update += UpdateSpellMissiles;
+    PresentEditModePreviewToGameView();
+  }
+
+  // FLUXCAGE action of the complete Firestaff: a cage on the square ahead, not
+  // on stone or stairs, for 100 ticks (research the owner gave, 2026-12-25).
+  // The nine frames were cut from the owner's DOS video (same day); they show a
+  // cage directly ahead only, so no other view of a cage is drawn. Holding
+  // Lord Chaos is not built.
+  private const string FluxcageArtPath = "Assets/Art/Spells/Fluxcage_frames_160x999.png";
+  private const int FluxcageFrames = 9, FluxcageWidth = 160, FluxcageHeight = 111;
+  private const int FluxcageX = 32, FluxcageDisplayY = 42;
+  private const double FluxcageSeconds = 100.0 / 6.0;
+  private const double FluxcageFrameSeconds = 0.22; // 15-16 video frames at 70 Hz
+  [System.NonSerialized] private Color32[] fluxcageArt;
+  [System.NonSerialized] private List<(int level, int x, int y, double until)> fluxcages;
+  [System.NonSerialized] private long fluxcageShownFrame;
+
+  private void UseFluxcageAction()
+  {
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    int x = previewX + fx, y = previewY + fy;
+    if (previewMiniMap == null || !previewMiniMap.IsInside(x, y)) return;
+    DungeonSourceTileType type = previewMiniMap.GetTile(x, y).SourceType;
+    if (type == DungeonSourceTileType.Wall || type == DungeonSourceTileType.Stairs) return;
+    fluxcages ??= new List<(int level, int x, int y, double until)>();
+    fluxcages.Add((previewDungeonLevel, x, y, GameTime + FluxcageSeconds));
+    EditorApplication.update -= UpdateFluxcages;
+    EditorApplication.update += UpdateFluxcages;
+    PresentEditModePreviewToGameView();
+  }
+
+  // Redraws for each new frame and when a cage vanishes.
+  private void UpdateFluxcages()
+  {
+    double now = GameTime;
+    int removed = fluxcages == null ? 0 : fluxcages.RemoveAll(cage => now >= cage.until);
+    if (fluxcages == null || fluxcages.Count == 0)
+      EditorApplication.update -= UpdateFluxcages;
+    long frame = (long)(now / FluxcageFrameSeconds);
+    if (removed == 0 && frame == fluxcageShownFrame) return;
+    fluxcageShownFrame = frame;
+    PresentEditModePreviewToGameView();
+    RepaintGameViews();
+  }
+
+  private void PaintFluxcage(Color32[] pixels)
+  {
+    if (fluxcages == null || championSheetVisible) return;
+    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
+    int x = previewX + fx, y = previewY + fy;
+    if (!fluxcages.Exists(cage => cage.level == previewDungeonLevel
+        && cage.x == x && cage.y == y && GameTime < cage.until))
+      return;
+    if (fluxcageArt == null)
+    {
+      if (!File.Exists(FluxcageArtPath))
+      {
+        Debug.LogError("Fluxcage art missing: " + FluxcageArtPath);
+        return;
+      }
+      Texture2D art = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+      if (art.LoadImage(File.ReadAllBytes(FluxcageArtPath))
+          && art.width == FluxcageWidth && art.height == FluxcageHeight * FluxcageFrames)
+        fluxcageArt = art.GetPixels32();
+      else
+        Debug.LogError("Fluxcage art must be 160x999: " + FluxcageArtPath);
+      DestroyImmediate(art);
+      if (fluxcageArt == null) return;
+    }
+
+    int frame = (int)((long)(GameTime / FluxcageFrameSeconds) % FluxcageFrames);
+    // Texture rows run bottom up, so the first frame is the last block.
+    int first = (FluxcageFrames - 1 - frame) * FluxcageHeight * FluxcageWidth;
+    int bottom = DisplayYToUnityY(FluxcageDisplayY, FluxcageHeight);
+    for (int row = 0; row < FluxcageHeight; row++)
+      for (int column = 0; column < FluxcageWidth; column++)
+      {
+        Color32 dot = fluxcageArt[first + row * FluxcageWidth + column];
+        if (dot.a > 0)
+          pixels[(bottom + row) * PreviewWidth + FluxcageX + column] = dot;
+      }
+  }
+
   // Window (The Conduit): see through the wall ahead, as Magic Vision does.
   // Duration is the owner's Magic Vision time at power 6 (60 s); the DOS
   // duration of this action is unconfirmed.
@@ -1298,12 +1400,25 @@ public partial class ViewportLayoutEditor
   // hurt, to compare with the DOS recording.
   [System.NonSerialized] private bool damageSnapshotPending;
 
+  private static string DamageSnapshotFolder => System.IO.Path.GetFullPath(
+      System.IO.Path.Combine(Application.dataPath, "../Logs/DamageSnapshots"));
+
+  // Each recompile starts with no old snapshots (owner 2026-12-25).
+  [InitializeOnLoadMethod]
+  private static void DeleteDamageSnapshotsOnRecompile()
+  {
+    UnityEditor.Compilation.CompilationPipeline.compilationStarted += _ =>
+    {
+      if (System.IO.Directory.Exists(DamageSnapshotFolder))
+        System.IO.Directory.Delete(DamageSnapshotFolder, true);
+    };
+  }
+
   private void SaveDamageSnapshotIfPending()
   {
     if (!damageSnapshotPending) return;
     damageSnapshotPending = false;
-    string folder = System.IO.Path.GetFullPath(
-        System.IO.Path.Combine(Application.dataPath, "../Logs/DamageSnapshots"));
+    string folder = DamageSnapshotFolder;
     System.IO.Directory.CreateDirectory(folder);
     string path = System.IO.Path.Combine(folder,
         "damage_" + System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + ".png");

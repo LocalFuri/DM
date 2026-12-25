@@ -3758,6 +3758,7 @@ public partial class ViewportLayoutEditor
     CaptureDosFloorPixelTrace(pixels);
     ApplyDungeonViewportLightPalette(pixels, previewDungeonLightStage);
     BlitVisibleTeleportHaze(pixels);
+    PaintFluxcage(pixels);
 
     // DIAGNOSTIC: redraw Champion Status Slot 4 once on top of the normal
     // composition, before pose/debug text. Slots 1–3 are not redrawn.

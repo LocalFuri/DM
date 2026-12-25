@@ -449,6 +449,10 @@ public partial class ViewportLayoutEditor
             performed = UseLightAction(acting);
           else if (action == "INVOKE")
             InvokeFirestaffAction(acting, previewActingChampionSlot);
+          else if (action == "FUSE")
+            FuseFirestaffAction();
+          else if (action == "FLUXCAGE")
+            UseFluxcageAction();
           else if (action == "WINDOW")
             UseWindowAction();
           else if (action == "FREEZE LIFE")
