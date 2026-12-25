@@ -987,15 +987,18 @@ public partial class ViewportLayoutEditor
 
   // FLUXCAGE action of the complete Firestaff: a cage on the square ahead, not
   // on stone or stairs, for 100 ticks (research the owner gave, 2026-12-25).
-  // The nine frames were cut from the owner's DOS video (same day); they show a
-  // cage directly ahead only, so no other view of a cage is drawn. Holding
-  // Lord Chaos is not built.
+  // The nine front frames were cut from the owner's DOS video, the side strip
+  // from his DOS picture (same day). A cage is drawn directly ahead or directly
+  // beside the party; no other view is drawn. Holding Lord Chaos is not built.
   private const string FluxcageArtPath = "Assets/Art/Spells/Fluxcage_frames_160x999.png";
   private const int FluxcageFrames = 9, FluxcageWidth = 160, FluxcageHeight = 111;
   private const int FluxcageX = 32, FluxcageDisplayY = 42;
+  // Cage beside the party: a strip at the screen edge, the full view high.
+  private const string FluxcageSideArtPath = "Assets/Art/Spells/Fluxcage_side_33x136.png";
+  private const int FluxcageSideWidth = 33, FluxcageSideHeight = 136, FluxcageSideDisplayY = 33;
   private const double FluxcageSeconds = 100.0 / 6.0;
   private const double FluxcageFrameSeconds = 0.22; // 15-16 video frames at 70 Hz
-  [System.NonSerialized] private Color32[] fluxcageArt;
+  [System.NonSerialized] private Color32[] fluxcageArt, fluxcageSideArt;
   [System.NonSerialized] private List<(int level, int x, int y, double until)> fluxcages;
   [System.NonSerialized] private long fluxcageShownFrame;
 
@@ -1030,39 +1033,66 @@ public partial class ViewportLayoutEditor
   private void PaintFluxcage(Color32[] pixels)
   {
     if (fluxcages == null || championSheetVisible) return;
-    DungeonMap.GetForwardOffset(previewFacing, out int fx, out int fy);
-    int x = previewX + fx, y = previewY + fy;
-    if (!fluxcages.Exists(cage => cage.level == previewDungeonLevel
-        && cage.x == x && cage.y == y && GameTime < cage.until))
-      return;
-    if (fluxcageArt == null)
+    GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
+    long tick = (long)(GameTime / FluxcageFrameSeconds);
+    if (HasFluxcageAt(previewX + fx, previewY + fy)
+        && LoadFluxcageArt(ref fluxcageArt, FluxcageArtPath,
+            FluxcageWidth, FluxcageHeight * FluxcageFrames))
     {
-      if (!File.Exists(FluxcageArtPath))
-      {
-        Debug.LogError("Fluxcage art missing: " + FluxcageArtPath);
-        return;
-      }
-      Texture2D art = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-      if (art.LoadImage(File.ReadAllBytes(FluxcageArtPath))
-          && art.width == FluxcageWidth && art.height == FluxcageHeight * FluxcageFrames)
-        fluxcageArt = art.GetPixels32();
-      else
-        Debug.LogError("Fluxcage art must be 160x999: " + FluxcageArtPath);
-      DestroyImmediate(art);
-      if (fluxcageArt == null) return;
+      // Texture rows run bottom up, so the first frame is the last block.
+      int first = (FluxcageFrames - 1 - (int)(tick % FluxcageFrames))
+          * FluxcageHeight * FluxcageWidth;
+      int bottom = DisplayYToUnityY(FluxcageDisplayY, FluxcageHeight);
+      for (int row = 0; row < FluxcageHeight; row++)
+        for (int column = 0; column < FluxcageWidth; column++)
+        {
+          Color32 dot = fluxcageArt[first + row * FluxcageWidth + column];
+          if (dot.a > 0)
+            pixels[(bottom + row) * PreviewWidth + FluxcageX + column] = dot;
+        }
     }
+    if (HasFluxcageAt(previewX - rx, previewY - ry)) PaintFluxcageSide(pixels, tick, false);
+    if (HasFluxcageAt(previewX + rx, previewY + ry)) PaintFluxcageSide(pixels, tick, true);
+  }
 
-    int frame = (int)((long)(GameTime / FluxcageFrameSeconds) % FluxcageFrames);
-    // Texture rows run bottom up, so the first frame is the last block.
-    int first = (FluxcageFrames - 1 - frame) * FluxcageHeight * FluxcageWidth;
-    int bottom = DisplayYToUnityY(FluxcageDisplayY, FluxcageHeight);
-    for (int row = 0; row < FluxcageHeight; row++)
-      for (int column = 0; column < FluxcageWidth; column++)
+  // One picture of the strip exists, so it shimmers by its four mirrorings.
+  // The right side is the left one mirrored (no DOS picture of it yet).
+  private void PaintFluxcageSide(Color32[] pixels, long tick, bool rightSide)
+  {
+    if (!LoadFluxcageArt(ref fluxcageSideArt, FluxcageSideArtPath,
+        FluxcageSideWidth, FluxcageSideHeight)) return;
+    bool flipX = (tick & 1) != 0, flipY = (tick & 2) != 0;
+    int bottom = DisplayYToUnityY(FluxcageSideDisplayY, FluxcageSideHeight);
+    for (int row = 0; row < FluxcageSideHeight; row++)
+      for (int column = 0; column < FluxcageSideWidth; column++)
       {
-        Color32 dot = fluxcageArt[first + row * FluxcageWidth + column];
+        Color32 dot = fluxcageSideArt[(flipY ? FluxcageSideHeight - 1 - row : row) * FluxcageSideWidth
+            + (flipX ? FluxcageSideWidth - 1 - column : column)];
         if (dot.a > 0)
-          pixels[(bottom + row) * PreviewWidth + FluxcageX + column] = dot;
+          pixels[(bottom + row) * PreviewWidth
+              + (rightSide ? DungeonViewportWidth - 1 - column : column)] = dot;
       }
+  }
+
+  private bool HasFluxcageAt(int x, int y) =>
+      fluxcages.Exists(cage => cage.level == previewDungeonLevel
+          && cage.x == x && cage.y == y && GameTime < cage.until);
+
+  private bool LoadFluxcageArt(ref Color32[] target, string path, int width, int height)
+  {
+    if (target != null) return true;
+    if (!File.Exists(path))
+    {
+      Debug.LogError("Fluxcage art missing: " + path);
+      return false;
+    }
+    Texture2D art = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+    if (art.LoadImage(File.ReadAllBytes(path)) && art.width == width && art.height == height)
+      target = art.GetPixels32();
+    else
+      Debug.LogError("Fluxcage art must be " + width + "x" + height + ": " + path);
+    DestroyImmediate(art);
+    return target != null;
   }
 
   // Window (The Conduit): see through the wall ahead, as Magic Vision does.
