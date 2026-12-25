@@ -435,6 +435,10 @@ public partial class ViewportLayoutEditor
           else if (action == "LIGHTNING" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
             performed = ShootActionHandLightning(acting, previewActingChampionSlot);
+          // Flamitt (other FIREBALL weapons have no known charge count yet).
+          else if (action == "FIREBALL" && PreviewItemInitialCharges.ContainsKey(
+              NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
+            performed = ShootActionHandFireball(acting, previewActingChampionSlot);
           else if (action == "FREEZE LIFE")
           {
             // Only a magical box is used up; the Eye of Time stays in the hand.

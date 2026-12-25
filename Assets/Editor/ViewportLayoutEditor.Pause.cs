@@ -1,6 +1,8 @@
 using DM.Dungeon;
+using DM.Rendering;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 // Part of ViewportLayoutEditor (partial class). Escape freezes and resumes the
 // game, as in the original (owner 2026-12-25).
@@ -49,6 +51,7 @@ public partial class ViewportLayoutEditor
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
     {
       window.PresentEditModePreviewToGameView();
+      window.UpdateFrozenArrowShade(FindMovementArrowsImage());
       window.Repaint();
     }
     RepaintGameViews();
@@ -57,12 +60,61 @@ public partial class ViewportLayoutEditor
   [MenuItem(PauseMenuPath, true)]
   private static bool CanTogglePauseMenu() => !Application.isPlaying;
 
-  // CSBwin "GAME FROZEN": black viewport, cyan text.
+  private const string FrozenArrowShadeName = "FrozenChequer";
+
+  // The movement arrows are a UI Image above the preview picture, so they need
+  // their own chequer, laid on top while frozen and removed otherwise.
+  private void UpdateFrozenArrowShade(Image arrows)
+  {
+    if (arrows == null) return;
+    Transform old = arrows.transform.Find(FrozenArrowShadeName);
+    if (old != null)
+    {
+      RawImage shown = old.GetComponent<RawImage>();
+      if (shown != null && shown.texture != null) DestroyImmediate(shown.texture);
+      DestroyImmediate(old.gameObject);
+    }
+    ViewportPiece piece = FindMovementArrowsPiece();
+    if (!IsGamePaused || piece == null) return;
+
+    int width = (int)DM.Rendering.MovementArrowsLayout.Width;
+    int height = (int)DM.Rendering.MovementArrowsLayout.Height;
+    int left = piece.X, top = PreviewHeight - piece.Y - height;
+    var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) {
+      filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
+    };
+    var dots = new Color32[width * height];
+    for (int row = 0; row < height; row++) // texture rows run bottom up
+      for (int column = 0; column < width; column++)
+        if (((left + column + top + height - 1 - row) & 1) == 0)
+          dots[row * width + column] = new Color32(0, 0, 0, 255);
+    texture.SetPixels32(dots);
+    texture.Apply(false);
+
+    var shade = new GameObject(FrozenArrowShadeName, typeof(RectTransform), typeof(RawImage)) {
+      hideFlags = HideFlags.DontSave
+    };
+    var rect = (RectTransform)shade.transform;
+    rect.SetParent(arrows.transform, false);
+    rect.anchorMin = Vector2.zero;
+    rect.anchorMax = Vector2.one;
+    rect.offsetMin = rect.offsetMax = Vector2.zero;
+    var image = shade.GetComponent<RawImage>();
+    image.texture = texture;
+    image.raycastTarget = false;
+  }
+
+  // Black viewport with cyan text (CSBwin "GAME FROZEN"); the panel on the right
+  // is chequered (owner's picture of the original, x 233..319, y 42..168).
   private void PaintGameFrozen(Color32[] pixels)
   {
     if (!IsGamePaused) return;
     FillChampionSheetRect(pixels, 0, 33, 224, 136, new Color32(0, 0, 0, 255));
     PaintDosCasterName(pixels, "GAME FROZEN", 81, 99,
         DungeonViewportLightPalettes[0][4], maxLength: 11);
+    Color32 black = new Color32(0, 0, 0, 255);
+    for (int y = 42; y < 169; y++)
+      for (int x = 233; x < 320; x++)
+        if (((x + y) & 1) == 0) SetChampionSheetPixel(pixels, x, y, black);
   }
 }

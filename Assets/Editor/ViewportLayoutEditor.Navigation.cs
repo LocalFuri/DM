@@ -2218,6 +2218,7 @@ private static void HandleGameViewPointerDown(
         arrowsPiece.Enabled);
 
     arrowsRect.SetAsLastSibling();
+    UpdateFrozenArrowShade(arrows);
   }
 
   private ViewportPiece FindMovementArrowsPiece()

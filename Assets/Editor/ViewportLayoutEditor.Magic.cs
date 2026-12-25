@@ -857,6 +857,28 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // FIREBALL action of a charged weapon: as LIGHTNING, but Fire mastery and
+  // range 150 (CSBwin AttackWithSpell, not yet checked against DOS).
+  private bool ShootActionHandFireball(HeroDefinition hero, int partySlot)
+  {
+    if (!TryUseActionHandItemCharge(hero))
+    {
+      ShowInfo("FIREBALL: NO CHARGES LEFT");
+      return false;
+    }
+    int needed = 7 - Mathf.Min(6, GetDosSkillMastery(hero, 16));
+    int mana = GetPreviewChampionMana(hero);
+    int range = 150;
+    if (mana < needed)
+    {
+      range = Mathf.Max(2, range * mana / needed);
+      needed = mana;
+    }
+    previewChampionMana[hero.Name] = mana - needed;
+    LaunchFireball(partySlot, range, GetPreviewChampionMaximumMana(hero), 6);
+    return true;
+  }
+
   private void ExplodeSpellMissile(SpellMissile missile, double now)
   {
     if (missile.weaken)

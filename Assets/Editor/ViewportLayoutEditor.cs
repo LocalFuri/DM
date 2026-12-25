@@ -1166,7 +1166,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   // Level 2 wand) Charges=15; Stormring Charges=4.
   private static readonly Dictionary<string, int> PreviewItemInitialCharges =
       new Dictionary<string, int> { { "WAND", 15 },
-        { "STORMRING", 4 }, { "STORMRINGFULL", 4 }, { "STORMRINGEMPTY", 0 } };
+        { "STORMRING", 4 }, { "STORMRINGFULL", 4 }, { "STORMRINGEMPTY", 0 },
+        // dmweb DM item table: the Level 12 Flamitt has Charges=7.
+        { "FLAMITT", 7 }, { "FLAMITTFULL", 7 }, { "FLAMITTEMPTY", 0 } };
   private Dictionary<string, int> previewWorldItemWeights;
   // Throw experience data per item key: weapon?, weapon class, kinetic energy.
   private Dictionary<string, (bool isWeapon, int itemClass, int kineticEnergy)> previewItemThrowInfo;
