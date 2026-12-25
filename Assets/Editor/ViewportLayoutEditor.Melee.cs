@@ -34,7 +34,6 @@ public partial class ViewportLayoutEditor
       if (place >= 2 && IsLivingChampionAtPlace(place == 2 ? 1 : 0))
       {
         ShowActionDamageBurst(-1); // DOS: -1 writes CAN'T REACH instead
-        Debug.Log("MELEE: " + hero.Name + " cannot reach past the champion in front.");
         return false;
       }
       DosMonsterPlacementRow monster = FindPreviewMonsterAt(x, y);
@@ -62,19 +61,13 @@ public partial class ViewportLayoutEditor
       staminaCost += result.SwingStamina;
 
       int healthBefore = monster.health[member];
-      string report = "MELEE: " + hero.Name + " " + actionName + " on monster type "
-          + monster.type + ": " + (result.Missed ? "missed" : result.Damage + " damage");
       if (result.HitExperience > 0)
         AwardChampionSkillExperience(partySlot, action.Skill, result.HitExperience);
-      if (stats.Invincible || healthBefore == ushort.MaxValue)
-        report += " (cannot be hurt)";
-      else if (result.Damage > 0)
+      if (!stats.Invincible && healthBefore != ushort.MaxValue && result.Damage > 0)
       {
-        report += ", health " + healthBefore + " -> " + Mathf.Max(0, healthBefore - result.Damage);
         if (healthBefore <= result.Damage) RemovePreviewMonsterMember(monster, member);
         else monster.health[member] = healthBefore - result.Damage;
       }
-      Debug.Log(report + ".");
       if (result.Damage > 0) ShowActionDamageBurst(result.Damage);
       ShowInfo(result.Missed ? hero.Name + " MISSED" : hero.Name + ": " + result.Damage + " DAMAGE");
       return true;
@@ -122,7 +115,9 @@ public partial class ViewportLayoutEditor
         for (int x = 0; x < PreviewActionAreaWidth; x++)
           SetChampionSheetPixel(pixels, PreviewActionAreaX + x, PreviewActionAreaY + y,
               new Color32(0, 0, 0, 255));
-      DrawPreviewStatusLine(pixels, glyphs, "CAN'T REACH", 97, cyan, screenX: 242);
+      // NEED AMMO (-2) is two characters shorter, so it starts 6 px further right.
+      DrawPreviewStatusLine(pixels, glyphs, actionDamageShown == -2 ? "NEED AMMO" : "CAN'T REACH",
+          97, cyan, screenX: actionDamageShown == -2 ? 248 : 242);
       return;
     }
     // The art is 88 wide, one more than the menu: it starts one pixel further left.
@@ -167,8 +162,14 @@ public partial class ViewportLayoutEditor
     // Loader names such as "Storm" are listed under their item-table name.
     string tableName = TryGetThrowWeaponData(item, out _)
         ? item : ResolveChampionInventorySpriteKey(item);
-    // The item picker calls the incomplete Firestaff "The Firestaff A".
-    if (NormalizeChampionAssetKey(item) == "THEFIRESTAFFA") tableName = "The Firestaff";
+    // Dungeon names whose values are listed under another name: the same place
+    // in the order of the 46 DOS weapon types.
+    switch (NormalizeChampionAssetKey(item))
+    {
+      case "THEFIRESTAFFA": tableName = "The Firestaff"; break;
+      case "DRAGONFANG": tableName = "The Inquisitor"; break;
+      case "SERPENTSTAFF": tableName = "The Conduit"; break;
+    }
     attacker.ItemWeight = GetWorldItemLoadTenths(tableName);
     if (!TryGetThrowWeaponData(tableName, out ThrowWeaponData data))
     {

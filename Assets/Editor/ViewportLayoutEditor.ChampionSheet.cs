@@ -1468,7 +1468,8 @@ public partial class ViewportLayoutEditor
   {
     Color32 blue = DungeonViewportLightPalettes[0][14];
     Color32 green = DungeonViewportLightPalettes[0][7];
-    bool shield = HasPreviewShield(hero);
+    // The spell shield is drawn blue, as the party shield.
+    bool shield = HasPreviewShield(hero) || previewSpellShield > 0;
     bool fire = previewFireShield > 0;
     // Perimeter with the corners counted on both edges: 192 px, a multiple of
     // the 8 px two-colour pattern, so there is no seam.

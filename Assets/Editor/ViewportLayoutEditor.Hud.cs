@@ -305,8 +305,8 @@ public partial class ViewportLayoutEditor
 
   // SHOOT (sling, owner 2026-12-10): fires the ammunition from the ready hand
   // (left hand on screen) forward on the THROW flight; the ammunition leaves
-  // the hand. Without suitable ammunition 'NEED AMMO' appears in the message
-  // line, nothing flies and no cooldown starts (owner rule; DOS unverified).
+  // the hand. Without suitable ammunition 'NEED AMMO' appears in the action
+  // area (owner 2026-12-25), nothing flies and no cooldown starts.
   private bool ShootWithActionHandWeapon(HeroDefinition acting, int partySlot)
   {
     string weapon = NormalizeChampionAssetKey(GetActionHandItemName(acting));
@@ -315,7 +315,8 @@ public partial class ViewportLayoutEditor
     if (!PreviewShootAmmunition.TryGetValue(weapon, out string[] allowed)
         || System.Array.IndexOf(allowed, ammo) < 0)
     {
-      ShowDosMessageAreaLine("NEED AMMO", GetDosChampionColor(partySlot));
+      // Owner 2026-12-25: in the action area, not in the message lines.
+      ShowActionDamageBurst(-2); // DOS: -2 writes NEED AMMO
       return false;
     }
     // DOS: a shot gains SHOOT experience (Hud action click), not throwing experience.
@@ -430,7 +431,7 @@ public partial class ViewportLayoutEditor
           // Only items with a known charge count (Wand) spend a charge.
           else if (action == "SPELLSHIELD" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
-            performed = TryUseActionHandItemCharge(acting);
+            performed = UsePartySpellShieldAction(acting);
           // Only items with a known charge count (Storm Ring) fire the bolt.
           else if (action == "LIGHTNING" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))

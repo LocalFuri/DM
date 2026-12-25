@@ -198,8 +198,6 @@ public partial class ViewportLayoutEditor
     monsters.Add(spawned);
     previewSpawnedMonsters.Add(spawned);
     data.dungeonPlacements = monsters.ToArray();
-    Debug.Log("SPAWN MONSTER: " + DungeonFeatureEditor.GetMonsterMapName(type) + " at "
-        + x + "," + y + ", health " + health + ".");
     lastDoorVisualSignature = null;
     RefreshEditModePreview();
     Repaint();

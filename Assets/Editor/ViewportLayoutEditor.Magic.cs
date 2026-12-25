@@ -23,7 +23,7 @@ public partial class ViewportLayoutEditor
   private const string DungeonDatPath = "Assets/Data/Extraction/DUNGEON.DAT";
   private const int DosTorchBurnIntervalTicks = 512;
 
-  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints }
+  private enum PreviewSpellTimerKind { Poison, Light, PartyShield, FireShield, SeeThruWalls, Invisibility, MagicFootprints, SpellShield }
 
   private sealed class PreviewSpellTimer
   {
@@ -38,6 +38,7 @@ public partial class ViewportLayoutEditor
   [System.NonSerialized] private int previewMagicBrightness;
   [System.NonSerialized] private int previewPartyShield;
   [System.NonSerialized] private int previewFireShield;
+  [System.NonSerialized] private int previewSpellShield; // no damage effect yet
   [System.NonSerialized] private List<PreviewSpellTimer> previewSpellTimers;
   [System.NonSerialized] private int[] dosLevelExperienceMultipliers;
   [System.NonSerialized] private HashSet<string> previewTorchStateErrors;
@@ -190,6 +191,7 @@ public partial class ViewportLayoutEditor
         case PreviewSpellTimerKind.Light: ProcessPreviewLightTimer(timer.value); break;
         case PreviewSpellTimerKind.PartyShield: previewPartyShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.FireShield: previewFireShield -= timer.value; PresentEditModePreviewToGameView(); break;
+        case PreviewSpellTimerKind.SpellShield: previewSpellShield -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.SeeThruWalls: previewSeeThruWalls -= timer.value; PresentEditModePreviewToGameView(); break;
         case PreviewSpellTimerKind.Invisibility: previewInvisible -= timer.value; break;
         case PreviewSpellTimerKind.MagicFootprints: previewMagicFootprints -= timer.value; break;
@@ -203,7 +205,7 @@ public partial class ViewportLayoutEditor
   // CSBwin: the frame shows while the party, own or fire shield is up.
   private bool HasPreviewShieldFrame(HeroDefinition hero)
   {
-    return previewFireShield > 0 || HasPreviewShield(hero);
+    return previewFireShield > 0 || previewSpellShield > 0 || HasPreviewShield(hero);
   }
 
   // Moving shield frames (owner 2026-12-12). Stepped by the 10 Hz editor update,
@@ -212,7 +214,8 @@ public partial class ViewportLayoutEditor
 
   private void AdvancePreviewShieldFrames()
   {
-    if (previewPartyShield <= 0 && previewFireShield <= 0 && !HasAnyPreviewChampionShield())
+    if (previewPartyShield <= 0 && previewFireShield <= 0 && previewSpellShield <= 0
+        && !HasAnyPreviewChampionShield())
       return;
     if (++previewShieldFrameUpdates % 2 == 0)
       PresentEditModePreviewToGameView();
@@ -904,6 +907,27 @@ public partial class ViewportLayoutEditor
     previewFireShield += value;
     AddPreviewSpellTimer(PreviewSpellTimerKind.FireShield, value, ticks);
     ShowInfo("FIRE SHIELD +" + value + " = " + previewFireShield + " for " + ticks + " ticks");
+    return true;
+  }
+
+  // SPELLSHIELD action of a wand: one charge and 4 mana for the party spell
+  // shield, timed and stacked like the Fire Shield. From CSBwin as remembered,
+  // not yet checked against DOS.
+  private bool UsePartySpellShieldAction(HeroDefinition hero)
+  {
+    int mana = GetPreviewChampionMana(hero);
+    if (mana <= 0 || !TryUseActionHandItemCharge(hero))
+    {
+      ShowInfo(mana <= 0 ? "SPELLSHIELD: NO MANA" : "SPELLSHIELD: NO CHARGES LEFT");
+      return false;
+    }
+    int ticks = mana < 4 ? 140 : 280;
+    previewChampionMana[hero.Name] = Mathf.Max(0, mana - 4);
+    int value = ticks / 32;
+    if (previewSpellShield > 50) value /= 4;
+    previewSpellShield += value;
+    AddPreviewSpellTimer(PreviewSpellTimerKind.SpellShield, value, ticks);
+    ShowInfo("SPELL SHIELD +" + value + " = " + previewSpellShield + " for " + ticks + " ticks");
     return true;
   }
 
