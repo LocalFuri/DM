@@ -1692,7 +1692,7 @@ public partial class ViewportLayoutEditor
       if (previewMiniMap == null || !previewMiniMap.TryToggleDoorFromWallSwitch(
           new Vector2Int(control.x, control.y), DungeonFacing.South))
         return false;
-      lastDoorOpeningPreviewTime = EditorApplication.timeSinceStartup;
+      lastDoorOpeningPreviewTime = GameTime;
     }
     else if (previewMiniMap != null
         && System.Enum.TryParse(control.wall, out DungeonFacing face))

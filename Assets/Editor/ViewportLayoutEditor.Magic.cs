@@ -205,6 +205,8 @@ public partial class ViewportLayoutEditor
   // CSBwin: the frame shows while the party, own or fire shield is up.
   private bool HasPreviewShieldFrame(HeroDefinition hero)
   {
+    // Frozen game: no shield frames at all (owner 2026-12-25).
+    if (IsGamePaused) return false;
     return previewFireShield > 0 || previewSpellShield > 0 || HasPreviewShield(hero);
   }
 
@@ -214,6 +216,7 @@ public partial class ViewportLayoutEditor
 
   private void AdvancePreviewShieldFrames()
   {
+    if (IsGamePaused) return;
     if (previewPartyShield <= 0 && previewFireShield <= 0 && previewSpellShield <= 0
         && !HasAnyPreviewChampionShield())
       return;

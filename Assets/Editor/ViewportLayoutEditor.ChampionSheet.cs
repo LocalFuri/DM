@@ -1468,13 +1468,17 @@ public partial class ViewportLayoutEditor
   {
     Color32 blue = DungeonViewportLightPalettes[0][14];
     Color32 green = DungeonViewportLightPalettes[0][7];
-    // The spell shield is drawn blue, as the party shield.
-    bool shield = HasPreviewShield(hero) || previewSpellShield > 0;
-    bool fire = previewFireShield > 0;
+    // Spell shield yellow (owner 2026-12-25). Several shields: whole dashes take
+    // their colours in turn.
+    var colours = new List<Color32>(3);
+    if (HasPreviewShield(hero)) colours.Add(blue);
+    if (previewFireShield > 0) colours.Add(green);
+    if (previewSpellShield > 0) colours.Add(DungeonViewportLightPalettes[0][11]);
+    if (colours.Count == 0) return;
     // Perimeter with the corners counted on both edges: 192 px, a multiple of
-    // the 8 px two-colour pattern, so there is no seam.
+    // the 4, 8 and 12 px colour patterns, so there is no seam.
     const int perimeter = 2 * (PartyStatusWidth + PartyStatusHeight);
-    int phase = previewShieldFrameUpdates / 2 % 8;
+    int phase = previewShieldFrameUpdates / 2 % (4 * colours.Count);
 
     for (int p = 0; p < perimeter; p++)
     {
@@ -1486,8 +1490,7 @@ public partial class ViewportLayoutEditor
       else if ((q -= PartyStatusHeight) < PartyStatusWidth)
       { x = PartyStatusWidth - 1 - q; y = PartyStatusHeight - 1; }
       else { x = 0; y = PartyStatusHeight - 1 - (q - PartyStatusWidth); }
-      bool useBlue = shield && (!fire || step % 8 < 4);
-      FillChampionSheetRect(pixels, left + x, y, 1, 1, useBlue ? blue : green);
+      FillChampionSheetRect(pixels, left + x, y, 1, 1, colours[step / 4 % colours.Count]);
     }
   }
 
