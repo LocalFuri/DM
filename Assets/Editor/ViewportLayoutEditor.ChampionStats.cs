@@ -171,10 +171,16 @@ public partial class ViewportLayoutEditor
       itemState.CurrentLoadTenths(hero, ChampionItemSourceKey, GetWorldItemLoadTenths,
           message => Debug.LogError(message));
 
-  private static int GetPreviewChampionMaximumMana(HeroDefinition hero)
+  // Includes the bonus of the action hand item and of a worn Moonstone.
+  private int GetPreviewChampionMaximumMana(HeroDefinition hero)
   {
     if (previewRaisedValues) return RaisedValue;
-    return PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
+    int mana = PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
+    return mana
+        + DM.Champions.ItemManaRules.ActionHandBonus(
+            NormalizeChampionAssetKey(GetActionHandItemName(hero)))
+        + DM.Champions.ItemManaRules.NeckBonus(
+            NormalizeChampionAssetKey(GetActionHandItemName(hero, 5, 32))); // neck slot
   }
 
   // Tools > Raise HP, Alt+R (testing tool): sets each living champion's maximum

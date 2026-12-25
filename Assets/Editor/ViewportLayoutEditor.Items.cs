@@ -941,8 +941,30 @@ public partial class ViewportLayoutEditor
     var result = resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight);
     if (!calibrated || result == null) return result;
     var offset = FindFloorProjectionCalibration(item.type, NativeDosFloorCalibrationView(result), 0);
-    if (offset == null || (offset.x == 0 && offset.y == 0)) return result;
-    return resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight, offset.x, offset.y);
+    int side = ScreamerSliceSide(item) * (result.Width / 2);
+    int x = side + (offset == null ? 0 : offset.x), y = offset == null ? 0 : offset.y;
+    if (x == 0 && y == 0) return result;
+    return resolver.ResolveFloor(a.dosNativeGraphic, depth, lane, cell, absoluteCell, pileOrder, a.dosFlipOnRight, x, y);
+  }
+
+  // Owner 2026-12-25: screamer slices sharing a floor cell lie side by side,
+  // the first one left (-1), the next right (1). A single slice is not moved.
+  private int ScreamerSliceSide(FloorItemPlacement item)
+  {
+    if (item.type != "Screamer Slice") return 0;
+    int count = 0, index = -1;
+    foreach (string id in previewMovedFloorItemOrder)
+    {
+      if (previewPickedFloorItemIds.Contains(id)
+          || !previewMovedFloorItems.TryGetValue(id, out FloorItemPlacement other)
+          || other.type != item.type || other.inWallRecess || other.level != item.level
+          || other.x != item.x || other.y != item.y || other.cell != item.cell)
+        continue;
+      if (id == item.instanceId) index = count;
+      count++;
+    }
+    if (count < 2 || index < 0) return 0;
+    return index % 2 == 0 ? -1 : 1;
   }
   private static string NativeDosFloorCalibrationView(DosOrnamentGeometryResolver.Result r)
   { return NativeDosFloorCalibrationPrefix + r.Graphic + "_" + r.Zone; }

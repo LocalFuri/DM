@@ -53,6 +53,8 @@ namespace DM.Champions
       {
         if (drop.Maybe && random(2) != 0) continue;
         int cell = monsterCell < 0 || random(4) == 0 ? random(4) : monsterCell;
+        // Owner 2026-12-25, differs from DOS: both screamer slices share a cell.
+        if (monsterType == 6 && result.Count > 0) cell = result[0].Value;
         result.Add(new KeyValuePair<string, int>(drop.Item, cell));
       }
       return result;

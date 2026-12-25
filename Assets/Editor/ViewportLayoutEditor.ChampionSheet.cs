@@ -1300,7 +1300,9 @@ public partial class ViewportLayoutEditor
       int maxMana = GetPreviewChampionMaximumMana(hero);
       if (maxMana > 0)
       {
-        int manaHeight = Mathf.CeilToInt((float)GetPreviewChampionMana(hero) / maxMana * statusBarHeight);
+        // Mana can exceed the maximum after a mana item is put away.
+        int manaHeight = Mathf.Min(statusBarHeight,
+            Mathf.CeilToInt((float)GetPreviewChampionMana(hero) / maxMana * statusBarHeight));
         if (manaHeight > 0)
           FillChampionSheetRect(pixels, left + 59, 2 + statusBarHeight - manaHeight, 4, manaHeight, ink);
       }
