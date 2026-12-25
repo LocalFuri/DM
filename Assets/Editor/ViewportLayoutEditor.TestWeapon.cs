@@ -46,7 +46,8 @@ public partial class ViewportLayoutEditor
       return;
     }
 
-    int type = (previewTestWeaponType + 1) % DosWeaponTypeCount;
+    // Bottom of the list first, then upwards (owner 2026-12-25).
+    int type = previewTestWeaponType > 0 ? previewTestWeaponType - 1 : DosWeaponTypeCount - 1;
     string name = DungeonOriginalItemLoader.DecodeFloorItemName("Weapon", type);
     string id = TestWeaponIdPrefix + (++previewItemInstanceSerial);
     ItemInstance instance = EnsureWorldItemInstance(id, name, "ChampionSlot",

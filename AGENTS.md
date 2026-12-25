@@ -1,7 +1,16 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-14 (end of day 01:12).
+State as of 2026-12-25 (handoff 20:46).
+
+## Next chat (handoff 2026-12-25)
+All work below is syntax-checked only unless the owner confirmed it. Newer than the 2026-12-14 section.
+Built: weapon actions and melee damage on monsters (values from DOS files); "Can't reach" / damage burst; monster spawn in the item list; monster drops (Screamer slices side by side); "Need ammo".
+Built: Window (Conduit, 60 s, unlimited: owner keeps it), Invoke, Fuse, Fluxcage; Firestaff and other items add maximum mana (`ItemManaRules.cs`; Moonstone value unconfirmed); frozen game unfreezes on a click.
+Fluxcage drawn: own square, both sides, F2 front and diagonals, F3 and F4 front and side (`PaintFluxcage`, art `Assets/Art/Spells/Fluxcage_*`). Some views are mirrored (no DOS recording); wall hiding of the F3/F4 side views is assumed. Unused art `Fluxcage_side_33x136.png` may be deleted.
+Tools > Next Test Weapon (Alt+W) goes from weapon 46 down to 1; owner got all weapons.
+Open: fireball damage to monsters (owner: later); cage does not block monsters; Lord Chaos ending; Firestaff skill bonus; no mana regeneration.
+Asked, not decided: Dragon Spit fireball action; strip at x=319 in frozen mode; weight of champion bones and of water in the waterskin.
 
 ## Next chat (end of day 2026-12-14)
 Evening (Claude): Open Door approved. Arched-grid door now drawn on level 3 (owner-checked: closed, opens by switch and ZO).
@@ -153,6 +162,9 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Iron door, plain (door set 2, ornament 0)** (level 13, door 22,5; 2026-12-17, owner confirmed the DOS screenshot is Assets/Art/Doors/Door Iron_F1_96x88.png, and owner approved the door as shown in ViewEdit after the DosDoorArtworkRules.json rule was added; the distances/lanes the owner looked at were not recorded): registered in DosDoorPanelPreviewData.json for F1 (x 64, y 17, sourceBottomClipRows 2; screenshot match 0 differing pixels in rows 0-85), F2 and F3 (wooden-door geometry, not separately compared with DOS). Set 2 F2 lane keys are copied from the plain wooden door, not compared with DOS. Set 2 doors with an ornament (level 13, 24,8) are not registered.
 
 **PRIORITY TASK (owner, 2026-12-16): Ra door (set 3) lateral lane position wrong on level 6.** Unity draws "Ra Base F2 L" 32 px too far left vs DOS (DOS panel starts at x=0, Unity at x=-32; same art, same Y). Added OrnamentCalibration entries DoorPanelProjection:Set3:F2:Left and :Set3:L6:O1:F2:Left (dx +32) but owner reports it is still wrong. Next: re-measure, check F3 left and the right lanes for set 3, and check left lanes of set 0/1 (no left-lane door panel calibration exists). DOS reference screenshots are with the owner (level 6, pose not given).
+
+**Firestaff name** (2026-12-25, owner approved): eye panel shows "The Firestaff", or "The Firestaff (Complete)" with the gem, wrapped in two lines.
+**Potion weights** (owner approved, recorded 2026-12-25): potions and bombs 0.3 kg (Ven Potion too), empty flask 0.1 kg.
 
 ## Implemented – waiting for owner check
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
