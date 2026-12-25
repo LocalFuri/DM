@@ -368,6 +368,11 @@ public partial class ViewportLayoutEditor
     if (multiplier == 0) return 0;
     int totalLight = ComputeDosTorchLight() + ComputeDosIllumuletLight()
         + previewMagicBrightness;
+    return DosPaletteForLight(totalLight);
+  }
+
+  private static int DosPaletteForLight(int totalLight)
+  {
     if (totalLight <= 0) return 5;
     int palette = 0;
     while (DosPaletteBrightnessThresholds[palette] > totalLight) palette++;
@@ -505,10 +510,13 @@ public partial class ViewportLayoutEditor
     int palette = ComputeDosLightPalette();
     if (palette < 0) return;
     int stage = palette + 1;
-    // Testing aid (owner 2026-12-25): DOS keeps level 0 fully lit; there the
-    // last D1-D6 click made on level 0 is shown instead.
-    if (GetDosLevelExperienceMultiplier(previewDungeonLevel) == 0)
-      stage = Mathf.Clamp(EditorPrefs.GetInt(PrefsLevelZeroStageKey, 1), 1, 6);
+    // Testing aid (owner 2026-12-25): DOS keeps level 0 fully lit. After a D2-D6
+    // click made on level 0 it is lit by torches and spells like the levels
+    // below, until D1 is clicked there.
+    if (GetDosLevelExperienceMultiplier(previewDungeonLevel) == 0
+        && EditorPrefs.GetInt(PrefsLevelZeroStageKey, 1) > 1)
+      stage = DosPaletteForLight(ComputeDosTorchLight() + ComputeDosIllumuletLight()
+          + previewMagicBrightness) + 1;
     if (stage == previewDungeonLightStage) return;
     previewDungeonLightStage = stage;
     RefreshEditModePreview();
@@ -931,6 +939,22 @@ public partial class ViewportLayoutEditor
     previewSpellShield += value;
     AddPreviewSpellTimer(PreviewSpellTimerKind.SpellShield, value, ticks);
     ShowInfo("SPELL SHIELD +" + value + " = " + previewSpellShield + " for " + ticks + " ticks");
+    return true;
+  }
+
+  // LIGHT action of a charged staff: one charge, then two steps of the light
+  // table that fade after 2500 ticks. From CSBwin as remembered, not yet
+  // checked against DOS.
+  private bool UseLightAction(HeroDefinition hero)
+  {
+    if (!TryUseActionHandItemCharge(hero))
+    {
+      ShowInfo("LIGHT: NO CHARGES LEFT");
+      return false;
+    }
+    previewMagicBrightness += DosLightPowerToLightAmount[2];
+    AddPreviewSpellTimer(PreviewSpellTimerKind.Light, -2, 2500);
+    UpdateAutomaticLightStage();
     return true;
   }
 

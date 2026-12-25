@@ -95,6 +95,14 @@ public partial class ViewportLayoutEditor
             foreach (string variant in row.variants)
               previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(variant), weight);
         }
+        // Weapons are also known without the state: "Staff Of Claws (Full)".
+        foreach (var row in rows)
+        {
+          int bracket = row.category == "Weapon" ? row.name.IndexOf(" (", System.StringComparison.Ordinal) : -1;
+          if (bracket > 0)
+            previewWorldItemWeights.TryAdd(NormalizeChampionAssetKey(row.name.Substring(0, bracket)),
+                ChampionRules.WeightTenths(row.weight));
+        }
       }
     }
     if (IsChampionBones(name)) name = "Bones";
@@ -102,7 +110,19 @@ public partial class ViewportLayoutEditor
     if (NormalizeChampionAssetKey(name) == "TORCH") name = "Torch (Unlit)";
     // A filled potion weighs what its flask did.
     if (NormalizeChampionAssetKey(name) == "VENPOTION") name = "Empty Flask";
-    return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(name), out int result)
+    if (previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(name), out int result))
+      return result;
+    // Dungeon names listed under another name, e.g. "Staff Of Irra".
+    string tableName;
+    switch (NormalizeChampionAssetKey(name))
+    {
+      case "THEFIRESTAFFA": tableName = "The Firestaff"; break;
+      case "THEFIRESTAFFB": tableName = "The Firestaff (Complete)"; break;
+      case "DRAGONFANG": tableName = "The Inquisitor"; break;
+      case "SERPENTSTAFF": tableName = "The Conduit"; break;
+      default: tableName = ResolveChampionInventorySpriteKey(name); break;
+    }
+    return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(tableName), out result)
         ? result : 0;
   }
 

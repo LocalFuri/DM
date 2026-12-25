@@ -1173,7 +1173,9 @@ public partial class ViewportLayoutEditor : EditorWindow
         { "STORM", 14 }, { "BOLTBLADE", 14 }, { "BOLTBLADEFULL", 14 }, { "BOLTBLADEEMPTY", 0 },
         { "RABLADE", 8 }, { "FURY", 8 }, { "FURYFULL", 8 }, { "FURYEMPTY", 0 },
         // Item data file: Teowand Charges=15.
-        { "TEOWAND", 15 } };
+        { "TEOWAND", 15 },
+        // Item data file: the two Yew Staffs have 10 and 12; 10 used.
+        { "YEWSTAFF", 10 } };
   private Dictionary<string, int> previewWorldItemWeights;
   // Throw experience data per item key: weapon?, weapon class, kinetic energy.
   private Dictionary<string, (bool isWeapon, int itemClass, int kineticEnergy)> previewItemThrowInfo;
