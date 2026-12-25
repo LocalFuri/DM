@@ -29,6 +29,14 @@ public partial class ViewportLayoutEditor
     int staminaCost = action.Stamina + Random.Range(0, 2);
     try
     {
+      // Formation place relative to the party facing: 0, 1 front; 2, 3 back.
+      int place = partyFormationPositions[partySlot];
+      if (place >= 2 && IsLivingChampionAtPlace(place == 2 ? 1 : 0))
+      {
+        ShowInfo(hero.Name + " CAN'T REACH");
+        Debug.Log("MELEE: " + hero.Name + " cannot reach past the champion in front.");
+        return false;
+      }
       DosMonsterPlacementRow monster = FindPreviewMonsterAt(x, y);
       if (monster == null)
       {
@@ -43,14 +51,6 @@ public partial class ViewportLayoutEditor
       }
       MeleeDamageRules.Monster stats = MeleeDamageRules.MonsterOfType(monster.type);
 
-      // Formation place relative to the party facing: 0, 1 front; 2, 3 back.
-      int place = partyFormationPositions[partySlot];
-      if (place >= 2 && IsLivingChampionAtPlace(place == 2 ? 1 : 0))
-      {
-        ShowInfo(hero.Name + " CAN'T REACH");
-        Debug.Log("MELEE: " + hero.Name + " cannot reach past the champion in front.");
-        return false;
-      }
       System.Enum.TryParse(monster.facing, true, out DungeonFacing monsterFacing);
       int member = MeleeDamageRules.TargetMember(monster.cells, monster.count,
           stats.HorizontalSize, (int)monsterFacing, facing, (place + facing) & 3);
