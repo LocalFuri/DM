@@ -1467,6 +1467,10 @@ public partial class ViewportLayoutEditor
     // The original calls it just ILLUMULET; a "(Lit)" suffix overflows the panel.
     if (boxKey.StartsWith("ILLUMULET", System.StringComparison.Ordinal))
       name = "Illumulet";
+    // The Firestaff with the power gem reads (COMPLETE) (owner 2026-12-25).
+    if (boxKey.StartsWith("THEFIRESTAFF", System.StringComparison.Ordinal))
+      name = boxKey == "THEFIRESTAFFB" || boxKey == "THEFIRESTAFFCOMPLETE"
+          ? "The Firestaff (Complete)" : "The Firestaff";
     Texture2D art = dungeonItem ? previewHeldFloorItemCursor : previewHeldChampionCursor;
     if (art == null || !art.isReadable || art.width != 16 || art.height != 16)
     {
