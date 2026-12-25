@@ -76,6 +76,48 @@ public partial class ViewportLayoutEditor
         GetChampionStaminaTenths(hero), GetPreviewChampionMaximumStamina(hero));
   }
 
+  private static readonly Dictionary<string, string> WorldItemWeightNames =
+      new Dictionary<string, string>
+  {
+    { "THEFIRESTAFFA", "The Firestaff" },
+    { "THEFIRESTAFFB", "The Firestaff (Complete)" },
+    { "DRAGONFANG", "The Inquisitor" },
+    { "SERPENTSTAFF", "The Conduit" },
+    { "TATTEREDPANTS", "Barbarian Hide" },
+    { "TATTEREDSHIRT", "Robe (Body)" },
+    { "ROBE", "Robe (Legs)" },
+    { "FINEROBEA", "Fine Robe (Body)" },
+    { "FINEROBEB", "Fine Robe (Legs)" },
+    { "GHIBODY", "Ghi" },
+    { "SARSHIELD", "Large Shield" },
+    { "HELMOFRA", "Helm Of Lyte" },
+    { "DRAGONHELM", "Helm Of Darc" },
+    { "PLATEOFRA", "Plate Of Lyte" },
+    { "DRAGONPLATE", "Plate Of Darc" },
+    { "POLEYNOFRA", "Poleyn Of Lyte" },
+    { "DRAGONPOLEYN", "Poleyn Of Darc" },
+    { "GREAVEOFRA", "Greave Of Lyte" },
+    { "DRAGONGREAVE", "Greave Of Darc" },
+    { "SHIELDOFRA", "Shield Of Lyte" },
+    { "DRAGONSHIELD", "Shield Of Darc" },
+    { "COMPASS", "Compass (North)" },
+    { "JEWELSYMAL", "Jewel Symal (Unequipped)" },
+    { "ILLUMULET", "Illumulet (Lit)" },
+    { "BONESOFHERO", "<Name>Bones" },
+    { "SARCOIN", "Copper Coin" },
+    { "GORCOIN", "Gold Coin" },
+    { "SHANK", "Drumstick" },
+    { "MAGICALBOXA", "Magical Box (Blue)" },
+    { "MAGICALBOXB", "Magical Box (Green)" },
+    { "GREENMAGICALBOX", "Magical Box (Green)" },
+    { "CORBUM", "Corbamite" },
+    { "WATERSKINEMPTY", "Waterskin" },
+    { "WATERSKINFULL", "Waterskin" },
+    { "CHEST", "Chest (Closed)" },
+    { "CHESTOPEN", "Chest (Closed)" },
+    { "CHESTOPENED", "Chest (Closed)" },
+  };
+
   private int GetWorldItemLoadTenths(string name)
   {
     if (previewWorldItemWeights == null)
@@ -108,20 +150,19 @@ public partial class ViewportLayoutEditor
     if (IsChampionBones(name)) name = "Bones";
     // A torch is just "Torch" once picked up; the table lists it by state.
     if (NormalizeChampionAssetKey(name) == "TORCH") name = "Torch (Unlit)";
-    // A filled potion weighs what its flask did.
-    if (NormalizeChampionAssetKey(name) == "VENPOTION") name = "Empty Flask";
     if (previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(name), out int result))
       return result;
-    // Dungeon names listed under another name, e.g. "Staff Of Irra".
-    string tableName;
-    switch (NormalizeChampionAssetKey(name))
-    {
-      case "THEFIRESTAFFA": tableName = "The Firestaff"; break;
-      case "THEFIRESTAFFB": tableName = "The Firestaff (Complete)"; break;
-      case "DRAGONFANG": tableName = "The Inquisitor"; break;
-      case "SERPENTSTAFF": tableName = "The Conduit"; break;
-      default: tableName = ResolveChampionInventorySpriteKey(name); break;
-    }
+    // Dungeon names listed under another name. Pairs follow the DOS item order;
+    // the table's weights match FIRES_UNPACKED.EXE (checked 2026-12-25).
+    string key = NormalizeChampionAssetKey(name);
+    if (WorldItemWeightNames.TryGetValue(key, out string tableName))
+      return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(tableName), out result)
+          ? result : 0;
+    // DOS: every filled potion and bomb weighs 0.3 kg, an empty flask 0.1 kg.
+    if (key == "POTIONEMPTY" || key == "EMPTYPOTION") return 1;
+    if (key.EndsWith("BOMB", System.StringComparison.Ordinal)
+        || key.Contains("POTION") || key == "ANTIVENIN") return 3;
+    tableName = ResolveChampionInventorySpriteKey(name);
     return previewWorldItemWeights.TryGetValue(NormalizeChampionAssetKey(tableName), out result)
         ? result : 0;
   }
