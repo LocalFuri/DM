@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using DM.Champions;
+using DM.Dungeon;
+using DM.Heroes;
+using UnityEditor;
+using UnityEngine;
+using PreviewAttribute = DM.Champions.ChampionAttribute;
+
+// Part of ViewportLayoutEditor (partial class). Melee actions of the action menu
+// against the monster straight ahead. The formulas are in
+// Assets/Scripts/Champions/MeleeDamageRules.cs.
+// Not built yet: monster reaction and fear, dropped monster possessions,
+// breaking doors.
+public partial class ViewportLayoutEditor
+{
+  // Luck changes as it is used (DOS). Not saved.
+  [System.NonSerialized] private Dictionary<string, int> previewChampionLuck;
+
+  // Returns false when there was no monster the champion could attack: DOS then
+  // halves the action's experience and cooldown.
+  private bool PerformPreviewMeleeAttack(HeroDefinition hero, int partySlot, string actionName,
+      MeleeDamageRules.Action action)
+  {
+    int facing = (int)previewFacing;
+    int x = previewX + (facing == 1 ? 1 : facing == 3 ? -1 : 0);
+    int y = previewY + (facing == 2 ? 1 : facing == 0 ? -1 : 0);
+
+    // DOS: the action's own stamina (+0 or 1) is paid even without a target.
+    int staminaCost = action.Stamina + Random.Range(0, 2);
+    try
+    {
+      DosMonsterPlacementRow monster = FindPreviewMonsterAt(x, y);
+      if (monster == null)
+      {
+        ShowActionDamageBurst(999); // TEMPORARY test of the burst (owner 2026-12-25)
+        return false;
+      }
+      if (monster.health == null || monster.health.Length < monster.count
+          || monster.type < 0 || monster.type >= MeleeDamageRules.MonsterTypeCount)
+      {
+        Debug.LogError("MELEE: no health or type data for the monster at " + x + "," + y + ".");
+        return false;
+      }
+      MeleeDamageRules.Monster stats = MeleeDamageRules.MonsterOfType(monster.type);
+
+      // Formation place relative to the party facing: 0, 1 front; 2, 3 back.
+      int place = partyFormationPositions[partySlot];
+      if (place >= 2 && IsLivingChampionAtPlace(place == 2 ? 1 : 0))
+      {
+        ShowInfo(hero.Name + " CAN'T REACH");
+        Debug.Log("MELEE: " + hero.Name + " cannot reach past the champion in front.");
+        return false;
+      }
+      System.Enum.TryParse(monster.facing, true, out DungeonFacing monsterFacing);
+      int member = MeleeDamageRules.TargetMember(monster.cells, monster.count,
+          stats.HorizontalSize, (int)monsterFacing, facing, (place + facing) & 3);
+      if (member < 0) return false;
+      bool disrupt = actionName == "DISRUPT";
+      if (disrupt && !stats.NonMaterial) return false;
+
+      if (!TryBuildPreviewAttacker(hero, out MeleeDamageRules.Attacker attacker)) return false;
+      MeleeDamageRules.Result result = MeleeDamageRules.Swing(attacker, action, stats,
+          MeleeDamageRules.LevelDifficulty(previewDungeonLevel), disrupt,
+          skill => GetDosSkillMastery(hero, skill), count => Random.Range(0, count));
+      previewChampionLuck[hero.Name] = result.Luck;
+      staminaCost += result.SwingStamina;
+
+      int healthBefore = monster.health[member];
+      string report = "MELEE: " + hero.Name + " " + actionName + " on monster type "
+          + monster.type + ": " + (result.Missed ? "missed" : result.Damage + " damage");
+      if (result.HitExperience > 0)
+        AwardChampionSkillExperience(partySlot, action.Skill, result.HitExperience);
+      if (stats.Invincible || healthBefore == ushort.MaxValue)
+        report += " (cannot be hurt)";
+      else if (result.Damage > 0)
+      {
+        report += ", health " + healthBefore + " -> " + Mathf.Max(0, healthBefore - result.Damage);
+        if (healthBefore <= result.Damage) RemovePreviewMonsterMember(monster, member);
+        else monster.health[member] = healthBefore - result.Damage;
+      }
+      Debug.Log(report + ".");
+      if (result.Damage > 0) ShowActionDamageBurst(result.Damage);
+      ShowInfo(result.Missed ? hero.Name + " MISSED" : hero.Name + ": " + result.Damage + " DAMAGE");
+      return true;
+    }
+    finally
+    {
+      SpendPreviewChampionStamina(hero, staminaCost);
+    }
+  }
+
+  // DOS FlashAttackDamage: a burst with the damage number covers the action
+  // area (icons or menu), then the action icons come back. Time set by the
+  // owner. DOS draws a smaller burst up to 40 damage; only the one size is built.
+  private const double ActionDamageBurstSeconds = 2.0;
+  [System.NonSerialized] private Texture2D actionDamageBurstArt;
+  [System.NonSerialized] private int actionDamageShown;
+  [System.NonSerialized] private double actionDamageUntil;
+
+  private bool IsActionDamageBurstShown =>
+      EditorApplication.timeSinceStartup < actionDamageUntil;
+
+  private void ShowActionDamageBurst(int damage)
+  {
+    actionDamageShown = damage;
+    actionDamageUntil = EditorApplication.timeSinceStartup + ActionDamageBurstSeconds;
+    EditorApplication.update -= ExpireActionDamageBurst;
+    EditorApplication.update += ExpireActionDamageBurst;
+  }
+
+  private void ExpireActionDamageBurst()
+  {
+    if (IsActionDamageBurstShown) return;
+    EditorApplication.update -= ExpireActionDamageBurst;
+    PresentEditModePreviewToGameView();
+    RepaintGameViews();
+  }
+
+  private void PaintActionDamageBurst(Color32[] pixels, Dictionary<char, Color32[]> glyphs)
+  {
+    // The art is 88 wide, one more than the menu: it starts one pixel further left.
+    BlitPartyHudTexture(pixels, LoadSpellArt(ref actionDamageBurstArt,
+        "Assets/Art/Effects/Damage_burst_outline_88x45.png"),
+        PreviewActionAreaX - 1, PreviewActionAreaY);
+    string number = actionDamageShown.ToString();
+    DrawPreviewStatusLine(pixels, glyphs, number, 97, DungeonViewportLightPalettes[0][4],
+        screenX: 274 - 3 * number.Length);
+  }
+
+  private bool IsLivingChampionAtPlace(int place)
+  {
+    for (int slot = 0; slot < partyFormationPositions.Length; slot++)
+    {
+      if (partyFormationPositions[slot] != place) continue;
+      HeroDefinition other = GetResurrectedPartyChampion(slot);
+      return other != null && GetPreviewChampionHealth(other) > 0;
+    }
+    return false;
+  }
+
+  private bool TryBuildPreviewAttacker(HeroDefinition hero, out MeleeDamageRules.Attacker attacker)
+  {
+    if (previewChampionLuck == null) previewChampionLuck = new Dictionary<string, int>();
+    int startingLuck = hero.Attributes.Luck;
+    attacker = new MeleeDamageRules.Attacker
+    {
+      Strength = GetPreviewChampionAttribute(hero, PreviewAttribute.Strength),
+      Dexterity = GetPreviewChampionAttribute(hero, PreviewAttribute.Dexterity),
+      Stamina = GetChampionStaminaTenths(hero),
+      MaximumStamina = GetPreviewChampionMaximumStamina(hero),
+      Load = GetChampionCurrentLoadTenths(hero),
+      MaximumLoad = GetChampionMaximumLoadTenths(hero),
+      Luck = previewChampionLuck.TryGetValue(hero.Name, out int luck) ? luck : startingLuck,
+      MinimumLuck = Mathf.Min(10, startingLuck),
+      MaximumLuck = startingLuck
+    };
+    Vector2Int hand = GetPreviewActionSlot(hero);
+    string item = GetActionHandItemName(hero, hand.x, hand.y);
+    if (string.IsNullOrEmpty(item)) return true;
+    attacker.ItemWeight = GetWorldItemLoadTenths(item);
+    if (!TryGetThrowWeaponData(item, out ThrowWeaponData data))
+    {
+      Debug.LogError("MELEE: no item data for '" + item + "'; no attack.");
+      return false;
+    }
+    attacker.IsWeapon = data.isWeapon;
+    attacker.WeaponStrength = data.strength;
+    attacker.WeaponClass = data.itemClass;
+    string key = NormalizeChampionAssetKey(item);
+    attacker.DiamondEdge = key == "DIAMONDEDGE";
+    attacker.Hardcleave = key == "HARDCLEAVE";
+    attacker.VorpalBlade = key == "VORPALBLADE";
+    return true;
+  }
+
+  private void RemovePreviewMonsterMember(DosMonsterPlacementRow monster, int dead)
+  {
+    int position = monster.cells == 255 ? dosMonsterPreviewData.centerPosition
+        : (((monster.cells >> (2 * dead)) & 3) - (int)previewFacing) & 3;
+    if (renderedDosLevel == previewDungeonLevel && renderedDosX == previewX
+        && renderedDosY == previewY && renderedDosFacing == previewFacing
+        && renderedMonsterCloudAnchors.TryGetValue((monster, position), out var anchor))
+      SpawnMonsterDeathCloud(anchor);
+
+    int survivors = 0, cells = 0;
+    for (int member = 0; member < monster.count; member++)
+    {
+      if (member == dead) continue;
+      monster.health[survivors] = monster.health[member];
+      cells |= ((monster.cells >> (2 * member)) & 3) << (2 * survivors);
+      survivors++;
+    }
+    if (monster.cells != 255) monster.cells = cells;
+    monster.count = survivors;
+    if (survivors == 0) DefeatPreviewMonster(monster);
+    lastDoorVisualSignature = null;
+    RefreshEditModePreview();
+  }
+
+  // Stamina is stored in tenths; action costs are whole points. DOS: what is
+  // missing below zero comes off health at half the amount.
+  private void SpendPreviewChampionStamina(HeroDefinition hero, int points)
+  {
+    int left = GetChampionStaminaTenths(hero) - points * 10;
+    previewChampionStamina[hero.Name] = Mathf.Max(0, left);
+    int lost = left < 0 ? -left / 10 / 2 : 0;
+    if (lost <= 0) return;
+    int health = GetPreviewChampionHealth(hero);
+    // Exhaustion does not kill here: death handling for it is not built.
+    previewChampionHealth[hero.Name] = Mathf.Max(1, health - lost);
+  }
+}

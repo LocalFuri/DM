@@ -397,6 +397,8 @@ public partial class ViewportLayoutEditor
         || x < PreviewActionAreaX || x >= PreviewActionAreaX + PreviewActionAreaWidth
         || y < PreviewActionAreaY || y >= PreviewActionAreaY + PreviewActionAreaHeight)
       return false;
+    // The damage burst covers the action area: nothing under it can be clicked.
+    if (IsActionDamageBurstShown) return true;
 
     HeroDefinition acting = GetPreviewActingChampion();
     string[] actingActions = acting != null ? GetPreviewActionMenuActions(acting) : null;
@@ -410,11 +412,13 @@ public partial class ViewportLayoutEditor
         {
           float top = 86 + row * 12;
           if (x < 234f || x >= 319f || y < top || y >= top + 11f) continue;
-          // Action effects are not implemented yet: play the sound, start the cooldown and close the menu.
+          // Melee actions hurt the monster ahead (PerformPreviewMeleeAttack). Actions without
+          // an effect yet play the sound, start the cooldown and close the menu.
           // THROW launches the action-hand item forward and uses the throw sound instead.
           string action = actingActions[row];
           bool performed = true;
           int healedSteps = 0;
+          bool noTarget = false; // melee with nothing to hit: half cooldown and experience
           if (action == "THROW" && TryThrowActionHandItem(acting, previewActingChampionSlot)) { }
           else if (action == "SHOOT")
             performed = ShootWithActionHandWeapon(acting, previewActingChampionSlot);
@@ -443,12 +447,19 @@ public partial class ViewportLayoutEditor
           }
           else if (action == "WAR CRY")
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/War_Cry.wav"));
+          else if (MeleeDamageRules.TryGetAction(action, out MeleeDamageRules.Action melee))
+          {
+            PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
+            noTarget = !PerformPreviewMeleeAttack(acting, previewActingChampionSlot, action, melee);
+          }
           else if (PreviewCombatAttackSoundActions.Contains(action))
             PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Combat_Attack.wav"));
           if (performed && PreviewActionFatigueTicks.TryGetValue(action, out int ticks))
-            StartPreviewActionCooldown(acting.Name, ticks);
+            StartPreviewActionCooldown(acting.Name, noTarget ? ticks / 2 : ticks);
           // DOS class experience goes only to the champion who acted.
-          if (performed)
+          if (noTarget && PreviewActionExperience.TryGetValue(action, out (string className, int amount) half))
+            AwardChampionSkillExperience(previewActingChampionSlot, PreviewActionSkill[action], half.amount / 2);
+          else if (performed)
             AwardPreviewActionExperience(previewActingChampionSlot, action, healedSteps);
           previewActingChampionSlot = -1;
           break;

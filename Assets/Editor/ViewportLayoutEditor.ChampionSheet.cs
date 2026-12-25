@@ -1304,11 +1304,12 @@ public partial class ViewportLayoutEditor
         if (manaHeight > 0)
           FillChampionSheetRect(pixels, left + 59, 2 + statusBarHeight - manaHeight, 4, manaHeight, ink);
       }
-      if (!inventoryOpen && previewActingChampionSlot < 0) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
+      if (!inventoryOpen && !IsActionDamageBurstShown && previewActingChampionSlot < 0) PaintPartyActionIcon(pixels, hero, 233 + column * 22);
       if (GetResurrectedPartyChampion(slot) != null) PaintPartyFormationIcon(pixels, slot, ink);
       PaintChampionDamage(pixels, glyphs, hero, left, selected);
     }
-    if (!inventoryOpen && previewActingChampionSlot >= 0) PaintPreviewActionMenu(pixels);
+    if (!inventoryOpen && IsActionDamageBurstShown) PaintActionDamageBurst(pixels, glyphs);
+    else if (!inventoryOpen && previewActingChampionSlot >= 0) PaintPreviewActionMenu(pixels);
     PaintPartySpellRunes(pixels, casterSlot);
   }
 
