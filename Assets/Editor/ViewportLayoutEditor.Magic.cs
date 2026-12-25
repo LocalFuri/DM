@@ -1004,6 +1004,22 @@ public partial class ViewportLayoutEditor
   private const int FluxcageFarFrames = 7, FluxcageFarWidth = 106, FluxcageFarHeight = 74;
   private const int FluxcageFarX = 59, FluxcageFarDisplayY = 52;
   [System.NonSerialized] private Color32[] fluxcageFarArt;
+  // Cage two squares ahead and one to the side (F3): 12 frames from the owner's
+  // DOS video of the right side; the left side mirrors them.
+  // Cage three squares ahead and one to the side (F4): 7 frames from the owner's
+  // DOS video of the right side; the left side mirrors them.
+  private const string FluxcageFarthestSideArtPath = "Assets/Art/Spells/Fluxcage_f4_side_frames_83x343.png";
+  private const int FluxcageFarthestSideFrames = 7, FluxcageFarthestSideWidth = 83;
+  private const int FluxcageFarthestSideX = 134;  // right side, in the viewport
+  [System.NonSerialized] private Color32[] fluxcageFarthestSideArt;
+  private const string FluxcageFarSideArtPath = "Assets/Art/Spells/Fluxcage_f3_side_frames_78x888.png";
+  private const int FluxcageFarSideFrames = 12, FluxcageFarSideWidth = 78;
+  [System.NonSerialized] private Color32[] fluxcageFarSideArt;
+  // Cage three squares ahead (F4): nine frames from the owner's DOS video.
+  private const string FluxcageFarthestArtPath = "Assets/Art/Spells/Fluxcage_f4_frames_70x441.png";
+  private const int FluxcageFarthestFrames = 9, FluxcageFarthestWidth = 70, FluxcageFarthestHeight = 49;
+  private const int FluxcageFarthestX = 77, FluxcageFarthestDisplayY = 58;
+  [System.NonSerialized] private Color32[] fluxcageFarthestArt;
   // Party inside a cage (F1): one DOS picture from the owner, the whole view.
   private const string FluxcageOwnArtPath = "Assets/Art/Spells/Fluxcage_own_square_224x136.png";
   [System.NonSerialized] private Color32[] fluxcageOwnArt;
@@ -1051,10 +1067,37 @@ public partial class ViewportLayoutEditor
     if (fluxcages == null || championSheetVisible) return;
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     long tick = (long)(GameTime / FluxcageFrameSeconds);
-    // Farthest first. A wall or closed door ahead hides the square behind it.
+    // Farthest first. A wall or closed door hides the squares behind it.
+    if (HasFluxcageAt(previewX + 3 * fx, previewY + 3 * fy)
+        && IsOpenForSpellMissile(previewX + fx, previewY + fy)
+        && IsOpenForSpellMissile(previewX + 2 * fx, previewY + 2 * fy))
+      PaintFluxcageDistant(pixels, tick, ref fluxcageFarthestArt, FluxcageFarthestArtPath,
+          FluxcageFarthestFrames, FluxcageFarthestWidth, FluxcageFarthestHeight,
+          FluxcageFarthestX, FluxcageFarthestDisplayY);
+    // F4 to the side: hidden like the F3 side below, one square deeper.
+    for (int side = -1; side <= 1; side += 2)
+    {
+      int nearX = previewX + 2 * fx + side * rx, nearY = previewY + 2 * fy + side * ry;
+      if (HasFluxcageAt(nearX + fx, nearY + fy)
+          && IsOpenForSpellMissile(previewX + fx, previewY + fy)
+          && IsOpenForSpellMissile(previewX + 2 * fx, previewY + 2 * fy)
+          && IsOpenForSpellMissile(nearX, nearY))
+        PaintFluxcageFarthestSide(pixels, tick, side < 0);
+    }
+    // The square before it, to the same side, must not hide it.
+    for (int side = -1; side <= 1; side += 2)
+    {
+      int nearX = previewX + fx + side * rx, nearY = previewY + fy + side * ry;
+      if (HasFluxcageAt(nearX + fx, nearY + fy)
+          && IsOpenForSpellMissile(previewX + fx, previewY + fy)
+          && IsOpenForSpellMissile(nearX, nearY))
+        PaintFluxcageFarSide(pixels, tick, side < 0);
+    }
     if (HasFluxcageAt(previewX + 2 * fx, previewY + 2 * fy)
         && IsOpenForSpellMissile(previewX + fx, previewY + fy))
-      PaintFluxcageFar(pixels, tick);
+      PaintFluxcageDistant(pixels, tick, ref fluxcageFarArt, FluxcageFarArtPath,
+          FluxcageFarFrames, FluxcageFarWidth, FluxcageFarHeight,
+          FluxcageFarX, FluxcageFarDisplayY);
     if (HasFluxcageAt(previewX + fx, previewY + fy)
         && LoadFluxcageArt(ref fluxcageArt, FluxcageArtPath,
             FluxcageWidth, FluxcageHeight * FluxcageFrames))
@@ -1160,19 +1203,55 @@ public partial class ViewportLayoutEditor
       }
   }
 
-  private void PaintFluxcageFar(Color32[] pixels, long tick)
+  // A cage straight ahead at F3 or F4.
+  private void PaintFluxcageDistant(Color32[] pixels, long tick, ref Color32[] art, string path,
+      int frames, int width, int height, int left, int displayY)
   {
-    if (!LoadFluxcageArt(ref fluxcageFarArt, FluxcageFarArtPath,
-        FluxcageFarWidth, FluxcageFarHeight * FluxcageFarFrames)) return;
-    int first = (FluxcageFarFrames - 1 - (int)(tick % FluxcageFarFrames))
-        * FluxcageFarHeight * FluxcageFarWidth;
+    if (!LoadFluxcageArt(ref art, path, width, height * frames)) return;
+    int first = (frames - 1 - (int)(tick % frames)) * height * width;
+    int bottom = DisplayYToUnityY(displayY, height);
+    for (int row = 0; row < height; row++)
+      for (int column = 0; column < width; column++)
+      {
+        Color32 dot = art[first + row * width + column];
+        if (dot.a > 0)
+          pixels[(bottom + row) * PreviewWidth + left + column] = dot;
+      }
+  }
+
+  private void PaintFluxcageFarSide(Color32[] pixels, long tick, bool leftSide)
+  {
+    if (!LoadFluxcageArt(ref fluxcageFarSideArt, FluxcageFarSideArtPath,
+        FluxcageFarSideWidth, FluxcageFarHeight * FluxcageFarSideFrames)) return;
+    int first = (FluxcageFarSideFrames - 1 - (int)(tick % FluxcageFarSideFrames))
+        * FluxcageFarHeight * FluxcageFarSideWidth;
     int bottom = DisplayYToUnityY(FluxcageFarDisplayY, FluxcageFarHeight);
     for (int row = 0; row < FluxcageFarHeight; row++)
-      for (int column = 0; column < FluxcageFarWidth; column++)
+      for (int column = 0; column < FluxcageFarSideWidth; column++)
       {
-        Color32 dot = fluxcageFarArt[first + row * FluxcageFarWidth + column];
+        Color32 dot = fluxcageFarSideArt[first + row * FluxcageFarSideWidth + column];
         if (dot.a > 0)
-          pixels[(bottom + row) * PreviewWidth + FluxcageFarX + column] = dot;
+          pixels[(bottom + row) * PreviewWidth + (leftSide
+              ? FluxcageFarSideWidth - 1 - column
+              : DungeonViewportWidth - FluxcageFarSideWidth + column)] = dot;
+      }
+  }
+
+  private void PaintFluxcageFarthestSide(Color32[] pixels, long tick, bool leftSide)
+  {
+    if (!LoadFluxcageArt(ref fluxcageFarthestSideArt, FluxcageFarthestSideArtPath,
+        FluxcageFarthestSideWidth, FluxcageFarthestHeight * FluxcageFarthestSideFrames)) return;
+    int first = (FluxcageFarthestSideFrames - 1 - (int)(tick % FluxcageFarthestSideFrames))
+        * FluxcageFarthestHeight * FluxcageFarthestSideWidth;
+    int bottom = DisplayYToUnityY(FluxcageFarthestDisplayY, FluxcageFarthestHeight);
+    for (int row = 0; row < FluxcageFarthestHeight; row++)
+      for (int column = 0; column < FluxcageFarthestSideWidth; column++)
+      {
+        Color32 dot = fluxcageFarthestSideArt[first + row * FluxcageFarthestSideWidth + column];
+        int x = FluxcageFarthestSideX + column;
+        if (dot.a > 0)
+          pixels[(bottom + row) * PreviewWidth
+              + (leftSide ? DungeonViewportWidth - 1 - x : x)] = dot;
       }
   }
 
