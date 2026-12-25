@@ -362,6 +362,7 @@ public partial class ViewportLayoutEditor
       tookDamage |= remaining < health;
       if (remaining <= 0)
       {
+        DropPreviewMonsterRemains(monster, member);
         int position = monster.cells == 255 ? dosMonsterPreviewData.centerPosition
             : (((monster.cells >> (2 * member)) & 3) - (int)previewFacing) & 3;
         if (renderedDosLevel == previewDungeonLevel && renderedDosX == previewX

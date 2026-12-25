@@ -38,11 +38,7 @@ public partial class ViewportLayoutEditor
         return false;
       }
       DosMonsterPlacementRow monster = FindPreviewMonsterAt(x, y);
-      if (monster == null)
-      {
-        ShowActionDamageBurst(999); // TEMPORARY test of the burst (owner 2026-12-25)
-        return false;
-      }
+      if (monster == null) return false;
       if (monster.health == null || monster.health.Length < monster.count
           || monster.type < 0 || monster.type >= MeleeDamageRules.MonsterTypeCount)
       {
@@ -192,6 +188,8 @@ public partial class ViewportLayoutEditor
         && renderedDosY == previewY && renderedDosFacing == previewFacing
         && renderedMonsterCloudAnchors.TryGetValue((monster, position), out var anchor))
       SpawnMonsterDeathCloud(anchor);
+
+    DropPreviewMonsterRemains(monster, dead);
 
     int survivors = 0, cells = 0;
     for (int member = 0; member < monster.count; member++)
