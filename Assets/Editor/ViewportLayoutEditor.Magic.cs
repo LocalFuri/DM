@@ -942,6 +942,27 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // INVOKE action of the complete Firestaff: poison bolt, poison cloud or
+  // dispell (the weaken missile) one time in six each, otherwise a fireball;
+  // range 100-227, mana 7 - min(6, Wizard mastery), no charges; short of mana
+  // it still fires, with less range. From research the owner gave (2026-12-25),
+  // not yet checked against DOS.
+  private void InvokeFirestaffAction(HeroDefinition hero, int partySlot)
+  {
+    int needed = 7 - Mathf.Min(6, GetDosSkillMastery(hero, 3));
+    int mana = GetPreviewChampionMana(hero);
+    int range = 100 + UnityEngine.Random.Range(0, 128);
+    if (mana < needed)
+    {
+      range = Mathf.Max(2, range * mana / needed);
+      needed = mana;
+    }
+    previewChampionMana[hero.Name] = mana - needed;
+    int roll = UnityEngine.Random.Range(0, 6);
+    LaunchFireball(partySlot, range, GetPreviewChampionMaximumMana(hero), 6,
+        poison: roll == 0 || roll == 1, cloud: roll == 1, weaken: roll == 2);
+  }
+
   // Window (The Conduit): see through the wall ahead, as Magic Vision does.
   // Duration is the owner's Magic Vision time at power 6 (60 s); the DOS
   // duration of this action is unconfirmed.

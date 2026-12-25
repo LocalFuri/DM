@@ -447,6 +447,8 @@ public partial class ViewportLayoutEditor
           else if (action == "LIGHT" && PreviewItemInitialCharges.ContainsKey(
               NormalizeChampionAssetKey(GetPreviewActionItemName(acting))))
             performed = UseLightAction(acting);
+          else if (action == "INVOKE")
+            InvokeFirestaffAction(acting, previewActingChampionSlot);
           else if (action == "WINDOW")
             UseWindowAction();
           else if (action == "FREEZE LIFE")
