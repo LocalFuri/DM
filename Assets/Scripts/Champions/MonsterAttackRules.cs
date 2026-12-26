@@ -17,7 +17,8 @@ namespace DM.Champions
 
     // Health the champion loses; 0 = dodged or no damage. luck is updated.
     public static int ScreamerDamage(MeleeDamageRules.Attacker champion, int wisdom,
-        int parryMastery, int levelDifficulty, ref int luck, Func<int, int> random)
+        int parryMastery, int levelDifficulty, int attackBonus, ref int luck,
+        Func<int, int> random)
     {
       // Dodge check.
       int quickness = MeleeDamageRules.Quickness(champion, random);
@@ -25,7 +26,8 @@ namespace DM.Champions
       if (quickness >= needed && random(4) != 0) return 0;
       if (MeleeDamageRules.IsLucky(champion, 60, ref luck, random)) return 0;
 
-      int damage = 2 * levelDifficulty + random(16) + ScreamerAttack - 2 * parryMastery;
+      int damage = 2 * levelDifficulty + random(16) + ScreamerAttack + attackBonus
+          - 2 * parryMastery;
       if (damage <= 1)
       {
         if (random(2) != 0) return 0;

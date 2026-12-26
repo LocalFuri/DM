@@ -297,10 +297,10 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
         GUILayout.Height(EditorGUIUtility.singleLineHeight + 4f));
     EditorGUILayout.BeginHorizontal();
-    Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("Defense", 52); Header("Attack", 45);
-    Header("Poison", 45); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45);
+    Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("+Health", 55); Header("Defense", 52); Header("+Defense", 62); Header("Attack", 45); Header("+Attack", 52);
+    Header("Poison", 45); Header("+Poison", 52); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45);
     Header("Move s", 52); Header("Move %", 52);
-    Header("Attack s", 56); Header("Attack %", 58); Header("= s", 52); Header("Damage %", 66);
+    Header("Attack s", 56); Header("Attack %", 58); Header("Damage %", 66);
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndScrollView();
 
@@ -334,31 +334,44 @@ public sealed class MonsterOverviewWindow : EditorWindow
       }
       Cell(dos.Name + (data == null ? " (idle)" : ""), 120);
       Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
-      Cell(dos.Health.ToString(), 45); Cell(dos.Defense.ToString(), 52);
-      Cell(dos.Attack.ToString(), 45); Cell(dos.Poison.ToString(), 45);
+      // The "+" fields show the value itself and are stored as the added part.
+      EditorGUI.BeginChangeCheck();
+      Cell(dos.Health.ToString(), 45);
+      int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, 55) - dos.Health;
+      Cell(dos.Defense.ToString(), 52);
+      int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, 62) - dos.Defense;
+      Cell(dos.Attack.ToString(), 45);
+      int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, 52) - dos.Attack;
+      Cell(dos.Poison.ToString(), 45);
+      int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, 52) - dos.Poison;
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
       int dosSight = data != null ? data.sightDistance : dos.Sight;
       Cell(dosSight.ToString(), 38);
 
-      EditorGUI.BeginChangeCheck();
       // Shown as the sight itself; stored as squares added to the DOS value.
       int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45) - dosSight;
       // The wait Aggressive uses: the DOS wait at 100 %.
       Cell(moveTicks > 0
           ? (Mathf.Max(1f, moveTicks * tuned.moveWaitPercent / 100f) * tick).ToString("0.0") : "-", 52);
       int move = Field(tuned.moveWaitPercent, standard.moveWaitPercent, 52);
-      Cell((attackTicks * tick).ToString("0.0"), 56);
+      // The wait Aggressive uses: the DOS wait at 100 %.
+      Cell((attackTicks * tuned.attackWaitPercent / 100f * tick).ToString("0.0"), 56);
       int attack = Field(tuned.attackWaitPercent, standard.attackWaitPercent, 58);
-      Cell((attackTicks * tuned.attackWaitPercent / 100f * tick).ToString("0.0"), 52);
       int damage = Field(tuned.damagePercent, standard.damagePercent, 66);
       if (EditorGUI.EndChangeCheck())
         MonsterTuningStore.Set(new MonsterTuning.Row {
           type = type, sightBonus = sight, moveWaitPercent = move,
+          healthBonus = health, defenseBonus = defense, attackBonus = attackValue,
+          poisonBonus = poison,
           attackWaitPercent = attack, damagePercent = damage
         });
 
       // Only while at least one value is red.
       bool deviates = tuned.sightBonus != standard.sightBonus
+          || tuned.healthBonus != standard.healthBonus
+          || tuned.defenseBonus != standard.defenseBonus
+          || tuned.attackBonus != standard.attackBonus
+          || tuned.poisonBonus != standard.poisonBonus
           || tuned.moveWaitPercent != standard.moveWaitPercent
           || tuned.attackWaitPercent != standard.attackWaitPercent
           || tuned.damagePercent != standard.damagePercent;

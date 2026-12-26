@@ -43,6 +43,7 @@ public partial class ViewportLayoutEditor
     int lost = MonsterAttackRules.ScreamerDamage(champion,
         GetPreviewChampionAttribute(hero, PreviewAttribute.Wisdom),
         GetDosSkillMastery(hero, 7), MeleeDamageRules.LevelDifficulty(level),
+        aggressiveMonsterAi ? MonsterTuningStore.Get(monster.type).attackBonus : 0,
         ref luck, count => UnityEngine.Random.Range(0, count));
     previewChampionLuck[hero.Name] = luck;
     if (aggressiveMonsterAi)

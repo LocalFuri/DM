@@ -56,6 +56,10 @@ namespace DM.Dungeon
     {
       public int type;
       public int sightBonus;        // squares added to sight
+      public int healthBonus;       // added to every member's health
+      public int defenseBonus;      // added to the DOS value
+      public int attackBonus;       // added to the DOS value
+      public int poisonBonus;       // added to the DOS value; not used yet
       public int moveWaitPercent;   // of the DOS wait between moves
       public int attackWaitPercent; // of the DOS wait between attacks
       public int damagePercent;     // of the DOS damage
@@ -66,14 +70,33 @@ namespace DM.Dungeon
     {
       type = type,
       sightBonus = 0,
+      healthBonus = 0,
+      defenseBonus = 0,
+      attackBonus = 0,
+      poisonBonus = 0,
       moveWaitPercent = 100,
       attackWaitPercent = 100,
       damagePercent = 100
     };
 
+    // Raises or lowers the living members by the change of the health bonus.
+    // 65535 marks a member that cannot be hurt.
+    public static void ChangeHealth(int[] health, int count, int change)
+    {
+      for (int member = 0; member < count && member < health.Length; member++)
+        if (health[member] != ushort.MaxValue)
+          health[member] = Math.Max(1, Math.Min(ushort.MaxValue - 1, health[member] + change));
+    }
+
     public static void Clamp(Row row)
     {
       row.sightBonus = Math.Max(0, Math.Min(6, row.sightBonus));
+      row.healthBonus = Math.Max(0, Math.Min(10000, row.healthBonus));
+      // The DOS values are bytes: 255 at most.
+      Dos dos = DosValues[row.type];
+      row.defenseBonus = Math.Max(0, Math.Min(255 - dos.Defense, row.defenseBonus));
+      row.attackBonus = Math.Max(0, Math.Min(255 - dos.Attack, row.attackBonus));
+      row.poisonBonus = Math.Max(0, Math.Min(255 - dos.Poison, row.poisonBonus));
       row.moveWaitPercent = Math.Max(10, Math.Min(400, row.moveWaitPercent));
       row.attackWaitPercent = Math.Max(10, Math.Min(400, row.attackWaitPercent));
       row.damagePercent = Math.Max(0, Math.Min(400, row.damagePercent));

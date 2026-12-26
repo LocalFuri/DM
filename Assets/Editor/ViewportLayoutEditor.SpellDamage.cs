@@ -23,7 +23,7 @@ public partial class ViewportLayoutEditor
       Debug.LogError("SPELL DAMAGE: no health or type data for the monster at " + x + "," + y + ".");
       return false;
     }
-    stats = MeleeDamageRules.MonsterOfType(monster.type);
+    stats = TunedMonsterStats(monster.type);
     return true;
   }
 

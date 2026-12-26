@@ -642,6 +642,23 @@ public partial class ViewportLayoutEditor
     if (sound.generatedClip != null) Object.DestroyImmediate(sound.generatedClip);
   }
 
+  // Monster Overview tuning of health and defense; Aggressive only.
+  private void ApplyPreviewMonsterHealthTuning(DosMonsterPlacementRow monster)
+  {
+    if (monster.health == null) return;
+    int wanted = aggressiveMonsterAi ? MonsterTuningStore.Get(monster.type).healthBonus : 0;
+    if (wanted == monster.healthBonus) return;
+    DM.Dungeon.MonsterTuning.ChangeHealth(monster.health, monster.count, wanted - monster.healthBonus);
+    monster.healthBonus = wanted;
+  }
+
+  private DM.Champions.MeleeDamageRules.Monster TunedMonsterStats(int type)
+  {
+    var stats = DM.Champions.MeleeDamageRules.MonsterOfType(type);
+    if (aggressiveMonsterAi) stats.Defense += MonsterTuningStore.Get(type).defenseBonus;
+    return stats;
+  }
+
   private void UpdateDosMonsterBehaviourPreview()
   {
     double now = GameTime;
@@ -680,6 +697,7 @@ public partial class ViewportLayoutEditor
           || !System.Enum.IsDefined(typeof(DungeonFacing), facing))
         continue;
 
+      ApplyPreviewMonsterHealthTuning(item);
       // An occupied doorway can close or reset around a monster. Until the
       // panel opens again, the monster cannot pursue or strike from that tile.
       bool tileOpen = IsMonsterSightTileOpen(item.x, item.y);

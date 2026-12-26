@@ -44,7 +44,7 @@ public partial class ViewportLayoutEditor
         Debug.LogError("MELEE: no health or type data for the monster at " + x + "," + y + ".");
         return false;
       }
-      MeleeDamageRules.Monster stats = MeleeDamageRules.MonsterOfType(monster.type);
+      MeleeDamageRules.Monster stats = TunedMonsterStats(monster.type);
 
       System.Enum.TryParse(monster.facing, true, out DungeonFacing monsterFacing);
       int member = MeleeDamageRules.TargetMember(monster.cells, monster.count,
