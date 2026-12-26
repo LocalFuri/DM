@@ -218,6 +218,11 @@ public sealed class MonsterOverviewWindow : EditorWindow
   }
 #endif
 
+  // A column title, centred over its column.
+  private static void Header(string text, float width) =>
+      GUILayout.Label(text, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter },
+          GUILayout.Width(width));
+
   private static void Cell(string text, float width) =>
       GUILayout.Label(text, GUILayout.Width(width));
 
@@ -242,10 +247,10 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
         GUILayout.Height(EditorGUIUtility.singleLineHeight + 4f));
     EditorGUILayout.BeginHorizontal();
-    Cell("", IconWidth); Cell("Monster", 120); Cell("Level", 38); Cell("Health", 45); Cell("Defense", 52); Cell("Attack", 45);
-    Cell("Poison", 45); Cell("Type", 48); Cell("Sight", 38); Cell("+Sight", 45);
-    Cell("Move s", 52); Cell("Move %", 52); Cell("= s", 52);
-    Cell("Attack s", 56); Cell("Attack %", 58); Cell("= s", 52); Cell("Damage %", 66);
+    Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("Defense", 52); Header("Attack", 45);
+    Header("Poison", 45); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45);
+    Header("Move s", 52); Header("Move %", 52); Header("= s", 52);
+    Header("Attack s", 56); Header("Attack %", 58); Header("= s", 52); Header("Damage %", 66);
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndScrollView();
 
