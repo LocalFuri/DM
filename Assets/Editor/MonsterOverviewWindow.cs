@@ -299,7 +299,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUILayout.BeginHorizontal();
     Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("Defense", 52); Header("Attack", 45);
     Header("Poison", 45); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45);
-    Header("Move s", 52); Header("Move %", 52); Header("= s", 52);
+    Header("Move s", 52); Header("Move %", 52);
     Header("Attack s", 56); Header("Attack %", 58); Header("= s", 52); Header("Damage %", 66);
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndScrollView();
@@ -337,14 +337,16 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Cell(dos.Health.ToString(), 45); Cell(dos.Defense.ToString(), 52);
       Cell(dos.Attack.ToString(), 45); Cell(dos.Poison.ToString(), 45);
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
-      Cell((data != null ? data.sightDistance : dos.Sight).ToString(), 38);
+      int dosSight = data != null ? data.sightDistance : dos.Sight;
+      Cell(dosSight.ToString(), 38);
 
       EditorGUI.BeginChangeCheck();
-      int sight = Field(tuned.sightBonus, standard.sightBonus, 45);
-      Cell(moveTicks > 0 ? (moveTicks * tick).ToString("0.0") : "-", 52);
-      int move = Field(tuned.moveWaitPercent, standard.moveWaitPercent, 52);
+      // Shown as the sight itself; stored as squares added to the DOS value.
+      int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45) - dosSight;
+      // The wait Aggressive uses: the DOS wait at 100 %.
       Cell(moveTicks > 0
           ? (Mathf.Max(1f, moveTicks * tuned.moveWaitPercent / 100f) * tick).ToString("0.0") : "-", 52);
+      int move = Field(tuned.moveWaitPercent, standard.moveWaitPercent, 52);
       Cell((attackTicks * tick).ToString("0.0"), 56);
       int attack = Field(tuned.attackWaitPercent, standard.attackWaitPercent, 58);
       Cell((attackTicks * tuned.attackWaitPercent / 100f * tick).ToString("0.0"), 52);
