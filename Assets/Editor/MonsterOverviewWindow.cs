@@ -54,8 +54,7 @@ public static class MonsterTuningStore
     return behaviour.TryGetValue(type, out Behaviour row) ? row : null;
   }
 
-  private static MonsterTuning.Row DefaultOf(int type) =>
-      MonsterTuning.Default(type, BehaviourOf(type)?.aggressiveMoveSpeedMultiplier ?? 0f);
+  public static MonsterTuning.Row DefaultOf(int type) => MonsterTuning.Default(type);
 
   public static MonsterTuning.Row Get(int type)
   {
@@ -101,7 +100,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private const string ArtworkPath = "Assets/Editor/DosMonsterPreviewData.json";
 
   // The front graphic of each type, as on the Dungeon Features map.
-  [Serializable] private sealed class TypeArt { public int type, graphicDescriptor; }
+  [Serializable] private sealed class TypeArt { public int type, graphicDescriptor, graphicFlags; }
   [Serializable] private sealed class Descriptor { public int index, frontGraphic; }
   [Serializable] private sealed class Artwork { public int graphic; public string path; }
   [Serializable] private sealed class ArtworkFile
@@ -167,9 +166,23 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private int FirstLevelOf(int type) =>
       firstLevels.TryGetValue(type, out int level) ? level : int.MaxValue;
 
+  private const double AttackShownSeconds = 1.0;
+  private Dictionary<int, Texture2D> attackIcons;
+  private int attackShownType = -1;
+  private double attackShownUntil;
+
+  // Puts the normal picture back.
+  private void Update()
+  {
+    if (attackShownType < 0 || EditorApplication.timeSinceStartup < attackShownUntil) return;
+    attackShownType = -1;
+    Repaint();
+  }
+
   private void LoadIcons()
   {
     icons = new Dictionary<int, Texture2D>();
+    attackIcons = new Dictionary<int, Texture2D>();
     try
     {
       ArtworkFile data = JsonUtility.FromJson<ArtworkFile>(File.ReadAllText(ArtworkPath));
@@ -180,6 +193,14 @@ public sealed class MonsterOverviewWindow : EditorWindow
             : Array.Find(data.artwork, a => a.graphic == descriptor.frontGraphic);
         if (art != null && !string.IsNullOrEmpty(art.path))
           icons[row.type] = AssetDatabase.LoadAssetAtPath<Texture2D>(art.path);
+        // Same rule as the preview: flag 32 has an attack picture, stored after
+        // front, side (flag 8) and back (flag 16).
+        if (descriptor == null || (row.graphicFlags & 32) == 0) continue;
+        int attackGraphic = descriptor.frontGraphic + 1
+            + ((row.graphicFlags & 8) != 0 ? 1 : 0) + ((row.graphicFlags & 16) != 0 ? 1 : 0);
+        Artwork attack = Array.Find(data.artwork, a => a.graphic == attackGraphic);
+        if (attack != null && !string.IsNullOrEmpty(attack.path))
+          attackIcons[row.type] = AssetDatabase.LoadAssetAtPath<Texture2D>(attack.path);
       }
     }
     catch (Exception ex)
@@ -239,9 +260,15 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private static void Cell(string text, float width) =>
       GUILayout.Label(text, White(GUI.skin.label, TextAnchor.MiddleCenter), GUILayout.Width(width));
 
-  private static int Field(int value, float width) =>
-      EditorGUILayout.DelayedIntField(value, White(EditorStyles.numberField, TextAnchor.MiddleCenter),
-          GUILayout.Width(width));
+  // Red while the value differs from what Reset would restore.
+  private static int Field(int value, int standard, float width)
+  {
+    GUIStyle style = White(EditorStyles.numberField, TextAnchor.MiddleCenter);
+    if (value != standard)
+      style.normal.textColor = style.hover.textColor =
+          style.active.textColor = style.focused.textColor = Color.red;
+    return EditorGUILayout.DelayedIntField(value, style, GUILayout.Width(width));
+  }
 
   private void OnGUI()
   {
@@ -255,7 +282,16 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Close();
       GUIUtility.ExitGUI();
     }
-    if (icons == null) LoadIcons();
+    // Home and End jump to the top and bottom; in a number being typed they
+    // keep moving the text cursor.
+    if (input.type == EventType.KeyDown && !EditorGUIUtility.editingTextField
+        && (input.keyCode == KeyCode.Home || input.keyCode == KeyCode.End))
+    {
+      scroll.y = input.keyCode == KeyCode.Home ? 0f : float.MaxValue;
+      input.Use();
+      Repaint();
+    }
+    if (icons == null || attackIcons == null) LoadIcons();
     if (order == null || firstLevels == null) LoadOrder();
     // The header line stays put; it only follows the sideways scrolling.
     EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
@@ -275,6 +311,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
       MonsterTuning.Dos dos = MonsterTuning.DosValues[type];
       MonsterTuningStore.Behaviour data = MonsterTuningStore.BehaviourOf(type);
       MonsterTuning.Row tuned = MonsterTuningStore.Get(type);
+      MonsterTuning.Row standard = MonsterTuningStore.DefaultOf(type);
       float tick = MonsterTuningStore.SecondsPerTick;
       int moveTicks = data != null ? data.moveTicks : dos.MoveTicks == 255 ? 0 : dos.MoveTicks;
       int attackTicks = data != null ? data.attackTicks : dos.AttackTicks;
@@ -282,11 +319,19 @@ public sealed class MonsterOverviewWindow : EditorWindow
       EditorGUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
       Rect iconRect = GUILayoutUtility.GetRect(IconWidth, RowHeight,
           GUILayout.Width(IconWidth), GUILayout.Height(RowHeight));
-      if (icons.TryGetValue(type, out Texture2D icon) && icon != null)
+      Texture2D icon;
+      if (type != attackShownType || !attackIcons.TryGetValue(type, out icon))
+        icons.TryGetValue(type, out icon);
+      if (icon != null)
         GUI.DrawTexture(iconRect, icon, ScaleMode.ScaleToFit, true);
-      // A click on the picture plays the type's attack sound.
+      // A click shows the attack picture for a moment and plays the attack sound.
       EditorGUIUtility.AddCursorRect(iconRect, MouseCursor.Link);
-      if (GUI.Button(iconRect, GUIContent.none, GUIStyle.none)) PlayAttackSound(data?.attackSoundPath);
+      if (GUI.Button(iconRect, GUIContent.none, GUIStyle.none))
+      {
+        attackShownType = type;
+        attackShownUntil = EditorApplication.timeSinceStartup + AttackShownSeconds;
+        PlayAttackSound(data?.attackSoundPath);
+      }
       Cell(dos.Name + (data == null ? " (idle)" : ""), 120);
       Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
       Cell(dos.Health.ToString(), 45); Cell(dos.Defense.ToString(), 52);
@@ -295,22 +340,27 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Cell((data != null ? data.sightDistance : dos.Sight).ToString(), 38);
 
       EditorGUI.BeginChangeCheck();
-      int sight = Field(tuned.sightBonus, 45);
+      int sight = Field(tuned.sightBonus, standard.sightBonus, 45);
       Cell(moveTicks > 0 ? (moveTicks * tick).ToString("0.0") : "-", 52);
-      int move = Field(tuned.moveWaitPercent, 52);
+      int move = Field(tuned.moveWaitPercent, standard.moveWaitPercent, 52);
       Cell(moveTicks > 0
           ? (Mathf.Max(1f, moveTicks * tuned.moveWaitPercent / 100f) * tick).ToString("0.0") : "-", 52);
       Cell((attackTicks * tick).ToString("0.0"), 56);
-      int attack = Field(tuned.attackWaitPercent, 58);
+      int attack = Field(tuned.attackWaitPercent, standard.attackWaitPercent, 58);
       Cell((attackTicks * tuned.attackWaitPercent / 100f * tick).ToString("0.0"), 52);
-      int damage = Field(tuned.damagePercent, 66);
+      int damage = Field(tuned.damagePercent, standard.damagePercent, 66);
       if (EditorGUI.EndChangeCheck())
         MonsterTuningStore.Set(new MonsterTuning.Row {
           type = type, sightBonus = sight, moveWaitPercent = move,
           attackWaitPercent = attack, damagePercent = damage
         });
 
-      if (MonsterTuningStore.IsTuned(type) && GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50)))
+      // Only while at least one value is red.
+      bool deviates = tuned.sightBonus != standard.sightBonus
+          || tuned.moveWaitPercent != standard.moveWaitPercent
+          || tuned.attackWaitPercent != standard.attackWaitPercent
+          || tuned.damagePercent != standard.damagePercent;
+      if (deviates && GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50)))
       {
         MonsterTuningStore.Reset(type);
         GUI.FocusControl(null);
@@ -321,6 +371,8 @@ public sealed class MonsterOverviewWindow : EditorWindow
           new Color(0.45f, 0.45f, 0.45f));
     }
 
+    // Room below the last monster so it scrolls fully into view.
+    GUILayout.Space(RowHeight);
     EditorGUILayout.EndScrollView();
   }
 }

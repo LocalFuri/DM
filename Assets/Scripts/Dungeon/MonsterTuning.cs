@@ -61,13 +61,12 @@ namespace DM.Dungeon
       public int damagePercent;     // of the DOS damage
     }
 
-    // What Aggressive did before tuning: one square more sight, moves after 80 %
-    // of the wait (divided by the type's own speed factor), attacks unchanged.
-    public static Row Default(int type, float moveSpeedMultiplier) => new Row
+    // Every type starts at the DOS values: no extra sight, 100 % everywhere.
+    public static Row Default(int type) => new Row
     {
       type = type,
-      sightBonus = 1,
-      moveWaitPercent = (int)Math.Round(80 / (moveSpeedMultiplier > 0 ? moveSpeedMultiplier : 1f)),
+      sightBonus = 0,
+      moveWaitPercent = 100,
       attackWaitPercent = 100,
       damagePercent = 100
     };

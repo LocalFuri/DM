@@ -1,3 +1,11 @@
 {
-    "rows": []
+    "rows": [
+        {
+            "type": 6,
+            "sightBonus": 0,
+            "moveWaitPercent": 100,
+            "attackWaitPercent": 200,
+            "damagePercent": 100
+        }
+    ]
 }
