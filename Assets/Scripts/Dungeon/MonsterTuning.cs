@@ -60,8 +60,8 @@ namespace DM.Dungeon
       public int defenseBonus;      // added to the DOS value
       public int attackBonus;       // added to the DOS value
       public int poisonBonus;       // added to the DOS value; not used yet
-      public int moveWaitPercent;   // of the DOS wait between moves
-      public int attackWaitPercent; // of the DOS wait between attacks
+      public int moveWaitTicks;     // wait between moves; 0 = the DOS wait
+      public int attackWaitTicks;   // wait between attacks; 0 = the DOS wait
       public int damagePercent;     // of the DOS damage
     }
 
@@ -74,8 +74,8 @@ namespace DM.Dungeon
       defenseBonus = 0,
       attackBonus = 0,
       poisonBonus = 0,
-      moveWaitPercent = 100,
-      attackWaitPercent = 100,
+      moveWaitTicks = 0,
+      attackWaitTicks = 0,
       damagePercent = 100
     };
 
@@ -97,8 +97,9 @@ namespace DM.Dungeon
       row.defenseBonus = Math.Max(0, Math.Min(999 - dos.Defense, row.defenseBonus));
       row.attackBonus = Math.Max(0, Math.Min(255 - dos.Attack, row.attackBonus));
       row.poisonBonus = Math.Max(0, Math.Min(255 - dos.Poison, row.poisonBonus));
-      row.moveWaitPercent = Math.Max(10, Math.Min(999, row.moveWaitPercent));
-      row.attackWaitPercent = Math.Max(10, Math.Min(999, row.attackWaitPercent));
+      // 3917 ticks of 0.255 s are the 999 seconds limit.
+      row.moveWaitTicks = Math.Max(0, Math.Min(3917, row.moveWaitTicks));
+      row.attackWaitTicks = Math.Max(0, Math.Min(3917, row.attackWaitTicks));
       row.damagePercent = Math.Max(0, Math.Min(999, row.damagePercent));
     }
   }

@@ -133,7 +133,8 @@ public static class DosMonsterBehaviourPreview
       sightDistance += tuned.sightBonus;
       adjacentAwareness = row.aggressiveAdjacentAwareness;
       if (scentRange > 0) scentRange += Mathf.Clamp(row.aggressiveScentBonus, 0, 3);
-      moveDelay = Math.Max(data.secondsPerTick, moveDelay * tuned.moveWaitPercent / 100.0);
+      if (tuned.moveWaitTicks > 0 && row.moveTicks > 0)
+        moveDelay = tuned.moveWaitTicks * (double)data.secondsPerTick;
     }
     // CSBwin: darkness shortens sight by palette / 2, never below 1, unless the
     // creature sees in the dark. Scent is not affected.
@@ -308,8 +309,12 @@ public static class DosMonsterBehaviourPreview
     }
   }
 
-  private static double AttackWaitFactor(TypeRow t) =>
-      Aggressive ? MonsterTuningStore.Get(t.type).attackWaitPercent / 100.0 : 1.0;
+  // The tuned wait as a share of the DOS wait, so the random spread stays.
+  private static double AttackWaitFactor(TypeRow t)
+  {
+    int ticks = Aggressive ? MonsterTuningStore.Get(t.type).attackWaitTicks : 0;
+    return ticks > 0 && t.attackTicks > 0 ? ticks / (double)t.attackTicks : 1.0;
+  }
 
   // attackTicks + random(0..3) - 1, plus (random&7)-2 when attackTicks > 15.
   private static int AttackPeriod(TypeRow t)
