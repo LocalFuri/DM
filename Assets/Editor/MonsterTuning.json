@@ -8,7 +8,7 @@
             "attackBonus": 0,
             "poisonBonus": 0,
             "moveWaitPercent": 100,
-            "attackWaitPercent": 100,
+            "attackWaitPercent": 10,
             "damagePercent": 100
         }
     ]

@@ -307,12 +307,14 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUI.DrawRect(new Rect(r.x + r.width - Thickness, r.y, Thickness, r.height), color);
   }
 
+  private int fieldCount;
+  private string refocusName;
   private const double PopPauseSeconds = 0.5;
   private static double lastPopAt = -PopPauseSeconds;
 
-  // Anything but a whole number gives the original value back and pops. Very
+  // Anything but a whole number keeps the last valid value and pops. Very
   // long numbers are cut here; the limits of the columns apply afterwards.
-  private static int ParseInteger(string text, int standard)
+  private int ParseInteger(string text, int previous, string name)
   {
     const long Huge = 1000000;
     string trimmed = text.Trim();
@@ -323,7 +325,11 @@ public sealed class MonsterOverviewWindow : EditorWindow
         number = trimmed.StartsWith("-") ? -Huge : Huge;
       return (int)Math.Max(-Huge, Math.Min(Huge, number));
     }
+    // Leaving the field drops the typed text; the focus returns on the next
+    // repaint, then showing the last valid value.
     GUI.FocusControl(null);
+    refocusName = name;
+    Repaint();
     // The field can hand the same entry back a second time when it loses the
     // focus: one pop for one entry.
     double now = EditorApplication.timeSinceStartup;
@@ -331,7 +337,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
       ViewportLayoutEditor.PlayEditorPreviewClip(
           AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Pop04.wav"));
     lastPopAt = now;
-    return standard;
+    return previous;
   }
 
   // Red while the value differs from what Reset would restore.
@@ -342,9 +348,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
       style.normal.textColor = style.hover.textColor =
           style.active.textColor = style.focused.textColor = Color.red;
     // A text field, so that something that is not a number can be reported.
+    // Its name is its place in drawing order, to give it the focus again.
+    string name = "tune" + fieldCount++;
+    GUI.SetNextControlName(name);
     string shown = value.ToString();
     string text = EditorGUILayout.DelayedTextField(shown, style, GUILayout.Width(width));
-    int result = text == shown ? value : ParseInteger(text, standard);
+    int result = text == shown ? value : ParseInteger(text, value, name);
     if (pulse && Event.current.type == EventType.Repaint) DrawPulse(GUILayoutUtility.GetLastRect());
     return result;
   }
@@ -370,6 +379,14 @@ public sealed class MonsterOverviewWindow : EditorWindow
       input.Use();
       Repaint();
     }
+    // Enter confirms a number; the focus stays in that field.
+    if (input.type == EventType.KeyDown && EditorGUIUtility.editingTextField
+        && (input.keyCode == KeyCode.Return || input.keyCode == KeyCode.KeypadEnter
+            || input.character == '\n'))
+    {
+      string focused = GUI.GetNameOfFocusedControl();
+      if (focused.StartsWith("tune")) refocusName = focused;
+    }
     if (icons == null || attackIcons == null) LoadIcons();
     if (order == null || firstLevels == null) LoadOrder();
     // The header line stays put; it only follows the sideways scrolling.
@@ -384,6 +401,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUILayout.EndScrollView();
 
     scroll = EditorGUILayout.BeginScrollView(scroll);
+    fieldCount = 0;
 
     foreach (int type in order)
     {
@@ -413,19 +431,20 @@ public sealed class MonsterOverviewWindow : EditorWindow
       }
       Cell(dos.Name + (data == null ? " (idle)" : ""), 120);
       Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
-      // The "+" fields show the value itself and are stored as the added part.
+      // The "+" fields show the value itself and are stored as the added part;
+      // the column before each one shows the same value as Aggressive uses it.
       EditorGUI.BeginChangeCheck();
-      Cell(dos.Health.ToString(), 45);
+      Cell((dos.Health + tuned.healthBonus).ToString(), 45);
       int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, 55, Pulses(type, 0)) - dos.Health;
-      Cell(dos.Defense.ToString(), 52);
+      Cell((dos.Defense + tuned.defenseBonus).ToString(), 52);
       int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, 62, Pulses(type, 1)) - dos.Defense;
-      Cell(dos.Attack.ToString(), 45);
+      Cell((dos.Attack + tuned.attackBonus).ToString(), 45);
       int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, 52, Pulses(type, 2)) - dos.Attack;
-      Cell(dos.Poison.ToString(), 45);
+      Cell((dos.Poison + tuned.poisonBonus).ToString(), 45);
       int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, 52, Pulses(type, 3)) - dos.Poison;
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
       int dosSight = data != null ? data.sightDistance : dos.Sight;
-      Cell(dosSight.ToString(), 38);
+      Cell((dosSight + tuned.sightBonus).ToString(), 38);
 
       // Shown as the sight itself; stored as squares added to the DOS value.
       int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45, Pulses(type, 4)) - dosSight;
@@ -473,5 +492,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
     // Room below the last monster so it scrolls fully into view.
     GUILayout.Space(RowHeight);
     EditorGUILayout.EndScrollView();
+
+    if (refocusName != null && Event.current.type == EventType.Repaint)
+    {
+      EditorGUI.FocusTextInControl(refocusName);
+      refocusName = null;
+      Repaint();
+    }
   }
 }
