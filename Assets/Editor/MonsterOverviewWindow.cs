@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DM.Dungeon;
 using UnityEditor;
 using UnityEngine;
@@ -174,6 +175,11 @@ public sealed class MonsterOverviewWindow : EditorWindow
   // Puts the normal picture back.
   private void Update()
   {
+    if (pulseType >= 0)
+    {
+      if (EditorApplication.timeSinceStartup >= pulseUntil) pulseType = -1;
+      Repaint();
+    }
     if (attackShownType < 0 || EditorApplication.timeSinceStartup < attackShownUntil) return;
     attackShownType = -1;
     Repaint();
@@ -260,14 +266,87 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private static void Cell(string text, float width) =>
       GUILayout.Label(text, White(GUI.skin.label, TextAnchor.MiddleCenter), GUILayout.Width(width));
 
+  // A value typed above its limit is cut to the limit; the field then pulses.
+  private const double PulseSeconds = 1.5;
+  private int pulseType = -1;
+  private int pulseColumns; // one bit per editable column, left to right
+  private double pulseUntil;
+
+  // The editable values of a row in column order.
+  private static int[] Columns(MonsterTuning.Row row) => new[]
+  {
+    row.healthBonus, row.defenseBonus, row.attackBonus, row.poisonBonus,
+    row.sightBonus, row.moveWaitPercent, row.attackWaitPercent, row.damagePercent
+  };
+
+  private void StartPulse(int type, int[] typed, int[] kept)
+  {
+    int columns = 0;
+    for (int i = 0; i < typed.Length; i++)
+      if (typed[i] > kept[i]) columns |= 1 << i;
+    if (columns == 0) return;
+    pulseType = type;
+    pulseColumns = columns;
+    pulseUntil = EditorApplication.timeSinceStartup + PulseSeconds;
+    GUI.FocusControl(null); // the field then shows the limit, not the typed number
+    Repaint();
+  }
+
+  private bool Pulses(int type, int column) =>
+      type == pulseType && (pulseColumns & (1 << column)) != 0;
+
+  // An orange frame that fades in and out three times.
+  private void DrawPulse(Rect r)
+  {
+    float passed = (float)(PulseSeconds - (pulseUntil - EditorApplication.timeSinceStartup));
+    var color = new Color(1f, 0.6f, 0f, Mathf.Abs(Mathf.Sin(passed * Mathf.PI * 2f)));
+    const float Thickness = 3f;
+    EditorGUI.DrawRect(new Rect(r.x, r.y, r.width, Thickness), color);
+    EditorGUI.DrawRect(new Rect(r.x, r.y + r.height - Thickness, r.width, Thickness), color);
+    EditorGUI.DrawRect(new Rect(r.x, r.y, Thickness, r.height), color);
+    EditorGUI.DrawRect(new Rect(r.x + r.width - Thickness, r.y, Thickness, r.height), color);
+  }
+
+  private const double PopPauseSeconds = 0.5;
+  private static double lastPopAt = -PopPauseSeconds;
+
+  // Anything but a whole number gives the original value back and pops. Very
+  // long numbers are cut here; the limits of the columns apply afterwards.
+  private static int ParseInteger(string text, int standard)
+  {
+    const long Huge = 1000000;
+    string trimmed = text.Trim();
+    string digits = trimmed.StartsWith("-") ? trimmed.Substring(1) : trimmed;
+    if (digits.Length > 0 && digits.All(c => c >= '0' && c <= '9'))
+    {
+      if (!long.TryParse(trimmed, out long number))
+        number = trimmed.StartsWith("-") ? -Huge : Huge;
+      return (int)Math.Max(-Huge, Math.Min(Huge, number));
+    }
+    GUI.FocusControl(null);
+    // The field can hand the same entry back a second time when it loses the
+    // focus: one pop for one entry.
+    double now = EditorApplication.timeSinceStartup;
+    if (now - lastPopAt > PopPauseSeconds)
+      ViewportLayoutEditor.PlayEditorPreviewClip(
+          AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Pop04.wav"));
+    lastPopAt = now;
+    return standard;
+  }
+
   // Red while the value differs from what Reset would restore.
-  private static int Field(int value, int standard, float width)
+  private int Field(int value, int standard, float width, bool pulse)
   {
     GUIStyle style = White(EditorStyles.numberField, TextAnchor.MiddleCenter);
     if (value != standard)
       style.normal.textColor = style.hover.textColor =
           style.active.textColor = style.focused.textColor = Color.red;
-    return EditorGUILayout.DelayedIntField(value, style, GUILayout.Width(width));
+    // A text field, so that something that is not a number can be reported.
+    string shown = value.ToString();
+    string text = EditorGUILayout.DelayedTextField(shown, style, GUILayout.Width(width));
+    int result = text == shown ? value : ParseInteger(text, standard);
+    if (pulse && Event.current.type == EventType.Repaint) DrawPulse(GUILayoutUtility.GetLastRect());
+    return result;
   }
 
   private void OnGUI()
@@ -337,34 +416,39 @@ public sealed class MonsterOverviewWindow : EditorWindow
       // The "+" fields show the value itself and are stored as the added part.
       EditorGUI.BeginChangeCheck();
       Cell(dos.Health.ToString(), 45);
-      int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, 55) - dos.Health;
+      int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, 55, Pulses(type, 0)) - dos.Health;
       Cell(dos.Defense.ToString(), 52);
-      int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, 62) - dos.Defense;
+      int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, 62, Pulses(type, 1)) - dos.Defense;
       Cell(dos.Attack.ToString(), 45);
-      int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, 52) - dos.Attack;
+      int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, 52, Pulses(type, 2)) - dos.Attack;
       Cell(dos.Poison.ToString(), 45);
-      int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, 52) - dos.Poison;
+      int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, 52, Pulses(type, 3)) - dos.Poison;
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
       int dosSight = data != null ? data.sightDistance : dos.Sight;
       Cell(dosSight.ToString(), 38);
 
       // Shown as the sight itself; stored as squares added to the DOS value.
-      int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45) - dosSight;
+      int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45, Pulses(type, 4)) - dosSight;
       // The wait Aggressive uses: the DOS wait at 100 %.
       Cell(moveTicks > 0
           ? (Mathf.Max(1f, moveTicks * tuned.moveWaitPercent / 100f) * tick).ToString("0.0") : "-", 52);
-      int move = Field(tuned.moveWaitPercent, standard.moveWaitPercent, 52);
+      int move = Field(tuned.moveWaitPercent, standard.moveWaitPercent, 52, Pulses(type, 5));
       // The wait Aggressive uses: the DOS wait at 100 %.
       Cell((attackTicks * tuned.attackWaitPercent / 100f * tick).ToString("0.0"), 56);
-      int attack = Field(tuned.attackWaitPercent, standard.attackWaitPercent, 58);
-      int damage = Field(tuned.damagePercent, standard.damagePercent, 66);
+      int attack = Field(tuned.attackWaitPercent, standard.attackWaitPercent, 58, Pulses(type, 6));
+      int damage = Field(tuned.damagePercent, standard.damagePercent, 66, Pulses(type, 7));
       if (EditorGUI.EndChangeCheck())
-        MonsterTuningStore.Set(new MonsterTuning.Row {
+      {
+        var row = new MonsterTuning.Row {
           type = type, sightBonus = sight, moveWaitPercent = move,
           healthBonus = health, defenseBonus = defense, attackBonus = attackValue,
           poisonBonus = poison,
           attackWaitPercent = attack, damagePercent = damage
-        });
+        };
+        int[] typed = Columns(row);
+        MonsterTuningStore.Set(row); // cuts the row down to the limits
+        StartPulse(type, typed, Columns(row));
+      }
 
       // Only while at least one value is red.
       bool deviates = tuned.sightBonus != standard.sightBonus

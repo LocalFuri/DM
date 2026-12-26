@@ -91,15 +91,15 @@ namespace DM.Dungeon
     public static void Clamp(Row row)
     {
       row.sightBonus = Math.Max(0, Math.Min(6, row.sightBonus));
-      row.healthBonus = Math.Max(0, Math.Min(10000, row.healthBonus));
-      // The DOS values are bytes: 255 at most.
+      row.healthBonus = Math.Max(0, Math.Min(999 - DosValues[row.type].Health, row.healthBonus));
+      // Limits: health, defense and percentages 999; attack and poison 255.
       Dos dos = DosValues[row.type];
-      row.defenseBonus = Math.Max(0, Math.Min(255 - dos.Defense, row.defenseBonus));
+      row.defenseBonus = Math.Max(0, Math.Min(999 - dos.Defense, row.defenseBonus));
       row.attackBonus = Math.Max(0, Math.Min(255 - dos.Attack, row.attackBonus));
       row.poisonBonus = Math.Max(0, Math.Min(255 - dos.Poison, row.poisonBonus));
-      row.moveWaitPercent = Math.Max(10, Math.Min(400, row.moveWaitPercent));
-      row.attackWaitPercent = Math.Max(10, Math.Min(400, row.attackWaitPercent));
-      row.damagePercent = Math.Max(0, Math.Min(400, row.damagePercent));
+      row.moveWaitPercent = Math.Max(10, Math.Min(999, row.moveWaitPercent));
+      row.attackWaitPercent = Math.Max(10, Math.Min(999, row.attackWaitPercent));
+      row.damagePercent = Math.Max(0, Math.Min(999, row.damagePercent));
     }
   }
 }
