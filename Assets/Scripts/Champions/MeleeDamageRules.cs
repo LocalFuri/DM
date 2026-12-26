@@ -64,7 +64,7 @@ namespace DM.Champions
         { 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 5, 6, 6 };
 
     // DOS attack order: FIRES_UNPACKED.EXE offset 167316.
-    private static readonly int[,] AttackOrder =
+    internal static readonly int[,] AttackOrder =
     {
       { 0, 1, 3, 2 }, { 1, 0, 2, 3 }, { 1, 2, 0, 3 }, { 2, 1, 3, 0 },
       { 3, 2, 0, 1 }, { 2, 3, 1, 0 }, { 0, 3, 1, 2 }, { 3, 0, 2, 1 }
@@ -179,7 +179,7 @@ namespace DM.Champions
       return Math.Max(0, Math.Min(100, value / 2));
     }
 
-    private static int Quickness(Attacker a, Func<int, int> random)
+    internal static int Quickness(Attacker a, Func<int, int> random)
     {
       int quickness = a.Dexterity + random(8);
       if (a.MaximumLoad > 0) quickness -= (quickness / 2) * a.Load / a.MaximumLoad;
@@ -189,7 +189,7 @@ namespace DM.Champions
       return quickness < low ? low : quickness > high ? high : quickness;
     }
 
-    private static bool IsLucky(Attacker a, int needed, ref int luck, Func<int, int> random)
+    internal static bool IsLucky(Attacker a, int needed, ref int luck, Func<int, int> random)
     {
       if (random(2) != 0 && random(100) > needed) return true;
       bool lucky = (luck == 0 ? 0 : random(luck)) > needed;

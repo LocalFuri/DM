@@ -70,6 +70,9 @@ public static class DosMonsterBehaviourPreview
 
   public static string LastDiagnostic { get; private set; }
 
+  // Set before Update: the tuned wait between attacks applies only then.
+  public static bool Aggressive;
+
   // Sound assets for strikes that happened during the last Update call.
   // The caller plays them (it owns the editor audio helper). The list is
   // rebuilt on every Update call.
@@ -126,11 +129,11 @@ public static class DosMonsterBehaviourPreview
     moveDelay = row.moveTicks * (double)data.secondsPerTick;
     if (aggressive)
     {
-      sightDistance++;
+      DM.Dungeon.MonsterTuning.Row tuned = MonsterTuningStore.Get(type);
+      sightDistance += tuned.sightBonus;
       adjacentAwareness = row.aggressiveAdjacentAwareness;
       if (scentRange > 0) scentRange += Mathf.Clamp(row.aggressiveScentBonus, 0, 3);
-      double speedMultiplier = row.aggressiveMoveSpeedMultiplier > 0 ? row.aggressiveMoveSpeedMultiplier : 1;
-      moveDelay = Math.Max(data.secondsPerTick, moveDelay * 0.8 / speedMultiplier);
+      moveDelay = Math.Max(data.secondsPerTick, moveDelay * tuned.moveWaitPercent / 100.0);
     }
     // CSBwin: darkness shortens sight by palette / 2, never below 1, unless the
     // creature sees in the dark. Scent is not affected.
@@ -250,7 +253,7 @@ public static class DosMonsterBehaviourPreview
     {
       // First contact: move-to-attack delay before the first strike.
       s.phase = Phase.WaitingToAttack;
-      s.nextTick = tickClock + Math.Max(1, t.moveToAttackDelay + random.Next(2));
+      s.nextTick = tickClock + Math.Max(1, t.moveToAttackDelay + random.Next(2)) * AttackWaitFactor(t);
       return;
     }
     // At most one transition per editor frame keeps poses visible.
@@ -264,7 +267,7 @@ public static class DosMonsterBehaviourPreview
         if (t.attackRange > random.Next(16) + 1)
         {
           s.phase = Phase.Recovering;
-          s.nextTick = tickClock + AttackPeriod(t);
+          s.nextTick = tickClock + AttackPeriod(t) * AttackWaitFactor(t);
           break;
         }
         s.attacking = true;
@@ -275,7 +278,7 @@ public static class DosMonsterBehaviourPreview
         // A-phase: pose update clears the attack bit.
         s.attacking = false;
         s.phase = Phase.Recovering;
-        s.nextTick = tickClock + AttackPeriod(t);
+        s.nextTick = tickClock + AttackPeriod(t) * AttackWaitFactor(t);
         break;
     }
   }
@@ -304,6 +307,9 @@ public static class DosMonsterBehaviourPreview
       default: return false;
     }
   }
+
+  private static double AttackWaitFactor(TypeRow t) =>
+      Aggressive ? MonsterTuningStore.Get(t.type).attackWaitPercent / 100.0 : 1.0;
 
   // attackTicks + random(0..3) - 1, plus (random&7)-2 when attackTicks > 15.
   private static int AttackPeriod(TypeRow t)

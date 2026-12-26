@@ -166,7 +166,12 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Firestaff name** (2026-12-25, owner approved): eye panel shows "The Firestaff", or "The Firestaff (Complete)" with the gem, wrapped in two lines.
 **Potion weights** (owner approved, recorded 2026-12-25): potions and bombs 0.3 kg (Ven Potion too), empty flask 0.1 kg.
 
+**Melee weapons** (owner approved 2026-12-25, recorded 2026-12-26): weapon actions and melee damage on monsters.
+
 ## Implemented – waiting for owner check
+- Tools > Monster Overview (2026-12-26): all 27 types with DOS values; tunes Aggressive only (sight, move wait, attack wait, damage), saved in Assets/Editor/MonsterTuning.json; MonsterTuning.cs, MonsterOverviewWindow.cs
+- Screamer attack damages champions (2026-12-26, CSBwin formula, Wisdom reduces it, one hit per group strike; not compiled or compared with DOS): MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs
+- Fire, lightning and poison spell damage on monsters (2026-12-26, CSBwin formulas, not compiled or compared with DOS): SpellDamageRules.cs, ViewportLayoutEditor.SpellDamage.cs
 - Action menus: empty hand PUNCH/KICK/WAR CRY; Samurai Sword; Dagger; Rock THROW; Staff and Torch SWING; Sling SHOOT; Club; Sword SWING/PARRY/CHOP; Poison Dart and Throwing Star; Rope CLIMB DOWN (menu only); Magical Box FREEZE LIFE (box used up, Magic03.wav); Wand CALM/SPELLSHIELD
 - THROW launches the action-hand item; attack hand reloads after a throw
 - Unused action rows blank; combat attack sound rule; caster tab switches the champion sheet

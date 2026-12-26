@@ -810,6 +810,7 @@ public partial class ViewportLayoutEditor
     internal double nextPattern; // when the standing cloud's pattern moves again
     internal bool poison; // Poison Bolt instead of Fireball
     internal int level, originX, originY, halfSteps, range, decay;
+    internal int launchRange; // for the missile damage that falls with range
     internal int power; // spell power level 1-6
     internal double dropAt; // own square: when the dead drop their items (0 = not pending)
     internal int fireOffset; // where the own-square fire pattern starts
@@ -844,7 +845,7 @@ public partial class ViewportLayoutEditor
     trackedPartyY = previewY;
     spellMissiles.Add(new SpellMissile {
       level = previewDungeonLevel, originX = previewX, originY = previewY,
-      direction = previewFacing, range = range, decay = decay,
+      direction = previewFacing, range = range, launchRange = range, decay = decay,
       power = power, poison = poison, cloud = cloud, lightning = lightning, weaken = weaken, openDoor = openDoor, fireOffset = UnityEngine.Random.Range(0, FireRingPixels),
       right = cell == 1 || cell == 2, // cells clockwise from top left
       nextTime = GameTime + GenericThrowStepSeconds
@@ -1352,6 +1353,8 @@ public partial class ViewportLayoutEditor
       DamagePreviewPartyByFire(missile.range, missile.lightning);
       missile.dropAt = now + 0.05;
     }
+    else if (!missile.poison)
+      DamageMonstersByExplosion(missile);
   }
 
   // Weaken Nonmaterial Beings (DOS missile 0xff83, cloud 0xff82). The missile is
@@ -1451,6 +1454,12 @@ public partial class ViewportLayoutEditor
           && IsOnPartySquare(missile) && !IsOnLaunchSquare(missile))
       {
         ExplodeSpellMissile(missile, now);
+        changed = true;
+        continue;
+      }
+      if (!missile.exploding && missile.level == previewDungeonLevel
+          && TryHitMonsterWithSpell(missile, now))
+      {
         changed = true;
         continue;
       }
@@ -1694,6 +1703,8 @@ public partial class ViewportLayoutEditor
       DamagePreviewPartyByPoisonCloud(missile.range);
       missile.dropAt = now + 0.05;
     }
+    else
+      DamageMonstersByPoisonCloud(missile);
     missile.nextTime = now + PoisonCloudStepSeconds;
     // Last hit: it is seen for one step, then the cloud is removed.
     if (missile.range < 6)

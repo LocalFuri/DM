@@ -1,0 +1,83 @@
+using System;
+
+namespace DM.Dungeon
+{
+  // Monster overview values and the owner's tuning of the Aggressive monster AI.
+  // Plain C# for editor and build. DOSReference is never changed by tuning.
+  public static class MonsterTuning
+  {
+    public readonly struct Dos
+    {
+      public readonly string Name;
+      public readonly int Health, Defense, Attack, Poison, AttackType, Sight, MoveTicks, AttackTicks;
+
+      public Dos(string name, int health, int defense, int attack, int poison, int attackType,
+          int sight, int moveTicks, int attackTicks)
+      {
+        Name = name; Health = health; Defense = defense; Attack = attack; Poison = poison;
+        AttackType = attackType; Sight = sight; MoveTicks = moveTicks; AttackTicks = attackTicks;
+      }
+    }
+
+    // DOS monster descriptors: FIRES_UNPACKED.EXE offset 163941, 27 x 26 bytes.
+    // Move ticks 255 = does not move.
+    public static readonly Dos[] DosValues =
+    {
+      new Dos("Giant Scorpion", 150, 55, 150, 240, 4, 3, 8, 20),
+      new Dos("Swamp Slime", 110, 20, 80, 15, 3, 2, 15, 32),
+      new Dos("Giggler", 10, 50, 10, 0, 0, 6, 3, 5),
+      new Dos("Wizard Eye", 40, 30, 58, 0, 5, 10, 10, 21),
+      new Dos("Pain Rat", 101, 45, 90, 0, 4, 4, 9, 8),
+      new Dos("Ruster", 60, 100, 30, 0, 3, 2, 20, 18),
+      new Dos("Screamer", 165, 5, 5, 0, 6, 1, 120, 10),
+      new Dos("Rockpile", 50, 170, 40, 5, 4, 3, 185, 15),
+      new Dos("Ghost", 30, 15, 55, 0, 6, 3, 11, 16),
+      new Dos("Stone Golem", 120, 240, 219, 0, 3, 3, 21, 14),
+      new Dos("Mummy", 33, 25, 20, 0, 3, 4, 17, 12),
+      new Dos("Black Flame", 80, 45, 105, 0, 1, 2, 255, 8),
+      new Dos("Skeleton", 20, 22, 22, 0, 4, 3, 7, 7),
+      new Dos("Couatl", 39, 42, 90, 100, 4, 3, 5, 10),
+      new Dos("Vexirk", 44, 47, 75, 0, 5, 5, 10, 20),
+      new Dos("Magenta Worm", 70, 72, 45, 35, 4, 1, 18, 19),
+      new Dos("Trolin", 20, 28, 25, 0, 3, 3, 13, 8),
+      new Dos("Giant Wasp", 8, 180, 28, 20, 4, 2, 1, 16),
+      new Dos("Animated Armour", 60, 140, 105, 0, 4, 5, 14, 6),
+      new Dos("Materializer", 33, 15, 61, 0, 5, 8, 5, 18),
+      new Dos("Water Elemental", 144, 75, 66, 0, 3, 1, 25, 25),
+      new Dos("Oitu", 77, 33, 130, 0, 4, 2, 7, 15),
+      new Dos("Demon", 100, 68, 100, 0, 3, 4, 10, 14),
+      new Dos("Lord Chaos", 180, 255, 210, 0, 5, 9, 12, 22),
+      new Dos("Red Dragon", 255, 110, 255, 0, 4, 5, 13, 28),
+      new Dos("Lord Order", 180, 255, 210, 0, 5, 9, 12, 22),
+      new Dos("Grey Lord", 180, 255, 210, 0, 5, 9, 255, 255),
+    };
+
+    [Serializable] public sealed class Row
+    {
+      public int type;
+      public int sightBonus;        // squares added to sight
+      public int moveWaitPercent;   // of the DOS wait between moves
+      public int attackWaitPercent; // of the DOS wait between attacks
+      public int damagePercent;     // of the DOS damage
+    }
+
+    // What Aggressive did before tuning: one square more sight, moves after 80 %
+    // of the wait (divided by the type's own speed factor), attacks unchanged.
+    public static Row Default(int type, float moveSpeedMultiplier) => new Row
+    {
+      type = type,
+      sightBonus = 1,
+      moveWaitPercent = (int)Math.Round(80 / (moveSpeedMultiplier > 0 ? moveSpeedMultiplier : 1f)),
+      attackWaitPercent = 100,
+      damagePercent = 100
+    };
+
+    public static void Clamp(Row row)
+    {
+      row.sightBonus = Math.Max(0, Math.Min(6, row.sightBonus));
+      row.moveWaitPercent = Math.Max(10, Math.Min(400, row.moveWaitPercent));
+      row.attackWaitPercent = Math.Max(10, Math.Min(400, row.attackWaitPercent));
+      row.damagePercent = Math.Max(0, Math.Min(400, row.damagePercent));
+    }
+  }
+}

@@ -695,6 +695,7 @@ public partial class ViewportLayoutEditor
           tileOpen && !retreating && now >= item.nextTurnTime));
     }
     // The shown darkness level D1-D6 is DM palette 0-5.
+    DosMonsterBehaviourPreview.Aggressive = aggressiveMonsterAi;
     bool changed = DosMonsterBehaviourPreview.Update(now,
         previewDungeonLevel, previewX, previewY, placements, previewDungeonLightStage - 1,
         partyCanBeAttacked: !IsPreviewPartyOnStairs() && IsMonsterSightTileOpen(previewX, previewY));
@@ -702,6 +703,8 @@ public partial class ViewportLayoutEditor
     // cyan once, silent, no substitute sound.
     foreach (var strike in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
       PlayMonsterPreviewSound(strike.path, strike.level, strike.x, strike.y, movement: false);
+    foreach (var strike in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
+      ApplyPreviewMonsterStrike(strike.level, strike.x, strike.y);
     if (moved || changed || cloudChanged)
     {
       RefreshEditModePreview();
