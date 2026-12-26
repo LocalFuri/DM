@@ -82,13 +82,6 @@ public static class MonsterTuningStore
     if (saved.Remove(type)) Save();
   }
 
-  public static void ResetAll()
-  {
-    if (saved == null) Reload();
-    saved.Clear();
-    Save();
-  }
-
   private static void Save()
   {
     var file = new TuningFile { rows = new List<MonsterTuning.Row>(saved.Values).ToArray() };
@@ -119,6 +112,48 @@ public sealed class MonsterOverviewWindow : EditorWindow
 
   private Dictionary<int, Texture2D> icons;
 
+  // The monsters placed in the dungeon, for the order of the rows.
+  private const string PlacementsPath = "Assets/Data/Features/DungeonFeaturePlacements.json";
+  [Serializable] private sealed class Thing { public int Type; }
+  [Serializable] private sealed class Placement
+  {
+    public int level;
+    public string recordType;
+    public Thing thing;
+  }
+  [Serializable] private sealed class PlacementFile { public Placement[] placements; }
+
+  private Dictionary<int, int> firstLevels;
+  private int[] order; // monster types, by first level, then type number
+
+  private void LoadOrder()
+  {
+    firstLevels = new Dictionary<int, int>();
+    try
+    {
+      PlacementFile data = JsonUtility.FromJson<PlacementFile>(File.ReadAllText(PlacementsPath));
+      foreach (Placement entry in data.placements)
+        if (entry.recordType == "Creature"
+            && (!firstLevels.TryGetValue(entry.thing.Type, out int level) || entry.level < level))
+          firstLevels[entry.thing.Type] = entry.level;
+    }
+    catch (Exception ex)
+    {
+      Debug.LogError("MONSTER OVERVIEW: could not read the monster placements: " + ex.Message);
+    }
+    order = new int[MonsterTuning.DosValues.Length];
+    for (int type = 0; type < order.Length; type++) order[type] = type;
+    Array.Sort(order, (a, b) =>
+    {
+      int first = FirstLevelOf(a).CompareTo(FirstLevelOf(b));
+      return first != 0 ? first : a.CompareTo(b);
+    });
+  }
+
+  // Types that are placed nowhere sort last.
+  private int FirstLevelOf(int type) =>
+      firstLevels.TryGetValue(type, out int level) ? level : int.MaxValue;
+
   private void LoadIcons()
   {
     icons = new Dictionary<int, Texture2D>();
@@ -144,7 +179,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private static void Open()
   {
     MonsterTuningStore.Reload();
-    GetWindow<MonsterOverviewWindow>("Monster Overview").minSize = new Vector2(960f, 300f);
+    GetWindow<MonsterOverviewWindow>("Monster Overview").minSize = new Vector2(1000f, 300f);
   }
 
   private static void Cell(string text, float width) =>
@@ -172,14 +207,15 @@ public sealed class MonsterOverviewWindow : EditorWindow
     scroll = EditorGUILayout.BeginScrollView(scroll);
 
     if (icons == null) LoadIcons();
+    if (order == null) LoadOrder();
     EditorGUILayout.BeginHorizontal();
-    Cell("", IconWidth); Cell("Monster", 120); Cell("Health", 45); Cell("Defense", 52); Cell("Attack", 45);
+    Cell("", IconWidth); Cell("Monster", 120); Cell("Level", 38); Cell("Health", 45); Cell("Defense", 52); Cell("Attack", 45);
     Cell("Poison", 45); Cell("Type", 48); Cell("Sight", 38); Cell("+Sight", 45);
     Cell("Move s", 52); Cell("Move %", 52); Cell("= s", 52);
     Cell("Attack s", 56); Cell("Attack %", 58); Cell("= s", 52); Cell("Damage %", 66);
     EditorGUILayout.EndHorizontal();
 
-    for (int type = 0; type < MonsterTuning.DosValues.Length; type++)
+    foreach (int type in order)
     {
       MonsterTuning.Dos dos = MonsterTuning.DosValues[type];
       MonsterTuningStore.Behaviour data = MonsterTuningStore.BehaviourOf(type);
@@ -194,6 +230,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
       if (icons.TryGetValue(type, out Texture2D icon) && icon != null)
         GUI.DrawTexture(iconRect, icon, ScaleMode.ScaleToFit, true);
       Cell(dos.Name + (data == null ? " (idle)" : ""), 120);
+      Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
       Cell(dos.Health.ToString(), 45); Cell(dos.Defense.ToString(), 52);
       Cell(dos.Attack.ToString(), 45); Cell(dos.Poison.ToString(), 45);
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
@@ -224,11 +261,5 @@ public sealed class MonsterOverviewWindow : EditorWindow
     }
 
     EditorGUILayout.EndScrollView();
-    if (GUILayout.Button("Reset all tuning", GUILayout.Width(150))
-        && EditorUtility.DisplayDialog("Monster Overview", "Reset the tuning of all monsters?", "Reset", "Cancel"))
-    {
-      MonsterTuningStore.ResetAll();
-      GUI.FocusControl(null);
-    }
   }
 }
