@@ -297,6 +297,9 @@ public sealed class MonsterOverviewWindow : EditorWindow
         GUI.FocusControl(null);
       }
       EditorGUILayout.EndHorizontal();
+      // Line between this monster and the next.
+      EditorGUI.DrawRect(GUILayoutUtility.GetRect(1f, 1f, GUILayout.ExpandWidth(true)),
+          new Color(0.45f, 0.45f, 0.45f));
     }
 
     EditorGUILayout.EndScrollView();
