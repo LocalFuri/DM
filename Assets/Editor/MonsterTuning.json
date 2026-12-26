@@ -1,15 +1,3 @@
 {
-    "rows": [
-        {
-            "type": 6,
-            "sightBonus": 0,
-            "healthBonus": 0,
-            "defenseBonus": 0,
-            "attackBonus": 0,
-            "poisonBonus": 0,
-            "moveWaitTicks": 196,
-            "attackWaitTicks": 16,
-            "damagePercent": 200
-        }
-    ]
+    "rows": []
 }

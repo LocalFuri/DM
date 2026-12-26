@@ -256,12 +256,31 @@ public sealed class MonsterOverviewWindow : EditorWindow
   }
 
   // A column title, centred over its column.
-  private static void Header(string text, float width)
+  private static void Header(string text, float width, string tip = "")
   {
     GUIStyle style = White(GUI.skin.label, TextAnchor.MiddleCenter);
     style.fontStyle = FontStyle.Bold;
-    GUILayout.Label(text, style, GUILayout.Width(width));
+    GUILayout.Label(new GUIContent(text, tip.Length > 0 ? tip + "\nMonster + mode only." : ""), style, GUILayout.Width(width));
   }
+
+  // What changing each value does, in column order. Shown on hovering the
+  // column header or a field.
+  private static readonly string[] Tips =
+  {
+    "Extra health for every monster of this type.\nHigher: it survives more hits. Max 999.",
+    "Higher: harder to hurt with melee and direct spell hits\n(not explosions or poison clouds). Max 999.",
+    "Higher: champions lose more health per hit.\nOnly the Screamer attacks so far. Max 255.",
+    "No effect yet: monsters cannot poison champions. Max 255.",
+    "Squares the monster can see.\nHigher: it notices the party from farther away. Up to original + 6.",
+    "Seconds between two steps.\nLower: the monster is faster. Changes in steps of about 0.26 s.",
+    "Seconds between two attacks.\nLower: it attacks more often.",
+    "Multiplies the damage of a hit: 200 is double, 0 is none.\nOnly the Screamer attacks so far. Max 999."
+  };
+
+  // Hover text over the field drawn last; it does not take clicks.
+  private static void Tip(int column) =>
+      GUI.Label(GUILayoutUtility.GetLastRect(),
+          new GUIContent("", Tips[column] + "\nMonster + mode only."), GUIStyle.none);
 
   private static void Cell(string text, float width) =>
       GUILayout.Label(text, White(GUI.skin.label, TextAnchor.MiddleCenter), GUILayout.Width(width));
@@ -452,10 +471,10 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
         GUILayout.Height(EditorGUIUtility.singleLineHeight + 4f));
     EditorGUILayout.BeginHorizontal();
-    Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("+Health", 55); Header("Defense", 52); Header("+Defense", 62); Header("Attack", 45); Header("+Attack", 52);
-    Header("Poison", 45); Header("+Poison", 52); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45);
-    Header("Move s", 52); Header("+Move s", 62);
-    Header("Attack s", 56); Header("+Attack s", 68); Header("Damage %", 66);
+    Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("+Health", 55, Tips[0]); Header("Defense", 52); Header("+Defense", 62, Tips[1]); Header("Attack", 45); Header("+Attack", 52, Tips[2]);
+    Header("Poison", 45); Header("+Poison", 52, Tips[3]); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45, Tips[4]);
+    Header("Move s", 52); Header("+Move s", 62, Tips[5]);
+    Header("Attack s", 56); Header("+Attack s", 68, Tips[6]); Header("Damage %", 66); Header("+Damage %", 76, Tips[7]);
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndScrollView();
 
@@ -495,31 +514,45 @@ public sealed class MonsterOverviewWindow : EditorWindow
       EditorGUI.BeginChangeCheck();
       Cell(dos.Health.ToString(), 45);
       int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, 55, Pulses(type, 0)) - dos.Health;
+      Tip(0);
       Cell(dos.Defense.ToString(), 52);
       int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, 62, Pulses(type, 1)) - dos.Defense;
+      Tip(1);
       Cell(dos.Attack.ToString(), 45);
       int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, 52, Pulses(type, 2)) - dos.Attack;
+      Tip(2);
       Cell(dos.Poison.ToString(), 45);
       int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, 52, Pulses(type, 3)) - dos.Poison;
+      Tip(3);
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
       int dosSight = data != null ? data.sightDistance : dos.Sight;
       Cell(dosSight.ToString(), 38);
 
       // Shown as the sight itself; stored as squares added to the DOS value.
       int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45, Pulses(type, 4)) - dosSight;
+      Tip(4);
       Cell(moveTicks > 0 ? (moveTicks * tick).ToString("0.0") : "-", 52);
       // "+Move s" starts at the DOS wait. A type that never moves has none.
       int move = 0;
       if (moveTicks > 0)
+      {
         move = SecondsField(tuned.moveWaitTicks, moveTicks, tick, 62, Pulses(type, 5));
+        Tip(5);
+      }
       else Cell("-", 62);
       Cell((attackTicks * tick).ToString("0.0"), 56);
       // "+Attack s" starts at the DOS wait, like "+Move s".
       int attack = 0;
       if (attackTicks > 0)
+      {
         attack = SecondsField(tuned.attackWaitTicks, attackTicks, tick, 68, Pulses(type, 6));
+        Tip(6);
+      }
       else Cell("-", 68);
-      int damage = Field(tuned.damagePercent, standard.damagePercent, 66, Pulses(type, 7));
+      // The DOS damage is 100 % for every type.
+      Cell("100", 66);
+      int damage = Field(tuned.damagePercent, standard.damagePercent, 76, Pulses(type, 7));
+      Tip(7);
       if (EditorGUI.EndChangeCheck())
       {
         var row = new MonsterTuning.Row {

@@ -1,3 +1,25 @@
+# Handoff 2026-12-26 (newest; the older notes follow below)
+
+## Done today (on disk, NOT yet checked by the owner unless noted)
+- Fire, lightning and poison spell damage on monsters (SpellDamageRules.cs, ViewportLayoutEditor.SpellDamage.cs).
+- Screamer attack on champions (MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs).
+- Tools > Monster Overview, Alt+M (MonsterOverviewWindow.cs, MonsterTuning.cs, MonsterTuning.json):
+  original columns keep DOS values; "+" fields tune Monster + mode (health, defense, attack, poison,
+  sight, move s, attack s, damage %); limits, pulse, Pop04, Tab/Enter focus, tooltips.
+- ViewEdit button renamed "Monster Dos" / "Monster +". It only changes the mode (no reset, no kill).
+
+## To check in Unity tomorrow
+- Console free of compile errors.
+- Monster Overview: typing, Tab, Enter, Reset, wrong input, tooltips, +Move s / +Attack s.
+- Spell damage and Screamer attack in ViewEdit.
+
+## Open
+- +Poison has no effect (monsters cannot poison champions yet).
+- Only the Screamer can damage champions; other monster attacks not built.
+- Saved tuning is in Assets/Editor/MonsterTuning.json (check the Screamer row before testing).
+
+---
+
 # Handoff (2026-12-14)
 
 Unity remake of Dungeon Master, project `C:\Unity\DM`. The playable version is the editor preview

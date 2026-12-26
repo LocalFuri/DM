@@ -1969,21 +1969,22 @@ public partial class ViewportLayoutEditor
       if (resetEncounter)
         monsterTestEnabled = !monsterTestEnabled;
 
-      string mode = aggressiveMonsterAi ? "Aggressive" : "DOSReference";
-      var label = new GUIContent("MonsterAI:" + mode,
-          "Switch monster AI and reset the encounter at the current party position.");
+      var label = new GUIContent(aggressiveMonsterAi ? "Monster +" : "Monster Dos",
+          "Switch monster AI. The monsters stay as they are.");
       var aiStyle = new GUIStyle(GUI.skin.button);
       Color aiColor = aggressiveMonsterAi ? new Color(1f, 165f / 255f, 0f) : Color.green;
       aiStyle.normal.textColor = aiColor;
       aiStyle.hover.textColor = aiColor;
       aiStyle.active.textColor = aiColor;
       aiStyle.focused.textColor = aiColor;
-      if (GUILayout.Button(label, aiStyle, GUILayout.Width(148f)))
+      // Only as wide as its text.
+      aiStyle.padding = new RectOffset(3, 3, aiStyle.padding.top, aiStyle.padding.bottom);
+      if (GUILayout.Button(label, aiStyle, GUILayout.ExpandWidth(false)))
       {
         aggressiveMonsterAi = !aggressiveMonsterAi;
         string soundPath = aggressiveMonsterAi ? "Assets/Audio/War_Cry.wav" : "Assets/Audio/Pop04.wav";
         PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>(soundPath));
-        resetEncounter = true;
+        // Only the mode changes: the monsters stay where and as they are.
       }
 
       var resetStyle = new GUIStyle(GUI.skin.button);
