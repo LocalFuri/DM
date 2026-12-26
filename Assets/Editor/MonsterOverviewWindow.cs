@@ -195,10 +195,28 @@ public sealed class MonsterOverviewWindow : EditorWindow
     // A utility window has no tab line above its content.
     MonsterOverviewWindow window = GetWindow<MonsterOverviewWindow>(true, "Monster Overview");
     window.minSize = new Vector2(1000f, 300f);
-    // Always over the whole Unity window; 25 px stay free for the title bar.
-    Rect main = EditorGUIUtility.GetMainWindowPosition();
-    window.position = new Rect(main.x, main.y + 25f, main.width, main.height - 25f);
+#if UNITY_EDITOR_WIN
+    // Maximized by Windows itself, once the window exists.
+    EditorApplication.delayCall += Maximize;
+#endif
   }
+
+#if UNITY_EDITOR_WIN
+  [System.Runtime.InteropServices.DllImport("user32.dll",
+      CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+  private static extern IntPtr FindWindow(string className, string windowName);
+
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  private static extern bool ShowWindow(IntPtr handle, int command);
+
+  private static void Maximize()
+  {
+    const int ShowMaximized = 3;
+    IntPtr handle = FindWindow(null, "Monster Overview");
+    if (handle == IntPtr.Zero) Debug.LogError("MONSTER OVERVIEW: window not found, not maximized.");
+    else ShowWindow(handle, ShowMaximized);
+  }
+#endif
 
   private static void Cell(string text, float width) =>
       GUILayout.Label(text, GUILayout.Width(width));
