@@ -218,16 +218,30 @@ public sealed class MonsterOverviewWindow : EditorWindow
   }
 #endif
 
+  // A copy of a style with pure white text in every state.
+  private static GUIStyle White(GUIStyle source, TextAnchor? alignment = null)
+  {
+    var style = new GUIStyle(source);
+    style.normal.textColor = style.hover.textColor = style.active.textColor =
+        style.focused.textColor = Color.white;
+    if (alignment.HasValue) style.alignment = alignment.Value;
+    return style;
+  }
+
   // A column title, centred over its column.
-  private static void Header(string text, float width) =>
-      GUILayout.Label(text, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter },
-          GUILayout.Width(width));
+  private static void Header(string text, float width)
+  {
+    GUIStyle style = White(GUI.skin.label, TextAnchor.MiddleCenter);
+    style.fontStyle = FontStyle.Bold;
+    GUILayout.Label(text, style, GUILayout.Width(width));
+  }
 
   private static void Cell(string text, float width) =>
-      GUILayout.Label(text, GUILayout.Width(width));
+      GUILayout.Label(text, White(GUI.skin.label, TextAnchor.MiddleCenter), GUILayout.Width(width));
 
   private static int Field(int value, float width) =>
-      EditorGUILayout.DelayedIntField(value, GUILayout.Width(width));
+      EditorGUILayout.DelayedIntField(value, White(EditorStyles.numberField, TextAnchor.MiddleCenter),
+          GUILayout.Width(width));
 
   private void OnGUI()
   {
@@ -242,7 +256,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
       GUIUtility.ExitGUI();
     }
     if (icons == null) LoadIcons();
-    if (order == null) LoadOrder();
+    if (order == null || firstLevels == null) LoadOrder();
     // The header line stays put; it only follows the sideways scrolling.
     EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
         GUILayout.Height(EditorGUIUtility.singleLineHeight + 4f));
@@ -296,7 +310,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
           attackWaitPercent = attack, damagePercent = damage
         });
 
-      if (MonsterTuningStore.IsTuned(type) && GUILayout.Button("Reset", GUILayout.Width(50)))
+      if (MonsterTuningStore.IsTuned(type) && GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50)))
       {
         MonsterTuningStore.Reset(type);
         GUI.FocusControl(null);
