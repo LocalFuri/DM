@@ -16,6 +16,7 @@ public static class MonsterTuningStore
   {
     public int type, moveTicks, attackTicks, sightDistance;
     public float aggressiveMoveSpeedMultiplier;
+    public string attackSoundPath; // empty = silent type
   }
   [Serializable] private sealed class BehaviourFile
   {
@@ -112,6 +113,18 @@ public sealed class MonsterOverviewWindow : EditorWindow
 
   private Dictionary<int, Texture2D> icons;
 
+  private void PlayAttackSound(string path)
+  {
+    if (string.IsNullOrEmpty(path))
+    {
+      ShowNotification(new GUIContent("No attack sound"), 1.0);
+      return;
+    }
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+    if (clip == null) Debug.LogError("MONSTER OVERVIEW: missing sound " + path);
+    else ViewportLayoutEditor.PlayEditorPreviewClip(clip);
+  }
+
   // The monsters placed in the dungeon, for the order of the rows.
   private const string PlacementsPath = "Assets/Data/Features/DungeonFeaturePlacements.json";
   [Serializable] private sealed class Thing { public int Type; }
@@ -179,7 +192,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private static void Open()
   {
     MonsterTuningStore.Reload();
-    GetWindow<MonsterOverviewWindow>("Monster Overview").minSize = new Vector2(1000f, 300f);
+    // A utility window has no tab line above its content.
+    MonsterOverviewWindow window = GetWindow<MonsterOverviewWindow>(true, "Monster Overview");
+    window.minSize = new Vector2(1000f, 300f);
+    // Always over the whole Unity window; 25 px stay free for the title bar.
+    Rect main = EditorGUIUtility.GetMainWindowPosition();
+    window.position = new Rect(main.x, main.y + 25f, main.width, main.height - 25f);
   }
 
   private static void Cell(string text, float width) =>
@@ -200,20 +218,20 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Close();
       GUIUtility.ExitGUI();
     }
-    EditorGUILayout.HelpBox(
-        "White columns are DOS values. Tuning works only with MonsterAI: Aggressive. "
-        + "Waits are in percent of DOS: below 100 is faster. Damage is built for the Screamer only.",
-        MessageType.Info);
-    scroll = EditorGUILayout.BeginScrollView(scroll);
-
     if (icons == null) LoadIcons();
     if (order == null) LoadOrder();
+    // The header line stays put; it only follows the sideways scrolling.
+    EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
+        GUILayout.Height(EditorGUIUtility.singleLineHeight + 4f));
     EditorGUILayout.BeginHorizontal();
     Cell("", IconWidth); Cell("Monster", 120); Cell("Level", 38); Cell("Health", 45); Cell("Defense", 52); Cell("Attack", 45);
     Cell("Poison", 45); Cell("Type", 48); Cell("Sight", 38); Cell("+Sight", 45);
     Cell("Move s", 52); Cell("Move %", 52); Cell("= s", 52);
     Cell("Attack s", 56); Cell("Attack %", 58); Cell("= s", 52); Cell("Damage %", 66);
     EditorGUILayout.EndHorizontal();
+    EditorGUILayout.EndScrollView();
+
+    scroll = EditorGUILayout.BeginScrollView(scroll);
 
     foreach (int type in order)
     {
@@ -229,6 +247,9 @@ public sealed class MonsterOverviewWindow : EditorWindow
           GUILayout.Width(IconWidth), GUILayout.Height(RowHeight));
       if (icons.TryGetValue(type, out Texture2D icon) && icon != null)
         GUI.DrawTexture(iconRect, icon, ScaleMode.ScaleToFit, true);
+      // A click on the picture plays the type's attack sound.
+      EditorGUIUtility.AddCursorRect(iconRect, MouseCursor.Link);
+      if (GUI.Button(iconRect, GUIContent.none, GUIStyle.none)) PlayAttackSound(data?.attackSoundPath);
       Cell(dos.Name + (data == null ? " (idle)" : ""), 120);
       Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
       Cell(dos.Health.ToString(), 45); Cell(dos.Defense.ToString(), 52);
