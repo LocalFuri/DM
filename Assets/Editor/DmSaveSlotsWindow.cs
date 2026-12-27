@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using DM.Dungeon;
 using UnityEditor;
 using UnityEngine;
 
-// The save slot screen: ten slots with picture, date and time, over the whole
+// The save slot screen: fifteen slots with picture, date and time, over the whole
 // Unity window (owner 2026-12-27). The game is frozen while it is open.
 public sealed class DmSaveSlotsWindow : EditorWindow
 {
-  private const int Slots = 10, Columns = 5;
+  private const int Slots = 15, Columns = 5, Rows = Slots / Columns;
   private const string FontPath = "Assets/Art/Interface/Font/DOS_Interface_Font.bytes";
 
   // Not kept over a recompile: the window then closes itself.
@@ -34,10 +35,58 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       window.resumeOnClose = true;
     }
     for (int slot = 0; slot < Slots; slot++) window.ReadSlot(slot);
+#if UNITY_EDITOR_WIN
+    IntPtr unityWindow = GetActiveWindow();
+#endif
     window.ShowPopup();
     window.position = EditorGUIUtility.GetMainWindowPosition();
     window.Focus();
+#if UNITY_EDITOR_WIN
+    // The popup has its own Windows handle only after this call.
+    EditorApplication.delayCall += () => CoverMonitor(window, unityWindow);
+#endif
   }
+
+#if UNITY_EDITOR_WIN
+  [StructLayout(LayoutKind.Sequential)]
+  private struct NativeRect { public int left, top, right, bottom; }
+
+  [StructLayout(LayoutKind.Sequential)]
+  private struct MonitorInfo
+  {
+    public int size;
+    public NativeRect monitor, work;
+    public int flags;
+  }
+
+  [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
+  [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
+  [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+  [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after,
+      int x, int y, int width, int height, uint flags);
+
+  // The whole monitor, over title bar and taskbar (owner 2026-12-27). Two
+  // pixels past every side, so no window edge shows. Not "always on top":
+  // the confirm dialogs must be able to appear above it.
+  private static void CoverMonitor(DmSaveSlotsWindow window, IntPtr unityWindow)
+  {
+    if (window == null) return;
+    IntPtr popup = GetActiveWindow();
+    var info = new MonitorInfo { size = Marshal.SizeOf(typeof(MonitorInfo)) };
+    // Never resize the Unity window itself.
+    if (popup == IntPtr.Zero || popup == unityWindow
+        || !GetMonitorInfo(MonitorFromWindow(popup, 2), ref info)) // 2 = nearest
+    {
+      Debug.LogError("SAVE SCREEN: could not cover the whole monitor.");
+      return;
+    }
+    const int edge = 2;
+    NativeRect m = info.monitor;
+    SetWindowPos(popup, IntPtr.Zero, m.left - edge, m.top - edge,
+        m.right - m.left + 2 * edge, m.bottom - m.top + 2 * edge, 0x0040); // show
+    window.Repaint();
+  }
+#endif
 
   private void ReadSlot(int slot)
   {
@@ -83,12 +132,13 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     // Picture size in whole multiples of the screen's pixels, so it stays sharp.
     float perPoint = EditorGUIUtility.pixelsPerPoint;
     float fit = Mathf.Min((width - 16f * (Columns + 1)) / (Columns * 320f),
-        (height - 250f) / (2 * 200f)) * perPoint;
+        (height - 300f) / (Rows * 200f)) * perPoint;
     float zoom = (fit >= 1f ? Mathf.Floor(fit) : Mathf.Max(0.2f, fit)) / perPoint;
     float cellWidth = 320f * zoom, cellHeight = 200f * zoom;
     const float textHeight = 52f, buttonHeight = 56f, gap = 16f;
     float gridWidth = Columns * cellWidth + (Columns - 1) * gap;
-    float blockHeight = 2 * (cellHeight + textHeight) + gap + 40f + buttonHeight;
+    float gridHeight = Rows * (cellHeight + textHeight) + (Rows - 1) * gap;
+    float blockHeight = gridHeight + 40f + buttonHeight;
     float left = (width - gridWidth) / 2f;
     float top = Mathf.Max(8f, (height - blockHeight) / 2f);
 
@@ -96,7 +146,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     {
       var cell = new Rect(left + slot % Columns * (cellWidth + gap),
           top + slot / Columns * (cellHeight + textHeight + gap), cellWidth, cellHeight);
-      Color32 frame = slot == selected ? new Color32(255, 255, 255, 255)
+      Color32 frame = slot == selected ? new Color32(0, 219, 0, 255)
           : new Color32(0, 0, 0, 255);
       Fill(new Rect(cell.x - 4, cell.y - 4, cell.width + 8, cell.height + 8), frame);
       Fill(cell, new Color32(73, 73, 73, 255));
@@ -107,7 +157,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (times[slot] != null)
       {
         Label(times[slot].Value.ToString("dd'.'MM'.'yyyy"), cell.center.x, cell.yMax + 10f, 2f);
-        Label(times[slot].Value.ToString("HH':'mm"), cell.center.x, cell.yMax + 28f, 2f);
+        Label(times[slot].Value.ToString("HH':'mm':'ss"), cell.center.x, cell.yMax + 28f, 2f);
       }
       if (GUI.Button(new Rect(cell.x, cell.y, cell.width, cell.height + textHeight),
           GUIContent.none, GUIStyle.none))
@@ -118,7 +168,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       }
     }
 
-    float noteY = top + 2 * (cellHeight + textHeight) + gap + 8f;
+    float noteY = top + gridHeight + 8f;
     if (note.Length > 0) Label(note, width / 2f, noteY, 2f);
     string[] buttons = { "SAVE", "LOAD", "CANCEL", "QUIT" };
     float buttonWidth = Mathf.Min(240f, (gridWidth - 3 * gap) / 4f);
