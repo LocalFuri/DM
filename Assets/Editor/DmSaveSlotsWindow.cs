@@ -12,6 +12,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
 {
   private const int Slots = 15, Columns = 5, Rows = Slots / Columns;
   private const string FontPath = "Assets/Art/Interface/Font/DOS_Interface_Font.bytes";
+  private const string PanelPath = "Assets/Art/HUD/Menu_panel_background_224x136.png";
 
   // Not kept over a recompile: the window then closes itself.
   [NonSerialized] private ViewportLayoutEditor game;
@@ -19,6 +20,8 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   [NonSerialized] private bool resumeOnClose;
   private int selected;
   private string note = string.Empty;
+  private string asking; // "SAVE" or "LOAD" while the question panel is open
+  private Texture2D panel;
   private byte[] font;
   private readonly Texture2D[] pictures = new Texture2D[Slots];
   private readonly DateTime?[] times = new DateTime?[Slots];
@@ -112,6 +115,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     foreach (Texture2D label in labels.Values)
       if (label != null) DestroyImmediate(label);
     labels.Clear();
+    if (panel != null) DestroyImmediate(panel);
   }
 
   private void OnGUI()
@@ -122,44 +126,73 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     if (current.type == EventType.KeyDown && current.keyCode == KeyCode.Escape)
     {
       current.Use();
-      Close();
+      if (asking == null) Close();
+      else
+      {
+        asking = null;
+        Repaint();
+      }
       return;
     }
 
     float width = position.width, height = position.height;
-    Fill(new Rect(0, 0, width, height), new Color32(109, 109, 109, 255));
+    Fill(new Rect(0, 0, width, height), Black);
 
     // Picture size in whole multiples of the screen's pixels, so it stays sharp.
+    // Based on all rows and columns, so it does not change as slots fill up.
+    const float pad = 16f, gap = 12f, titleHeight = 44f, textHeight = 52f, buttonHeight = 48f;
     float perPoint = EditorGUIUtility.pixelsPerPoint;
-    float fit = Mathf.Min((width - 16f * (Columns + 1)) / (Columns * 320f),
-        (height - 300f) / (Rows * 200f)) * perPoint;
+    float fit = Mathf.Min((width - 2 * pad - gap * (Columns + 1)) / (Columns * 320f),
+        (height - 330f) / (Rows * 200f)) * perPoint;
     float zoom = (fit >= 1f ? Mathf.Floor(fit) : Mathf.Max(0.2f, fit)) / perPoint;
     float cellWidth = 320f * zoom, cellHeight = 200f * zoom;
-    const float textHeight = 52f, buttonHeight = 56f, gap = 16f;
-    float gridWidth = Columns * cellWidth + (Columns - 1) * gap;
-    float gridHeight = Rows * (cellHeight + textHeight) + (Rows - 1) * gap;
-    float blockHeight = gridHeight + 40f + buttonHeight;
-    float left = (width - gridWidth) / 2f;
-    float top = Mathf.Max(8f, (height - blockHeight) / 2f);
 
+    // Unused slots are hidden, except the one the next new save goes into, so
+    // saves fill the slots in order (owner 2026-12-27). -1 when all are used.
+    int free = Array.FindIndex(times, time => time == null);
+    // The panel is only as big as the slots shown, but at least three wide.
+    int last = 0;
+    for (int slot = 0; slot < Slots; slot++)
+      if (times[slot] != null || slot == free) last = slot;
+    int rows = last / Columns + 1;
+    int columns = rows > 1 ? Columns : last + 1;
+    float gridWidth = Mathf.Max(columns, 3) * (cellWidth + gap) - gap;
+    float gridHeight = rows * (cellHeight + textHeight + gap) - gap;
+    var box = new Rect(0, 0, gridWidth + 2 * pad,
+        pad + titleHeight + gap + gridHeight + gap + buttonHeight + pad);
+    box.x = Mathf.Round((width - box.width) / 2f);
+    box.y = Mathf.Round((height - box.height) / 2f);
+    Raised(box);
+
+    var title = new Rect(box.x + pad, box.y + pad, gridWidth, titleHeight);
+    Recessed(title);
+    Label(note.Length > 0 ? note : "SAVE AND LOAD", title.center.x, title.center.y - 9f, 3f);
+
+    // Nothing behind the question panel takes clicks.
+    bool live = asking == null;
+    float gridTop = title.yMax + gap;
+    float left = box.x + pad
+        + (gridWidth - (columns * (cellWidth + gap) - gap)) / 2f;
     for (int slot = 0; slot < Slots; slot++)
     {
+      if (times[slot] == null && slot != free) continue;
       var cell = new Rect(left + slot % Columns * (cellWidth + gap),
-          top + slot / Columns * (cellHeight + textHeight + gap), cellWidth, cellHeight);
-      Color32 frame = slot == selected ? new Color32(0, 219, 0, 255)
-          : new Color32(0, 0, 0, 255);
-      Fill(new Rect(cell.x - 4, cell.y - 4, cell.width + 8, cell.height + 8), frame);
-      Fill(cell, new Color32(73, 73, 73, 255));
+          gridTop + slot / Columns * (cellHeight + textHeight + gap), cellWidth, cellHeight);
+      Fill(new Rect(cell.x - 3, cell.y - 3, cell.width + 6, cell.height + 6),
+          slot == selected ? new Color32(0, 219, 0, 255) : Black);
+      Fill(cell, Black);
       if (pictures[slot] != null)
         GUI.DrawTexture(cell, pictures[slot], ScaleMode.StretchToFill, false);
       else
         Label((slot + 1).ToString(), cell.center.x, cell.center.y - 9f, 3f);
       if (times[slot] != null)
       {
-        Label(times[slot].Value.ToString("dd'.'MM'.'yyyy"), cell.center.x, cell.yMax + 10f, 2f);
-        Label(times[slot].Value.ToString("HH':'mm':'ss"), cell.center.x, cell.yMax + 28f, 2f);
+        var field = new Rect(cell.x, cell.yMax + 6f, cell.width, textHeight - 6f);
+        Recessed(field);
+        Label(times[slot].Value.ToString("dd'.'MM'.'yyyy"), field.center.x, field.y + 8f, 2f);
+        Label(times[slot].Value.ToString("HH':'mm':'ss"), field.center.x, field.y + 26f, 2f);
       }
-      if (GUI.Button(new Rect(cell.x, cell.y, cell.width, cell.height + textHeight),
+      if (live && GUI.Button(new Rect(cell.x, cell.y, cell.width, cell.height + textHeight),
           GUIContent.none, GUIStyle.none))
       {
         selected = slot;
@@ -168,15 +201,64 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       }
     }
 
-    float noteY = top + gridHeight + 8f;
-    if (note.Length > 0) Label(note, width / 2f, noteY, 2f);
     string[] buttons = { "SAVE", "LOAD", "CANCEL", "QUIT" };
-    float buttonWidth = Mathf.Min(240f, (gridWidth - 3 * gap) / 4f);
-    float buttonsLeft = (width - 4 * buttonWidth - 3 * gap) / 2f;
+    float buttonWidth = (gridWidth - 3 * gap) / 4f;
     for (int i = 0; i < buttons.Length; i++)
-      if (Button(new Rect(buttonsLeft + i * (buttonWidth + gap), noteY + 32f,
-          buttonWidth, buttonHeight), buttons[i]))
+      if (Button(new Rect(box.x + pad + i * (buttonWidth + gap), box.yMax - pad - buttonHeight,
+          buttonWidth, buttonHeight), buttons[i], live))
         Press(buttons[i]);
+
+    if (!live) DrawQuestion(width, height);
+  }
+
+  // The question before overwriting or loading, on the DOS menu panel. Its long
+  // middle button is not needed, so that strip of the picture is left out.
+  private void DrawQuestion(float width, float height)
+  {
+    if (panel == null)
+    {
+      panel = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+      {
+        filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
+      };
+      panel.LoadImage(File.ReadAllBytes(PanelPath));
+    }
+    Fill(new Rect(0, 0, width, height), new Color32(0, 0, 0, 170));
+
+    float perPoint = EditorGUIUtility.pixelsPerPoint;
+    float zoom = Mathf.Max(1f, Mathf.Floor(
+        Mathf.Min(width / 224f, height / 136f) * perPoint * 0.45f)) / perPoint;
+    const float upper = 58f, lower = 41f; // picture rows 0-57 and 95-135
+    var box = new Rect(Mathf.Round((width - 224f * zoom) / 2f),
+        Mathf.Round((height - (upper + lower) * zoom) / 2f), 224f * zoom, (upper + lower) * zoom);
+    GUI.DrawTextureWithTexCoords(new Rect(box.x, box.y, box.width, upper * zoom),
+        panel, new Rect(0f, 1f - upper / 136f, 1f, upper / 136f));
+    GUI.DrawTextureWithTexCoords(new Rect(box.x, box.y + upper * zoom, box.width, lower * zoom),
+        panel, new Rect(0f, 0f, 1f, lower / 136f));
+
+    bool saving = asking == "SAVE";
+    Label(saving ? "OVERWRITE SLOT " + (selected + 1) + " ?"
+        : "LOAD SLOT " + (selected + 1) + " ?", box.center.x, box.y + 21f * zoom, zoom);
+    Label(saving ? "THE OLD SAVE WILL BE LOST" : "UNSAVED PROGRESS WILL BE LOST",
+        box.center.x, box.y + 35f * zoom, zoom);
+
+    // The two lower buttons of the picture.
+    var yes = new Rect(box.x + 11f * zoom, box.y + 63f * zoom, 96f * zoom, 24f * zoom);
+    var no = new Rect(box.x + 118f * zoom, yes.y, yes.width, yes.height);
+    Label(saving ? "OVERWRITE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
+    Label("CANCEL", no.center.x, no.center.y - 3f * zoom, zoom);
+    if (GUI.Button(yes, GUIContent.none, GUIStyle.none))
+    {
+      asking = null;
+      Carry(saving, selected);
+      Repaint();
+    }
+    else if (GUI.Button(no, GUIContent.none, GUIStyle.none))
+    {
+      PlayCancelSound();
+      asking = null;
+      Repaint();
+    }
   }
 
   private void Press(string button)
@@ -185,53 +267,68 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     int slot = selected;
     if (button == "CANCEL")
     {
+      PlayCancelSound();
       Close();
       GUIUtility.ExitGUI();
     }
     if (button == "QUIT") note = "QUIT GAME IS NOT BUILT YET";
     else if (button == "LOAD" && times[slot] == null) note = "THIS SLOT IS EMPTY";
-    else
-      // Dialogs and loading must not run inside the drawing pass.
-      EditorApplication.delayCall += () =>
-      {
-        if (this == null || game == null) return;
-        if (button == "SAVE")
-        {
-          if (times[slot] != null && !EditorUtility.DisplayDialog("Save game",
-              "Overwrite slot " + (slot + 1) + "?", "Overwrite", "Cancel")) return;
-          game.WriteSaveSlot(slot, picture);
-          ReadSlot(slot);
-          Repaint();
-        }
-        else if (EditorUtility.DisplayDialog("Load game",
-            "Load slot " + (slot + 1) + "? The current game is lost unless saved.",
-            "Load", "Cancel"))
-        {
-          if (game.ReadSaveSlot(slot)) Close();
-          else
-          {
-            note = "COULD NOT LOAD - SEE THE CONSOLE";
-            Repaint();
-          }
-        }
-      };
+    else if (button == "SAVE" && times[slot] == null) Carry(true, slot);
+    else asking = button; // SAVE over a used slot, or LOAD
     Repaint();
+  }
+
+  private static void PlayCancelSound() => ViewportLayoutEditor.PlayEditorPreviewClip(
+      AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Pop04.wav"));
+
+  private void Carry(bool saving, int slot)
+  {
+    // Saving and loading must not run inside the drawing pass.
+    EditorApplication.delayCall += () =>
+    {
+      if (this == null || game == null) return;
+      if (saving)
+      {
+        game.WriteSaveSlot(slot, picture);
+        ReadSlot(slot);
+      }
+      else if (game.ReadSaveSlot(slot))
+      {
+        Close();
+        return;
+      }
+      else note = "COULD NOT LOAD - SEE THE CONSOLE";
+      Repaint();
+    };
   }
 
   private static void Fill(Rect rect, Color32 color) => EditorGUI.DrawRect(rect, color);
 
-  // A button in the colours of the DOS save panel.
-  private bool Button(Rect rect, string text)
+  // The bevels of the DOS menu picture: grey panel, sunken orange field, button.
+  private static readonly Color32 Black = new Color32(0, 0, 0, 255),
+      Edge = new Color32(73, 73, 73, 255), Grey = new Color32(109, 109, 109, 255),
+      Shine = new Color32(146, 146, 146, 255), Orange = new Color32(146, 73, 0, 255),
+      Shadow = new Color32(109, 36, 0, 255), Highlight = new Color32(219, 146, 109, 255);
+
+  private static void Bevel(Rect rect, Color32 topLeft, Color32 bottomRight, Color32 face)
   {
-    Fill(new Rect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6),
-        new Color32(0, 0, 0, 255));
-    Fill(rect, new Color32(219, 146, 109, 255));
-    Fill(new Rect(rect.x + 4, rect.y + 4, rect.width - 4, rect.height - 4),
-        new Color32(109, 36, 0, 255));
-    Fill(new Rect(rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8),
-        new Color32(146, 73, 0, 255));
+    const float u = 3f;
+    Fill(rect, bottomRight);
+    Fill(new Rect(rect.x, rect.y, rect.width - u, rect.height - u), topLeft);
+    Fill(new Rect(rect.x + u, rect.y + u, rect.width - 2 * u, rect.height - 2 * u), face);
+  }
+
+  private static void Raised(Rect rect) => Bevel(rect, Shine, Edge, Grey);
+
+  private static void Recessed(Rect rect) => Bevel(rect, Shadow, Shine, Orange);
+
+  private bool Button(Rect rect, string text, bool live)
+  {
+    Fill(rect, Black);
+    Bevel(new Rect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6),
+        Highlight, Shadow, Orange);
     Label(text, rect.center.x, rect.center.y - 9f, 3f);
-    return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+    return live && GUI.Button(rect, GUIContent.none, GUIStyle.none);
   }
 
   // White DOS lettering, centred on centreX.
