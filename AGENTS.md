@@ -175,10 +175,11 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Scroll reading text** (owner approved 2026-12-27, checked in Unity): own lettering in the original style (`ScrollGlyphs` in ViewportLayoutEditor.ChampionStats.cs), each line centred, block centred on the paper, 7 px line pitch (`PaintPreviewReadingScroll`).
 
 **Save slot screen** (owner approved 2026-12-27, seen in Unity): the diskette on the champion sheet opens `DmSaveSlotsWindow.cs` over the whole monitor, DOS menu style on black, game frozen. Owner rules, keep:
-- Up to 15 slots, 5 per row, newest first. Only used slots plus the next empty one show; the empty one shows the current game and "NOT SAVED YET" and is selected by default.
+- Up to 15 slots, 5 per row, newest first. On opening, used slots plus the next empty one show; the empty one shows the current game and "NOT SAVED YET" and is selected by default.
 - Picture: game with inventory closed, 1x sharp, no movement arrows; big white level line (not bold); date `dd.MM.yyyy`, time `HH:mm:ss` below; no HP/ST/MA numbers on the picture; green frame on the selected slot.
 - Buttons SAVE, LOAD, CANCEL (plays Pop04.wav), RESET. Questions use the DOS menu panel art, not Windows dialogs, with a space before "?".
-- RESET deletes all slots, saves the current game into slot 1 and shows only that picture until the screen is reopened.
+- SAVE (and confirming OVERWRITE) saves and closes the screen; the newest save is in slot 1 at the next opening.
+- RESET deletes all slots, saves the current game into slot 1 and closes the screen.
 - A click on a champion box in a slot picture shows the saved inventory (look only); holding the eye there shows the stats.
 Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs and WorldSave.cs.
 

@@ -27,7 +27,6 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   private string note = string.Empty;
   private string asking; // "SAVE", "LOAD" or "RESET" while the question is open
   private Texture2D panel;
-  private bool justReset; // only the slot RESET wrote is shown until reopened
   private Texture2D preview; // the picture SAVE would store now
   private byte[] font;
   private readonly Texture2D[] pictures = new Texture2D[Slots];
@@ -124,7 +123,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (times[slot] != null) shown.Add(slot);
     shown.Sort((a, b) => times[b].Value.CompareTo(times[a].Value));
     int free = Array.FindIndex(times, time => time == null); // -1 when all are used
-    if (free >= 0 && !justReset) shown.Add(free);
+    if (free >= 0) shown.Add(free);
     return shown;
   }
 
@@ -133,7 +132,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   private void SelectNewSlot()
   {
     int free = Array.FindIndex(times, time => time == null);
-    selected = free >= 0 && !justReset ? free : ShownSlots()[0];
+    selected = free >= 0 ? free : ShownSlots()[0];
   }
 
   // The number of a slot as the player sees it.
@@ -438,7 +437,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Pop04.wav"));
 
   // RESET (owner 2026-12-27): every slot's data and pictures are deleted, then the
-  // game being played is saved into the first slot.
+  // game being played is saved into the first slot and the screen closes.
   private void DeleteAllSaves()
   {
     // Without the folder nothing was ever saved.
@@ -454,8 +453,6 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         }
       }
     for (int slot = 0; slot < Slots; slot++) ReadSlot(slot);
-    // Owner 2026-12-27: after RESET only that one picture shows.
-    justReset = true;
     Carry(true, 0);
   }
 
@@ -468,8 +465,8 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (saving)
       {
         game.WriteSaveSlot(slot, picture, inventories, eyes);
-        ReadSlot(slot);
-        SelectNewSlot();
+        Close(); // owner 2026-12-27: every save closes the screen
+        return;
       }
       else if (game.ReadSaveSlot(slot))
       {
