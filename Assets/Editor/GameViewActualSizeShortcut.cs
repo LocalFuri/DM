@@ -7,7 +7,7 @@ using UnityEngine;
 
 public static class GameViewActualSizeShortcut
 {
-    [MenuItem("Tools/Game View Actual Size 1x")]
+    [MenuItem("Tools/Game View Actual Size 1x", false, 108)]
     public static void SetGameViewToActualSize()
     {
         Type gameViewType =

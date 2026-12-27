@@ -21,7 +21,7 @@ public static class EditorLayoutShortcut
   private const string LayoutRelativePath = "EditorLayouts/CodeRed.wlt";
   private const string CoderSizeLabel = "!Coder_View";
 
-  [MenuItem("Tools/Load CodeRed Layout")]
+  [MenuItem("Tools/Load CodeRed Layout", false, 113)]
   private static void LoadCodeRedLayout()
   {
     string fullPath = Path.GetFullPath(
@@ -36,7 +36,7 @@ public static class EditorLayoutShortcut
     EditorApplication.delayCall += SelectCoderGameViewSize;
   }
 
-  [MenuItem("Tools/Select Coder Game View Size")]
+  [MenuItem("Tools/Select Coder Game View Size", false, 123)]
   private static void SelectCoderGameViewSize()
   {
     int width = ViewportLayoutEditor.CoderGameViewWidth;

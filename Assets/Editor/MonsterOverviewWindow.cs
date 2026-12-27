@@ -215,7 +215,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
     }
   }
 
-  [MenuItem("Tools/Monster Overview &m")]
+  [MenuItem("Tools/Monster Overview &m", false, 114)]
   private static void Open()
   {
     MonsterTuningStore.Reload();

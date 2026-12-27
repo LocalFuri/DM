@@ -1005,7 +1005,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private string reincarnationFirstName = string.Empty;
   private string reincarnationTitle = string.Empty;
   // Temporary ViewEdit override for testing rune combinations. Use -1 to restore normal mana.
-  private static readonly int PreviewSpellTestMana = 999;
+  private static readonly int PreviewSpellTestMana = -1;
   private const bool ClearInvalidSpellDraftOnCast = true;
   private const string PrefsLearnedSpellRecipesKey = "ViewportLayoutEditor.LearnedSpellRecipes";
   // Owner 2026-12-11: false = "DOS Spell" (every valid spell is cast),
@@ -1686,7 +1686,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private static Object[] audioSettingsPreviousSelection;
   private static bool reopenViewEditAfterAudioSettings;
 
-  [MenuItem("Tools/Audio Settings", false, 110)]
+  [MenuItem("Tools/Audio Settings", false, 101)]
   public static void OpenDungeonAudioSettings()
   {
     const string audioSettingsPath = "Assets/Audio/AudioSettings/AudioSettings.asset";
@@ -1721,7 +1721,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     // Select the existing asset: its sliders appear in Unity's Inspector.
   }
 
-  [MenuItem("Tools/ViewEdit &v", false, 180)]
+  [MenuItem("Tools/ViewEdit &v", false, 125)]
   public static void Open()
   {
     EditorWindow inspector = FindInspectorWindow();
@@ -3614,7 +3614,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   }
 
   // Tools > Kill Monster: all monsters in the 3x3 tiles around the party.
-  [MenuItem("Tools/Kill Monster &k", false, 136)]
+  [MenuItem("Tools/Kill Monster &k", false, 111)]
   private static void ViewEditKillMonsterMenu()
   {
     if (Application.isPlaying)

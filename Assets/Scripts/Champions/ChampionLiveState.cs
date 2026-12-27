@@ -6,7 +6,7 @@ namespace DM.Champions
 
   // Live values of the champions, by champion name. Plain C# for editor and
   // build. A missing entry means full (health, stamina, mana) or none.
-  // Not saved yet.
+  // Capture and Restore below put them into a save slot.
   public sealed class ChampionLiveState
   {
     public readonly Dictionary<string, int> Health = NewByName();
@@ -174,6 +174,77 @@ namespace DM.Champions
       Shield[champion] = shield + gain;
       AddTimer(TimerKind.Shield, champion, gain, tick + (long)gain * gain);
       return gain;
+    }
+
+    // ---------------------------------------------------------------- save game
+
+    [System.Serializable] public struct Value { public string name; public int value; }
+    [System.Serializable] public struct Boost { public string name; public int attribute, value; }
+    [System.Serializable] public struct SavedTimer
+    {
+      public int kind;
+      public string champion;
+      public int value;
+      public long ticksLeft;
+    }
+
+    [System.Serializable] public sealed class Snapshot
+    {
+      public List<Value> health = new List<Value>(), stamina = new List<Value>(),
+          mana = new List<Value>(), food = new List<Value>(), water = new List<Value>(),
+          shield = new List<Value>();
+      public List<string> poisoned = new List<string>();
+      public List<Boost> boosts = new List<Boost>();
+      public List<SavedTimer> timers = new List<SavedTimer>();
+    }
+
+    public Snapshot Capture(long tick)
+    {
+      var saved = new Snapshot();
+      void Copy(Dictionary<string, int> from, List<Value> to)
+      {
+        foreach (var pair in from) to.Add(new Value { name = pair.Key, value = pair.Value });
+      }
+      Copy(Health, saved.health);
+      Copy(Stamina, saved.stamina);
+      Copy(Mana, saved.mana);
+      Copy(Food, saved.food);
+      Copy(Water, saved.water);
+      Copy(Shield, saved.shield);
+      saved.poisoned.AddRange(Poisoned);
+      foreach (var pair in AttributeBonus)
+        saved.boosts.Add(new Boost
+          { name = pair.Key.Item1, attribute = (int)pair.Key.Item2, value = pair.Value });
+      foreach (Timer timer in timers)
+        saved.timers.Add(new SavedTimer
+        {
+          kind = (int)timer.kind, champion = timer.champion, value = timer.value,
+          ticksLeft = timer.dueTick - tick
+        });
+      return saved;
+    }
+
+    public void Restore(Snapshot saved, long tick)
+    {
+      void Copy(List<Value> from, Dictionary<string, int> to)
+      {
+        to.Clear();
+        foreach (Value entry in from) to[entry.name] = entry.value;
+      }
+      Copy(saved.health, Health);
+      Copy(saved.stamina, Stamina);
+      Copy(saved.mana, Mana);
+      Copy(saved.food, Food);
+      Copy(saved.water, Water);
+      Copy(saved.shield, Shield);
+      Poisoned.Clear();
+      foreach (string name in saved.poisoned) Poisoned.Add(name);
+      AttributeBonus.Clear();
+      foreach (Boost boost in saved.boosts)
+        AttributeBonus[(boost.name, (ChampionAttribute)boost.attribute)] = boost.value;
+      timers.Clear();
+      foreach (SavedTimer timer in saved.timers)
+        AddTimer((TimerKind)timer.kind, timer.champion, timer.value, tick + timer.ticksLeft);
     }
 
     private static Dictionary<string, int> NewByName()

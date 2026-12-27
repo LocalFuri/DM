@@ -2275,6 +2275,7 @@ public partial class ViewportLayoutEditor
       }
 
       previewMiniMap = loadedMap;
+      ApplyRememberedDoors(loadedMap, level);
       LoadPreviewDoorTilesFromMap(previewMiniMap);
       previewDungeonLevel = level;
       previewPartyFootsteps.Clear();
@@ -2635,6 +2636,7 @@ public partial class ViewportLayoutEditor
   {
     s_infoPanelOverviewLines.Clear();
     s_infoPanelOverviewColors.Clear();
+    s_infoPanelPulseLines.Clear();
     if (recruitedChampionNames != null)
     {
       for (int slot = 0; slot < recruitedChampionNames.Count; slot++)
@@ -2649,12 +2651,16 @@ public partial class ViewportLayoutEditor
           s_infoPanelOverviewColors.Add(color);
         }
         AddInfoPanelLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant(), color);
+        NoteSkillPulseLine(hero.Name, "FIGHTER");
         AddInfoPanelLine(FormatInfoPanelSkillLine("FIGHTER", hero.Skills?.Fighter,
             GetChampionEarnedClassExperience(hero.Name, "FIGHTER")), color);
+        NoteSkillPulseLine(hero.Name, "NINJA");
         AddInfoPanelLine(FormatInfoPanelSkillLine("NINJA", hero.Skills?.Ninja,
             GetChampionEarnedClassExperience(hero.Name, "NINJA")), color);
+        NoteSkillPulseLine(hero.Name, "PRIEST");
         AddInfoPanelLine(FormatInfoPanelSkillLine("PRIEST", hero.Skills?.Priest,
             GetChampionEarnedClassExperience(hero.Name, "PRIEST")), color);
+        NoteSkillPulseLine(hero.Name, "WIZARD");
         AddInfoPanelLine(FormatInfoPanelSkillLine("WIZARD", hero.Skills?.Wizard,
             GetChampionEarnedClassExperience(hero.Name, "WIZARD")), color);
       }
@@ -2882,6 +2888,7 @@ public partial class ViewportLayoutEditor
         continue;
       }
       DrawInfoPanelText(pixels, glyphs, left, top, line, s_infoPanelOverviewColors[l]);
+      DrawSkillPulse(pixels, glyphs, left, top, l);
       if (l == 0 || s_infoPanelOverviewLines[l - 1] == null)
       {
         // Champion name: white 1 px frame around the name only, 1 px space

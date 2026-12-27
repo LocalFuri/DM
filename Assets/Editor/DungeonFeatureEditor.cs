@@ -1644,7 +1644,7 @@ public class DungeonFeatureEditor : EditorWindow
   private readonly HashSet<string> missingMapIconErrors =
       new HashSet<string>();
 
-  [MenuItem("Tools/Dungeon Feature Editor &f")]
+  [MenuItem("Tools/Dungeon Feature Editor &f", false, 106)]
   public static void Open()
   {
     DungeonFeatureEditor window =

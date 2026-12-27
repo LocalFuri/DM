@@ -26,7 +26,7 @@ public static class GameViewFixedSize490x200
     };
   }
 
-  [MenuItem("Tools/Game View 490x200")]
+  [MenuItem("Tools/Game View 490x200", false, 107)]
   public static void Apply()
   {
     try

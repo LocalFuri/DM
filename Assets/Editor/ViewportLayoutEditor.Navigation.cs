@@ -1117,7 +1117,8 @@ private static void HandleGameViewPointerDown(
 
     // Sheet buttons use the Game View event position before applying the
     // held-item overlay conversion, which can move the click out of a button.
-    if (hasLogical && (window.TryClickChampionDismissIcon(logical.x, logical.y)
+    if (hasLogical && (window.TryHandleSaveMenuClick(logical.x, logical.y)
+        || window.TryClickChampionDismissIcon(logical.x, logical.y)
         || window.TryClickChampionRecruitmentCancel(logical.x, logical.y)
         || window.TryBeginPreviewScrollReading(logical.x, logical.y)
         || window.TryHandlePreviewSpellClick(logical.x, logical.y)
@@ -1957,6 +1958,7 @@ private static void HandleGameViewPointerDown(
         || (!string.IsNullOrEmpty(championSheetName) && !IsPreviewChampionTaken(championSheetName))))
       PlayChampionExitSound();
 
+    NoteHallPortcullisPassage(previewX, previewY, newX, newY);
     previewX = newX;
     previewY = newY;
     previewFacing = newFacing;

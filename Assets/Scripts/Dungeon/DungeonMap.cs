@@ -63,6 +63,17 @@ namespace DM.Dungeon
       return _doors.TryGetValue(new Vector2Int(x, y), out door);
     }
 
+    // Remembered game state: put a door straight into the open state.
+    public bool SetDoorOpen(int x, int y)
+    {
+      if (!TryGetDoorData(x, y, out DoorData door)) return false;
+      door.CurrentState = 0;
+      door.Opening = false;
+      door.Closing = false;
+      door.OpeningElapsedSeconds = 0;
+      return true;
+    }
+
     // D19: player-operated native door button; reuse the existing opening scheduler.
     public bool TryOpenDoorFromButton(int x, int y)
     {

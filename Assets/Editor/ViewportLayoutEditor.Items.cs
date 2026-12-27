@@ -35,7 +35,7 @@ public partial class ViewportLayoutEditor
       previewDisabledFeatureKeys.Remove(GetFloorItemFeatureKey(item));
   }
 
-  [MenuItem("Tools/Check Original Ground Items", false, 120)]
+  [MenuItem("Tools/Check Original Ground Items", false, 104)]
   private static void CheckOriginalGroundItemsMenu()
   {
     FloorItemPlacement[] all = HallOfChampionsFloorItems;
@@ -61,7 +61,7 @@ public partial class ViewportLayoutEditor
     }
   }
 
-  [MenuItem("Tools/Restore Original Ground Items", false, 170)]
+  [MenuItem("Tools/Restore Original Ground Items", false, 120)]
   private static void RestoreOriginalGroundItemsMenu()
   {
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();

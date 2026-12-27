@@ -447,7 +447,7 @@ public partial class ViewportLayoutEditor
   }
 
   // Tools > Light (Alt+L): same as clicking the D1 button in ViewEdit.
-  [MenuItem("Tools/Light &l", false, 134)]
+  [MenuItem("Tools/Light &l", false, 112)]
   private static void LightMenu()
   {
     bool done = false;
@@ -556,7 +556,7 @@ public partial class ViewportLayoutEditor
   private const int RaisedSkillMastery = 15;
   private static bool previewRaisedSkills;
 
-  [MenuItem("Tools/Raise Skills &s", false, 131)]
+  [MenuItem("Tools/Raise Skills &s", false, 117)]
   private static void RaiseSkillsMenu()
   {
     previewRaisedSkills = !previewRaisedSkills;

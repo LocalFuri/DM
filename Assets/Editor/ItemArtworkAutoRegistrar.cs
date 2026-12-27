@@ -35,7 +35,7 @@ public sealed class ItemArtworkAutoRegistrar : AssetPostprocessor
         public string dosAlcoveImagePath;
     }
 
-    [MenuItem("Tools/Register Item Ground Artwork", false, 160)]
+    [MenuItem("Tools/Register Item Ground Artwork", false, 118)]
     private static void RunFromMenu() { Synchronize(); }
 
     private static bool IsRelevant(string path)

@@ -49,7 +49,7 @@ public sealed class DungeonArtTextureImporter : AssetPostprocessor
         Configure((TextureImporter)assetImporter);
     }
 
-    [MenuItem("Tools/Apply Pixel-Art Import Settings")]
+    [MenuItem("Tools/Apply Pixel-Art Import Settings", false, 100)]
     private static void ApplyToExistingArtwork()
     {
         string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art" });

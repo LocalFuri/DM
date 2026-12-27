@@ -13,7 +13,7 @@ public partial class ViewportLayoutEditor
   private const string ViewportScreenshotFolder = "C:/download";
   private const int ViewportScreenshotScreenTop = 33;
 
-  [MenuItem("Tools/DM/Save Viewport Screenshot (224x136) _F12")]
+  [MenuItem("Tools/DM/Save Viewport Screenshot (224x136) _F12", false, 105)]
   private static void SaveViewportScreenshotMenu()
   {
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
@@ -26,7 +26,7 @@ public partial class ViewportLayoutEditor
   }
 
   // Owner 2026-12-23: the whole native 320x200 ViewEdit frame, Shift+F12.
-  [MenuItem("Tools/Save Native Screenshot (320x200) #F12")]
+  [MenuItem("Tools/Save Native Screenshot (320x200) #F12", false, 122)]
   private static void SaveNativeScreenshotMenu()
   {
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
@@ -81,7 +81,7 @@ public partial class ViewportLayoutEditor
   private static readonly System.Collections.Generic.List<int> s_aviOffsets
       = new System.Collections.Generic.List<int>();
 
-  [MenuItem("Tools/Capture Throw Frames &t", false, 135)]
+  [MenuItem("Tools/Capture Throw Frames &t", false, 102)]
   private static void ToggleCaptureThrowFrames()
   {
     if (s_aviStream != null) { StopThrowAvi(); return; }

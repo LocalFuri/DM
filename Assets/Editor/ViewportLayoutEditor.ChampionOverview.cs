@@ -145,7 +145,8 @@ public partial class ViewportLayoutEditor
       CurePreviewPoison(hero.Name);
       if (wasDead) ReturnDeadChampionItems(hero);
     }
-    ResetAllItems();
+    // Once the party has left the Hall, dungeon items are never reset (owner 2026-12-27).
+    if (!HallPortcullisPassed) ResetAllItems();
     // The sounds ViewEdit plays for a mirror; once for the whole party.
     if (reincarnated)
       PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));

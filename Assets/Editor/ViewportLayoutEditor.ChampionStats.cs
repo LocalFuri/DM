@@ -196,7 +196,7 @@ public partial class ViewportLayoutEditor
         ? RaisedHealth : hero.Resources.Health;
   }
 
-  [MenuItem("Tools/Raise HP &r", false, 130)]
+  [MenuItem("Tools/Raise HP &r", false, 116)]
   private static void RaiseHealthMenu()
   {
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
@@ -275,7 +275,7 @@ public partial class ViewportLayoutEditor
     Repaint();
   }
 
-  [MenuItem("Tools/Revive &e", false, 132)]
+  [MenuItem("Tools/Revive &e", false, 121)]
   private static void ReviveMenu()
   {
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
@@ -763,6 +763,7 @@ public partial class ViewportLayoutEditor
     int previousExperience = EditorPrefs.GetInt(key, 0);
     int earnedExperience = previousExperience + amount;
     EditorPrefs.SetInt(key, earnedExperience);
+    StartSkillPulse(hero.Name, className);
     if (GetChampionSkillRank(levels, earnedExperience) > GetChampionSkillRank(levels, previousExperience))
       ShowDosMessageAreaLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant()
           + " JUST GAINED A " + className + " LEVEL", GetDosChampionColor(partySlot));

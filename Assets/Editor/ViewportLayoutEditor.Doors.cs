@@ -1729,7 +1729,7 @@ public partial class ViewportLayoutEditor
 
   // Tools > Give Key (Alt+Y): drops the key for the key lock straight ahead (F1)
   // on the party square, like clicking that lock with an empty cursor.
-  [MenuItem("Tools/Give Key &y", false, 133)]
+  [MenuItem("Tools/Give Key &y", false, 109)]
   private static void GiveKeyMenu()
   {
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())

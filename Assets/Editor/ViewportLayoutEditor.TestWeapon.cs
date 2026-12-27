@@ -14,7 +14,7 @@ public partial class ViewportLayoutEditor
   private const int DosWeaponTypeCount = 46;
   private static int previewTestWeaponType = -1;
 
-  [MenuItem("Tools/Next Test Weapon &w", false, 134)]
+  [MenuItem("Tools/Next Test Weapon &w", false, 115)]
   private static void NextTestWeaponMenu()
   {
     foreach (ViewportLayoutEditor window in Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>())
