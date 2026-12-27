@@ -168,6 +168,10 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 
 **Melee weapons** (owner approved 2026-12-25, recorded 2026-12-26): weapon actions and melee damage on monsters.
 
+**Fireball kill sequence** (owner approved 2026-12-27): burst away from the party lasts as in DOS (0.27 s; own square keeps the ViewEdit seconds field), then the death cloud.
+
+**Death cloud** (owner 2026-12-27): no sound (checked in DOS); size steps, timing and position stay as they are.
+
 ## Implemented – waiting for owner check
 - Tools > Monster Overview (2026-12-26): all 27 types with DOS values; tunes Aggressive only (sight, move wait, attack wait, damage), saved in Assets/Editor/MonsterTuning.json; MonsterTuning.cs, MonsterOverviewWindow.cs
 - Screamer attack damages champions (2026-12-26, CSBwin formula, Wisdom reduces it, one hit per group strike; not compiled or compared with DOS): MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs
@@ -188,6 +192,9 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Sideways doors (2026-12-16; door 31,8 level 1 opens with the Iron Key, owner reports it correct): open/close in the four states, two halves drawn from CSBwin door tables (not DOS verified); buttons, key locks, switches, plates work (DungeonMap.cs, Doors.cs BlitSidewaysDoorHalves, Monsters.cs)
 - Ven Potion and Ful Bomb floor art registered (DOS graphics 566 / 567, pixel-matched)
 - Poison bomb throw: bursts and disappears (only creating it is approved)
+- Lightning (0.17 s) and Weaken (0.21 s) bursts away from the party last as in the DOS clips; poison bolt keeps the seconds field
+- Tools > Capture Throw Frames (Alt+T): 70 fps, playback time equals real time, saves to C:\Download (composed frames, not the screen)
+- Tools > Champion Overview (Alt+C): skills, stats, max skill / resurrect / reincarnate / restore; ChampionOverviewWindow.cs, ViewportLayoutEditor.ChampionOverview.cs
 
 ## Move to runtime code (rule 18; owner commits before each step)
 1. Potion, poison and shield formulas in `Assets/Scripts/Champions/PotionRules.cs`, called by ViewEdit: done 2026-12-12, waiting for owner check
