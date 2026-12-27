@@ -1,4 +1,3 @@
-using DM.Rendering;
 using UnityEditor;
 using UnityEngine;
 
@@ -36,7 +35,6 @@ public partial class ViewportLayoutEditor
       EnsureEditModePreviewTexture();
       ComposeEditModePreview();
       if (editModePreviewTexture != null) picture = editModePreviewTexture.GetPixels32();
-      if (picture != null) AddMovementArrowsToPicture(picture);
     }
     finally
     {
@@ -44,36 +42,5 @@ public partial class ViewportLayoutEditor
       RefreshEditModePreview();
     }
     return picture;
-  }
-
-  // The arrows are a separate UI image above the preview, so add them here.
-  private void AddMovementArrowsToPicture(Color32[] picture)
-  {
-    ViewportPiece piece = FindMovementArrowsPiece();
-    Texture2D art = graphics != null
-        ? graphics.GetTexture(DM.Rendering.DungeonGraphicType.MovementArrows) : null;
-    if (piece == null || art == null) return;
-    int width = (int)DM.Rendering.MovementArrowsLayout.Width;
-    int height = (int)DM.Rendering.MovementArrowsLayout.Height;
-
-    // Through a RenderTexture: the art need not be marked readable.
-    RenderTexture target = RenderTexture.GetTemporary(width, height, 0);
-    RenderTexture previous = RenderTexture.active;
-    Graphics.Blit(art, target);
-    RenderTexture.active = target;
-    var copy = new Texture2D(width, height, TextureFormat.RGBA32, false);
-    copy.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-    Color32[] pixels = copy.GetPixels32();
-    RenderTexture.active = previous;
-    RenderTexture.ReleaseTemporary(target);
-    DestroyImmediate(copy);
-
-    int top = PreviewHeight - piece.Y - height;
-    for (int y = 0; y < height; y++)
-      for (int x = 0; x < width; x++)
-      {
-        Color32 pixel = pixels[(height - 1 - y) * width + x];
-        if (pixel.a != 0) SetChampionSheetPixel(picture, piece.X + x, top + y, pixel);
-      }
   }
 }

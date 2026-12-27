@@ -25,6 +25,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   private byte[] font;
   private readonly Texture2D[] pictures = new Texture2D[Slots];
   private readonly DateTime?[] times = new DateTime?[Slots];
+  private readonly string[] places = new string[Slots];
   private readonly Dictionary<string, Texture2D> labels = new Dictionary<string, Texture2D>();
 
   public static void Open(ViewportLayoutEditor game, Color32[] picture)
@@ -38,6 +39,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       window.resumeOnClose = true;
     }
     for (int slot = 0; slot < Slots; slot++) window.ReadSlot(slot);
+    window.selected = window.ShownSlots()[0];
 #if UNITY_EDITOR_WIN
     IntPtr unityWindow = GetActiveWindow();
 #endif
@@ -96,6 +98,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     if (pictures[slot] != null) DestroyImmediate(pictures[slot]);
     pictures[slot] = null;
     times[slot] = ViewportLayoutEditor.SaveSlotTime(slot);
+    places[slot] = times[slot] == null ? null : ViewportLayoutEditor.SaveSlotPlace(slot);
     string path = ViewportLayoutEditor.SaveSlotPath(slot, ".png");
     if (times[slot] == null || !File.Exists(path)) return;
     var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
@@ -105,6 +108,23 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     texture.LoadImage(File.ReadAllBytes(path));
     pictures[slot] = texture;
   }
+
+  // The slots on screen, in screen order: the newest save first (owner
+  // 2026-12-27), then the one empty slot the next new save goes into. The files
+  // keep their numbers; only the order on screen changes.
+  private List<int> ShownSlots()
+  {
+    var shown = new List<int>();
+    for (int slot = 0; slot < Slots; slot++)
+      if (times[slot] != null) shown.Add(slot);
+    shown.Sort((a, b) => times[b].Value.CompareTo(times[a].Value));
+    int free = Array.FindIndex(times, time => time == null); // -1 when all are used
+    if (free >= 0) shown.Add(free);
+    return shown;
+  }
+
+  // The number of a slot as the player sees it.
+  private int ScreenNumber(int slot) => ShownSlots().IndexOf(slot) + 1;
 
   private void OnDisable()
   {
@@ -147,15 +167,11 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     float zoom = (fit >= 1f ? Mathf.Floor(fit) : Mathf.Max(0.2f, fit)) / perPoint;
     float cellWidth = 320f * zoom, cellHeight = 200f * zoom;
 
-    // Unused slots are hidden, except the one the next new save goes into, so
-    // saves fill the slots in order (owner 2026-12-27). -1 when all are used.
-    int free = Array.FindIndex(times, time => time == null);
+    // Unused slots are hidden, except the one for the next new save.
+    List<int> shown = ShownSlots();
     // The panel is only as big as the slots shown, but at least three wide.
-    int last = 0;
-    for (int slot = 0; slot < Slots; slot++)
-      if (times[slot] != null || slot == free) last = slot;
-    int rows = last / Columns + 1;
-    int columns = rows > 1 ? Columns : last + 1;
+    int rows = (shown.Count - 1) / Columns + 1;
+    int columns = rows > 1 ? Columns : shown.Count;
     float gridWidth = Mathf.Max(columns, 3) * (cellWidth + gap) - gap;
     float gridHeight = rows * (cellHeight + textHeight + gap) - gap;
     var box = new Rect(0, 0, gridWidth + 2 * pad,
@@ -173,18 +189,25 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     float gridTop = title.yMax + gap;
     float left = box.x + pad
         + (gridWidth - (columns * (cellWidth + gap) - gap)) / 2f;
-    for (int slot = 0; slot < Slots; slot++)
+    for (int i = 0; i < shown.Count; i++)
     {
-      if (times[slot] == null && slot != free) continue;
-      var cell = new Rect(left + slot % Columns * (cellWidth + gap),
-          gridTop + slot / Columns * (cellHeight + textHeight + gap), cellWidth, cellHeight);
+      int slot = shown[i];
+      var cell = new Rect(left + i % Columns * (cellWidth + gap),
+          gridTop + i / Columns * (cellHeight + textHeight + gap), cellWidth, cellHeight);
       Fill(new Rect(cell.x - 3, cell.y - 3, cell.width + 6, cell.height + 6),
           slot == selected ? new Color32(0, 219, 0, 255) : Black);
       Fill(cell, Black);
       if (pictures[slot] != null)
         GUI.DrawTexture(cell, pictures[slot], ScaleMode.StretchToFill, false);
       else
-        Label((slot + 1).ToString(), cell.center.x, cell.center.y - 9f, 3f);
+        Label((i + 1).ToString(), cell.center.x, cell.center.y - 9f, 3f);
+      if (places[slot] != null)
+      {
+        // Big white place name over the picture's small line, not bold
+        // (owner 2026-12-27).
+        Fill(new Rect(cell.x, cell.y + 170f * zoom, cell.width, 30f * zoom), Black);
+        Label(places[slot], cell.center.x, cell.y + 177f * zoom, 2f * zoom);
+      }
       if (times[slot] != null)
       {
         var field = new Rect(cell.x, cell.yMax + 6f, cell.width, textHeight - 6f);
@@ -237,8 +260,8 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         panel, new Rect(0f, 0f, 1f, lower / 136f));
 
     bool saving = asking == "SAVE";
-    Label(saving ? "OVERWRITE SLOT " + (selected + 1) + " ?"
-        : "LOAD SLOT " + (selected + 1) + " ?", box.center.x, box.y + 21f * zoom, zoom);
+    Label(saving ? "OVERWRITE SLOT " + ScreenNumber(selected) + " ?"
+        : "LOAD SLOT " + ScreenNumber(selected) + " ?", box.center.x, box.y + 21f * zoom, zoom);
     Label(saving ? "THE OLD SAVE WILL BE LOST" : "UNSAVED PROGRESS WILL BE LOST",
         box.center.x, box.y + 35f * zoom, zoom);
 

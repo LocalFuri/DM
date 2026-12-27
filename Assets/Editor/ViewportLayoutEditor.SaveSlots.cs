@@ -50,6 +50,14 @@ public partial class ViewportLayoutEditor
     return saved == null ? (DateTime?)null : new DateTime(saved.savedAt);
   }
 
+  // Where the party stood in a used slot, as the game view words it.
+  public static string SaveSlotPlace(int slot)
+  {
+    SavedGame saved = JsonUtility.FromJson<SavedGame>(File.ReadAllText(SaveSlotPath(slot, ".json")));
+    return saved == null ? null : "LEVEL " + saved.level + " - " + saved.x + "," + saved.y
+        + " - " + (DungeonFacing)saved.facing;
+  }
+
   // Every stored setting that belongs to the saved champions.
   private IEnumerable<(string key, int type)> SaveGamePrefKeys(IEnumerable<string> heroes)
   {
@@ -105,7 +113,7 @@ public partial class ViewportLayoutEditor
       DestroyImmediate(texture);
     }
     File.WriteAllText(SaveSlotPath(slot, ".json"), JsonUtility.ToJson(saved, true));
-    ShowInfo("GAME SAVED IN SLOT " + (slot + 1));
+    ShowInfo("GAME SAVED");
   }
 
   // The save slot screen froze the game while it was open.
@@ -190,7 +198,7 @@ public partial class ViewportLayoutEditor
     RefreshEditModePreview();
     RepaintGameViews();
     Repaint();
-    ShowInfo("GAME LOADED FROM SLOT " + (slot + 1));
+    ShowInfo("GAME LOADED");
     return true;
   }
 }
