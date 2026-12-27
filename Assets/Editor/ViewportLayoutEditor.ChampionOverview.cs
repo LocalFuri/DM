@@ -144,6 +144,7 @@ public partial class ViewportLayoutEditor
       ClearPreviewAttributeBoosts(hero.Name);
       CurePreviewPoison(hero.Name);
       if (wasDead) ReturnDeadChampionItems(hero);
+      RestoreChampionStartingItems(hero);
     }
     // The sounds ViewEdit plays for a mirror; once for the whole party.
     if (reincarnated)

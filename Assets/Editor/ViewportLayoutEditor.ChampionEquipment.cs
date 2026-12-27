@@ -848,6 +848,75 @@ public partial class ViewportLayoutEditor
     };
   }
 
+  // Owner 2026-12-27: before a resurrection or reincarnation everything the
+  // champion carries is removed; then he has the original items again, new, in
+  // their original slots. Old copies of those vanish from wherever they are.
+  private void RestoreChampionStartingItems(HeroDefinition hero)
+  {
+    if (hero == null || hero.StartingItems == null) return;
+    bool clearPointer = previewHeldChampionCursor != null && string.Equals(
+        previewHeldChampionName, hero.Name, System.StringComparison.OrdinalIgnoreCase);
+
+    // Carried: dungeon items and items received from other champions.
+    var carriedWorld = new List<string>();
+    foreach (WorldWeaponInHand world in itemState.WorldItems.Values)
+      if (string.Equals(world.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+        carriedWorld.Add(world.itemId);
+    foreach (string id in carriedWorld) RemoveItemEverywhere(id);
+    var carriedReceived = new List<string>();
+    foreach (var pair in previewReceivedChampionItems)
+      if (string.Equals(pair.Value.ownerHero, hero.Name, System.StringComparison.OrdinalIgnoreCase))
+        carriedReceived.Add(pair.Key);
+    foreach (string key in carriedReceived)
+    {
+      previewReceivedChampionItems.Remove(key);
+      if (!previewChampionItemInstanceIds.TryGetValue(key, out string id)) continue;
+      previewChampionItemInstanceIds.Remove(key);
+      RemoveItemEverywhere(id);
+    }
+
+    // His original items, wherever they are now.
+    for (int i = 0; i < hero.StartingItems.Count; i++)
+    {
+      string key = ChampionItemSourceKey(hero.Name, i);
+      previewReceivedChampionItems.Remove(key);
+      previewItemCharges.Remove(key);
+      previewPotionPower?.Remove(key);
+      if (!previewChampionItemInstanceIds.TryGetValue(key, out string id)) continue;
+      previewChampionItemInstanceIds.Remove(key);
+      // A torch put into a wall holder now belongs to the dungeon and stays.
+      if (previewItemInstances.TryGetValue(id, out ItemInstance old) && old.Location == "Holder")
+        continue;
+      clearPointer |= previewHeldFloorItemId == id || previewHeldTorchId == id;
+      RemoveItemEverywhere(id);
+    }
+    previewRemovedChampionItemIndexes.Remove(hero.Name);
+    itemState.StartingItemSlots.Remove(hero.Name);
+    deadChampionDrops.Remove(hero.Name);
+    deadChampionDropPlace.Remove(hero.Name);
+    if (clearPointer)
+    {
+      ClearPointerItem();
+      Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+      HideHeldItemPointerOverlay();
+    }
+  }
+
+  private void RemoveItemEverywhere(string id)
+  {
+    previewItemInstances.Remove(id);
+    itemState.WorldItems.Remove(id);
+    previewMovedFloorItems.Remove(id);
+    previewMovedFloorItemOrder.Remove(id);
+    previewChampionFloorIds.Remove(id);
+    previewDroppedTorches.Remove(id);
+    previewDroppedTorchOrder.Remove(id);
+    suspendedThrownItems.RemoveAll(thrown => thrown.id == id);
+    genericThrowsInFlight.RemoveAll(thrown => thrown.id == id);
+    previewItemCharges.Remove(id);
+    previewPotionPower?.Remove(id);
+  }
+
   // Revive: what still lies where the champion died goes back into its slot,
   // and the bones disappear. Items taken or moved away stay where they are.
   private void ReturnDeadChampionItems(HeroDefinition hero)

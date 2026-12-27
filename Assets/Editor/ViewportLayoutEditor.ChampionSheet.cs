@@ -223,6 +223,8 @@ public partial class ViewportLayoutEditor
     previewChampionStamina.Remove(championName);
     previewChampionMana.Remove(championName);
     previewPoisonedChampions.Remove(championName);
+    RestoreChampionStartingItems(HeroDatabase.GetByName(championName));
+    DeleteChampionEarnedClassExperience(championName);
 
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);
