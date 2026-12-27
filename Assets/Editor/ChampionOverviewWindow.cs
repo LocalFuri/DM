@@ -11,14 +11,14 @@ public sealed class ChampionOverviewWindow : EditorWindow
   private const float NameWidth = 95f, ValueWidth = 90f;
 
   private Vector2 scroll;
-  private GUIStyle text, bold, small;
+  private GUIStyle text, bold;
 
   [MenuItem("Tools/Champion Overview &c")]
   private static void Open()
   {
     // A utility window has no tab line above its content.
     ChampionOverviewWindow window = GetWindow<ChampionOverviewWindow>(true, "Champion Overview");
-    window.minSize = new Vector2(1180f, 620f);
+    window.minSize = new Vector2(1180f, 700f);
   }
 
   // Keeps the values up to date while playing in ViewEdit.
@@ -29,7 +29,6 @@ public sealed class ChampionOverviewWindow : EditorWindow
     if (text != null) return;
     text = Black(new GUIStyle(EditorStyles.label));
     bold = Black(new GUIStyle(EditorStyles.boldLabel));
-    small = Black(new GUIStyle(EditorStyles.miniLabel));
   }
 
   // The column backgrounds are light, also in the dark editor theme.
@@ -124,21 +123,23 @@ public sealed class ChampionOverviewWindow : EditorWindow
     for (int i = 0; i < AttributeNames.Length; i++)
       Row(AttributeNames[i], champion.Attribute[i] + "/" + champion.AttributeNormal[i]);
 
-    // Hidden skill n: the n-th subskill of Fighter, Ninja, Priest and Wizard.
-    for (int sub = 0; sub < 4; sub++)
+    // The hidden skills, four under each class.
+    for (int i = 0; i < 4; i++)
     {
-      EditorGUILayout.BeginHorizontal();
-      GUILayout.Label("Hidden Skill " + (sub + 1), text, GUILayout.Width(NameWidth));
-      for (int i = 0; i < 4; i++)
+      GUILayout.Space(4f);
+      GUILayout.Label(ClassNames[i] + " hidden skills", bold);
+      for (int sub = 0; sub < 4; sub++)
       {
         int index = i * 4 + sub;
-        string name = ViewportLayoutEditor.OverviewSubskills[index];
         int rank = ViewportLayoutEditor.OverviewMaxSkillOn ? 15 : champion.SubRank[index];
-        GUILayout.Label(new GUIContent(name + " " + rank,
-            ClassNames[i] + ": " + name + ", " + champion.SubExperience[index] + " XP"),
-            small, GUILayout.Width((width - NameWidth - 25f) / 4f));
+        EditorGUILayout.BeginHorizontal();
+        GUILayout.Label(ViewportLayoutEditor.OverviewSubskills[index], text,
+            GUILayout.Width(NameWidth));
+        GUILayout.Label(rank > 0 ? rank + "  " + ChampionRules.RankName(rank) : "0  -", text,
+            GUILayout.Width(ValueWidth + 20f));
+        GUILayout.Label(champion.SubExperience[index] + " XP", text, GUILayout.Width(ValueWidth));
+        EditorGUILayout.EndHorizontal();
       }
-      EditorGUILayout.EndHorizontal();
     }
 
     Line();
