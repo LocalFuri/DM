@@ -21,6 +21,12 @@ public partial class ViewportLayoutEditor
     public bool exists;
   }
 
+  // A champion's values as the slot screen shows them, by status box (0-3).
+  [Serializable] private struct SavedValues
+  {
+    public int column, health, maxHealth, stamina, maxStamina, mana, maxMana;
+  }
+
   [Serializable] private sealed class SavedGame
   {
     public long savedAt; // local time, DateTime ticks
@@ -33,6 +39,7 @@ public partial class ViewportLayoutEditor
     public ChampionLiveState.Snapshot champions;
     public List<ChampionLiveState.Value> luck = new List<ChampionLiveState.Value>();
     public List<SavedPref> prefs = new List<SavedPref>();
+    public List<SavedValues> values = new List<SavedValues>();
   }
 
   public static string SaveSlotFolder =>
@@ -58,6 +65,23 @@ public partial class ViewportLayoutEditor
         + " - " + (DungeonFacing)saved.facing;
   }
 
+  // Health, stamina and mana lines for each status box of a used slot. Null
+  // for a save made before these were stored.
+  public static string[][] SaveSlotValues(int slot)
+  {
+    SavedGame saved = JsonUtility.FromJson<SavedGame>(File.ReadAllText(SaveSlotPath(slot, ".json")));
+    if (saved == null || saved.values == null || saved.values.Count == 0) return null;
+    var lines = new string[4][];
+    foreach (SavedValues v in saved.values)
+      lines[v.column] = new[]
+      {
+        "HP " + v.health + "/" + v.maxHealth,
+        "ST " + v.stamina + "/" + v.maxStamina,
+        "MA " + v.mana + "/" + v.maxMana
+      };
+    return lines;
+  }
+
   // Every stored setting that belongs to the saved champions.
   private IEnumerable<(string key, int type)> SaveGamePrefKeys(IEnumerable<string> heroes)
   {
@@ -75,7 +99,7 @@ public partial class ViewportLayoutEditor
     yield return (PrefsLearnedSpellRecipesKey, 2);
   }
 
-  public void WriteSaveSlot(int slot, Color32[] picture)
+  public void WriteSaveSlot(int slot, Color32[] picture, Color32[][] inventories)
   {
     SaveItemSession();
     var saved = new SavedGame
@@ -103,15 +127,26 @@ public partial class ViewportLayoutEditor
       saved.prefs.Add(pref);
     }
 
-    Directory.CreateDirectory(SaveSlotFolder);
-    if (picture != null)
+    for (int column = 0; column < 4; column++)
     {
-      var texture = new Texture2D(PreviewWidth, PreviewHeight, TextureFormat.RGBA32, false);
-      texture.SetPixels32(picture);
-      texture.Apply(false);
-      File.WriteAllBytes(SaveSlotPath(slot, ".png"), texture.EncodeToPNG());
-      DestroyImmediate(texture);
+      var hero = GetResurrectedPartyChampion(GetPartySlotAtStatusColumn(column));
+      if (hero == null || hero.Resources == null) continue;
+      saved.values.Add(new SavedValues
+      {
+        column = column,
+        health = GetPreviewChampionHealth(hero),
+        maxHealth = GetPreviewChampionMaximumHealth(hero),
+        stamina = GetChampionStaminaTenths(hero) / 10,
+        maxStamina = GetPreviewChampionMaximumStamina(hero) / 10,
+        mana = GetPreviewChampionMana(hero),
+        maxMana = GetPreviewChampionMaximumMana(hero)
+      });
     }
+
+    Directory.CreateDirectory(SaveSlotFolder);
+    WriteSlotPicture(SaveSlotPath(slot, ".png"), picture);
+    for (int column = 0; column < inventories.Length; column++)
+      WriteSlotPicture(InventoryPicturePath(slot, column), inventories[column]);
     File.WriteAllText(SaveSlotPath(slot, ".json"), JsonUtility.ToJson(saved, true));
     ShowInfo("GAME SAVED");
   }
@@ -123,6 +158,24 @@ public partial class ViewportLayoutEditor
     PausableClock.Toggle(EditorApplication.timeSinceStartup);
     PresentEditModePreviewToGameView();
     Repaint();
+  }
+
+  public static string InventoryPicturePath(int slot, int column) =>
+      SaveSlotPath(slot, "_hero" + (column + 1) + ".png");
+
+  // Without a picture, a file left by the save this one replaces is removed.
+  private static void WriteSlotPicture(string path, Color32[] picture)
+  {
+    if (picture == null)
+    {
+      File.Delete(path);
+      return;
+    }
+    var texture = new Texture2D(PreviewWidth, PreviewHeight, TextureFormat.RGBA32, false);
+    texture.SetPixels32(picture);
+    texture.Apply(false);
+    File.WriteAllBytes(path, texture.EncodeToPNG());
+    DestroyImmediate(texture);
   }
 
   // False when nothing was loaded.
