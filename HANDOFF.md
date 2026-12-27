@@ -1,4 +1,39 @@
-# Handoff 2026-12-26 (newest; the older notes follow below)
+# Handoff 2026-12-27, 22:10 (newest; the older notes follow below)
+
+Read AGENTS.md first (rules and approved features). Unity compiled today's last code at 22:09.
+
+## Save slot screen (diskette on the champion sheet)
+Owner approved the screen; the full rules are in AGENTS.md "Save slot screen".
+Code: Assets/Editor/DmSaveSlotsWindow.cs, ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs, WorldSave.cs.
+
+Changed this evening, not yet confirmed by the owner:
+- Every save closes the screen and the champion's inventory.
+- RESET > DELETE ALL: deletes all saves, saves the current game into slot 1, closes.
+- DELETE replaces the CANCEL button: asks, removes the selected save only, screen stays open.
+- Right mouse = cancel (closes the question, else the screen).
+- Double click on the empty slot (picture or "NOT SAVED YET") saves.
+- The field behind "NOT SAVED YET" pulses orange to yellow every 3 s, black lettering.
+
+## Light (new owner rule, not yet tested)
+- Stairs from level 0 to level 1: D6 unless a torch is in a hand. The D1-D6 click light is dropped;
+  Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs, DropClickLightOnEnteringLevelOne).
+
+## To check next time
+1. Level 0 down to level 1 without a torch (D6), then with a torch in hand.
+2. The evening changes to the save screen listed above.
+3. LOAD restores the world: change doors, switches, items, monsters on one level, save on another,
+   change again, load. Running spells are not saved. Levels now keep their state when revisited.
+4. Champion skill pulse in the left panel (test: Tools > Temp Test Tiggy Fighter).
+
+## Open
+- Remove Tools > Temp Test Tiggy Fighter (ViewportLayoutEditor.SkillPulse.cs) once the pulse is checked.
+- Offered, not decided: Cloak of Night +8 Dexterity and other worn-item bonuses.
+- Offered, not decided: move Tools/DM/Save Viewport Screenshot directly under Tools.
+- Owner may delete the unused Assets/Art/Interface/SaveMenu_224x136.png.
+
+---
+
+# Handoff 2026-12-26
 
 ## Done today (on disk, NOT yet checked by the owner unless noted)
 - Fire, lightning and poison spell damage on monsters (SpellDamageRules.cs, ViewportLayoutEditor.SpellDamage.cs).

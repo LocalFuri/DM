@@ -519,6 +519,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (saving)
       {
         game.WriteSaveSlot(slot, picture, inventories, eyes);
+        game.CloseSheetAfterSave();
         Close(); // owner 2026-12-27: every save closes the screen
         return;
       }

@@ -18,6 +18,10 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // After a save the inventory closes too, without the exit sound (owner
+  // 2026-12-27).
+  public void CloseSheetAfterSave() => CloseChampionSheet(false);
+
   private void OpenSaveSlots()
   {
     if (this == null || EditorWindow.HasOpenInstances<DmSaveSlotsWindow>()) return;

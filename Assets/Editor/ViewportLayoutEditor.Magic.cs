@@ -426,6 +426,25 @@ public partial class ViewportLayoutEditor
     previewDungeonLightStage = stage;
   }
 
+  // Owner 2026-12-27: going from level 0 down to level 1 is D6 unless a torch
+  // is in a hand. The light a D1-D6 click left is removed; torches, Illumulet
+  // and running light or darkness spells still count.
+  private void DropClickLightOnEnteringLevelOne()
+  {
+    int spellLight = 0;
+    if (previewSpellTimers != null)
+      foreach (PreviewSpellTimer timer in previewSpellTimers)
+        if (timer.kind == PreviewSpellTimerKind.Light)
+          spellLight -= System.Math.Sign(timer.value)
+              * DosLightPowerToLightAmount[Mathf.Abs(timer.value)];
+    previewMagicBrightness = spellLight;
+    int palette = ComputeDosLightPalette();
+    if (palette >= 0) previewDungeonLightStage = palette + 1;
+    // Stage 6 stored = no click light after a recompile.
+    EditorPrefs.SetInt(PrefsLightBrightnessKey, previewMagicBrightness);
+    EditorPrefs.SetInt(PrefsLightStageKey, 6);
+  }
+
   // Testing aid for a D1-D6 click: cancels all light and darkness timers, puts
   // held torches into the backpack and sets the level. The light it leaves does
   // not fade; later spells and torches add to it.

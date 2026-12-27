@@ -178,13 +178,14 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - Up to 15 slots, 5 per row, newest first. On opening, used slots plus the next empty one show; the empty one shows the current game and "NOT SAVED YET" and is selected by default.
 - Picture: game with inventory closed, 1x sharp, no movement arrows; big white level line (not bold); date `dd.MM.yyyy`, time `HH:mm:ss` below; no HP/ST/MA numbers on the picture; green frame on the selected slot.
 - Buttons SAVE, LOAD, DELETE (asks, then removes only the selected slot; screen stays open), RESET. Right mouse or Escape closes the question, else the screen; right mouse and the CANCEL button in a question play Pop04.wav. Questions use the DOS menu panel art, not Windows dialogs, with a space before "?".
-- SAVE (and confirming OVERWRITE) saves and closes the screen; the newest save is in slot 1 at the next opening.
+- SAVE (and confirming OVERWRITE) saves and closes the screen and the inventory; the newest save is in slot 1 at the next opening.
 - RESET deletes all slots, saves the current game into slot 1 and closes the screen.
 - Double click on a used slot (picture or date) loads it; on the empty slot (picture or "NOT SAVED YET") saves. The field behind "NOT SAVED YET" pulses orange to yellow, 3 s per pulse.
 - A click on a champion box in a slot picture shows the saved inventory (look only); holding the eye there shows the stats.
 Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs and WorldSave.cs.
 
 ## Implemented – waiting for owner check
+- Light from level 0 to level 1 (owner rule 2026-12-27): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`).
 - Save slots, world state (2026-12-27): LOAD restores doors, pits, used locks, wall switches per level and all monsters (ViewportLayoutEditor.WorldSave.cs, `DungeonMap.Capture/Restore`); levels now keep their state when left and revisited. Running spells are not saved. Test: change things on one level, save on another, change, load
 - Tools > Monster Overview (2026-12-26): all 27 types with DOS values; tunes Aggressive only (sight, move wait, attack wait, damage), saved in Assets/Editor/MonsterTuning.json; MonsterTuning.cs, MonsterOverviewWindow.cs
 - Screamer attack damages champions (2026-12-26, CSBwin formula, Wisdom reduces it, one hit per group strike; not compiled or compared with DOS): MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs
