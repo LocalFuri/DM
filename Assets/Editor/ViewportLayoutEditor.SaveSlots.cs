@@ -10,8 +10,8 @@ using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Writing and reading the save
 // slots (owner 2026-12-27). A slot is slotNN.json plus slotNN.png. Saved: party,
-// champion values and experience, items, party position and the Hall portcullis.
-// Not saved yet: other doors, switches, pits, monsters, spells and lights.
+// champion values and experience, items, party position, and per level the doors,
+// pits, used locks and wall switches, and all monsters. Running spells are not.
 public partial class ViewportLayoutEditor
 {
   [Serializable] private sealed class SavedPref
@@ -19,12 +19,6 @@ public partial class ViewportLayoutEditor
     public string key, text;
     public int type, number; // type: 0 yes/no, 1 number, 2 text
     public bool exists;
-  }
-
-  // A champion's values as the slot screen shows them, by status box (0-3).
-  [Serializable] private struct SavedValues
-  {
-    public int column, health, maxHealth, stamina, maxStamina, mana, maxMana;
   }
 
   [Serializable] private sealed class SavedGame
@@ -39,7 +33,8 @@ public partial class ViewportLayoutEditor
     public ChampionLiveState.Snapshot champions;
     public List<ChampionLiveState.Value> luck = new List<ChampionLiveState.Value>();
     public List<SavedPref> prefs = new List<SavedPref>();
-    public List<SavedValues> values = new List<SavedValues>();
+    public List<LevelState> levels = new List<LevelState>();
+    public List<SavedMonster> monsters = new List<SavedMonster>();
   }
 
   public static string SaveSlotFolder =>
@@ -65,23 +60,6 @@ public partial class ViewportLayoutEditor
         + " - " + (DungeonFacing)saved.facing;
   }
 
-  // Health, stamina and mana lines for each status box of a used slot. Null
-  // for a save made before these were stored.
-  public static string[][] SaveSlotValues(int slot)
-  {
-    SavedGame saved = JsonUtility.FromJson<SavedGame>(File.ReadAllText(SaveSlotPath(slot, ".json")));
-    if (saved == null || saved.values == null || saved.values.Count == 0) return null;
-    var lines = new string[4][];
-    foreach (SavedValues v in saved.values)
-      lines[v.column] = new[]
-      {
-        "HP " + v.health + "/" + v.maxHealth,
-        "ST " + v.stamina + "/" + v.maxStamina,
-        "MA " + v.mana + "/" + v.maxMana
-      };
-    return lines;
-  }
-
   // Every stored setting that belongs to the saved champions.
   private IEnumerable<(string key, int type)> SaveGamePrefKeys(IEnumerable<string> heroes)
   {
@@ -99,7 +77,8 @@ public partial class ViewportLayoutEditor
     yield return (PrefsLearnedSpellRecipesKey, 2);
   }
 
-  public void WriteSaveSlot(int slot, Color32[] picture, Color32[][] inventories)
+  public void WriteSaveSlot(int slot, Color32[] picture, Color32[][] inventories,
+      Color32[][] eyes)
   {
     SaveItemSession();
     var saved = new SavedGame
@@ -127,26 +106,16 @@ public partial class ViewportLayoutEditor
       saved.prefs.Add(pref);
     }
 
-    for (int column = 0; column < 4; column++)
-    {
-      var hero = GetResurrectedPartyChampion(GetPartySlotAtStatusColumn(column));
-      if (hero == null || hero.Resources == null) continue;
-      saved.values.Add(new SavedValues
-      {
-        column = column,
-        health = GetPreviewChampionHealth(hero),
-        maxHealth = GetPreviewChampionMaximumHealth(hero),
-        stamina = GetChampionStaminaTenths(hero) / 10,
-        maxStamina = GetPreviewChampionMaximumStamina(hero) / 10,
-        mana = GetPreviewChampionMana(hero),
-        maxMana = GetPreviewChampionMaximumMana(hero)
-      });
-    }
+    saved.levels = CaptureAllLevels();
+    saved.monsters = CaptureMonsters();
 
     Directory.CreateDirectory(SaveSlotFolder);
     WriteSlotPicture(SaveSlotPath(slot, ".png"), picture);
     for (int column = 0; column < inventories.Length; column++)
+    {
       WriteSlotPicture(InventoryPicturePath(slot, column), inventories[column]);
+      WriteSlotPicture(EyePicturePath(slot, column), eyes[column]);
+    }
     File.WriteAllText(SaveSlotPath(slot, ".json"), JsonUtility.ToJson(saved, true));
     ShowInfo("GAME SAVED");
   }
@@ -162,6 +131,9 @@ public partial class ViewportLayoutEditor
 
   public static string InventoryPicturePath(int slot, int column) =>
       SaveSlotPath(slot, "_hero" + (column + 1) + ".png");
+
+  public static string EyePicturePath(int slot, int column) =>
+      SaveSlotPath(slot, "_eye" + (column + 1) + ".png");
 
   // Without a picture, a file left by the save this one replaces is removed.
   private static void WriteSlotPicture(string path, Color32[] picture)
@@ -194,12 +166,23 @@ public partial class ViewportLayoutEditor
     // portcullis flag must be set before, because loading the map uses it.
     bool passedBefore = HallPortcullisPassed;
     EditorPrefs.SetBool(HallPortcullisKey, saved.portcullisPassed);
+    // What this session remembers about other levels must not leak into the load.
+    var rememberedBefore = new Dictionary<int, LevelState>(rememberedLevels);
+    rememberedLevels.Clear();
     if (!TryLoadPreviewLevel(saved.level))
     {
+      rememberedLevels.Clear();
+      foreach (var pair in rememberedBefore) rememberedLevels[pair.Key] = pair.Value;
       EditorPrefs.SetBool(HallPortcullisKey, passedBefore);
       Debug.LogError("SAVE SLOT: level " + saved.level + " could not be loaded.");
       return false;
     }
+
+    // Saves from before the dungeon was stored have no levels and no monsters.
+    rememberedLevels.Clear();
+    foreach (LevelState state in saved.levels) rememberedLevels[state.level] = state;
+    ReturnToLevel(saved.level);
+    if (saved.monsters.Count > 0) RestoreMonsters(saved.monsters);
 
     foreach (SavedPref pref in saved.prefs)
       if (!pref.exists) EditorPrefs.DeleteKey(pref.key);

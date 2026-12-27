@@ -48,6 +48,7 @@ public partial class ViewportLayoutEditor
     EditorPrefs.DeleteKey(HallPortcullisKey);
     if (wasPassed && window.previewDungeonLevel == 0)
       window.previewMiniMap?.ResetDoorsToInitialState();
+    if (wasPassed) window.rememberedLevels.Remove(0);
     window.ResetAllItems();
     ShowInfo("ITEMS RESET");
     window.RefreshOverviewSource();

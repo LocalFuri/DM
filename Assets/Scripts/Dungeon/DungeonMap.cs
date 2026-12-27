@@ -74,6 +74,75 @@ namespace DM.Dungeon
       return true;
     }
 
+    // ---------------------------------------------------------------- save game
+
+    [Serializable] public struct SavedDoor { public int x, y, state; }
+    [Serializable] public struct SavedPit { public int x, y, openBit; }
+    [Serializable] public struct SavedLock { public int x, y, cell, ordinal; }
+
+    // Everything on this map that play can change.
+    [Serializable] public sealed class Snapshot
+    {
+      public List<SavedDoor> doors = new List<SavedDoor>();
+      public List<SavedPit> pits = new List<SavedPit>();
+      public List<SavedLock> usedLocks = new List<SavedLock>();
+      public bool onPlate;
+      public int plateX, plateY;
+    }
+
+    public Snapshot Capture()
+    {
+      var saved = new Snapshot();
+      foreach (var entry in _doors)
+      {
+        DoorData door = entry.Value;
+        // A moving door is saved where it was heading.
+        int state = door.Opening ? 0 : door.Closing ? 4 : door.CurrentState;
+        saved.doors.Add(new SavedDoor { x = entry.Key.x, y = entry.Key.y, state = state });
+      }
+      foreach (Vector2Int pit in _initialSwitchPitOpenBits.Keys)
+        saved.pits.Add(new SavedPit
+          { x = pit.x, y = pit.y, openBit = GetTile(pit.x, pit.y).Raw & 0x08 });
+      foreach (DoorExportLocation used in _usedKeyDoorSensors)
+        saved.usedLocks.Add(new SavedLock
+          { x = used.x, y = used.y, cell = used.cell, ordinal = used.thing.OrnamentOrdinal });
+      saved.onPlate = _lastPortcullisPlate.HasValue;
+      if (saved.onPlate)
+      {
+        saved.plateX = _lastPortcullisPlate.Value.x;
+        saved.plateY = _lastPortcullisPlate.Value.y;
+      }
+      return saved;
+    }
+
+    public void Restore(Snapshot saved)
+    {
+      _openingKeySensors.Clear();
+      _lastOpenedDoor = null;
+      _lastOpeningKeySensor = null;
+      foreach (SavedDoor entry in saved.doors)
+      {
+        if (!TryGetDoorData(entry.x, entry.y, out DoorData door)) continue;
+        door.CurrentState = entry.state;
+        door.Opening = false;
+        door.Closing = false;
+        door.OpeningElapsedSeconds = 0;
+      }
+      foreach (SavedPit entry in saved.pits)
+      {
+        DungeonTile pit = GetTile(entry.x, entry.y);
+        pit.Raw = (pit.Raw & ~0x08) | entry.openBit;
+      }
+      _usedKeyDoorSensors.Clear();
+      foreach (SavedLock entry in saved.usedLocks)
+        if (_keyDoorSensors.TryGetValue(new Vector2Int(entry.x, entry.y), out var sensors))
+          foreach (DoorExportLocation record in sensors)
+            if (record.cell == entry.cell && record.thing.OrnamentOrdinal == entry.ordinal)
+              _usedKeyDoorSensors.Add(record);
+      _lastPortcullisPlate = saved.onPlate
+          ? new Vector2Int(saved.plateX, saved.plateY) : (Vector2Int?)null;
+    }
+
     // D19: player-operated native door button; reuse the existing opening scheduler.
     public bool TryOpenDoorFromButton(int x, int y)
     {

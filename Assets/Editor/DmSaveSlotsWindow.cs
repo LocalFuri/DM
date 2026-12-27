@@ -18,34 +18,38 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   // Not kept over a recompile: the window then closes itself.
   [NonSerialized] private ViewportLayoutEditor game;
   [NonSerialized] private Color32[] picture;
-  [NonSerialized] private Color32[][] inventories;
+  [NonSerialized] private Color32[][] inventories, eyes;
+  private Texture2D viewingEye; // the same inventory with the Eye held, or null
+  private bool eyeHeld;
   private Texture2D viewing; // a saved inventory shown large, or null
   [NonSerialized] private bool resumeOnClose;
   private int selected;
   private string note = string.Empty;
-  private string asking; // "SAVE" or "LOAD" while the question panel is open
+  private string asking; // "SAVE", "LOAD" or "RESET" while the question is open
   private Texture2D panel;
+  private bool justReset; // only the slot RESET wrote is shown until reopened
+  private Texture2D preview; // the picture SAVE would store now
   private byte[] font;
   private readonly Texture2D[] pictures = new Texture2D[Slots];
   private readonly DateTime?[] times = new DateTime?[Slots];
   private readonly string[] places = new string[Slots];
-  private readonly string[][][] values = new string[Slots][][];
   private readonly Dictionary<string, Texture2D> labels = new Dictionary<string, Texture2D>();
 
   public static void Open(ViewportLayoutEditor game, Color32[] picture,
-      Color32[][] inventories)
+      Color32[][] inventories, Color32[][] eyes)
   {
     var window = CreateInstance<DmSaveSlotsWindow>();
     window.game = game;
     window.picture = picture;
     window.inventories = inventories;
+    window.eyes = eyes;
     if (!PausableClock.IsPaused)
     {
       PausableClock.Toggle(EditorApplication.timeSinceStartup);
       window.resumeOnClose = true;
     }
     for (int slot = 0; slot < Slots; slot++) window.ReadSlot(slot);
-    window.selected = window.ShownSlots()[0];
+    window.SelectNewSlot();
 #if UNITY_EDITOR_WIN
     IntPtr unityWindow = GetActiveWindow();
 #endif
@@ -105,7 +109,6 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     pictures[slot] = null;
     times[slot] = ViewportLayoutEditor.SaveSlotTime(slot);
     places[slot] = times[slot] == null ? null : ViewportLayoutEditor.SaveSlotPlace(slot);
-    values[slot] = times[slot] == null ? null : ViewportLayoutEditor.SaveSlotValues(slot);
     string path = ViewportLayoutEditor.SaveSlotPath(slot, ".png");
     if (times[slot] == null || !File.Exists(path)) return;
     pictures[slot] = LoadPicture(path);
@@ -121,8 +124,16 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (times[slot] != null) shown.Add(slot);
     shown.Sort((a, b) => times[b].Value.CompareTo(times[a].Value));
     int free = Array.FindIndex(times, time => time == null); // -1 when all are used
-    if (free >= 0) shown.Add(free);
+    if (free >= 0 && !justReset) shown.Add(free);
     return shown;
+  }
+
+  // SAVE goes to the next free slot unless another one is clicked (owner
+  // 2026-12-27). With all slots used, the newest save is selected.
+  private void SelectNewSlot()
+  {
+    int free = Array.FindIndex(times, time => time == null);
+    selected = free >= 0 && !justReset ? free : ShownSlots()[0];
   }
 
   // The number of a slot as the player sees it.
@@ -138,6 +149,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (label != null) DestroyImmediate(label);
     labels.Clear();
     if (panel != null) DestroyImmediate(panel);
+    if (preview != null) DestroyImmediate(preview);
     CloseInventory();
   }
 
@@ -205,16 +217,19 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       Fill(new Rect(cell.x - 3, cell.y - 3, cell.width + 6, cell.height + 6),
           slot == selected ? new Color32(0, 219, 0, 255) : Black);
       Fill(cell, Black);
-      bool withValues = pictures[slot] != null && values[slot] != null;
-      if (withValues)
-        PictureWithValues(slot, cell, zoom);
-      else if (pictures[slot] != null)
+      if (pictures[slot] != null)
         GUI.DrawTexture(cell, pictures[slot], ScaleMode.StretchToFill, false);
+      else if (times[slot] == null && picture != null)
+      {
+        // The next new save shows what SAVE would store (owner 2026-12-27).
+        GUI.DrawTexture(cell, Preview(), ScaleMode.StretchToFill, false);
+        var field = new Rect(cell.x, cell.yMax + 6f, cell.width, textHeight - 6f);
+        Recessed(field);
+        Label("NOT SAVED YET", field.center.x, field.center.y - 6f, 2f);
+      }
       else
         Label((i + 1).ToString(), cell.center.x, cell.center.y - 9f, 3f);
-      if (withValues)
-        Label(places[slot], cell.center.x, cell.y + 188f * zoom, 2f * zoom);
-      else if (places[slot] != null)
+      if (places[slot] != null)
       {
         // Big white place name over the picture's small line, not bold
         // (owner 2026-12-27).
@@ -228,6 +243,19 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         Label(times[slot].Value.ToString("dd'.'MM'.'yyyy"), field.center.x, field.y + 8f, 2f);
         Label(times[slot].Value.ToString("HH':'mm':'ss"), field.center.x, field.y + 26f, 2f);
       }
+      // A double click on a saved picture or its date loads it at once (owner
+      // 2026-12-27). The champion boxes keep opening the inventory.
+      Vector2 mouse = current.mousePosition;
+      if (live && times[slot] != null && current.type == EventType.MouseDown
+          && current.button == 0 && current.clickCount == 2
+          && new Rect(cell.x, cell.y, cell.width, cell.height + textHeight).Contains(mouse)
+          && (mouse.y >= cell.y + 29f * zoom || mouse.x >= cell.x + 276f * zoom))
+      {
+        current.Use();
+        selected = slot;
+        note = string.Empty;
+        Carry(false, slot);
+      }
       // Before the slot's own button, so a champion box takes the click first.
       if (live && times[slot] != null) ChampionBoxes(slot, cell, zoom);
       if (live && GUI.Button(new Rect(cell.x, cell.y, cell.width, cell.height + textHeight),
@@ -239,7 +267,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       }
     }
 
-    string[] buttons = { "SAVE", "LOAD", "CANCEL", "QUIT" };
+    string[] buttons = { "SAVE", "LOAD", "CANCEL", "RESET" };
     float buttonWidth = (gridWidth - 3 * gap) / 4f;
     for (int i = 0; i < buttons.Length; i++)
       if (Button(new Rect(box.x + pad + i * (buttonWidth + gap), box.yMax - pad - buttonHeight,
@@ -250,28 +278,18 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     if (viewing != null) DrawInventory(width, height);
   }
 
-  // The picture with health, stamina and mana under each champion (owner
-  // 2026-12-27). To make room without covering anything, the dungeon part
-  // (picture rows 33-169) is drawn lower, into the empty space under it.
-  private void PictureWithValues(int slot, Rect cell, float zoom)
+  private Texture2D Preview()
   {
-    PictureSlice(pictures[slot], cell, zoom, 0, 29, 0);
-    PictureSlice(pictures[slot], cell, zoom, 33, 137, 50);
-    for (int column = 0; column < 4; column++)
+    if (preview == null)
     {
-      if (values[slot][column] == null) continue;
-      for (int line = 0; line < 3; line++)
-        Label(values[slot][column][line], cell.x + (column * 69f + 33.5f) * zoom,
-            cell.y + (29f + 7f * line) * zoom, zoom);
+      preview = new Texture2D(320, 200, TextureFormat.RGBA32, false)
+      {
+        filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
+      };
+      preview.SetPixels32(picture);
+      preview.Apply(false);
     }
-  }
-
-  // Some rows of a 320x200 picture, counted from the top, drawn at another row.
-  private static void PictureSlice(Texture2D picture, Rect cell, float zoom, int from, int count, int to)
-  {
-    GUI.DrawTextureWithTexCoords(
-        new Rect(cell.x, cell.y + to * zoom, cell.width, count * zoom), picture,
-        new Rect(0f, 1f - (from + count) / 200f, 1f, count / 200f), false);
+    return preview;
   }
 
   // The four champion boxes at the top of a slot picture (69 apart, 67x29).
@@ -279,14 +297,17 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   {
     for (int column = 0; column < 4; column++)
     {
-      // The values under a box belong to it.
-      var box = new Rect(cell.x + column * 69f * zoom, cell.y, 67f * zoom,
-          (values[slot] != null ? 50f : 29f) * zoom);
+      var box = new Rect(cell.x + column * 69f * zoom, cell.y, 67f * zoom, 29f * zoom);
       if (!GUI.Button(box, GUIContent.none, GUIStyle.none)) continue;
       selected = slot;
       note = string.Empty;
       string path = ViewportLayoutEditor.InventoryPicturePath(slot, column);
-      if (File.Exists(path)) viewing = LoadPicture(path);
+      if (File.Exists(path))
+      {
+        viewing = LoadPicture(path);
+        string eyePath = ViewportLayoutEditor.EyePicturePath(slot, column);
+        if (File.Exists(eyePath)) viewingEye = LoadPicture(eyePath);
+      }
       else if (!Enumerable.Range(0, 4).Any(
           other => File.Exists(ViewportLayoutEditor.InventoryPicturePath(slot, other))))
         note = "SAVE AGAIN TO SEE INVENTORIES";
@@ -294,20 +315,33 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     }
   }
 
-  // The saved inventory, large over the slots. Any click closes it.
+  // The saved inventory, large over the slots. As in the game, the Eye shows the
+  // statistics while the left button is held on it; a click elsewhere closes.
   private void DrawInventory(float width, float height)
   {
     Fill(new Rect(0, 0, width, height), new Color32(0, 0, 0, 200));
     float perPoint = EditorGUIUtility.pixelsPerPoint;
     float zoom = Mathf.Max(1f, Mathf.Floor(
         Mathf.Min(width / 320f, height / 200f) * perPoint * 0.9f)) / perPoint;
-    GUI.DrawTexture(new Rect(Mathf.Round((width - 320f * zoom) / 2f),
-        Mathf.Round((height - 200f * zoom) / 2f), 320f * zoom, 200f * zoom),
-        viewing, ScaleMode.StretchToFill, false);
-    if (Event.current.type == EventType.MouseDown)
+    var shown = new Rect(Mathf.Round((width - 320f * zoom) / 2f),
+        Mathf.Round((height - 200f * zoom) / 2f), 320f * zoom, 200f * zoom);
+    GUI.DrawTexture(shown, eyeHeld && viewingEye != null ? viewingEye : viewing,
+        ScaleMode.StretchToFill, false);
+    var eye = new Rect(shown.x + 12f * zoom, shown.y + 46f * zoom, 16f * zoom, 16f * zoom);
+    if (eyeHeld && viewingEye == null)
+      Label("SAVE AGAIN TO SEE THE STATS", width / 2f, shown.yMax + 8f, 2f);
+
+    Event current = Event.current;
+    if (current.type == EventType.MouseDown)
     {
-      Event.current.Use();
-      CloseInventory();
+      current.Use();
+      if (current.button == 0 && eye.Contains(current.mousePosition)) eyeHeld = true;
+      else CloseInventory();
+      Repaint();
+    }
+    else if (current.rawType == EventType.MouseUp && eyeHeld)
+    {
+      eyeHeld = false;
       Repaint();
     }
   }
@@ -316,6 +350,9 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   {
     if (viewing != null) DestroyImmediate(viewing);
     viewing = null;
+    if (viewingEye != null) DestroyImmediate(viewingEye);
+    viewingEye = null;
+    eyeHeld = false;
   }
 
   private static Texture2D LoadPicture(string path)
@@ -353,21 +390,24 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     GUI.DrawTextureWithTexCoords(new Rect(box.x, box.y + upper * zoom, box.width, lower * zoom),
         panel, new Rect(0f, 0f, 1f, lower / 136f));
 
-    bool saving = asking == "SAVE";
-    Label(saving ? "OVERWRITE SLOT " + ScreenNumber(selected) + " ?"
+    bool saving = asking == "SAVE", resetting = asking == "RESET";
+    Label(resetting ? "DELETE ALL SAVES ?"
+        : saving ? "OVERWRITE SLOT " + ScreenNumber(selected) + " ?"
         : "LOAD SLOT " + ScreenNumber(selected) + " ?", box.center.x, box.y + 21f * zoom, zoom);
-    Label(saving ? "THE OLD SAVE WILL BE LOST" : "UNSAVED PROGRESS WILL BE LOST",
+    Label(resetting ? "THIS CANNOT BE UNDONE"
+        : saving ? "THE OLD SAVE WILL BE LOST" : "UNSAVED PROGRESS WILL BE LOST",
         box.center.x, box.y + 35f * zoom, zoom);
 
     // The two lower buttons of the picture.
     var yes = new Rect(box.x + 11f * zoom, box.y + 63f * zoom, 96f * zoom, 24f * zoom);
     var no = new Rect(box.x + 118f * zoom, yes.y, yes.width, yes.height);
-    Label(saving ? "OVERWRITE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
+    Label(resetting ? "DELETE ALL" : saving ? "OVERWRITE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
     Label("CANCEL", no.center.x, no.center.y - 3f * zoom, zoom);
     if (GUI.Button(yes, GUIContent.none, GUIStyle.none))
     {
       asking = null;
-      Carry(saving, selected);
+      if (resetting) DeleteAllSaves();
+      else Carry(saving, selected);
       Repaint();
     }
     else if (GUI.Button(no, GUIContent.none, GUIStyle.none))
@@ -388,15 +428,36 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       Close();
       GUIUtility.ExitGUI();
     }
-    if (button == "QUIT") note = "QUIT GAME IS NOT BUILT YET";
-    else if (button == "LOAD" && times[slot] == null) note = "THIS SLOT IS EMPTY";
+    if (button == "LOAD" && times[slot] == null) note = "THIS SLOT IS EMPTY";
     else if (button == "SAVE" && times[slot] == null) Carry(true, slot);
-    else asking = button; // SAVE over a used slot, or LOAD
+    else asking = button; // SAVE over a used slot, LOAD or RESET
     Repaint();
   }
 
   private static void PlayCancelSound() => ViewportLayoutEditor.PlayEditorPreviewClip(
       AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Pop04.wav"));
+
+  // RESET (owner 2026-12-27): every slot's data and pictures are deleted, then the
+  // game being played is saved into the first slot.
+  private void DeleteAllSaves()
+  {
+    // Without the folder nothing was ever saved.
+    if (Directory.Exists(ViewportLayoutEditor.SaveSlotFolder))
+      for (int slot = 0; slot < Slots; slot++)
+      {
+        File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".json"));
+        File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".png"));
+        for (int column = 0; column < 4; column++)
+        {
+          File.Delete(ViewportLayoutEditor.InventoryPicturePath(slot, column));
+          File.Delete(ViewportLayoutEditor.EyePicturePath(slot, column));
+        }
+      }
+    for (int slot = 0; slot < Slots; slot++) ReadSlot(slot);
+    // Owner 2026-12-27: after RESET only that one picture shows.
+    justReset = true;
+    Carry(true, 0);
+  }
 
   private void Carry(bool saving, int slot)
   {
@@ -406,8 +467,9 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (this == null || game == null) return;
       if (saving)
       {
-        game.WriteSaveSlot(slot, picture, inventories);
+        game.WriteSaveSlot(slot, picture, inventories, eyes);
         ReadSlot(slot);
+        SelectNewSlot();
       }
       else if (game.ReadSaveSlot(slot))
       {

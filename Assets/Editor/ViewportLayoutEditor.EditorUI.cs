@@ -2274,6 +2274,7 @@ public partial class ViewportLayoutEditor
         return false;
       }
 
+      LeaveLevelForLoad(level);
       previewMiniMap = loadedMap;
       ApplyRememberedDoors(loadedMap, level);
       LoadPreviewDoorTilesFromMap(previewMiniMap);
@@ -2293,6 +2294,7 @@ public partial class ViewportLayoutEditor
       // The resolved all-level placement database is authoritative. Missing
       // data must never trigger synthetic Hall ornament generation.
       LoadPreviewFeaturesFromDatabase();
+      ReturnToLevel(level);
 
       lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;

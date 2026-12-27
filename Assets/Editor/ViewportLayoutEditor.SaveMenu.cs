@@ -21,7 +21,9 @@ public partial class ViewportLayoutEditor
   private void OpenSaveSlots()
   {
     if (this == null || EditorWindow.HasOpenInstances<DmSaveSlotsWindow>()) return;
-    DmSaveSlotsWindow.Open(this, CaptureGameViewPicture(), CaptureInventoryPictures());
+    Color32[] view = CaptureGameViewPicture();
+    Color32[][] inventories = CaptureInventoryPictures(out Color32[][] eyes);
+    DmSaveSlotsWindow.Open(this, view, inventories, eyes);
   }
 
   // The game as it looks with the inventory closed, 320x200, bottom row first.
@@ -42,9 +44,13 @@ public partial class ViewportLayoutEditor
 
   // The inventory of each living champion, by status box from the left (0-3),
   // so a click on that box in a save slot can show it (owner 2026-12-27).
-  private Color32[][] CaptureInventoryPictures()
+  // "eyes" holds the same inventory with the statistics the Eye shows.
+  private Color32[][] CaptureInventoryPictures(out Color32[][] eyes)
   {
     var pictures = new Color32[4][];
+    eyes = new Color32[4][];
+    bool eyeStats = championEyeStatsVisible, eyeMoved = championEyeMoved,
+        eyeMiddle = championEyeMiddle, eyePressed = championEyePressed;
     bool sheet = championSheetVisible;
     string name = championSheetName;
     try
@@ -55,13 +61,23 @@ public partial class ViewportLayoutEditor
         if (hero == null || GetPreviewChampionHealth(hero) <= 0) continue;
         championSheetVisible = true;
         championSheetName = hero.Name;
+        championEyeStatsVisible = championEyeMoved = championEyePressed = false;
+        championEyeMiddle = eyeMiddle;
         pictures[column] = ComposePicture();
+        // As while the left button is held on the Eye.
+        championEyeStatsVisible = championEyeMoved = championEyePressed = true;
+        championEyeMiddle = false;
+        eyes[column] = ComposePicture();
       }
     }
     finally
     {
       championSheetVisible = sheet;
       championSheetName = name;
+      championEyeStatsVisible = eyeStats;
+      championEyeMoved = eyeMoved;
+      championEyeMiddle = eyeMiddle;
+      championEyePressed = eyePressed;
       RefreshEditModePreview();
     }
     return pictures;
