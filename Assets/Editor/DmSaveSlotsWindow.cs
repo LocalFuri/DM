@@ -25,7 +25,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   [NonSerialized] private bool resumeOnClose;
   private int selected;
   private string note = string.Empty;
-  private string asking; // "SAVE", "LOAD" or "RESET" while the question is open
+  private string asking; // "SAVE", "LOAD", "DELETE" or "RESET" while the question is open
   private Texture2D panel;
   private Texture2D preview; // the picture SAVE would store now
   private byte[] font;
@@ -174,6 +174,22 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       return;
     }
 
+    // Right mouse is Cancel (owner 2026-12-27): it closes the question, else the
+    // screen. Over a shown inventory DrawInventory closes that one.
+    if (current.type == EventType.MouseDown && current.button == 1 && viewing == null)
+    {
+      current.Use();
+      PlayCancelSound();
+      if (asking == null)
+      {
+        Close();
+        GUIUtility.ExitGUI();
+      }
+      asking = null;
+      Repaint();
+      return;
+    }
+
     float width = position.width, height = position.height;
     Fill(new Rect(0, 0, width, height), Black);
 
@@ -224,7 +240,13 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         GUI.DrawTexture(cell, Preview(), ScaleMode.StretchToFill, false);
         var field = new Rect(cell.x, cell.yMax + 6f, cell.width, textHeight - 6f);
         Recessed(field);
+        // The field's face pulses; black lettering stays readable on yellow.
+        Fill(new Rect(field.x + 3f, field.y + 3f, field.width - 6f, field.height - 6f),
+            Color.Lerp(Orange, new Color32(255, 255, 0, 255), Pulse));
+        Color tint = GUI.color; // the lettering is white, so this colours it
+        GUI.color = Color.black;
         Label("NOT SAVED YET", field.center.x, field.center.y - 6f, 2f);
+        GUI.color = tint;
       }
       else
         Label((i + 1).ToString(), cell.center.x, cell.center.y - 9f, 3f);
@@ -255,6 +277,18 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         note = string.Empty;
         Carry(false, slot);
       }
+      // A double click on the empty slot's picture or "NOT SAVED YET" saves at
+      // once (owner 2026-12-27).
+      if (live && times[slot] == null && current.type == EventType.MouseDown
+          && current.button == 0 && current.clickCount == 2
+          && new Rect(cell.x, cell.y, cell.width, cell.height + textHeight)
+              .Contains(current.mousePosition))
+      {
+        current.Use();
+        selected = slot;
+        note = string.Empty;
+        Carry(true, slot);
+      }
       // Before the slot's own button, so a champion box takes the click first.
       if (live && times[slot] != null) ChampionBoxes(slot, cell, zoom);
       if (live && GUI.Button(new Rect(cell.x, cell.y, cell.width, cell.height + textHeight),
@@ -266,7 +300,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       }
     }
 
-    string[] buttons = { "SAVE", "LOAD", "CANCEL", "RESET" };
+    string[] buttons = { "SAVE", "LOAD", "DELETE", "RESET" };
     float buttonWidth = (gridWidth - 3 * gap) / 4f;
     for (int i = 0; i < buttons.Length; i++)
       if (Button(new Rect(box.x + pad + i * (buttonWidth + gap), box.yMax - pad - buttonHeight,
@@ -275,6 +309,19 @@ public sealed class DmSaveSlotsWindow : EditorWindow
 
     if (asking != null) DrawQuestion(width, height);
     if (viewing != null) DrawInventory(width, height);
+  }
+
+  // The field behind "NOT SAVED YET" pulses every 3 seconds from orange to yellow
+  // (owner 2026-12-27).
+  private static float Pulse => 0.5f
+      + 0.5f * Mathf.Cos((float)(EditorApplication.timeSinceStartup % 3.0 / 3.0 * 2.0 * Math.PI));
+  private double nextPulseFrame;
+
+  private void Update()
+  {
+    if (EditorApplication.timeSinceStartup < nextPulseFrame) return;
+    nextPulseFrame = EditorApplication.timeSinceStartup + 0.05;
+    Repaint();
   }
 
   private Texture2D Preview()
@@ -389,23 +436,26 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     GUI.DrawTextureWithTexCoords(new Rect(box.x, box.y + upper * zoom, box.width, lower * zoom),
         panel, new Rect(0f, 0f, 1f, lower / 136f));
 
-    bool saving = asking == "SAVE", resetting = asking == "RESET";
+    bool saving = asking == "SAVE", resetting = asking == "RESET",
+        deleting = asking == "DELETE";
     Label(resetting ? "DELETE ALL SAVES ?"
         : saving ? "OVERWRITE SLOT " + ScreenNumber(selected) + " ?"
+        : deleting ? "DELETE SLOT " + ScreenNumber(selected) + " ?"
         : "LOAD SLOT " + ScreenNumber(selected) + " ?", box.center.x, box.y + 21f * zoom, zoom);
-    Label(resetting ? "THIS CANNOT BE UNDONE"
+    Label(resetting || deleting ? "THIS CANNOT BE UNDONE"
         : saving ? "THE OLD SAVE WILL BE LOST" : "UNSAVED PROGRESS WILL BE LOST",
         box.center.x, box.y + 35f * zoom, zoom);
 
     // The two lower buttons of the picture.
     var yes = new Rect(box.x + 11f * zoom, box.y + 63f * zoom, 96f * zoom, 24f * zoom);
     var no = new Rect(box.x + 118f * zoom, yes.y, yes.width, yes.height);
-    Label(resetting ? "DELETE ALL" : saving ? "OVERWRITE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
+    Label(resetting ? "DELETE ALL" : saving ? "OVERWRITE" : deleting ? "DELETE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
     Label("CANCEL", no.center.x, no.center.y - 3f * zoom, zoom);
     if (GUI.Button(yes, GUIContent.none, GUIStyle.none))
     {
       asking = null;
       if (resetting) DeleteAllSaves();
+      else if (deleting) DeleteSave(selected);
       else Carry(saving, selected);
       Repaint();
     }
@@ -421,15 +471,9 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   {
     note = string.Empty;
     int slot = selected;
-    if (button == "CANCEL")
-    {
-      PlayCancelSound();
-      Close();
-      GUIUtility.ExitGUI();
-    }
-    if (button == "LOAD" && times[slot] == null) note = "THIS SLOT IS EMPTY";
+    if ((button == "LOAD" || button == "DELETE") && times[slot] == null) note = "THIS SLOT IS EMPTY";
     else if (button == "SAVE" && times[slot] == null) Carry(true, slot);
-    else asking = button; // SAVE over a used slot, LOAD or RESET
+    else asking = button; // SAVE over a used slot, LOAD, DELETE or RESET
     Repaint();
   }
 
@@ -442,18 +486,28 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   {
     // Without the folder nothing was ever saved.
     if (Directory.Exists(ViewportLayoutEditor.SaveSlotFolder))
-      for (int slot = 0; slot < Slots; slot++)
-      {
-        File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".json"));
-        File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".png"));
-        for (int column = 0; column < 4; column++)
-        {
-          File.Delete(ViewportLayoutEditor.InventoryPicturePath(slot, column));
-          File.Delete(ViewportLayoutEditor.EyePicturePath(slot, column));
-        }
-      }
+      for (int slot = 0; slot < Slots; slot++) DeleteSlotFiles(slot);
     for (int slot = 0; slot < Slots; slot++) ReadSlot(slot);
     Carry(true, 0);
+  }
+
+  // DELETE (owner 2026-12-27): only the selected slot; the screen stays open.
+  private void DeleteSave(int slot)
+  {
+    DeleteSlotFiles(slot);
+    ReadSlot(slot);
+    SelectNewSlot();
+  }
+
+  private static void DeleteSlotFiles(int slot)
+  {
+    File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".json"));
+    File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".png"));
+    for (int column = 0; column < 4; column++)
+    {
+      File.Delete(ViewportLayoutEditor.InventoryPicturePath(slot, column));
+      File.Delete(ViewportLayoutEditor.EyePicturePath(slot, column));
+    }
   }
 
   private void Carry(bool saving, int slot)
