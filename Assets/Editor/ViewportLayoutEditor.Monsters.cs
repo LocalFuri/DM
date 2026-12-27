@@ -1070,7 +1070,8 @@ public partial class ViewportLayoutEditor
       depth = anchor.depth,
       depthScale = anchor.depthScale,
       strength = anchor.strength,
-      nextTick = GameTime + MonsterDeathCloudTickSeconds
+      nextTick = GameTime + MonsterDeathCloudTickSeconds,
+      afterBurst = killingSpell
     });
   }
 
@@ -1080,13 +1081,19 @@ public partial class ViewportLayoutEditor
     for (int i = monsterDeathClouds.Count - 1; i >= 0; i--)
     {
       MonsterDeathCloud cloud = monsterDeathClouds[i];
+      if (cloud.afterBurst != null)
+      {
+        if (spellMissiles.Contains(cloud.afterBurst)) continue;
+        cloud.afterBurst = null; // burst gone: the cloud's time starts now
+        cloud.nextTick = now + MonsterDeathCloudTickSeconds;
+        changed = true;
+        continue;
+      }
       while (now >= cloud.nextTick)
       {
         changed = true;
         if (cloud.strength <= 55)
         {
-          Debug.Log("DEATH CLOUD: removed at "
-              + EditorApplication.timeSinceStartup.ToString("F3") + " s");
           monsterDeathClouds.RemoveAt(i);
           break;
         }
@@ -1110,22 +1117,10 @@ public partial class ViewportLayoutEditor
     Color32[] art = texture.GetPixels32();
     foreach (MonsterDeathCloud cloud in monsterDeathClouds)
       if (cloud.level == previewDungeonLevel && cloud.facing == previewFacing
-          && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY)
-      {
-        // TEMPORARY diagnostic (2026-12-27, death cloud length): when each size
-        // is first drawn. Remove when the length is confirmed.
-        string trace = cloud.GetHashCode() + ":" + cloud.strength;
-        if (trace != lastDeathCloudTrace)
-        {
-          lastDeathCloudTrace = trace;
-          Debug.Log("DEATH CLOUD: strength " + cloud.strength + " drawn at "
-              + EditorApplication.timeSinceStartup.ToString("F3") + " s");
-        }
+          && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY
+          && (cloud.afterBurst == null || !spellMissiles.Contains(cloud.afterBurst)))
         BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
-      }
   }
-
-  private static string lastDeathCloudTrace;
 
   private void BlitMonsterDeathCloudPixels(Color32[] pixels, MonsterDeathCloud cloud,
       Texture2D texture, Color32[] art)
@@ -1151,11 +1146,6 @@ public partial class ViewportLayoutEditor
         if (pixel.a != 0 && !IsFloorPixelOccluded(destination, cloud.depth + 1))
         {
           pixels[destination] = pixel;
-          if (!cloud.soundPlayed)
-          {
-            cloud.soundPlayed = true;
-            PlayMonsterDeathSound();
-          }
         }
       }
     }

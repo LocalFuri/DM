@@ -4384,32 +4384,11 @@ public partial class ViewportLayoutEditor : EditorWindow
       renderedMonsterCloudAnchors = new Dictionary<(DosMonsterPlacementRow, int), MonsterCloudAnchor>();
   private readonly List<MonsterDeathCloud> monsterDeathClouds = new List<MonsterDeathCloud>();
 
-  private const string MonsterDeathSoundPath = "Assets/Audio/Death.wav";
-
 #if UNITY_EDITOR_WIN
   [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode, ExactSpelling = true)]
   [return: MarshalAs(UnmanagedType.Bool)]
   private static extern bool PlayWindowsWaveFile(string path, System.IntPtr module, uint flags);
 #endif
-
-  private void PlayMonsterDeathSound()
-  {
-    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MonsterDeathSoundPath);
-    if (clip == null)
-    {
-      ReportDosMonsterPreview("missing monster death sound " + MonsterDeathSoundPath);
-      return;
-    }
-#if UNITY_EDITOR_WIN
-    float volume = 1f;
-    AudioClip resolved = ResolvePreviewClip(clip, ref volume);
-    const uint asyncFileWithNoFallback = 0x00020003;
-    if (resolved == clip && Mathf.Approximately(volume, 1f)
-        && PlayWindowsWaveFile(Path.GetFullPath(MonsterDeathSoundPath), System.IntPtr.Zero, asyncFileWithNoFallback))
-      return;
-#endif
-    PlayEditorPreviewClip(clip);
-  }
 
   private bool TryGetStrictDosGeometry(out DosOrnamentGeometryResolver resolver)
   {

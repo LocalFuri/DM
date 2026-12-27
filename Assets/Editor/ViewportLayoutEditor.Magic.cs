@@ -1326,11 +1326,10 @@ public partial class ViewportLayoutEditor
     damageSnapshotPending = true; // testing aid: one screenshot per explosion
     missile.flipX = UnityEngine.Random.value < 0.5f;
     missile.flipY = UnityEngine.Random.value < 0.5f;
-    // Owner rule 2026-12-15: every explosion, at any distance, stays for the
-    // ViewEdit time (OwnSquareSeconds). The DOS-measured 0.27 s and the 0.5 s
-    // guess (MeasuredExplosionSeconds, FireballExplosionSeconds,
-    // LightningExplosionSeconds) are no longer used here.
-    missile.nextTime = now + OwnSquareSeconds;
+    // Owner 2026-12-27: fireball and lightning bursts away from the party last
+    // as long as in DOS. Own square and poison bolt keep the ViewEdit seconds.
+    missile.nextTime = now + (IsOnPartySquare(missile) || missile.poison ? OwnSquareSeconds
+        : missile.lightning ? LightningExplosionSeconds : MeasuredExplosionSeconds);
     // Owner rule 2026-12-13: an explosion sounds, also a weak one away from
     // the party, except far away (see FireballExplosionVolume).
     float volume = FireballExplosionVolume(missile);
@@ -1360,8 +1359,8 @@ public partial class ViewportLayoutEditor
   // Weaken Nonmaterial Beings (DOS missile 0xff83, cloud 0xff82). The missile is
   // not drawn and the burst is half a fireball's; only nonmaterial monsters are
   // hurt (Research_Results/Magic/Generic_Spell_and_Projectile_Research.md, 4-5).
-  // Owner 2026-12-14: every spell explosion stays for the View Edit seconds field
-  // (OwnSquareSeconds), at any distance. The DOS clip (15 frames at 70 Hz) is not used.
+  // Owner 2026-12-27: the burst lasts as in the DOS clip (15 frames at 70 Hz).
+  private const double WeakenExplosionSeconds = 15.0 / 70.0;
   private const string WeakenProjectileArtPath = "Assets/Art/Spells/Blue_magical_projectile_16x8.png";
   private const string WeakenBurstArtPath = "Assets/Art/Spells/Multicolor_magical_burst_112x97.png";
   [System.NonSerialized] private Texture2D weakenProjectileArt, weakenBurstArt;
@@ -1376,7 +1375,7 @@ public partial class ViewportLayoutEditor
     missile.exploding = true;
     missile.flipX = UnityEngine.Random.value < 0.5f;
     missile.flipY = UnityEngine.Random.value < 0.5f;
-    missile.nextTime = now + OwnSquareSeconds;
+    missile.nextTime = now + (IsOnPartySquare(missile) ? OwnSquareSeconds : WeakenExplosionSeconds);
     damageSnapshotPending = true; // testing aid: one screenshot per explosion
     // Like every explosion it sounds, quieter with distance (owner: no sound before).
     float burstVolume = FireballExplosionVolume(missile);

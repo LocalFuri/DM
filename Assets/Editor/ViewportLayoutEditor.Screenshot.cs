@@ -71,13 +71,13 @@ public partial class ViewportLayoutEditor
   }
 
   // Tools/Capture Throw Frames (Alt+T): toggles an AVI recording of the 224x136
-  // dungeon viewport, 25 fps, uncompressed 24-bit, saved in C:/download as
+  // dungeon viewport, 70 fps (as the DOS clips), uncompressed 24-bit, saved in C:/download as
   // DM_Throw_<time>.avi when switched off.
-  private const int ThrowAviFps = 25;
+  private const int ThrowAviFps = 70;
   private static System.IO.FileStream s_aviStream;
   private static string s_aviPath;
   private static int s_aviFrames;
-  private static double s_aviLastFrame;
+  private static double s_aviStart;
   private static readonly System.Collections.Generic.List<int> s_aviOffsets
       = new System.Collections.Generic.List<int>();
 
@@ -91,7 +91,7 @@ public partial class ViewportLayoutEditor
     s_aviStream = new FileStream(s_aviPath, FileMode.Create, FileAccess.ReadWrite);
     s_aviFrames = 0;
     s_aviOffsets.Clear();
-    s_aviLastFrame = 0;
+    s_aviStart = EditorApplication.timeSinceStartup;
     WriteAviHeader();
     EditorApplication.update += AviUpdate;
     AssemblyReloadEvents.beforeAssemblyReload += StopThrowAvi;
@@ -107,9 +107,10 @@ public partial class ViewportLayoutEditor
   private static void AviUpdate()
   {
     if (s_aviStream == null) return;
-    double now = EditorApplication.timeSinceStartup;
-    if (now - s_aviLastFrame < 1.0 / ThrowAviFps) return;
-    s_aviLastFrame = now;
+    // Frames the file should hold by now. A late editor update repeats the
+    // current picture, so playback time stays equal to real time.
+    int due = (int)((EditorApplication.timeSinceStartup - s_aviStart) * ThrowAviFps) + 1;
+    if (s_aviFrames >= due) return;
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
     if (windows == null || windows.Length == 0) return;
     Texture2D tex = windows[0].editModePreviewTexture;
@@ -126,11 +127,14 @@ public partial class ViewportLayoutEditor
         data[i] = c.b; data[i + 1] = c.g; data[i + 2] = c.r;
       }
     var bw = new BinaryWriter(s_aviStream);
-    s_aviOffsets.Add((int)s_aviStream.Position - 220);
-    bw.Write(new byte[] { (byte)'0', (byte)'0', (byte)'d', (byte)'b' });
-    bw.Write(data.Length);
-    bw.Write(data);
-    s_aviFrames++;
+    while (s_aviFrames < due)
+    {
+      s_aviOffsets.Add((int)s_aviStream.Position - 220);
+      bw.Write(new byte[] { (byte)'0', (byte)'0', (byte)'d', (byte)'b' });
+      bw.Write(data.Length);
+      bw.Write(data);
+      s_aviFrames++;
+    }
   }
 
   private static void AviFourCC(BinaryWriter bw, string cc)

@@ -597,7 +597,8 @@ public partial class ViewportLayoutEditor
     public DungeonFacing facing;
     public int level, depth, depthScale, strength;
     public double nextTick;
-    public bool soundPlayed;
+    // Set for a spell kill: the cloud waits until this burst has vanished.
+    public SpellMissile afterBurst;
   }
 
   // Screen-space offsets, independent of dungeon level, tile and facing.
