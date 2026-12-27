@@ -145,6 +145,11 @@ public partial class ViewportLayoutEditor
       CurePreviewPoison(hero.Name);
       if (wasDead) ReturnDeadChampionItems(hero);
     }
+    // The sounds ViewEdit plays for a mirror; once for the whole party.
+    if (reincarnated)
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Harpup.wav"));
+    else
+      PlayChampionResurrectSound();
     ShowInfo("CHAMPIONS " + (reincarnated ? "REINCARNATED" : "RESURRECTED"));
     RefreshOverviewSource();
   }
@@ -154,6 +159,7 @@ public partial class ViewportLayoutEditor
   {
     SaveOverviewRestorePoint();
     RaiseSkillsMenu();
+    PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Magic03.wav"));
   }
 
   private void RefreshOverviewSource()
