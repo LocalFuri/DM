@@ -9,6 +9,39 @@ public partial class ViewportLayoutEditor
 {
   private const string PrefsItemStateKey = "ViewportLayoutEditor.ItemState";
 
+  // Owner 2026-12-27: a Champion Overview reset puts every item on every
+  // level back to the start of the game: dungeon items where they were, each
+  // champion with the original items only.
+  private void ResetAllItems()
+  {
+    ClearPointerItem();
+    Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+    HideHeldItemPointerOverlay();
+    itemState.Instances.Clear();
+    itemState.StartingItemIds.Clear();
+    itemState.RemovedStartingItems.Clear();
+    itemState.StartingItemSlots.Clear();
+    itemState.ReceivedItems.Clear();
+    itemState.WorldItems.Clear();
+    previewPickedFloorItemIds.Clear();
+    previewMovedFloorItems.Clear();
+    previewMovedFloorItemOrder.Clear();
+    previewChampionFloorIds.Clear();
+    previewRemovedTorchHolderKeys.Clear();
+    previewDroppedTorches.Clear();
+    previewDroppedTorchOrder.Clear();
+    previewItemCharges.Clear();
+    previewPotionPower?.Clear();
+    suspendedThrownItems.Clear();
+    genericThrowsInFlight.Clear();
+    deadChampionDrops.Clear();
+    deadChampionDropPlace.Clear();
+    s_pickupFloorCorner.Clear();
+    lastKeyUndo = null;
+    SaveItemSession();
+    lastDoorVisualSignature = null;
+  }
+
   private void SaveItemSession()
   {
     var saved = new SavedItemState();

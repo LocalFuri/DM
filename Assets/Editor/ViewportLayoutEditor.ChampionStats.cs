@@ -480,17 +480,76 @@ public partial class ViewportLayoutEditor
         if (pixel.r != 255 || pixel.g != 0 || pixel.b != 0)
           SetChampionSheetPixel(pixels, 80 + x, 85 + y, pixel);
       }
-    var glyphs = BuildChampionSheetStatusGlyphs();
     Color32 ink = DungeonViewportLightPalettes[0][0];
-    int rowY = 91;
-    foreach (string line in previewReadingScrollText.Split('\n'))
+    string[] lines = previewReadingScrollText.TrimEnd('\r', '\n').Split('\n');
+    // DOS (CSBwin DisplayScroll): 7-pixel line pitch, the block centred vertically
+    // and every line centred on its own. Positions match the DOS picture.
+    int rowY = 122 - 7 * lines.Length / 2;
+    foreach (string rawLine in lines)
     {
-      DrawChampionSheetTextWithInk(pixels, glyphs, 114, rowY,
-          line.Trim(), ink, preserveBackground: true);
+      string line = rawLine.Trim().ToUpperInvariant();
+      int left = 164 - 3 * line.Length;
+      for (int i = 0; i < line.Length; i++)
+      {
+        if (!ScrollGlyphs.TryGetValue(line[i], out byte[] rows)) continue;
+        for (int y = 0; y < rows.Length; y++)
+          for (int x = 0; x < 5; x++)
+            if ((rows[y] & (16 >> x)) != 0)
+              SetChampionSheetPixel(pixels, left + i * 6 + x, rowY + y, ink);
+      }
       rowY += 7;
-      if (rowY > 152) break;
     }
   }
+
+  // Scroll lettering: 5x6 rows, bit 4 = left pixel. A C E F G H I K L M N O R T U V
+  // were read from the owner's DOS picture; the rest are drawn to match.
+  private static readonly Dictionary<char, byte[]> ScrollGlyphs = new Dictionary<char, byte[]>
+  {
+    { 'A', new byte[] { 30, 13, 15, 25, 25, 0 } },
+    { 'C', new byte[] { 15, 20, 24, 31, 15, 0 } },
+    { 'E', new byte[] { 15, 28, 27, 28, 15, 0 } },
+    { 'F', new byte[] { 31, 12, 15, 6, 6, 12 } },
+    { 'G', new byte[] { 14, 24, 27, 29, 14, 0 } },
+    { 'H', new byte[] { 25, 27, 31, 27, 19, 0 } },
+    { 'I', new byte[] { 31, 6, 6, 12, 31, 0 } },
+    { 'K', new byte[] { 25, 30, 28, 30, 27, 0 } },
+    { 'L', new byte[] { 12, 12, 12, 24, 31, 0 } },
+    { 'M', new byte[] { 17, 27, 29, 25, 25, 16 } },
+    { 'N', new byte[] { 25, 13, 13, 11, 17, 0 } },
+    { 'O', new byte[] { 14, 25, 25, 31, 14, 0 } },
+    { 'R', new byte[] { 30, 13, 14, 11, 17, 0 } },
+    { 'T', new byte[] { 31, 4, 12, 14, 7, 0 } },
+    { 'U', new byte[] { 25, 13, 13, 13, 6, 0 } },
+    { 'V', new byte[] { 25, 13, 13, 14, 4, 0 } },
+    { 'B', new byte[] { 30, 13, 14, 13, 30, 0 } },
+    { 'D', new byte[] { 30, 13, 13, 13, 30, 0 } },
+    { 'J', new byte[] { 7, 3, 3, 19, 14, 0 } },
+    { 'P', new byte[] { 30, 13, 14, 12, 28, 0 } },
+    { 'Q', new byte[] { 14, 25, 25, 27, 15, 1 } },
+    { 'S', new byte[] { 15, 24, 14, 3, 30, 0 } },
+    { 'W', new byte[] { 25, 25, 27, 29, 17, 0 } },
+    { 'X', new byte[] { 25, 14, 6, 14, 19, 0 } },
+    { 'Y', new byte[] { 25, 13, 6, 6, 6, 12 } },
+    { 'Z', new byte[] { 31, 2, 6, 12, 31, 0 } },
+    { '0', new byte[] { 14, 25, 25, 25, 14, 0 } },
+    { '1', new byte[] { 6, 14, 6, 6, 15, 0 } },
+    { '2', new byte[] { 30, 3, 14, 24, 31, 0 } },
+    { '3', new byte[] { 30, 3, 14, 3, 30, 0 } },
+    { '4', new byte[] { 25, 25, 31, 3, 3, 0 } },
+    { '5', new byte[] { 31, 24, 30, 3, 30, 0 } },
+    { '6', new byte[] { 14, 24, 30, 25, 14, 0 } },
+    { '7', new byte[] { 31, 3, 6, 12, 12, 0 } },
+    { '8', new byte[] { 14, 25, 14, 25, 14, 0 } },
+    { '9', new byte[] { 14, 25, 15, 3, 14, 0 } },
+    { '.', new byte[] { 0, 0, 0, 12, 12, 0 } },
+    { ',', new byte[] { 0, 0, 0, 12, 12, 8 } },
+    { '\'', new byte[] { 6, 4, 0, 0, 0, 0 } },
+    { '"', new byte[] { 27, 18, 0, 0, 0, 0 } },
+    { '!', new byte[] { 6, 6, 6, 0, 6, 0 } },
+    { '?', new byte[] { 30, 3, 6, 0, 6, 0 } },
+    { '-', new byte[] { 0, 0, 14, 0, 0, 0 } },
+    { ':', new byte[] { 0, 12, 0, 12, 0, 0 } },
+  };
 
   private void PaintChampionEyeStatsPanel(Color32[] pixels)
   {

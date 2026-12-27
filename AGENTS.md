@@ -172,6 +172,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 
 **Death cloud** (owner 2026-12-27): no sound (checked in DOS); size steps, timing and position stay as they are.
 
+**Scroll reading text** (owner approved 2026-12-27, checked in Unity): own lettering in the original style (`ScrollGlyphs` in ViewportLayoutEditor.ChampionStats.cs), each line centred, block centred on the paper, 7 px line pitch (`PaintPreviewReadingScroll`).
+
 ## Implemented – waiting for owner check
 - Tools > Monster Overview (2026-12-26): all 27 types with DOS values; tunes Aggressive only (sight, move wait, attack wait, damage), saved in Assets/Editor/MonsterTuning.json; MonsterTuning.cs, MonsterOverviewWindow.cs
 - Screamer attack damages champions (2026-12-26, CSBwin formula, Wisdom reduces it, one hit per group strike; not compiled or compared with DOS): MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs
