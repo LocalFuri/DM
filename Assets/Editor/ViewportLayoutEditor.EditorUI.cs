@@ -1996,17 +1996,6 @@ public partial class ViewportLayoutEditor
       if (GUILayout.Button(resetLabel, resetStyle, GUILayout.Width(105f)))
         resetEncounter = true;
 
-      var killStyle = new GUIStyle(GUI.skin.button);
-      Color killColor = new Color(1f, 165f / 255f, 0f);
-      killStyle.normal.textColor = killColor;
-      killStyle.hover.textColor = killColor;
-      killStyle.active.textColor = killColor;
-      killStyle.focused.textColor = killColor;
-      var killLabel = new GUIContent("Kill Monster",
-          "Alt+K. Defeat all monsters in the 3×3 tiles centered on the party on this level.");
-      if (GUILayout.Button(killLabel, killStyle, GUILayout.Width(105f)))
-        DefeatNearbyPreviewMonsters();
-
       if (resetEncounter)
       {
         ResetDosMonsterPreview();

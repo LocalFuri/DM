@@ -27,6 +27,22 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
+  // TEMPORARY diagnostic (2026-12-27, fireball passes the screamer): one line
+  // per square the spell flies over. Remove when the cause is known.
+  private static string lastSpellTrace;
+
+  private void TraceSpellFlight(SpellMissile missile, int x, int y)
+  {
+    string key = missile.GetHashCode() + ":" + x + "," + y;
+    if (key == lastSpellTrace) return;
+    lastSpellTrace = key;
+    DosMonsterPlacementRow monster = FindPreviewMonsterAt(missile.level, x, y);
+    Debug.Log("SPELL TRACE: level " + missile.level + " square " + x + "," + y + ", flying "
+        + missile.direction + ", " + (missile.right ? "right" : "left") + " side, "
+        + (monster == null ? "no monster" : monster.name + " count " + monster.count
+            + " cells " + monster.cells));
+  }
+
   // A flying fireball, lightning bolt, poison bolt or poison cloud that reaches
   // a monster in its own column: damages that monster and bursts there.
   private bool TryHitMonsterWithSpell(SpellMissile missile, double now)
@@ -35,6 +51,7 @@ public partial class ViewportLayoutEditor
     DungeonMap.GetForwardOffset(missile.direction, out int fx, out int fy);
     int x = missile.originX + fx * (missile.halfSteps / 2);
     int y = missile.originY + fy * (missile.halfSteps / 2);
+    TraceSpellFlight(missile, x, y);
     if (!TryGetSpellTarget(missile.level, x, y, out var monster, out var stats)) return false;
 
     Enum.TryParse(monster.facing, true, out DungeonFacing monsterFacing);
@@ -128,6 +145,9 @@ public partial class ViewportLayoutEditor
   {
     int health = monster.health[member];
     if (stats.Invincible || health == ushort.MaxValue) return false;
+    // TEMPORARY diagnostic, remove with TraceSpellFlight.
+    Debug.Log("SPELL TRACE: " + monster.name + " takes " + damage + " damage, health "
+        + health + " -> " + System.Math.Max(0, health - damage));
     if (health > damage)
     {
       monster.health[member] = health - damage;

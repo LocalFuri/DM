@@ -1629,8 +1629,15 @@ public partial class ViewportLayoutEditor
   {
     UnityEditor.Compilation.CompilationPipeline.compilationStarted += _ =>
     {
-      if (System.IO.Directory.Exists(DamageSnapshotFolder))
-        System.IO.Directory.Delete(DamageSnapshotFolder, true);
+      if (!System.IO.Directory.Exists(DamageSnapshotFolder)) return;
+      // Only the files: the folder itself may be open in another program.
+      foreach (string file in System.IO.Directory.GetFiles(DamageSnapshotFolder))
+        try { System.IO.File.Delete(file); }
+        catch (System.Exception ex) when (ex is System.IO.IOException
+            || ex is System.UnauthorizedAccessException)
+        {
+          Debug.LogWarning("DAMAGE SNAPSHOT not deleted, file in use: " + file);
+        }
     };
   }
 

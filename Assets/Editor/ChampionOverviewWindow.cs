@@ -85,6 +85,19 @@ public sealed class ChampionOverviewWindow : EditorWindow
   {
     MakeStyles();
     ViewportLayoutEditor source = ViewportLayoutEditor.FindOverviewSource();
+
+    // A right click closes the window; a rank still being typed is applied.
+    Event click = Event.current;
+    if ((click.type == EventType.MouseDown && click.button == 1) || click.type == EventType.ContextClick)
+    {
+      click.Use();
+      if (source != null) Commit(source);
+      ViewportLayoutEditor.PlayEditorPreviewClip(
+          AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Pop04.wav"));
+      Close();
+      GUIUtility.ExitGUI();
+    }
+
     if (source == null)
     {
       EditorGUILayout.HelpBox("Open ViewEdit first (Alt+V).", MessageType.Info);

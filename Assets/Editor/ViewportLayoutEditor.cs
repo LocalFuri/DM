@@ -3613,10 +3613,9 @@ public partial class ViewportLayoutEditor : EditorWindow
     window.Repaint();
   }
 
-  [UnityEditor.ShortcutManagement.Shortcut(
-      "Dungeon Master/ViewEdit Kill Monster",
-      KeyCode.K, UnityEditor.ShortcutManagement.ShortcutModifiers.Alt)]
-  private static void ViewEditKillMonsterShortcut()
+  // Tools > Kill Monster: all monsters in the 3x3 tiles around the party.
+  [MenuItem("Tools/Kill Monster &k", false, 136)]
+  private static void ViewEditKillMonsterMenu()
   {
     if (Application.isPlaying)
       return;

@@ -1085,6 +1085,8 @@ public partial class ViewportLayoutEditor
         changed = true;
         if (cloud.strength <= 55)
         {
+          Debug.Log("DEATH CLOUD: removed at "
+              + EditorApplication.timeSinceStartup.ToString("F3") + " s");
           monsterDeathClouds.RemoveAt(i);
           break;
         }
@@ -1109,8 +1111,21 @@ public partial class ViewportLayoutEditor
     foreach (MonsterDeathCloud cloud in monsterDeathClouds)
       if (cloud.level == previewDungeonLevel && cloud.facing == previewFacing
           && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY)
+      {
+        // TEMPORARY diagnostic (2026-12-27, death cloud length): when each size
+        // is first drawn. Remove when the length is confirmed.
+        string trace = cloud.GetHashCode() + ":" + cloud.strength;
+        if (trace != lastDeathCloudTrace)
+        {
+          lastDeathCloudTrace = trace;
+          Debug.Log("DEATH CLOUD: strength " + cloud.strength + " drawn at "
+              + EditorApplication.timeSinceStartup.ToString("F3") + " s");
+        }
         BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
+      }
   }
+
+  private static string lastDeathCloudTrace;
 
   private void BlitMonsterDeathCloudPixels(Color32[] pixels, MonsterDeathCloud cloud,
       Texture2D texture, Color32[] art)
