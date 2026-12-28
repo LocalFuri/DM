@@ -6,17 +6,19 @@ using DM.Heroes;
 using DM.Magic;
 using PreviewAttribute = DM.Champions.ChampionAttribute;
 using UnityEditor;
+using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Unity values for Tools > Dos
 // Ref, and copying the DOS values into Unity (owner request 2026-12-28).
 public partial class ViewportLayoutEditor
 {
   // Maximums and attributes copied from DOS, in place of the champion's own.
-  // Editor session only, like health: a script reload drops them.
+  // Kept over a script reload, not over a Unity restart (owner 2026-12-28).
+  [Serializable]
   private sealed class DosRefValues
   {
     public int Health, StaminaTenths, Mana, AntiMagic, AntiFire;
-    public readonly int[] Attribute = new int[4];
+    public int[] Attribute = new int[4];
   }
 
   private static readonly Dictionary<string, DosRefValues> dosRefValues =
@@ -36,6 +38,75 @@ public partial class ViewportLayoutEditor
   private static void ClearDosRefValues(string name)
   {
     if (name != null) dosRefValues.Remove(name);
+  }
+
+  private const string DosRefSessionKey = "DM.DosRef.Copied";
+
+  [Serializable]
+  private sealed class DosRefEntry
+  {
+    public string name;
+    public DosRefValues values;
+  }
+
+  [Serializable]
+  private sealed class DosRefSession
+  {
+    public ChampionLiveState.Snapshot live, undoLive;
+    public List<DosRefEntry> values, undoValues;
+    public bool canUndo;
+    public string undoExperience;
+  }
+
+  private static List<DosRefEntry> ToDosRefList(Dictionary<string, DosRefValues> from)
+  {
+    var list = new List<DosRefEntry>();
+    foreach (var pair in from) list.Add(new DosRefEntry { name = pair.Key, values = pair.Value });
+    return list;
+  }
+
+  // Called when the window closes, also before a script reload. Without a
+  // copy nothing is kept, so champion values behave as before.
+  private void SaveDosRefSession()
+  {
+    if (dosRefBackup == null && dosRefValues.Count == 0)
+    {
+      SessionState.EraseString(DosRefSessionKey);
+      return;
+    }
+    var session = new DosRefSession
+    {
+      live = championState.Capture(previewGameTick),
+      values = ToDosRefList(dosRefValues),
+      canUndo = dosRefBackup != null
+    };
+    if (dosRefBackup != null)
+    {
+      session.undoExperience = dosRefBackup.Experience;
+      session.undoLive = dosRefBackup.Live;
+      session.undoValues = ToDosRefList(dosRefBackup.Values);
+    }
+    SessionState.SetString(DosRefSessionKey, JsonUtility.ToJson(session));
+  }
+
+  private void RestoreDosRefSession()
+  {
+    string json = SessionState.GetString(DosRefSessionKey, string.Empty);
+    if (json.Length == 0) return;
+    DosRefSession session = JsonUtility.FromJson<DosRefSession>(json);
+    championState.Restore(session.live, previewGameTick);
+    dosRefValues.Clear();
+    foreach (DosRefEntry entry in session.values) dosRefValues[entry.name] = entry.values;
+    dosRefBackup = null;
+    if (!session.canUndo) return;
+    var before = new Dictionary<string, DosRefValues>(StringComparer.OrdinalIgnoreCase);
+    foreach (DosRefEntry entry in session.undoValues) before[entry.name] = entry.values;
+    dosRefBackup = new DosRefBackup
+    {
+      Experience = session.undoExperience,
+      Live = session.undoLive,
+      Values = before
+    };
   }
 
   // What Undo Copy puts back.

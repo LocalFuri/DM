@@ -380,8 +380,8 @@ public sealed class DosRefWindow : EditorWindow
       GUILayout.Label(right, style, GUILayout.Width(CellWidth));
     });
 
-    // Owner 2026-12-28: a line under every spell, out to the last champion.
-    if (rightText == null || count == 0 || Event.current.type != EventType.Repaint) return;
+    // Owner 2026-12-28: a line under every row, out to the last champion.
+    if (count == 0 || Event.current.type != EventType.Repaint) return;
     Rect row = GUILayoutUtility.GetLastRect();
     EditorGUI.DrawRect(new Rect(row.x, row.yMax, columns[count - 1].xMax - row.x, 1f),
         new Color(0.5f, 0.5f, 0.5f, 0.6f));

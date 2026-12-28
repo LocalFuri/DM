@@ -2022,6 +2022,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     // IDs or hidden feature flags from an earlier test session.
     RestoreOriginalFloorTestItemsAfterReload();
     RestoreItemSession();
+    RestoreDosRefSession();
     LoadPressurePadF1AcceptedCalibration();
     LoadPressurePadF2AcceptedCalibration();
     LoadPressurePadF3AcceptedCalibration();
@@ -2089,6 +2090,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     SaveAssetGuid(PrefsGraphicsGuidKey, graphics);
     SaveSessionPrefs();
     SaveItemSession();
+    SaveDosRefSession();
 
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;
