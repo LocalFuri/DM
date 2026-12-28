@@ -2295,7 +2295,7 @@ public partial class ViewportLayoutEditor
       // data must never trigger synthetic Hall ornament generation.
       LoadPreviewFeaturesFromDatabase();
       ReturnToLevel(level);
-      if (followParty && previousLevel == 0 && level == 1) DropClickLightOnEnteringLevelOne();
+      if (previousLevel == 0 && level > 0) DropClickLightOnEnteringLevelOne();
 
       lastKeyUndo = null; // New map instance has new door/sensor state.
       previewMiniMapLoadError = null;

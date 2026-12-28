@@ -426,9 +426,10 @@ public partial class ViewportLayoutEditor
     previewDungeonLightStage = stage;
   }
 
-  // Owner 2026-12-27: going from level 0 down to level 1 is D6 unless a torch
-  // is in a hand. The light a D1-D6 click left is removed; torches, Illumulet
-  // and running light or darkness spells still count.
+  // Owner 2026-12-27/28: going from level 0 to any of levels 1-13 (stairs, pit
+  // or level jump) is D6 unless a torch is in a hand. The light a D1-D6
+  // click left is removed; torches, Illumulet and running light or darkness
+  // spells still count.
   private void DropClickLightOnEnteringLevelOne()
   {
     int spellLight = 0;
