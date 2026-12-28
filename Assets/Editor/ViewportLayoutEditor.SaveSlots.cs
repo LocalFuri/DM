@@ -32,6 +32,8 @@ public partial class ViewportLayoutEditor
     public int[] formation;
     public ChampionLiveState.Snapshot champions;
     public List<ChampionLiveState.Value> luck = new List<ChampionLiveState.Value>();
+    // Maximums and attributes copied from DOS (Tools > Dos Ref).
+    public List<DosRefEntry> dosValues = new List<DosRefEntry>();
     public List<SavedPref> prefs = new List<SavedPref>();
     public List<LevelState> levels = new List<LevelState>();
     public List<SavedMonster> monsters = new List<SavedMonster>();
@@ -90,7 +92,8 @@ public partial class ViewportLayoutEditor
       portcullisPassed = HallPortcullisPassed,
       items = EditorPrefs.GetString(PrefsItemStateKey, string.Empty),
       formation = (int[])partyFormationPositions.Clone(),
-      champions = championState.Capture(previewGameTick)
+      champions = championState.Capture(previewGameTick),
+      dosValues = ToDosRefList(dosRefValues)
     };
     if (recruitedChampionNames != null) saved.party.AddRange(recruitedChampionNames);
     saved.resurrected.AddRange(resurrectedChampionNames);
@@ -207,6 +210,11 @@ public partial class ViewportLayoutEditor
     for (int i = 0; i < partyFormationPositions.Length && i < saved.formation.Length; i++)
       partyFormationPositions[i] = saved.formation[i];
     championState.Restore(saved.champions, previewGameTick);
+    // An older slot has none: the champions then have their own values. Undo
+    // Copy would no longer fit the loaded game.
+    dosRefValues.Clear();
+    foreach (DosRefEntry entry in saved.dosValues) dosRefValues[entry.name] = entry.values;
+    dosRefBackup = null;
     previewChampionLuck = new Dictionary<string, int>();
     foreach (ChampionLiveState.Value luck in saved.luck) previewChampionLuck[luck.name] = luck.value;
 
