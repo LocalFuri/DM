@@ -1609,7 +1609,7 @@ public partial class ViewportLayoutEditor
       if (health <= 0) continue;
       previewChampionShield.TryGetValue(hero.Name, out int shield);
       int lost = FireDamageRules.ChampionDamage(damage,
-          previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire,
+          previewRaisedValues ? RaisedValue : DosRefAntiFire(hero),
           GetPreviewChampionAttribute(hero, PreviewAttribute.Vitality),
           shield + previewPartyShield, previewFireShield, random);
       previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);

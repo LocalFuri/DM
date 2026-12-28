@@ -29,7 +29,7 @@ public partial class ViewportLayoutEditor
   private static int GetPreviewChampionMaximumStamina(HeroDefinition hero)
   {
     // Stamina is stored in tenths.
-    return previewRaisedValues ? RaisedValue * 10 : hero.Resources.Stamina;
+    return previewRaisedValues ? RaisedValue * 10 : DosRefMaximumStaminaTenths(hero);
   }
 
   // Current attribute above the champion's own value (Ku, Ros, Dane, Neta
@@ -40,6 +40,7 @@ public partial class ViewportLayoutEditor
 
   private static int GetChampionBaseAttribute(HeroDefinition hero, PreviewAttribute attribute)
   {
+    if (dosRefValues.TryGetValue(hero.Name, out DosRefValues dos)) return dos.Attribute[(int)attribute];
     switch (attribute)
     {
       case PreviewAttribute.Strength: return hero.Attributes.Strength;
@@ -175,7 +176,7 @@ public partial class ViewportLayoutEditor
   private int GetPreviewChampionMaximumMana(HeroDefinition hero)
   {
     if (previewRaisedValues) return RaisedValue;
-    int mana = PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : hero.Resources.Mana;
+    int mana = PreviewSpellTestMana >= 0 ? PreviewSpellTestMana : DosRefBaseMana(hero);
     return mana
         + DM.Champions.ItemManaRules.ActionHandBonus(
             NormalizeChampionAssetKey(GetActionHandItemName(hero)))
@@ -193,7 +194,7 @@ public partial class ViewportLayoutEditor
   private int GetPreviewChampionMaximumHealth(HeroDefinition hero)
   {
     return previewRaisedValues || previewRaisedHealth.Contains(hero.Name)
-        ? RaisedHealth : hero.Resources.Health;
+        ? RaisedHealth : DosRefMaximumHealth(hero);
   }
 
   [MenuItem("Tools/Raise HP &r", false, 116)]
@@ -613,11 +614,11 @@ public partial class ViewportLayoutEditor
             $"{current,3}", new Color32(0, 255, 0, 255));
     }
     DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC",
-        previewRaisedValues ? RaisedValue : hero.Attributes.AntiMagic,
-        previewRaisedValues ? RaisedValue : hero.Attributes.AntiMagic, labelX, valueX, statY + 28);
+        previewRaisedValues ? RaisedValue : DosRefAntiMagic(hero),
+        previewRaisedValues ? RaisedValue : DosRefAntiMagic(hero), labelX, valueX, statY + 28);
     DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE",
-        previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire,
-        previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire, labelX, valueX, statY + 35);
+        previewRaisedValues ? RaisedValue : DosRefAntiFire(hero),
+        previewRaisedValues ? RaisedValue : DosRefAntiFire(hero), labelX, valueX, statY + 35);
   }
 
   private int DrawChampionRankLine(

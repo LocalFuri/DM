@@ -39,6 +39,7 @@ Goal: pixel-exact and behaviour-exact match with the DOS original.
 3. CSBwin data in `Assets/Editor/CSBwin_*_Original.json`
 4. dmweb item/action tables
 Local DOS/CSBwin data: action XP/skill table in `Research_Results/07_Combat_Mechanics.md`; DOS 3.4 engine `Research_Results/FIRES_UNPACKED.EXE` (action sets at file offset 165228, 44 x 6 bytes; weapon table at 162776, matches `Assets/Art/Items/DungeonMasterItems-with-slot-rules.json`). CSBwin source: local copy in `CSBWin_Code/` (Attack.cpp, Mouse.cpp, Magic.cpp). Spell table, rune mana costs and classes: `Research_Results/12_DOS_Spell_Table.md` (from the DOS exe; SpellData.cs matches it).
+Owner DOS save (read only; ask for folder access): `C:\Users\Localghost\D-Fend Reloaded\VirtualHD\Dungeon Master\DMSAVE.DAT` (owner, 2026-12-28).
 **Never invent logic.** If DOS behaviour is unknown, say so and ask the owner. Values the owner supplies but DOS has not confirmed are marked "owner-supplied, unconfirmed".
 
 ## Code map (all in `Assets/Editor/`)

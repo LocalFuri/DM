@@ -89,9 +89,9 @@ public partial class ViewportLayoutEditor
           ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
     }
     result.Attribute[4] = result.AttributeNormal[4] =
-        previewRaisedValues ? RaisedValue : hero.Attributes.AntiMagic;
+        previewRaisedValues ? RaisedValue : DosRefAntiMagic(hero);
     result.Attribute[5] = result.AttributeNormal[5] =
-        previewRaisedValues ? RaisedValue : hero.Attributes.AntiFire;
+        previewRaisedValues ? RaisedValue : DosRefAntiFire(hero);
     return result;
   }
 
@@ -137,6 +137,7 @@ public partial class ViewportLayoutEditor
       EditorPrefs.SetBool(PrefsReincarnatedFlagPrefix + NormalizeChampionAssetKey(hero.Name),
           reincarnated);
       DeleteChampionEarnedClassExperience(hero.Name);
+      ClearDosRefValues(hero.Name);
       previewRaisedHealth.Remove(hero.Name);
       previewChampionHealth.Remove(hero.Name);
       previewChampionStamina.Remove(hero.Name);
