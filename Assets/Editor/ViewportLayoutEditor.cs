@@ -1192,7 +1192,6 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const string WaterDrinkSoundPath = "Assets/Audio/Swallow.wav";
   private double nextWaterDrinkTime;
   private const int ChampionFoodVisualTestStart = 100;
-  private const int ChampionFoodVisualRedThreshold = 100;
   private const int ChampionMinimumFood = -1023;
   private AudioClip cachedEatingSourceClip;
   private AudioClip cachedEatingPreviewClip;

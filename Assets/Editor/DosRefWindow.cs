@@ -75,6 +75,15 @@ public sealed class DosRefWindow : EditorWindow
       Close();
       GUIUtility.ExitGUI();
     }
+    // Owner 2026-12-28: arrow up jumps to the top, arrow down to the bottom.
+    if (input.type == EventType.KeyDown
+        && (input.keyCode == KeyCode.UpArrow || input.keyCode == KeyCode.DownArrow))
+    {
+      // The scroll view limits this to its own end.
+      scroll.y = input.keyCode == KeyCode.UpArrow ? 0f : 100000f;
+      input.Use();
+      Repaint();
+    }
 
     if (same == null)
     {

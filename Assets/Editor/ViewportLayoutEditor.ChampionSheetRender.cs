@@ -1239,6 +1239,19 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // DOS PC 3.4 (owner 2026-12-28), read from FIRES and layout resource 696:
+  // the bar is (value + 1024) of 3072, in ten-thousandths, of the 95 px zone.
+  private static int DosFoodWaterBarWidth(int value)
+  {
+    int parts = Mathf.Clamp((value + 1024) * 10000 / 3072, 0, 10000);
+    return 95 * parts / 10000;
+  }
+
+  // Red below -512, yellow below 0, otherwise the bar's own colour.
+  private static Color32 DosFoodWaterBarColour(int value, Color32 normal) =>
+      value < -512 ? new Color32(255, 0, 0, 255)
+      : value < 0 ? new Color32(255, 255, 0, 255) : normal;
+
   private void PaintChampionFoodWaterPanel(Color32[] pixels)
   {
     if (pixels == null || pixels.Length != PreviewWidth * PreviewHeight)
@@ -1260,9 +1273,7 @@ public partial class ViewportLayoutEditor
     FillChampionSheetRect(pixels, panelX, panelY, 1, panelHeight, border);
     FillChampionSheetRect(pixels, panelX + panelWidth - 1, panelY, 1, panelHeight, border);
 
-    // Initial recruitment state: the first recruited champion starts with
-    // 100% FOOD and 100% WATER. Keep the fill width isolated here so later
-    // gameplay code can replace 78 with a value derived from live food/water.
+    // Poison bar width. FOOD and WATER use DosFoodWaterBarWidth.
     const int fullBarWidth = 78;
     const int barHeight = 6;
     const int shadowHeight = 2;
@@ -1271,30 +1282,29 @@ public partial class ViewportLayoutEditor
     Color32 waterColour = new Color32(0, 0, 255, 255);
     Color32 shadowColour = new Color32(0, 0, 0, 255);
 
-    // FOOD: proportional coloured fill with an equally wide 2px black shadow.
+    // Positions as DOS (owner 2026-12-28): each bar over an equally large black
+    // shadow, 2 px right and 2 px down.
     int currentFood = GetOrInitializeChampionFood(championSheetName);
-    if (currentFood <= ChampionFoodVisualRedThreshold)
-      foodColour = new Color32(255, 0, 0, 255);
-    int foodFillWidth = Mathf.Clamp(Mathf.RoundToInt(fullBarWidth
-        * Mathf.Clamp01((float)currentFood / ChampionMaximumFood)), 0, fullBarWidth);
-    FillChampionSheetRect(pixels, 111, 99, foodFillWidth, barHeight, foodColour);
-    FillChampionSheetRect(pixels, 111, 105, foodFillWidth, shadowHeight, shadowColour);
+    foodColour = DosFoodWaterBarColour(currentFood, foodColour);
+    int foodFillWidth = DosFoodWaterBarWidth(currentFood);
+    FillChampionSheetRect(pixels, 115, 104, foodFillWidth, barHeight, shadowColour);
+    FillChampionSheetRect(pixels, 113, 102, foodFillWidth, barHeight, foodColour);
 
     // WATER: independently tracked value; shadow follows its fill width.
     int currentWater = GetChampionWater(championSheetName);
-    int waterFillWidth = Mathf.Clamp(Mathf.RoundToInt(fullBarWidth
-        * Mathf.Clamp01((float)currentWater / ChampionMaximumWater)), 0, fullBarWidth);
-    FillChampionSheetRect(pixels, 111, 120, waterFillWidth, barHeight, waterColour);
-    FillChampionSheetRect(pixels, 111, 126, waterFillWidth, shadowHeight, shadowColour);
+    waterColour = DosFoodWaterBarColour(currentWater, waterColour);
+    int waterFillWidth = DosFoodWaterBarWidth(currentWater);
+    FillChampionSheetRect(pixels, 115, 127, waterFillWidth, barHeight, shadowColour);
+    FillChampionSheetRect(pixels, 113, 125, waterFillWidth, barHeight, waterColour);
 
     // The FOOD and WATER captions remain the original 48x9 PNGs placed
     // pixel-exact at their calibrated screen coordinates.
     Texture2D foodTexture = GetChampionFoodLabelTexture();
     Texture2D waterTexture = GetChampionWaterLabelTexture();
     if (foodTexture != null)
-      PaintChampionSheetOverlayTexture(pixels, foodTexture, 110, 89, foodTexture.width, foodTexture.height);
+      PaintChampionSheetOverlayTexture(pixels, foodTexture, 112, 93, foodTexture.width, foodTexture.height);
     if (waterTexture != null)
-      PaintChampionSheetOverlayTexture(pixels, waterTexture, 110, 110, waterTexture.width, waterTexture.height);
+      PaintChampionSheetOverlayTexture(pixels, waterTexture, 112, 116, waterTexture.width, waterTexture.height);
 
     if (previewPoisonedChampions.Contains(championSheetName))
     {
