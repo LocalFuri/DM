@@ -14,7 +14,7 @@ public sealed class DosRefWindow : EditorWindow
   // Owner 2026-12-28: the DOS save is always this file.
   private const string SavePath =
       @"C:\Users\Localghost\D-Fend Reloaded\VirtualHD\Dungeon Master\DMSAVE.DAT";
-  private const float LabelWidth = 190f, CellWidth = 95f, ColumnWidth = 2f * CellWidth + 16f;
+  private const float LabelWidth = 290f, CellWidth = 95f, ColumnWidth = 2f * CellWidth + 16f;
   private static readonly string[] Powers = { "Lo", "Um", "On", "Ee", "Pal", "Mon" };
   private static readonly string[] Attributes =
       { "Strength", "Dexterity", "Wisdom", "Vitality", "Anti-Magic", "Anti-Fire" };
@@ -205,8 +205,7 @@ public sealed class DosRefWindow : EditorWindow
     Row("Water", count, i => saved[i].Water.ToString(), i => FoodWater(source, slots[i], false));
 
     Title("Spell success chance");
-    Cells(count, 0.18f,
-        () => power = EditorGUILayout.Popup(power, Powers, GUILayout.Width(LabelWidth)), i => { });
+    Cells(count, 0.18f, PowerButton, i => { });
     foreach (SpellRecipe recipe in SpellData.Recipes)
     {
       if (!ViewportLayoutEditor.TryGetDosRefSpell(recipe.EffectId, out int difficulty, out int skill))
@@ -223,6 +222,67 @@ public sealed class DosRefWindow : EditorWindow
         + "experience; DOS levels include it.", EditorStyles.wordWrappedMiniLabel);
     EditorGUILayout.EndScrollView();
     EditorGUILayout.EndVertical();
+  }
+
+  // Owner 2026-12-28: each power rune with its level right aligned. Unity's
+  // own dropdown can't do that, so the list is drawn here.
+  private void PowerButton()
+  {
+    Rect button = GUILayoutUtility.GetRect(LabelWidth, 18f, GUILayout.Width(LabelWidth));
+    button.width = PowerList.Width;
+    bool open = GUI.Button(button, Powers[power], EditorStyles.popup);
+    // Kept clear of the dropdown arrow.
+    GUI.Label(new Rect(button.x, button.y, button.width - 20f, button.height),
+        PowerList.Level(power), PowerList.Right(EditorStyles.label));
+    if (!open) return;
+    PopupWindow.Show(button, new PowerList(power, chosen =>
+    {
+      power = chosen;
+      Repaint();
+    }));
+    GUIUtility.ExitGUI();
+  }
+
+  private sealed class PowerList : PopupWindowContent
+  {
+    public const float Width = 100f;
+    private const float Line = 20f;
+    private readonly int selected;
+    private readonly Action<int> choose;
+
+    public PowerList(int selected, Action<int> choose)
+    {
+      this.selected = selected;
+      this.choose = choose;
+    }
+
+    public static string Level(int index) => "(" + (index + 1) + ")";
+
+    public static GUIStyle Right(GUIStyle style) =>
+        new GUIStyle(style) { alignment = TextAnchor.MiddleRight };
+
+    public override Vector2 GetWindowSize() => new Vector2(Width, Powers.Length * Line);
+
+    // For the highlight under the mouse.
+    public override void OnOpen() => editorWindow.wantsMouseMove = true;
+
+    public override void OnGUI(Rect area)
+    {
+      if (Event.current.type == EventType.MouseMove) editorWindow.Repaint();
+      GUIStyle level = Right(EditorStyles.label);
+      for (int i = 0; i < Powers.Length; i++)
+      {
+        var line = new Rect(0f, i * Line, area.width, Line);
+        if (i == selected || line.Contains(Event.current.mousePosition))
+          EditorGUI.DrawRect(line, new Color(0.3f, 0.55f, 0.9f, i == selected ? 0.5f : 0.25f));
+        bool clicked = GUI.Button(line, GUIContent.none, GUIStyle.none);
+        GUI.Label(new Rect(8f, line.y, line.width - 16f, Line), Powers[i], EditorStyles.label);
+        GUI.Label(new Rect(8f, line.y, line.width - 16f, Line), Level(i), level);
+        if (!clicked) continue;
+        choose(i);
+        editorWindow.Close();
+      }
+    }
   }
 
   private static string Skill(long experience, int mastery) => experience + " (" + mastery + ")";
