@@ -24,7 +24,7 @@ public sealed class DosRefWindow : EditorWindow
   [NonSerialized] private DosChampion[] dos;
   [NonSerialized] private DateTime readTime;
   [NonSerialized] private string error;
-  [NonSerialized] private GUIStyle same, different, bold;
+  [NonSerialized] private GUIStyle same, different, bold, heading;
   // Champion colours of the columns being drawn, as in Champion Overview.
   [NonSerialized] private readonly List<Color> tints = new List<Color>();
 
@@ -63,12 +63,23 @@ public sealed class DosRefWindow : EditorWindow
 
   private void OnGUI()
   {
+    // Owner 2026-12-28: Escape or the right mouse button closes the window.
+    Event input = Event.current;
+    if ((input.type == EventType.KeyDown && input.keyCode == KeyCode.Escape)
+        || (input.type == EventType.MouseDown && input.button == 1))
+    {
+      input.Use();
+      Close();
+      GUIUtility.ExitGUI();
+    }
+
     if (same == null)
     {
       // Black text: the column backgrounds are light, also in the dark editor theme.
       same = Coloured(new GUIStyle(EditorStyles.label), Color.black);
       bold = Coloured(new GUIStyle(EditorStyles.boldLabel), Color.black);
       different = Coloured(new GUIStyle(EditorStyles.boldLabel), new Color(0.8f, 0f, 0f));
+      heading = new GUIStyle(bold) { alignment = TextAnchor.MiddleCenter };
     }
 
     GUILayout.Label(dos == null ? SavePath
@@ -80,8 +91,6 @@ public sealed class DosRefWindow : EditorWindow
     if (source == null) EditorGUILayout.HelpBox("Open ViewEdit first (Alt+V).", MessageType.Info);
     if (dos == null || source == null) return;
 
-    if (ViewportLayoutEditor.DosRefTestSpellOn)
-      EditorGUILayout.HelpBox("Test Spell is ON: every spell works in Unity.", MessageType.Warning);
     if (ViewportLayoutEditor.OverviewWizardLevel >= 0 || ViewportLayoutEditor.OverviewMaxSkillOn)
       EditorGUILayout.HelpBox("Tools > Wizard or Raise Skills is ON: Unity levels are overridden.",
           MessageType.Warning);
@@ -136,7 +145,6 @@ public sealed class DosRefWindow : EditorWindow
 
     scroll = EditorGUILayout.BeginScrollView(scroll);
     Header(count, i => unity[i].DisplayName);
-    Header(count, i => "DOS  |  Unity");
 
     Title("Class experience (level)");
     for (int skill = 0; skill < 4; skill++)
@@ -238,10 +246,18 @@ public sealed class DosRefWindow : EditorWindow
         i => GUILayout.Label(" ", same));
   }
 
-  private void Header(int count, Func<int, string> text)
+  // Owner 2026-12-28: the name centred over "Dos" and "Unity", each centred
+  // over its value column.
+  private void Header(int count, Func<int, string> name)
   {
     Cells(count, 0.65f, () => GUILayout.Label(" ", GUILayout.Width(LabelWidth)),
-        i => GUILayout.Label(text(i), bold));
+        i => GUILayout.Label(name(i), heading,
+            GUILayout.Width(2f * CellWidth + heading.margin.right)));
+    Cells(count, 0.18f, () => GUILayout.Label(" ", GUILayout.Width(LabelWidth)), i =>
+    {
+      GUILayout.Label("Dos", heading, GUILayout.Width(CellWidth));
+      GUILayout.Label("Unity", heading, GUILayout.Width(CellWidth));
+    });
   }
 
   private void Row(string label, int count, Func<int, string> dosValue, Func<int, string> unityValue)
