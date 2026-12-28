@@ -211,10 +211,11 @@ public sealed class DosRefWindow : EditorWindow
       if (!ViewportLayoutEditor.TryGetDosRefSpell(recipe.EffectId, out int difficulty, out int skill))
         continue;
       int required = difficulty + power + 1;
-      Row(recipe.Name + "  (" + string.Join(" ", recipe.Symbols) + ")", count,
+      Row(recipe.Name, count,
           i => Chance(required - saved[i].Mastery(skill), saved[i].Current[3]),
           i => ViewportLayoutEditor.DosRefTestSpellOn ? "100%"
-              : Chance(required - source.GetDosRefMastery(slots[i], skill), unity[i].Attribute[2]));
+              : Chance(required - source.GetDosRefMastery(slots[i], skill), unity[i].Attribute[2]),
+          "(" + string.Join(" ", recipe.Symbols) + ")");
     }
 
     GUILayout.Space(8f);
@@ -360,9 +361,18 @@ public sealed class DosRefWindow : EditorWindow
     drawingHeader = false;
   }
 
-  private void Row(string label, int count, Func<int, string> dosValue, Func<int, string> unityValue)
+  // "rightText" sits right aligned in the label column (the runes of a spell).
+  private void Row(string label, int count, Func<int, string> dosValue, Func<int, string> unityValue,
+      string rightText = null)
   {
-    Cells(count, 0.18f, () => GUILayout.Label(label, GUILayout.Width(LabelWidth)), i =>
+    Cells(count, 0.18f, () =>
+    {
+      GUILayout.Label(label, GUILayout.Width(LabelWidth));
+      if (rightText == null || Event.current.type != EventType.Repaint) return;
+      Rect line = GUILayoutUtility.GetLastRect();
+      line.width -= 8f;
+      GUI.Label(line, rightText, PowerList.Right(EditorStyles.label));
+    }, i =>
     {
       string left = dosValue(i), right = unityValue(i);
       GUIStyle style = left == right ? same : different;
