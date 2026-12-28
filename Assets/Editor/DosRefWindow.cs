@@ -20,6 +20,9 @@ public sealed class DosRefWindow : EditorWindow
       { "Strength", "Dexterity", "Wisdom", "Vitality", "Anti-Magic", "Anti-Fire" };
 
   private Vector2 scroll;
+  // Where the header put each champion's column; the body colour follows it.
+  private readonly Rect[] columns = new Rect[4];
+  [NonSerialized] private bool drawingHeader;
   private int power = 1;
   [NonSerialized] private DosChampion[] dos;
   [NonSerialized] private DateTime readTime;
@@ -80,6 +83,12 @@ public sealed class DosRefWindow : EditorWindow
       bold = Coloured(new GUIStyle(EditorStyles.boldLabel), Color.black);
       different = Coloured(new GUIStyle(EditorStyles.boldLabel), new Color(0.8f, 0f, 0f));
       heading = new GUIStyle(bold) { alignment = TextAnchor.MiddleCenter };
+      // Owner 2026-12-28: numbers right aligned, clear of the next column.
+      foreach (GUIStyle number in new[] { same, different })
+      {
+        number.alignment = TextAnchor.MiddleRight;
+        number.padding = new RectOffset(0, 12, number.padding.top, number.padding.bottom);
+      }
     }
 
     GUILayout.Label(dos == null ? SavePath
@@ -143,8 +152,22 @@ public sealed class DosRefWindow : EditorWindow
     tints.Clear();
     foreach (ViewportLayoutEditor.OverviewChampion champion in unity) tints.Add(champion.Color);
 
-    scroll = EditorGUILayout.BeginScrollView(scroll);
+    // Owner 2026-12-28: the header stays put; it only follows sideways.
+    GUILayout.BeginScrollView(new Vector2(scroll.x, 0f), false, false,
+        GUIStyle.none, GUIStyle.none, GUILayout.Height(2f * EditorGUIUtility.singleLineHeight + 8f));
     Header(count, i => unity[i].DisplayName);
+    GUILayout.EndScrollView();
+    // Owner 2026-12-28: no dark bar between champions. One block of colour per
+    // column, up to the next one, instead of a tint per line.
+    Rect body = EditorGUILayout.BeginVertical();
+    if (Event.current.type == EventType.Repaint)
+      for (int i = 0; i < count; i++)
+      {
+        float right = i < count - 1 ? columns[i + 1].x : columns[i].xMax;
+        EditorGUI.DrawRect(new Rect(body.x + columns[i].x - scroll.x, body.y,
+            right - columns[i].x, body.height), Color.Lerp(Color.white, tints[i], 0.18f));
+      }
+    scroll = EditorGUILayout.BeginScrollView(scroll);
 
     Title("Class experience (level)");
     for (int skill = 0; skill < 4; skill++)
@@ -190,6 +213,7 @@ public sealed class DosRefWindow : EditorWindow
     GUILayout.Label("Levels and chances leave out item bonuses. Experience is without DOS temporary "
         + "experience; DOS levels include it.", EditorStyles.wordWrappedMiniLabel);
     EditorGUILayout.EndScrollView();
+    EditorGUILayout.EndVertical();
   }
 
   private static string Skill(long experience, int mastery) => experience + " (" + mastery + ")";
@@ -224,10 +248,15 @@ public sealed class DosRefWindow : EditorWindow
     for (int i = 0; i < count; i++)
     {
       Rect column = EditorGUILayout.BeginHorizontal(GUILayout.Width(ColumnWidth));
-      // Drawn before the text; 2 px more closes the gap between lines.
-      if (Event.current.type == EventType.Repaint)
-        EditorGUI.DrawRect(new Rect(column.x, column.y - 2f, column.width, column.height + 4f),
+      // Header only; drawn before the text. The extra width reaches the next
+      // column, which paints over the overlap.
+      if (drawingHeader && Event.current.type == EventType.Repaint)
+      {
+        columns[i] = column;
+        EditorGUI.DrawRect(new Rect(column.x, column.y - 2f,
+            column.width + (i < count - 1 ? 16f : 0f), column.height + 4f),
             Color.Lerp(Color.white, tints[i], strength));
+      }
       cell(i);
       GUILayout.FlexibleSpace();
       EditorGUILayout.EndHorizontal();
@@ -250,6 +279,7 @@ public sealed class DosRefWindow : EditorWindow
   // over its value column.
   private void Header(int count, Func<int, string> name)
   {
+    drawingHeader = true;
     Cells(count, 0.65f, () => GUILayout.Label(" ", GUILayout.Width(LabelWidth)),
         i => GUILayout.Label(name(i), heading,
             GUILayout.Width(2f * CellWidth + heading.margin.right)));
@@ -258,6 +288,7 @@ public sealed class DosRefWindow : EditorWindow
       GUILayout.Label("Dos", heading, GUILayout.Width(CellWidth));
       GUILayout.Label("Unity", heading, GUILayout.Width(CellWidth));
     });
+    drawingHeader = false;
   }
 
   private void Row(string label, int count, Func<int, string> dosValue, Func<int, string> unityValue)
