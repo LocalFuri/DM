@@ -1,3 +1,47 @@
+# Handoff 2026-12-28, 22:15 (newest; the older notes follow below)
+
+Read AGENTS.md first (rules and approved features). No git commit by the agent; the owner commits.
+
+## Done today, confirmed by the owner
+- Light rule: going from level 0 to any of levels 1-13 is D6; D1 with a full torch.
+- Tools > Dos Ref (Alt+D): DOS save next to Unity per champion (experience, stats, food, water,
+  spell chances). "Copy DOS to Unity" and "Undo copy". All values matched after copying.
+- The copied state saved in a save slot comes back after a Unity restart and LOAD (all values matched).
+- DOS save (read only; ask for folder access): see AGENTS.md Reference sources.
+
+## Done today, not yet confirmed
+- Food / water panel as DOS: full bar 95 px, (value + 1024) of 3072, yellow below 0, red below -512,
+  bars, captions and 2 px shadows at the DOS positions (ViewportLayoutEditor.ChampionSheetRender.cs).
+  Lengths matched in a screenshot before the move; the new positions are not checked.
+- Dos Ref, latest looks: own power rune list with level right aligned, runes right aligned,
+  line under every data row, wider first column.
+- Copied values kept over a script recompile (not tested on purpose).
+
+## To check next time
+1. Food / water panel against the owner's DOS screenshot (pixel compare). The POISONED label (owner's
+   own invention, not moved) may touch the water bar shadow.
+2. LOAD restores the world (doors, switches, items, monsters), still open from 2026-12-27.
+3. Save screen changes and champion skill pulse from 2026-12-27.
+
+## Notes
+- Dos Ref files: Assets/Editor/DosRefWindow.cs, ViewportLayoutEditor.DosRef.cs, Assets/Scripts/Dos/DosSave.cs.
+- Copied maximums and attributes are read through DosRef... helpers (ChampionStats.cs, Magic.cs,
+  ChampionOverview.cs). Not copied: luck, inventory. PartyState.cs load still uses definition values.
+- The values are lost on Unity restart unless saved in a slot (or copy again).
+- Spell chances in Dos Ref are computed by the window itself; they do not test Unity's casting.
+
+## Offered, not decided: food and water drain (Unity has none)
+DOS PC 3.4 rule, read from Research_Results/FIRES/FIRES_UNPACKED.EXE (about file offset 0x11bf9-0x11d1e,
+part of the champion time update; champion food at +0x42, water at +0x44):
+- Loop counter n starts at 4 and is higher the lower the stamina is; it runs down while the loop repeats.
+- Food below -512: minus 2 only when n <= 4. Otherwise minus 2 when n <= 4, else n / 2.
+- Water below -512: minus 1 only when n <= 4. Otherwise minus 1 when n <= 4, else n / 4
+  (CSBwin Code17818.cpp says n / 2: use DOS).
+- Floor -1024. Read the whole routine before building it.
+- Bar drawing: file offset 0x1b119, full width from zone 102 of layout resource 696 (95 x 6).
+
+---
+
 # Handoff 2026-12-27, 22:10 (newest; the older notes follow below)
 
 Read AGENTS.md first (rules and approved features). Unity compiled today's last code at 22:09.

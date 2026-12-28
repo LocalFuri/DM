@@ -1,7 +1,7 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-25 (handoff 20:46).
+State as of 2026-12-28 (handoff 22:15). Newest notes: HANDOFF.md.
 
 ## Next chat (handoff 2026-12-25)
 All work below is syntax-checked only unless the owner confirmed it. Newer than the 2026-12-14 section.
@@ -111,7 +111,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Experience**: throwing XP to the thrower, CSBwin ThrowByCharacter formula (8; weapon +4; class <= 12 + kinetic energy / 4) with DOS weapon data; menu THROW +5 (2026-12-11).
 **Potions**: Vi Potion drinking, Swallow.wav playback, and empty flask on the cursor (approved 2026-12-12, Vi Potion reconfirmed 2026-12-24).
 **Spell runes**: hover tooltip with rune name (groups 2-4) at all Game View scales (2026-12-12).
-**Champion sheet**: food / water / POISONED panel layout with poison bar (look approved 2026-12-12).
+**Champion sheet**: food / water / POISONED panel layout with poison bar (look approved 2026-12-12). Food and water bars and captions moved to the DOS scale and positions on owner request 2026-12-28 (waiting for owner check).
 **Poison** (owner rule, differs from DOS): bar full at 240 (Giant Scorpion); Cure Poison removes 40 strength per power level, partial cures add up; damage per CSBwin PoisonCharacter. Approved 2026-12-12; fine-tune when poison creatures are met.
 **Potion inspection (eye)**: grey power rune, space, name; (CONSUMABLE) above WEIGHS, both one line lower (2026-12-12).
 **Potion drinking** approved 2026-12-12: Health (Vi), Stamina (Ma), Mana (Ee, cap 900), Strength (Ku), Dexterity (Ros), Wisdom (Dane), Vitality (Neta), Cure Poison (Bro). Owner rule: each attribute boost drops 1 point every 60 s.
@@ -186,7 +186,9 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs and WorldSave.cs.
 
 ## Implemented – waiting for owner check
-- Light from level 0 to level 1 (owner rule 2026-12-27): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`).
+- Light from level 0 to levels 1-13 (owner rule 2026-12-27/28): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`). Owner-checked on level 1.
+- Tools > Dos Ref (Alt+D, 2026-12-28, owner-checked): DOS save vs Unity, Copy DOS to Unity / Undo copy, copied values stored in save slots; DosRefWindow.cs, ViewportLayoutEditor.DosRef.cs, Scripts/Dos/DosSave.cs
+- Food / water panel as DOS (2026-12-28, read from FIRES and layout resource 696; positions not checked)
 - Save slots, world state (2026-12-27): LOAD restores doors, pits, used locks, wall switches per level and all monsters (ViewportLayoutEditor.WorldSave.cs, `DungeonMap.Capture/Restore`); levels now keep their state when left and revisited. Running spells are not saved. Test: change things on one level, save on another, change, load
 - Tools > Monster Overview (2026-12-26): all 27 types with DOS values; tunes Aggressive only (sight, move wait, attack wait, damage), saved in Assets/Editor/MonsterTuning.json; MonsterTuning.cs, MonsterOverviewWindow.cs
 - Screamer attack damages champions (2026-12-26, CSBwin formula, Wisdom reduces it, one hit per group strike; not compiled or compared with DOS): MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs
