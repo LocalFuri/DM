@@ -19,6 +19,10 @@ namespace DM.Champions
     // Current attribute above the champion's own value (potions).
     public readonly Dictionary<(string, ChampionAttribute), int> AttributeBonus =
         new Dictionary<(string, ChampionAttribute), int>();
+    // DOS temporary experience per champion and skill 0-19: counts for the
+    // mastery and drops by 1 every ExperienceRules.TemporaryDecayTicks.
+    public readonly Dictionary<(string, int), int> TemporaryExperience =
+        new Dictionary<(string, int), int>();
     // Ya potion shield.
     public readonly Dictionary<string, int> Shield = new Dictionary<string, int>();
 
@@ -164,6 +168,32 @@ namespace DM.Champions
           timer.kind == TimerKind.AttributeBoost && timer.champion == champion);
     }
 
+    // ---------------------------------------------------------------- experience
+
+    public int GetTemporaryExperience(string champion, int skill)
+    {
+      return TemporaryExperience.TryGetValue((champion, skill), out int value) ? value : 0;
+    }
+
+    public void AddTemporaryExperience(string champion, int skill, int experience)
+    {
+      int current = GetTemporaryExperience(champion, skill);
+      int gain = ExperienceRules.TemporaryGain(current, experience);
+      if (gain > 0) TemporaryExperience[(champion, skill)] = current + gain;
+    }
+
+    public void DecayTemporaryExperience()
+    {
+      foreach (var key in new List<(string, int)>(TemporaryExperience.Keys))
+        if (TemporaryExperience[key] > 1) TemporaryExperience[key]--;
+        else TemporaryExperience.Remove(key);
+    }
+
+    public void ClearTemporaryExperience(string champion)
+    {
+      for (int skill = 0; skill < 20; skill++) TemporaryExperience.Remove((champion, skill));
+    }
+
     // ---------------------------------------------------------------- shield
 
     // Ya potion. Returns the amount gained; it lasts gain * gain ticks.
@@ -196,6 +226,7 @@ namespace DM.Champions
       public List<string> poisoned = new List<string>();
       public List<Boost> boosts = new List<Boost>();
       public List<SavedTimer> timers = new List<SavedTimer>();
+      public List<Boost> temporary = new List<Boost>(); // attribute = skill
     }
 
     public Snapshot Capture(long tick)
@@ -215,6 +246,9 @@ namespace DM.Champions
       foreach (var pair in AttributeBonus)
         saved.boosts.Add(new Boost
           { name = pair.Key.Item1, attribute = (int)pair.Key.Item2, value = pair.Value });
+      foreach (var pair in TemporaryExperience)
+        saved.temporary.Add(new Boost
+          { name = pair.Key.Item1, attribute = pair.Key.Item2, value = pair.Value });
       foreach (Timer timer in timers)
         saved.timers.Add(new SavedTimer
         {
@@ -242,6 +276,9 @@ namespace DM.Champions
       AttributeBonus.Clear();
       foreach (Boost boost in saved.boosts)
         AttributeBonus[(boost.name, (ChampionAttribute)boost.attribute)] = boost.value;
+      TemporaryExperience.Clear();
+      foreach (Boost entry in saved.temporary)
+        TemporaryExperience[(entry.name, entry.attribute)] = entry.value;
       timers.Clear();
       foreach (SavedTimer timer in saved.timers)
         AddTimer((TimerKind)timer.kind, timer.champion, timer.value, tick + timer.ticksLeft);

@@ -13849,5 +13849,38 @@
     "not_confirmed": [
       "ZO art and behaviour not compared with DOS"
     ]
+  },
+  "day_2026-12-28": {
+    "done": [
+      "Light rule: level 0 to any of levels 1-13 is D6 unless a torch is in a hand (owner-checked on level 1)",
+      "Tools > Dos Ref (Alt+D): DOS save (read only) against Unity per champion: class and hidden experience, stats, food, water, spell chances by power rune; red differences; champion colours; frozen header; Escape/right mouse closes; arrow up/down",
+      "Copy DOS to Unity and Undo copy; copied values survive a script reload and are stored in save slots (owner-checked after a Unity restart and LOAD)",
+      "Food and water panel: DOS bar scale (value+1024)/3072 of 95 px, yellow below 0, red below -512, DOS positions for bars, captions, shadows",
+      "Experience gain as DOS AddSkillExperience incl. temporary experience; throwing also trains Throw"
+    ],
+    "files": [
+      "Assets/Editor/DosRefWindow.cs",
+      "Assets/Editor/ViewportLayoutEditor.DosRef.cs",
+      "Assets/Scripts/Dos/DosSave.cs",
+      "Assets/Scripts/Champions/ExperienceRules.cs",
+      "Assets/Scripts/Champions/ChampionLiveState.cs",
+      "ViewportLayoutEditor .cs/.ChampionStats/.ChampionSheet/.ChampionSheetRender/.ChampionOverview/.Magic/.MonsterAttacks/.SaveSlots/.EditorUI"
+    ],
+    "dos_findings": [
+      "FIRES_UNPACKED.EXE: food/water bar at file 0x1b119; zone 102 of layout resource 696 is 95x6",
+      "FIRES_UNPACKED.EXE: champion time update at 0x11a32, every 64 ticks awake, 16 asleep; food +0x42, water +0x44, floor -1024; water drain uses n/4 where CSBwin has n/2",
+      "FIRES_UNPACKED.EXE: AddSkillExperience at 0x1034e; skill record 6 bytes from +0x5b (temporary word, experience long)",
+      "DOS save: champion food and water at record +66 and +68"
+    ],
+    "not_confirmed": [
+      "Experience rules not compiled in Unity",
+      "Food/water panel positions not compared after the move",
+      "Latest Dos Ref layout changes partly not seen by the owner"
+    ],
+    "open": [
+      "Food and water drain not built",
+      "Parry experience on monster hit and level-up stat increases not built",
+      "LOAD world restore, save screen changes of 2026-12-27 and champion skill pulse still to check"
+    ]
   }
 }

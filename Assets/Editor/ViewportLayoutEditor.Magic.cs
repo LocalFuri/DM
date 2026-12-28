@@ -34,6 +34,8 @@ public partial class ViewportLayoutEditor
 
   // Not serialized: a script reload clears running spell effects.
   [System.NonSerialized] private long previewGameTick;
+  // Game tick of the last monster strike; decides combat experience as DOS.
+  [System.NonSerialized] private long lastMonsterAttackTick = ExperienceRules.NoRecentAttack;
   [System.NonSerialized] private double previewGameClockLastTime = -1;
   [System.NonSerialized] private int previewMagicBrightness;
   [System.NonSerialized] private int previewPartyShield;
@@ -151,6 +153,8 @@ public partial class ViewportLayoutEditor
         }
         if (previewGameTick % DosTorchBurnIntervalTicks == 0)
           BurnPartyTorches();
+        if (previewGameTick % ExperienceRules.TemporaryDecayTicks == 0)
+          championState.DecayTemporaryExperience();
       }
     }
     AdvancePreviewShieldFrames();
@@ -607,10 +611,10 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // CSBwin DetermineMastery (without temporary adjustments and item bonuses,
-  // which are not modelled yet). Base skill: class experience. Subskill:
+  // DOS DetermineMastery, with temporary experience (item bonuses are not
+  // modelled yet). Base skill: class experience. Subskill:
   // (subskill + class experience) / 2. Then 1 + one level per doubling from 500.
-  private static int GetDosSkillMastery(HeroDefinition hero, int skill)
+  private int GetDosSkillMastery(HeroDefinition hero, int skill)
   {
     // Tools > Wizard: chosen wizard level; CSBwin mastery = rank + 1.
     if (previewWizardLevel >= 0 && GetSkillClassIndex(skill) == 3) return previewWizardLevel + 1;
@@ -620,22 +624,28 @@ public partial class ViewportLayoutEditor
     long classExperience = GetChampionEarnedClassExperience(hero.Name, SkillClassNames[classIndex]);
     if (levels != null)
       foreach (int level in levels) classExperience += HiddenLevelExperience(level);
+    classExperience += championState.GetTemporaryExperience(hero.Name, classIndex);
     long experience = classExperience;
     if (skill > 3)
     {
       int sub = (skill - 4) % 4;
       long subExperience = EditorPrefs.GetInt(ChampionSkillExperienceKey(hero.Name, skill), 0)
-          + (levels != null && sub < levels.Length ? HiddenLevelExperience(levels[sub]) : 0);
+          + (levels != null && sub < levels.Length ? HiddenLevelExperience(levels[sub]) : 0)
+          + championState.GetTemporaryExperience(hero.Name, skill);
       experience = (subExperience + classExperience) >> 1;
     }
     return ChampionRules.Mastery(experience);
   }
 
-  // DOS AdjustSkills without modifiers: the skill and its class both gain.
+  // DOS AdjustSkills (ExperienceRules): the skill and its class both gain.
   private void AwardChampionSkillExperience(int partySlot, int skill, int amount)
   {
     HeroDefinition hero = GetResurrectedPartyChampion(partySlot);
     if (hero == null || amount <= 0) return;
+    amount = ExperienceRules.Adjusted(skill, amount, previewGameTick, lastMonsterAttackTick,
+        GetDosLevelExperienceMultiplier(previewDungeonLevel));
+    if (amount <= 0) return;
+    championState.AddTemporaryExperience(hero.Name, skill, amount);
     if (skill > 3)
     {
       string key = ChampionSkillExperienceKey(hero.Name, skill);

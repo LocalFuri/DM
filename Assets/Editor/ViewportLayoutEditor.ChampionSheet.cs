@@ -226,6 +226,7 @@ public partial class ViewportLayoutEditor
     RestoreChampionStartingItems(HeroDatabase.GetByName(championName));
     DeleteChampionEarnedClassExperience(championName);
     ClearDosRefValues(championName);
+    championState.ClearTemporaryExperience(championName);
 
     if (recruitedChampionNames == null)
       recruitedChampionNames = new List<string>(4);

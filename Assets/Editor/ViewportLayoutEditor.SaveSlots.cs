@@ -210,6 +210,7 @@ public partial class ViewportLayoutEditor
     for (int i = 0; i < partyFormationPositions.Length && i < saved.formation.Length; i++)
       partyFormationPositions[i] = saved.formation[i];
     championState.Restore(saved.champions, previewGameTick);
+    lastMonsterAttackTick = ExperienceRules.NoRecentAttack;
     // An older slot has none: the champions then have their own values. Undo
     // Copy would no longer fit the loaded game.
     dosRefValues.Clear();

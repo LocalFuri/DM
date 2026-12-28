@@ -219,8 +219,8 @@ public sealed class DosRefWindow : EditorWindow
     }
 
     GUILayout.Space(8f);
-    GUILayout.Label("Levels and chances leave out item bonuses. Experience is without DOS temporary "
-        + "experience; DOS levels include it.", EditorStyles.wordWrappedMiniLabel);
+    GUILayout.Label("Levels and chances leave out item bonuses. Levels include temporary experience; "
+        + "the experience numbers do not.", EditorStyles.wordWrappedMiniLabel);
     EditorGUILayout.EndScrollView();
     EditorGUILayout.EndVertical();
   }

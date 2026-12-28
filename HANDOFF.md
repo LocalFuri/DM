@@ -1,4 +1,4 @@
-# Handoff 2026-12-28, 22:15 (newest; the older notes follow below)
+# Handoff 2026-12-28, 22:40, end of day (newest; the older notes follow below)
 
 Read AGENTS.md first (rules and approved features). No git commit by the agent; the owner commits.
 
@@ -17,7 +17,19 @@ Read AGENTS.md first (rules and approved features). No git commit by the agent; 
   line under every data row, wider first column.
 - Copied values kept over a script recompile (not tested on purpose).
 
+## Experience as DOS (built after 22:30, NOT compiled or tried)
+- Rule from FIRES AddSkillExperience (file offset 0x1034e), same as CSBwin AdjustSkills:
+  Assets/Scripts/Champions/ExperienceRules.cs. Level multiplier; skills 4-11 halved without a monster
+  strike in 150 ticks; skills 4-19 doubled within 25 ticks of one.
+- Temporary experience (counts for mastery, -1 every 64 ticks) in ChampionLiveState.cs; kept in save
+  slots; Copy DOS to Unity takes it over.
+- All gains go through AwardChampionSkillExperience. Throwing now trains Throw (skill 10) plus Ninja.
+- Missing: Parry experience when a monster hits a champion (CSBwin Monster.cpp about line 4529),
+  stat increases on level-up (CSBwin Magic.cpp LevelUp; confirm in DOS first).
+
 ## To check next time
+0. Unity Console free of compile errors. Then cast a spell on level 1 in DOS and Unity and compare the
+   experience in Dos Ref (random part 0-7).
 1. Food / water panel against the owner's DOS screenshot (pixel compare). The POISONED label (owner's
    own invention, not moved) may touch the water bar shadow.
 2. LOAD restores the world (doors, switches, items, monsters), still open from 2026-12-27.

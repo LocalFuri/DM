@@ -682,7 +682,8 @@ public partial class ViewportLayoutEditor
     }
     if (fromActionMenu)
       experienceAward += 5;
-    AwardChampionClassExperience(partySlot, "NINJA", experienceAward);
+    // DOS ThrowByCharacter: the Throw skill (10) and with it the Ninja class.
+    AwardChampionSkillExperience(partySlot, 10, experienceAward);
   }
 
   // Category, weapon class and kinetic energy per item name (name, sprite key,
@@ -771,9 +772,9 @@ public partial class ViewportLayoutEditor
   }
 
   // DOS action experience (graphic 0x230 experienceForAttacking + SkillNumber,
-  // Research_Results/07_Combat_Mechanics.md). Flat table values only: the
-  // AdjustSkills modifiers (no monster hit, recent monster attack, level
-  // multiplier) are not applied yet. THROW is awarded by AwardThrowingExperience.
+  // Research_Results/07_Combat_Mechanics.md). Table values; the DOS modifiers
+  // are applied in AwardChampionSkillExperience. THROW is awarded by
+  // AwardThrowingExperience.
   private void AwardPreviewActionExperience(int partySlot, string action, int healedSteps = 0)
   {
     if (action == "HEAL")

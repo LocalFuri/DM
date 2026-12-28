@@ -1,7 +1,7 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-28 (handoff 22:15). Newest notes: HANDOFF.md.
+State as of 2026-12-28 (end of day 22:40). Newest notes: HANDOFF.md.
 
 ## Next chat (handoff 2026-12-25)
 All work below is syntax-checked only unless the owner confirmed it. Newer than the 2026-12-14 section.
@@ -189,6 +189,7 @@ Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs,
 - Light from level 0 to levels 1-13 (owner rule 2026-12-27/28): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`). Owner-checked on level 1.
 - Tools > Dos Ref (Alt+D, 2026-12-28, owner-checked): DOS save vs Unity, Copy DOS to Unity / Undo copy, copied values stored in save slots; DosRefWindow.cs, ViewportLayoutEditor.DosRef.cs, Scripts/Dos/DosSave.cs
 - Food / water panel as DOS (2026-12-28, read from FIRES and layout resource 696; positions not checked)
+- Experience gain as DOS (2026-12-28, not compiled): level multiplier, combat half/double, temporary experience; throwing also trains Throw; Scripts/Champions/ExperienceRules.cs
 - Save slots, world state (2026-12-27): LOAD restores doors, pits, used locks, wall switches per level and all monsters (ViewportLayoutEditor.WorldSave.cs, `DungeonMap.Capture/Restore`); levels now keep their state when left and revisited. Running spells are not saved. Test: change things on one level, save on another, change, load
 - Tools > Monster Overview (2026-12-26): all 27 types with DOS values; tunes Aggressive only (sight, move wait, attack wait, damage), saved in Assets/Editor/MonsterTuning.json; MonsterTuning.cs, MonsterOverviewWindow.cs
 - Screamer attack damages champions (2026-12-26, CSBwin formula, Wisdom reduces it, one hit per group strike; not compiled or compared with DOS): MonsterAttackRules.cs, ViewportLayoutEditor.MonsterAttacks.cs
@@ -229,7 +230,7 @@ Early (first week or two): tiny test build that only shows the 320x200 screen
 Fireball parked, not built: armor/wounds (a power 1 fireball kills the whole party), monster damage, side views. Not tested: Revive item return, damage splashes, Revive button.
 1. Next spell: owner to choose. Values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload). Open check: DOS may let a bolt that runs out of range vanish without a burst.
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed
-3. DOS XP modifiers (CSBwin AdjustSkills: skills 4-11 halved without a monster attack in 150 ticks, doubled within 25; times the level multiplier; failed action halves): owner decision
+3. DOS experience still missing: Parry XP when a monster hits, stat increases on level-up; food and water drain (rule in HANDOFF.md 2026-12-28)
 4. ROPE CLIMB DOWN: check DOS with/without a pit ahead, then descend one level without fall damage (pit landing table in archive)
 5. Wand CALM/SPELLSHIELD effects (blue frame images, duration), FREEZE LIFE effect on creatures
 Older backlog (D24 wall/stairs/door items, Slime, Waterskin, Wand art): `next_actions` in `Assets/Editor/Progression.json`.

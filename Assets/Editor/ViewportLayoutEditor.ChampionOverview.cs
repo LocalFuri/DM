@@ -138,6 +138,7 @@ public partial class ViewportLayoutEditor
           reincarnated);
       DeleteChampionEarnedClassExperience(hero.Name);
       ClearDosRefValues(hero.Name);
+      championState.ClearTemporaryExperience(hero.Name);
       previewRaisedHealth.Remove(hero.Name);
       previewChampionHealth.Remove(hero.Name);
       previewChampionStamina.Remove(hero.Name);

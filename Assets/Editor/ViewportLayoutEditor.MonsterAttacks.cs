@@ -14,6 +14,7 @@ public partial class ViewportLayoutEditor
   private void ApplyPreviewMonsterStrike(int level, int x, int y)
   {
     if (level != previewDungeonLevel) return;
+    lastMonsterAttackTick = previewGameTick;
     DosMonsterPlacementRow monster = FindPreviewMonsterAt(level, x, y);
     if (monster == null || monster.type != MonsterAttackRules.ScreamerType) return;
     // Straight line only (the strike is not started otherwise).

@@ -156,6 +156,10 @@ public partial class ViewportLayoutEditor
         AntiFire = dos.Current[6]
       };
       ClearPreviewAttributeBoosts(hero.Name);
+      championState.ClearTemporaryExperience(hero.Name);
+      for (int skill = 0; skill < 20; skill++)
+        if (dos.Temporary[skill] > 0)
+          championState.TemporaryExperience[(hero.Name, skill)] = dos.Temporary[skill];
       for (int i = 0; i < 4; i++)
       {
         // DOS attributes 1-4: strength, dexterity, wisdom, vitality.
