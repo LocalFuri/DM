@@ -196,6 +196,7 @@ public partial class ViewportLayoutEditor
     // Lateral doors are drawn in the depth-ordered wall pass above.
     BlitSuspendedThrownItemsIntoPreview(pixels);
     BlitSpellMissiles(pixels);
+    BlitScreamerBursts(pixels);
     for (int depth = 3; depth >= 1; depth--)
     {
       // Owner 2026-12-18: far to near. Monsters in this depth's tile (including a

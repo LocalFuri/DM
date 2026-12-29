@@ -8,14 +8,16 @@ using UnityEngine;
 public partial class ViewportLayoutEditor
 {
   private const string ScreamerBurstFolder = "Assets/Art/Monster/Screamer_Burst/";
-  private const double ScreamerBurstFrameSeconds = 0.085; // owner 2026-12-29
+  private const double ScreamerBurstFrameSeconds = 0.17; // owner 2026-12-29
   // PNG numbers that are played; add or remove numbers to change the length.
   private static readonly int[] ScreamerBurstSequence = { 1, 3, 5, 7 };
   private static int ScreamerBurstFrames => ScreamerBurstSequence.Length;
   // Off (owner 2026-12-29): the Screamer dies like the original, with the
   // death cloud; only the slices still fall from mid-wall. Set true to try the
   // burst again.
-  private static readonly bool ScreamerBurstEnabled = false;
+  // TESTING (owner 2026-12-29): switched on again. The burst is "Monster +" only.
+  private static readonly bool ScreamerBurstSwitch = true;
+  private bool ScreamerBurstEnabled => ScreamerBurstSwitch && aggressiveMonsterAi;
   // After the death cloud the slices fall from mid height to the floor.
   private const double ScreamerDropStepSeconds = 0.03;
   private const int ScreamerDropSteps = 5; // a 0.15 s fall (owner 2026-12-29)
@@ -43,7 +45,7 @@ public partial class ViewportLayoutEditor
     // Owner 2026-12-29: cloud, then falling slices, in both modes. The burst
     // itself (when switched on) stays "Monster +" only and needs its frames.
     if (monster.type != MonsterAttackRules.ScreamerType) return null;
-    if (ScreamerBurstEnabled && (!aggressiveMonsterAi || !TryLoadScreamerBurstFrames())) return null;
+    if (ScreamerBurstEnabled && !TryLoadScreamerBurstFrames()) return null;
     return new ScreamerBurstPicture
     {
       left = left, top = top, scale = scale, depth = depth, mirror = mirror,
@@ -178,6 +180,16 @@ public partial class ViewportLayoutEditor
     if (frame == cloud.screamFrame) return false;
     cloud.screamFrame = frame;
     return true;
+  }
+
+  // Over the spell pictures, so a fireball explosion does not hide the burst.
+  private void BlitScreamerBursts(Color32[] pixels)
+  {
+    foreach (MonsterDeathCloud cloud in monsterDeathClouds)
+      if (IsScreamerBurstShowing(cloud) && cloud.level == previewDungeonLevel
+          && cloud.facing == previewFacing && cloud.playerTile.x == previewX
+          && cloud.playerTile.y == previewY)
+        BlitScreamerBurst(pixels, cloud);
   }
 
   private void BlitScreamerBurst(Color32[] pixels, MonsterDeathCloud cloud)

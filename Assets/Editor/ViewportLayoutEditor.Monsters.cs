@@ -1143,8 +1143,9 @@ public partial class ViewportLayoutEditor
           && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY
           && (cloud.afterBurst == null || !spellMissiles.Contains(cloud.afterBurst)))
       {
-        if (IsScreamerBurstShowing(cloud)) BlitScreamerBurst(pixels, cloud);
-        else if (cloud.dropStart <= 0) BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
+        // A running burst is drawn after the spells, see BlitScreamerBursts.
+        if (!IsScreamerBurstShowing(cloud) && cloud.dropStart <= 0)
+          BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
       }
   }
 

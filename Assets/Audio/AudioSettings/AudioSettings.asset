@@ -12,34 +12,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d285d757fa7a17f47a8e156bc473c6c5, type: 3}
   m_Name: AudioSettings
   m_EditorClassIdentifier: Assembly-CSharp::DungeonAudioSettings
-  amigaStereoMonsterSound: 1
-  enhancedDirectionalMonsterSound: 1
-  clipOverrides:
-  - source: {fileID: 8300000, guid: 928d68ed3e8f11544965b5e9a8afee22, type: 3}
-    replacement: {fileID: 0}
-    volume: 0.5
-  - source: {fileID: 8300000, guid: 91697f6a6d768d54db8b3d1dfa4539e7, type: 3}
-    replacement: {fileID: 0}
-    volume: 0.5
-  championExitSound: {fileID: 8300000, guid: 70840d27e0d3cff4a9ba62914cfd3e44, type: 3}
-  championExitVolume: 0.136
-  championResurrectSound: {fileID: 8300000, guid: 22d599dc65bea2a46be6a6d6f67d3a3f, type: 3}
+  amigaStereoMonsterSound: 0
+  enhancedDirectionalMonsterSound: 0
+  clipOverrides: []
+  championExitSound: {fileID: 0}
+  championExitVolume: 1
+  championResurrectSound: {fileID: 0}
   championResurrectVolume: 1
-  appleEatingSound: {fileID: 8300000, guid: a32265c3cfdddcf4bb75b7373e13c30c, type: 3}
+  appleEatingSound: {fileID: 0}
   appleEatingVolume: 1
-  breadEatingSound: {fileID: 8300000, guid: 1ab002758b9d2c64fa030393a667a91e, type: 3}
+  breadEatingSound: {fileID: 0}
   breadEatingVolume: 1
-  swallowEatingSound: {fileID: 8300000, guid: 785e694fb1e13c54080a323142e3fa78, type: 3}
+  swallowEatingSound: {fileID: 0}
   swallowEatingVolume: 1
-  switchSound: {fileID: 8300000, guid: 390b369a9c4d4d246b604764dd0a5970, type: 3}
-  switchVolume: 0.451
-  spellCastSound: {fileID: 8300000, guid: 91735c269e2dd114e936797d274c9db9, type: 3}
+  spellCastSound: {fileID: 0}
   spellCastVolume: 1
-  itemThrowSound: {fileID: 8300000, guid: 03d0d74f28a11ca4f9f8a9e16b691345, type: 3}
+  switchSound: {fileID: 0}
+  switchVolume: 1
+  itemThrowSound: {fileID: 0}
   itemThrowVolume: 1
-  weaponImpactSound: {fileID: 8300000, guid: e2890e14b8d3b554cab08f7de80023ac, type: 3}
+  weaponImpactSound: {fileID: 0}
   weaponImpactVolume: 1
-  otherItemImpactSound: {fileID: 8300000, guid: 6ba60880d7827d543a9b5fa8c476c87a, type: 3}
+  otherItemImpactSound: {fileID: 0}
   otherItemImpactVolume: 1
   itemImpactF1Volume: 1
   itemImpactF2Volume: 0.75
