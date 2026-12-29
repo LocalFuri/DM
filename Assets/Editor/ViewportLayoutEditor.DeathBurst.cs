@@ -16,6 +16,8 @@ public partial class ViewportLayoutEditor
   private const int ScreamerDropSteps = 10;
   // TESTING (owner 2026-12-29): no death cloud after the burst. Set false to restore it.
   private static readonly bool ScreamerSkipDeathCloudForTest = true;
+  // TESTING (owner 2026-12-29): shortest time between the Screamer's cloud frames.
+  private const double ScreamerCloudFrameSeconds = 0.03;
   // Where the 64x60 Screamer sprite sits inside each frame (frames are 64x60).
   private const int ScreamerBurstOriginX = 0;
   private const int ScreamerBurstOriginY = 0;
@@ -156,7 +158,7 @@ public partial class ViewportLayoutEditor
         }
         cloud.screamFrame = ScreamerBurstFrames;
         cloud.nextTick = cloud.screamStart + ScreamerBurstFrames * ScreamerBurstFrameSeconds
-            + MonsterDeathCloudTickSeconds;
+            + ScreamerCloudFrameSeconds;
         return true;
       }
     }

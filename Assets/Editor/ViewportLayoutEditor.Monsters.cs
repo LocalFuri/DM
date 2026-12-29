@@ -1110,6 +1110,11 @@ public partial class ViewportLayoutEditor
           break;
         }
         cloud.strength -= 40;
+        if (cloud.scream != null)
+        {
+          cloud.nextTick = now + ScreamerCloudFrameSeconds; // one frame per update, none skipped
+          break;
+        }
         cloud.nextTick += MonsterDeathCloudTickSeconds;
       }
     }

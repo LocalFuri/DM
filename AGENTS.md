@@ -185,6 +185,8 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - A click on a champion box in a slot picture shows the saved inventory (look only); holding the eye there shows the stats.
 Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs and WorldSave.cs.
 
+**Screamer burst frames** (owner, 2026-12-29, "Monster +"): `Assets/Art/Monster/Screamer_Burst/Screamer_burst_01, 03, 05, 07.png` (64x60, no white) are approved; do not redraw or replace them.
+
 ## Implemented – waiting for owner check
 - Light from level 0 to levels 1-13 (owner rule 2026-12-27/28): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`). Owner-checked on level 1.
 - Tools > Dos Ref (Alt+D, 2026-12-28, owner-checked): DOS save vs Unity, Copy DOS to Unity / Undo copy, copied values stored in save slots; DosRefWindow.cs, ViewportLayoutEditor.DosRef.cs, Scripts/Dos/DosSave.cs
