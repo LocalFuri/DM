@@ -790,8 +790,8 @@ public partial class ViewportLayoutEditor
       "Assets/Art/Spells/Fire_effect_tile_491_48x31.png" };
   // Own-square explosion and damage display time of every explosive spell, set
   // in the field right of the spell mode dropdown (owner 2026-12-14).
-  private const string PrefsOwnSquareSecondsKey = "ViewportLayoutEditor.OwnSquareSeconds";
-  private static double OwnSquareSeconds => EditorPrefs.GetFloat(PrefsOwnSquareSecondsKey, 2.0f);
+  private const string PrefsOwnSquareSecondsKey = "ViewportLayoutEditor.OwnSquareSeconds.v2";
+  private static double OwnSquareSeconds => EditorPrefs.GetFloat(PrefsOwnSquareSecondsKey, 0.27f);
 
   // Apple flight widths, with the last step made smaller so that no two
   // steps draw the ball in the same place (it looked stalled). The last

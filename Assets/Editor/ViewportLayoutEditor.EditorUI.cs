@@ -2775,8 +2775,8 @@ public partial class ViewportLayoutEditor
   private void DrawOwnSquareSecondsField()
   {
     var culture = System.Globalization.CultureInfo.InvariantCulture;
-    string shown = OwnSquareSeconds.ToString("0.0", culture);
-    float width = Mathf.Ceil(EditorStyles.textField.CalcSize(new GUIContent("8.8")).x) + 6f;
+    string shown = OwnSquareSeconds.ToString("0.0#", culture);
+    float width = Mathf.Ceil(EditorStyles.textField.CalcSize(new GUIContent("8.88")).x) + 6f;
     Rect rect = EditorGUILayout.GetControlRect(GUILayout.Width(width), GUILayout.ExpandWidth(false));
     bool guiChangedBefore = GUI.changed;
     bool previousEnabled = GUI.enabled;

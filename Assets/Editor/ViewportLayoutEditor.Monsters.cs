@@ -1073,7 +1073,8 @@ public partial class ViewportLayoutEditor
       depthScale = anchor.depthScale,
       strength = anchor.strength,
       nextTick = GameTime + MonsterDeathCloudTickSeconds,
-      afterBurst = killingSpell,
+      // The scream burst starts on the hit; only a plain cloud waits for the spell.
+      afterBurst = anchor.burst != null ? null : killingSpell,
       scream = anchor.burst
     });
   }
