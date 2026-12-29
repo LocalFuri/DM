@@ -589,6 +589,14 @@ public partial class ViewportLayoutEditor
   {
     public Vector2Int center;
     public int depth, depthScale, strength;
+    public ScreamerBurstPicture burst; // Monster + Screamer only, else null
+  }
+
+  // The monster exactly as drawn (screen pixels, rows top down).
+  private sealed class ScreamerBurstPicture
+  {
+    public int left, top, width, height;
+    public Color32[] pixels;
   }
 
   private sealed class MonsterDeathCloud
@@ -599,6 +607,10 @@ public partial class ViewportLayoutEditor
     public double nextTick;
     // Set for a spell kill: the cloud waits until this burst has vanished.
     public SpellMissile afterBurst;
+    // Scream burst shown before the cloud (DeathBurst.cs).
+    public ScreamerBurstPicture scream;
+    public double screamStart;
+    public int screamFrame;
   }
 
   // Screen-space offsets, independent of dungeon level, tile and facing.

@@ -928,6 +928,8 @@ public partial class ViewportLayoutEditor
           depthScale = scale,
           strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
         };
+        cloudAnchor.burst = CaptureScreamerBurst(item.type, source, sprite.width, sprite.height,
+            left, top, width, height, depth, stepX, stepY, mirrorSprite);
         renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
         // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which less than 85% of the
         // opaque pixels remain visible (viewport edge or wall occlusion) is not shown at all.
@@ -1071,7 +1073,8 @@ public partial class ViewportLayoutEditor
       depthScale = anchor.depthScale,
       strength = anchor.strength,
       nextTick = GameTime + MonsterDeathCloudTickSeconds,
-      afterBurst = killingSpell
+      afterBurst = killingSpell,
+      scream = anchor.burst
     });
   }
 
@@ -1087,6 +1090,11 @@ public partial class ViewportLayoutEditor
         cloud.afterBurst = null; // burst gone: the cloud's time starts now
         cloud.nextTick = now + MonsterDeathCloudTickSeconds;
         changed = true;
+        continue;
+      }
+      if (cloud.scream != null)
+      {
+        changed |= AdvanceScreamerBurst(cloud, now);
         continue;
       }
       while (now >= cloud.nextTick)
@@ -1119,7 +1127,10 @@ public partial class ViewportLayoutEditor
       if (cloud.level == previewDungeonLevel && cloud.facing == previewFacing
           && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY
           && (cloud.afterBurst == null || !spellMissiles.Contains(cloud.afterBurst)))
-        BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
+      {
+        if (cloud.scream != null) BlitScreamerBurst(pixels, cloud);
+        else BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
+      }
   }
 
   private void BlitMonsterDeathCloudPixels(Color32[] pixels, MonsterDeathCloud cloud,
