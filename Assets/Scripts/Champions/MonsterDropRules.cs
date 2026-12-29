@@ -46,16 +46,21 @@ namespace DM.Champions
     // clockwise from north-west). CSBwin CreateAndDropObject: the monster's own
     // cell, but one time in four (always for a centred monster) a random one.
     public static List<KeyValuePair<string, int>> Roll(
-        int monsterType, int monsterCell, Func<int, int> random)
+        int monsterType, int monsterCell, int partyFacing, Func<int, int> random)
     {
       var result = new List<KeyValuePair<string, int>>();
       foreach (Drop drop in DropsOf(monsterType))
       {
         if (drop.Maybe && random(2) != 0) continue;
         int cell = monsterCell < 0 || random(4) == 0 ? random(4) : monsterCell;
-        // Owner 2026-12-25, differs from DOS: both screamer slices share a cell.
-        if (monsterType == 6 && result.Count > 0) cell = result[0].Value;
         result.Add(new KeyValuePair<string, int>(drop.Item, cell));
+      }
+      // Owner 2026-12-29, differs from DOS: two screamer slices lie left and
+      // right as the party sees the tile (near corners). partyFacing 0..3 = NESW.
+      if (monsterType == 6 && result.Count == 2)
+      {
+        result[0] = new KeyValuePair<string, int>(result[0].Key, (partyFacing + 3) & 3);
+        result[1] = new KeyValuePair<string, int>(result[1].Key, (partyFacing + 2) & 3);
       }
       return result;
     }

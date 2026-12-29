@@ -11,7 +11,7 @@ public partial class ViewportLayoutEditor
     int monsterCell = monster.cells == 255 ? -1 : (monster.cells >> (2 * member)) & 3;
     string[] corners = { "N", "E", "S", "W" }; // NW, NE, SE, SW
     foreach (var drop in MonsterDropRules.Roll(
-        monster.type, monsterCell, count => Random.Range(0, count)))
+        monster.type, monsterCell, (int)previewFacing, count => Random.Range(0, count)))
     {
       string id = "monster-drop:" + (++previewItemInstanceSerial);
       string corner = corners[drop.Value];

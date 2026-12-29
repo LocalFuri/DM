@@ -1105,8 +1105,8 @@ public partial class ViewportLayoutEditor
         changed = true;
         if (cloud.strength <= 55)
         {
-          if (cloud.scream != null) cloud.dropStart = now; // cloud over: slices fall
-          else monsterDeathClouds.RemoveAt(i);
+          // Cloud over: a Screamer's slices lie on the floor at once.
+          monsterDeathClouds.RemoveAt(i);
           break;
         }
         cloud.strength -= 40;

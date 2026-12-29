@@ -12,8 +12,10 @@ public partial class ViewportLayoutEditor
   private static readonly int[] ScreamerBurstSequence = { 1, 3, 5, 7 };
   private static int ScreamerBurstFrames => ScreamerBurstSequence.Length;
   // After the death cloud the slices fall from mid height to the floor.
-  private const double ScreamerDropStepSeconds = 0.035;
+  private const double ScreamerDropStepSeconds = 0.006;
   private const int ScreamerDropSteps = 10;
+  // TESTING (owner 2026-12-29): no death cloud after the burst. Set false to restore it.
+  private static readonly bool ScreamerSkipDeathCloudForTest = true;
   // Where the 64x60 Screamer sprite sits inside each frame (frames are 64x60).
   private const int ScreamerBurstOriginX = 0;
   private const int ScreamerBurstOriginY = 0;
@@ -147,6 +149,11 @@ public partial class ViewportLayoutEditor
       frame = (int)((now - cloud.screamStart) / ScreamerBurstFrameSeconds);
       if (frame >= ScreamerBurstFrames)
       {
+        if (ScreamerSkipDeathCloudForTest)
+        {
+          cloud.scream = null; // the cloud entry is removed, the slices show
+          return true;
+        }
         cloud.screamFrame = ScreamerBurstFrames;
         cloud.nextTick = cloud.screamStart + ScreamerBurstFrames * ScreamerBurstFrameSeconds
             + MonsterDeathCloudTickSeconds;
