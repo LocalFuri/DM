@@ -103,3 +103,7 @@ InitTestScene*.unity*
 # Generated editor audio preview
 /Assets/Editor/_VolumePreview.wav
 /Assets/Editor/_VolumePreview.wav.meta
+
+# Test output (animation previews)
+/Claude outputs/Screamer_Burst_Frames/
+/Claude outputs/Screamer_Burst_Frames_v2/

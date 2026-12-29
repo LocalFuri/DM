@@ -592,11 +592,15 @@ public partial class ViewportLayoutEditor
     public ScreamerBurstPicture burst; // Monster + Screamer only, else null
   }
 
-  // The monster exactly as drawn (screen pixels, rows top down).
+  // Where and how the monster was drawn, for its burst frames.
   private sealed class ScreamerBurstPicture
   {
-    public int left, top, width, height;
-    public Color32[] pixels;
+    public int left, top, depth;
+    public float scale;
+    public bool mirror;
+    public DosMonsterPreviewRoot data;
+    public DosMonsterDescriptorRow descriptor;
+    public DosMonsterArtworkRow art;
   }
 
   private sealed class MonsterDeathCloud

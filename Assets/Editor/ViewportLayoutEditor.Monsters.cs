@@ -928,8 +928,8 @@ public partial class ViewportLayoutEditor
           depthScale = scale,
           strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
         };
-        cloudAnchor.burst = CaptureScreamerBurst(item.type, source, sprite.width, sprite.height,
-            left, top, width, height, depth, stepX, stepY, mirrorSprite);
+        cloudAnchor.burst = CaptureScreamerBurst(item.type, left, top, width / (float)sprite.width,
+            depth, mirrorSprite, data, descriptor, art);
         renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
         // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which less than 85% of the
         // opaque pixels remain visible (viewport edge or wall occlusion) is not shown at all.
