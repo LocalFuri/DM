@@ -1,7 +1,7 @@
 # Dungeon Master Unity – AGENTS.md
 
 Read this file first. It replaces reading the full Progression.json at session start.
-State as of 2026-12-28 (end of day 22:40). Newest notes: HANDOFF.md.
+State as of 2026-12-29 (end of day 22:40). Newest notes: HANDOFF.md.
 
 ## Next chat (handoff 2026-12-25)
 All work below is syntax-checked only unless the owner confirmed it. Newer than the 2026-12-14 section.
@@ -185,9 +185,13 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - A click on a champion box in a slot picture shows the saved inventory (look only); holding the eye there shows the stats.
 Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs and WorldSave.cs.
 
-**Screamer burst frames** (owner, 2026-12-29, "Monster +"): `Assets/Art/Monster/Screamer_Burst/Screamer_burst_01, 03, 05, 07.png` (64x60, no white) are approved; do not redraw or replace them. The burst itself is switched off (owner, 2026-12-29: die like the original); in both modes the slices fall from mid-wall after the cloud.
+**Screamer burst frames** (owner, 2026-12-29, "Monster +"): `Assets/Art/Monster/Screamer_Burst/Screamer_burst_01, 03, 05, 07.png` (64x60, no white) are approved; do not redraw or replace them. Whether the burst stays is still being tested (see waiting list).
 
 ## Implemented – waiting for owner check
+- Screamer death (2026-12-29, compiles, look not confirmed): "Monster +" plays the 4-picture burst (0.17 s each, drawn over spell explosions, no death cloud); "Monster Dos" shows the death cloud; both then drop the slices from mid-wall with Wooden_Thud; ViewportLayoutEditor.DeathBurst.cs (`ScreamerBurstSwitch`)
+- Two Screamer slices lie left and right as the party sees the tile (owner 2026-12-29, replaces side by side / same cell of 2026-12-25); MonsterDropRules.cs
+- Item button: single click opens the list, double click places the last pick again (2026-12-29); ViewportLayoutEditor.ItemPicker.cs
+- AudioSettings.asset was found emptied on 2026-12-29 and restored (cause unknown): check all sounds are assigned before committing
 - Light from level 0 to levels 1-13 (owner rule 2026-12-27/28): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`). Owner-checked on level 1.
 - Tools > Dos Ref (Alt+D, 2026-12-28, owner-checked): DOS save vs Unity, Copy DOS to Unity / Undo copy, copied values stored in save slots; DosRefWindow.cs, ViewportLayoutEditor.DosRef.cs, Scripts/Dos/DosSave.cs
 - Food / water panel as DOS (2026-12-28, read from FIRES and layout resource 696; positions not checked)
@@ -229,6 +233,7 @@ Later, low priority (owner 2026-12-12): at light level L6, change the pure white
 Early (first week or two): tiny test build that only shows the 320x200 screen
 
 ## Next (top 5)
+Owner to do: record a large monster dying in DOSBox-X to check the death cloud time per picture (now 0.183 s as CSBwin); decide whether the Screamer burst stays (if so, move it to Approved and settle it against the approved fireball kill sequence).
 Fireball parked, not built: armor/wounds (a power 1 fireball kills the whole party), monster damage, side views. Not tested: Revive item return, damage splashes, Revive button.
 1. Next spell: owner to choose. Values from local CSBwin / ReDMCSB copies, never GitHub; do not guess damage or positions (owner 2026-12-13: no altar resurrection, players reload). Open check: DOS may let a bolt that runs out of range vanish without a burst.
 2. Action rows gated by skill level: DOS action-set bytes 4/5 look like the minimum level of actions 2/3 (bit 7 = uses a charge), e.g. Sword PARRY 2, CHOP 3; which skill the level is measured in is unconfirmed

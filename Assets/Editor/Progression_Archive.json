@@ -13882,5 +13882,37 @@
       "Parry experience on monster hit and level-up stat increases not built",
       "LOAD world restore, save screen changes of 2026-12-27 and champion skill pulse still to check"
     ]
+  },
+  "day_2026-12-29": {
+    "done": [
+      "Screamer burst: frames made from Screamer_front_64x60 (64x60, no white); 01,03,05,07 approved by owner; 0.17 s each in Monster +, drawn over spell explosions, no death cloud",
+      "Screamer slices: hidden until the burst or cloud is over, fall from mid-wall in 5 steps of 0.03 s, Wooden_Thud on landing; two slices left and right of the tile",
+      "Death cloud tick 0.255 -> 0.183 s for all monsters (owner, as CSBwin, until DOS footage)",
+      "Own-square display default 0.27 s",
+      "Item button: single click opens list after 0.3 s, double click spawns last pick",
+      "AudioSettings.asset found emptied and restored to earlier contents"
+    ],
+    "files": [
+      "Assets/Editor/ViewportLayoutEditor.DeathBurst.cs",
+      "ViewportLayoutEditor .cs/.Monsters/.Types/.Items/.Magic/.EditorUI/.MonsterDrops/.ItemPicker/.Ornaments",
+      "Assets/Scripts/Champions/MonsterDropRules.cs",
+      "Assets/Art/Monster/Screamer_Burst/",
+      "Assets/Audio/AudioSettings/AudioSettings.asset",
+      ".gitignore"
+    ],
+    "dos_findings": [
+      "None from DOS. CSBwin local copy: monster death cloud sizes 110/190/255, -40 per game tick while >55 (Code11f52.cpp, Timer.cpp case 0xffa8)"
+    ],
+    "not_confirmed": [
+      "Latest screamer death look not confirmed by owner",
+      "DOS time per death cloud picture",
+      "Cause of the emptied AudioSettings.asset",
+      "Right click on the item button did not work (cause unknown)"
+    ],
+    "open": [
+      "DOSBox-X comparison of the death cloud",
+      "Keep or drop the Screamer burst",
+      "Unused Screamer_burst 02,04,06,08-12 and Claude outputs/Screamer_Burst_Frames* may be deleted"
+    ]
   }
 }
