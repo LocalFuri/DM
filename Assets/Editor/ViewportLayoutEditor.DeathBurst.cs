@@ -1,4 +1,5 @@
 using DM.Champions;
+using UnityEditor;
 using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Screamer scream burst before
@@ -7,13 +8,17 @@ using UnityEngine;
 public partial class ViewportLayoutEditor
 {
   private const string ScreamerBurstFolder = "Assets/Art/Monster/Screamer_Burst/";
-  private const double ScreamerBurstFrameSeconds = 0.17; // about one game tick
+  private const double ScreamerBurstFrameSeconds = 0.085; // owner 2026-12-29
   // PNG numbers that are played; add or remove numbers to change the length.
   private static readonly int[] ScreamerBurstSequence = { 1, 3, 5, 7 };
   private static int ScreamerBurstFrames => ScreamerBurstSequence.Length;
+  // Off (owner 2026-12-29): the Screamer dies like the original, with the
+  // death cloud; only the slices still fall from mid-wall. Set true to try the
+  // burst again.
+  private static readonly bool ScreamerBurstEnabled = false;
   // After the death cloud the slices fall from mid height to the floor.
-  private const double ScreamerDropStepSeconds = 0.006;
-  private const int ScreamerDropSteps = 10;
+  private const double ScreamerDropStepSeconds = 0.03;
+  private const int ScreamerDropSteps = 5; // a 0.15 s fall (owner 2026-12-29)
   // TESTING (owner 2026-12-29): no death cloud after the burst. Set false to restore it.
   private static readonly bool ScreamerSkipDeathCloudForTest = true;
   // TESTING (owner 2026-12-29): shortest time between the Screamer's cloud frames.
@@ -35,8 +40,10 @@ public partial class ViewportLayoutEditor
       int depth, bool mirror, DosMonsterPreviewRoot data, DosMonsterDescriptorRow descriptor,
       DosMonsterArtworkRow art)
   {
-    if (!aggressiveMonsterAi || monster.type != MonsterAttackRules.ScreamerType) return null;
-    if (!TryLoadScreamerBurstFrames()) return null;
+    // Owner 2026-12-29: cloud, then falling slices, in both modes. The burst
+    // itself (when switched on) stays "Monster +" only and needs its frames.
+    if (monster.type != MonsterAttackRules.ScreamerType) return null;
+    if (ScreamerBurstEnabled && (!aggressiveMonsterAi || !TryLoadScreamerBurstFrames())) return null;
     return new ScreamerBurstPicture
     {
       left = left, top = top, scale = scale, depth = depth, mirror = mirror,
@@ -55,13 +62,17 @@ public partial class ViewportLayoutEditor
     string id = GetFloorItemInstanceId(item);
     if (id == null || !id.StartsWith(prefix, System.StringComparison.Ordinal)
         || !int.TryParse(id.Substring(prefix.Length), out int serial)) return null;
+    // Two deaths on one tile: the slice belongs to the latest one that began
+    // before it was made, not to the first cloud still running.
+    MonsterDeathCloud found = null;
     foreach (MonsterDeathCloud cloud in monsterDeathClouds)
     {
       ScreamerBurstPicture burst = cloud.scream;
       if (burst != null && serial >= burst.firstDropSerial && burst.level == item.level
-          && burst.x == item.x && burst.y == item.y) return cloud;
+          && burst.x == item.x && burst.y == item.y
+          && (found == null || burst.firstDropSerial > found.scream.firstDropSerial)) found = cloud;
     }
-    return null;
+    return found;
   }
 
   private bool IsDropHidden(MonsterDeathCloud cloud)
@@ -142,6 +153,7 @@ public partial class ViewportLayoutEditor
       if (step >= ScreamerDropSteps)
       {
         cloud.scream = null;
+        PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Wooden_Thud.wav")); // landed
         return true;
       }
       frame = ScreamerBurstFrames + step;
@@ -153,7 +165,8 @@ public partial class ViewportLayoutEditor
       {
         if (ScreamerSkipDeathCloudForTest)
         {
-          cloud.scream = null; // the cloud entry is removed, the slices show
+          cloud.dropStart = now; // no cloud: the slices show mid-air first
+          cloud.screamFrame = ScreamerBurstFrames;
           return true;
         }
         cloud.screamFrame = ScreamerBurstFrames;

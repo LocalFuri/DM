@@ -70,17 +70,53 @@ public partial class ViewportLayoutEditor
       // Wide enough for ItemPickerButtonChars characters plus the arrow.
       float width = style.CalcSize(new GUIContent(
           new string('0', ItemPickerButtonChars))).x + 4f;
-      if (EditorGUILayout.DropdownButton(new GUIContent(label,
-              string.IsNullOrEmpty(lastDroppedItemName)
-                  ? "Search or scroll for an item or monster and put it in front of the party."
-                  : lastDroppedItemName),
-          FocusType.Passive, style, GUILayout.Width(width)))
+      var content = new GUIContent(label,
+          string.IsNullOrEmpty(lastDroppedItemName)
+              ? "Search or scroll for an item or monster and put it in front of the party."
+              : lastDroppedItemName + " (double click: again)");
+      Rect rect = GUILayoutUtility.GetRect(content, style, GUILayout.Width(width));
+      // Owner 2026-12-29: a single click opens the list, a double click puts the
+      // shown item or monster down at once. The popup would swallow a second
+      // click, so the list opens only when the double click time has passed.
+      Event e = Event.current;
+      bool open = false;
+      if (GUI.enabled && e.type == EventType.MouseDown && e.button == 0
+          && rect.Contains(e.mousePosition))
       {
-        Rect rect = GUILayoutUtility.GetLastRect();
+        e.Use();
+        if (string.IsNullOrEmpty(lastDroppedItemName)) open = true;
+        else if (itemPickerOpenAt > 0)
+        {
+          itemPickerOpenAt = 0;
+          DropTestItem(lastDroppedItemName);
+        }
+        else
+        {
+          itemPickerOpenAt = EditorApplication.timeSinceStartup + ItemPickerDoubleClickSeconds;
+          EditorApplication.update += WaitForItemPickerDoubleClick;
+        }
+      }
+      EditorGUI.DropdownButton(rect, content, FocusType.Passive, style);
+      if (e.type == EventType.Repaint && itemPickerOpenAt > 0
+          && EditorApplication.timeSinceStartup >= itemPickerOpenAt)
+      {
+        itemPickerOpenAt = 0;
+        open = true;
+      }
+      if (open)
         PopupWindow.Show(rect, new ItemPickerPopup(
             GetItemPickerEntries(), lastDroppedItemName, DropTestItem));
-      }
     }
+  }
+
+  private const double ItemPickerDoubleClickSeconds = 0.3;
+  [System.NonSerialized] private double itemPickerOpenAt; // 0 = no single click waiting
+
+  // Keeps the window drawing until the waiting single click has opened the list.
+  private void WaitForItemPickerDoubleClick()
+  {
+    if (itemPickerOpenAt > 0) Repaint();
+    else EditorApplication.update -= WaitForItemPickerDoubleClick;
   }
 
   private List<KeyValuePair<string, string>> GetItemPickerEntries()

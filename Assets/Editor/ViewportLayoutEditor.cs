@@ -4378,7 +4378,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private readonly byte[] paintedMonsterDepths = new byte[PreviewWidth * PreviewHeight];
 
   private const string MonsterDeathCloudPath = "Assets/Art/Explosion/Death_Cloud_147x91.png";
-  private const double MonsterDeathCloudTickSeconds = 0.255;
+  private const double MonsterDeathCloudTickSeconds = 0.183; // as CSBwin, until DOS footage
 
   private readonly F1MonsterHit[] f1MonsterHitPixels = new F1MonsterHit[PreviewWidth * PreviewHeight];
   private readonly Dictionary<(DosMonsterPlacementRow monster, int position), MonsterCloudAnchor>

@@ -1074,8 +1074,10 @@ public partial class ViewportLayoutEditor
       strength = anchor.strength,
       nextTick = GameTime + MonsterDeathCloudTickSeconds,
       // The scream burst starts on the hit; only a plain cloud waits for the spell.
-      afterBurst = anchor.burst != null ? null : killingSpell,
-      scream = anchor.burst
+      afterBurst = anchor.burst != null && ScreamerBurstEnabled ? null : killingSpell,
+      scream = anchor.burst,
+      // Burst off: count its pictures as shown, so only the cloud runs.
+      screamFrame = ScreamerBurstEnabled ? 0 : ScreamerBurstFrames
     });
   }
 
@@ -1105,12 +1107,16 @@ public partial class ViewportLayoutEditor
         changed = true;
         if (cloud.strength <= 55)
         {
-          // Cloud over: a Screamer's slices lie on the floor at once.
+          if (cloud.scream != null)
+          {
+            cloud.dropStart = now; // cloud over: the Screamer slices fall
+            break;
+          }
           monsterDeathClouds.RemoveAt(i);
           break;
         }
         cloud.strength -= 40;
-        if (cloud.scream != null)
+        if (cloud.scream != null && ScreamerBurstEnabled)
         {
           cloud.nextTick = now + ScreamerCloudFrameSeconds; // one frame per update, none skipped
           break;

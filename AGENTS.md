@@ -171,7 +171,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 
 **Fireball kill sequence** (owner approved 2026-12-27): burst away from the party lasts as in DOS (0.27 s; own square keeps the ViewEdit seconds field), then the death cloud.
 
-**Death cloud** (owner 2026-12-27): no sound (checked in DOS); size steps, timing and position stay as they are.
+**Death cloud** (owner 2026-12-27): no sound (checked in DOS); size steps and position stay as they are; timing 0.183 s per picture as CSBwin (owner 2026-12-29, until DOS footage).
 
 **Scroll reading text** (owner approved 2026-12-27, checked in Unity): own lettering in the original style (`ScrollGlyphs` in ViewportLayoutEditor.ChampionStats.cs), each line centred, block centred on the paper, 7 px line pitch (`PaintPreviewReadingScroll`).
 
@@ -185,7 +185,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 - A click on a champion box in a slot picture shows the saved inventory (look only); holding the eye there shows the stats.
 Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs, SaveSlots.cs and WorldSave.cs.
 
-**Screamer burst frames** (owner, 2026-12-29, "Monster +"): `Assets/Art/Monster/Screamer_Burst/Screamer_burst_01, 03, 05, 07.png` (64x60, no white) are approved; do not redraw or replace them.
+**Screamer burst frames** (owner, 2026-12-29, "Monster +"): `Assets/Art/Monster/Screamer_Burst/Screamer_burst_01, 03, 05, 07.png` (64x60, no white) are approved; do not redraw or replace them. The burst itself is switched off (owner, 2026-12-29: die like the original); in both modes the slices fall from mid-wall after the cloud.
 
 ## Implemented – waiting for owner check
 - Light from level 0 to levels 1-13 (owner rule 2026-12-27/28): D6 unless a torch is in a hand; the D1-D6 click light is dropped, Illumulet and running spells still count (ViewportLayoutEditor.Magic.cs `DropClickLightOnEnteringLevelOne`). Owner-checked on level 1.
