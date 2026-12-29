@@ -818,6 +818,8 @@ public partial class ViewportLayoutEditor
     for (int i = 0; i < items.Length; i++)
     {
       FloorItemPlacement item = items[i];
+      MonsterDeathCloud dropDeath = FindScreamerBurstOfDrop(item);
+      if (IsDropHidden(dropDeath)) continue;
       bool trace = TraceFloorItem(item);
       if (!TryProjectFloorItem(item, out FloorItemDepth depth, out bool isRight))
       {
@@ -855,7 +857,8 @@ public partial class ViewportLayoutEditor
       if (!flying)
       {
         Color32[] before = trace ? (Color32[])pixels.Clone() : null;
-        BlitNativeDosFloorItem(pixels, item, texture, indexInPile, maskByWalls: true);
+        if (dropDeath != null) BlitFallingScreamerDrop(pixels, item, texture, indexInPile, dropDeath);
+        else BlitNativeDosFloorItem(pixels, item, texture, indexInPile, maskByWalls: true);
         if (trace)
         {
           floorTraceIndices = new List<int>();

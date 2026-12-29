@@ -601,6 +601,8 @@ public partial class ViewportLayoutEditor
     public DosMonsterPreviewRoot data;
     public DosMonsterDescriptorRow descriptor;
     public DosMonsterArtworkRow art;
+    // Drops on this tile created from this serial on stay hidden during the burst.
+    public int level, x, y, firstDropSerial;
   }
 
   private sealed class MonsterDeathCloud
@@ -615,6 +617,7 @@ public partial class ViewportLayoutEditor
     public ScreamerBurstPicture scream;
     public double screamStart;
     public int screamFrame;
+    public double dropStart; // Screamer: set when its cloud has gone
   }
 
   // Screen-space offsets, independent of dungeon level, tile and facing.

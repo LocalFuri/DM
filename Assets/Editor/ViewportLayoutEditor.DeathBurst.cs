@@ -1,17 +1,22 @@
 using DM.Champions;
 using UnityEngine;
 
-// Part of ViewportLayoutEditor (partial class). Screamer scream burst before the
-// death cloud, "Monster +" mode only (owner request 2026-12-29, not in DOS).
+// Part of ViewportLayoutEditor (partial class). Screamer scream burst before
+// the death cloud, "Monster +" mode only (owner request 2026-12-29, not in DOS).
 // Plays the PNG frames in ScreamerBurstFolder; they can be retouched by hand.
 public partial class ViewportLayoutEditor
 {
   private const string ScreamerBurstFolder = "Assets/Art/Monster/Screamer_Burst/";
-  private const double ScreamerBurstFrameSeconds = 0.06;
-  private const int ScreamerBurstFrames = 12;
-  // Where the 64x60 Screamer sprite sits inside each 176x134 frame.
-  private const int ScreamerBurstOriginX = 56;
-  private const int ScreamerBurstOriginY = 34;
+  private const double ScreamerBurstFrameSeconds = 0.17; // about one game tick
+  // PNG numbers that are played; add or remove numbers to change the length.
+  private static readonly int[] ScreamerBurstSequence = { 1, 3, 5, 7 };
+  private static int ScreamerBurstFrames => ScreamerBurstSequence.Length;
+  // After the death cloud the slices fall from mid height to the floor.
+  private const double ScreamerDropStepSeconds = 0.035;
+  private const int ScreamerDropSteps = 10;
+  // Where the 64x60 Screamer sprite sits inside each frame (frames are 64x60).
+  private const int ScreamerBurstOriginX = 0;
+  private const int ScreamerBurstOriginY = 0;
 
   private sealed class ScreamerBurstFrame
   {
@@ -21,18 +26,63 @@ public partial class ViewportLayoutEditor
 
   [System.NonSerialized] private ScreamerBurstFrame[] screamerBurstFrames;
 
-  // Null = no burst; the death cloud starts as before.
-  private ScreamerBurstPicture CaptureScreamerBurst(int monsterType, int left, int top, float scale,
+  // Null = no burst; the death cloud is shown as before.
+  private ScreamerBurstPicture CaptureScreamerBurst(DosMonsterPlacementRow monster, int left, int top, float scale,
       int depth, bool mirror, DosMonsterPreviewRoot data, DosMonsterDescriptorRow descriptor,
       DosMonsterArtworkRow art)
   {
-    if (!aggressiveMonsterAi || monsterType != MonsterAttackRules.ScreamerType) return null;
+    if (!aggressiveMonsterAi || monster.type != MonsterAttackRules.ScreamerType) return null;
     if (!TryLoadScreamerBurstFrames()) return null;
     return new ScreamerBurstPicture
     {
       left = left, top = top, scale = scale, depth = depth, mirror = mirror,
-      data = data, descriptor = descriptor, art = art
+      data = data, descriptor = descriptor, art = art,
+      level = monster.level, x = monster.x, y = monster.y,
+      firstDropSerial = previewItemInstanceSerial + 1
     };
+  }
+
+  // Owner 2026-12-29: the slices appear after the death cloud, in mid air,
+  // and fall. They exist from the kill on (so saves keep them); only the
+  // drawing waits. Returns the death this slice belongs to while it is running.
+  private MonsterDeathCloud FindScreamerBurstOfDrop(FloorItemPlacement item)
+  {
+    const string prefix = "monster-drop:";
+    string id = GetFloorItemInstanceId(item);
+    if (id == null || !id.StartsWith(prefix, System.StringComparison.Ordinal)
+        || !int.TryParse(id.Substring(prefix.Length), out int serial)) return null;
+    foreach (MonsterDeathCloud cloud in monsterDeathClouds)
+    {
+      ScreamerBurstPicture burst = cloud.scream;
+      if (burst != null && serial >= burst.firstDropSerial && burst.level == item.level
+          && burst.x == item.x && burst.y == item.y) return cloud;
+    }
+    return null;
+  }
+
+  private bool IsDropHidden(MonsterDeathCloud cloud)
+  {
+    return cloud != null && cloud.dropStart <= 0;
+  }
+
+  // Draws the slice at its floor place, then lifts that picture: from the
+  // middle of the burst down to the floor, faster as it falls.
+  private void BlitFallingScreamerDrop(Color32[] pixels, FloorItemPlacement item,
+      Texture2D texture, int pileOrder, MonsterDeathCloud cloud)
+  {
+    var itemPixels = new Color32[pixels.Length];
+    BlitNativeDosFloorItem(itemPixels, item, texture, pileOrder, maskByWalls: true);
+    int lowest = 0;
+    while (lowest < itemPixels.Length && itemPixels[lowest].a == 0) lowest++;
+    if (lowest >= itemPixels.Length) return;
+
+    ScreamerBurstPicture picture = cloud.scream;
+    int startRow = PreviewHeight - 1 - 33 - picture.top - Mathf.RoundToInt(30f * picture.scale);
+    float t = (cloud.screamFrame - ScreamerBurstFrames) / (float)ScreamerDropSteps;
+    int lift = Mathf.RoundToInt(Mathf.Max(0, startRow - lowest / PreviewWidth) * (1f - 0.5f * t - 0.5f * t * t));
+    int offset = lift * PreviewWidth; // rows run bottom up
+    for (int i = lowest; i + offset < itemPixels.Length; i++)
+      if (itemPixels[i].a != 0) pixels[i + offset] = itemPixels[i];
   }
 
   // Read straight from the file, so texture import settings cannot blur or
@@ -43,7 +93,7 @@ public partial class ViewportLayoutEditor
     var frames = new ScreamerBurstFrame[ScreamerBurstFrames];
     for (int i = 0; i < ScreamerBurstFrames; i++)
     {
-      string path = ScreamerBurstFolder + "Screamer_burst_" + (i + 1).ToString("00") + ".png";
+      string path = ScreamerBurstFolder + "Screamer_burst_" + ScreamerBurstSequence[i].ToString("00") + ".png";
       if (!System.IO.File.Exists(path))
       {
         ReportDosMonsterPreview("missing Screamer burst frame " + path);
@@ -67,7 +117,13 @@ public partial class ViewportLayoutEditor
     return true;
   }
 
-  // True when the picture changed. Starts the cloud's time when the burst ends.
+  private bool IsScreamerBurstShowing(MonsterDeathCloud cloud)
+  {
+    return cloud.scream != null && cloud.screamFrame < ScreamerBurstFrames && cloud.dropStart <= 0;
+  }
+
+  // Burst pictures, and later the fall of the slices; the death cloud between
+  // the two runs on its own ticks. True when the picture changed.
   private bool AdvanceScreamerBurst(MonsterDeathCloud cloud, double now)
   {
     if (cloud.screamStart <= 0)
@@ -75,12 +131,27 @@ public partial class ViewportLayoutEditor
       cloud.screamStart = now;
       return true;
     }
-    int frame = (int)((now - cloud.screamStart) / ScreamerBurstFrameSeconds);
-    if (frame >= ScreamerBurstFrames)
+    int frame;
+    if (cloud.dropStart > 0)
     {
-      cloud.scream = null;
-      cloud.nextTick = now + MonsterDeathCloudTickSeconds;
-      return true;
+      int step = (int)((now - cloud.dropStart) / ScreamerDropStepSeconds);
+      if (step >= ScreamerDropSteps)
+      {
+        cloud.scream = null;
+        return true;
+      }
+      frame = ScreamerBurstFrames + step;
+    }
+    else
+    {
+      frame = (int)((now - cloud.screamStart) / ScreamerBurstFrameSeconds);
+      if (frame >= ScreamerBurstFrames)
+      {
+        cloud.screamFrame = ScreamerBurstFrames;
+        cloud.nextTick = cloud.screamStart + ScreamerBurstFrames * ScreamerBurstFrameSeconds
+            + MonsterDeathCloudTickSeconds;
+        return true;
+      }
     }
     if (frame == cloud.screamFrame) return false;
     cloud.screamFrame = frame;
@@ -89,9 +160,10 @@ public partial class ViewportLayoutEditor
 
   private void BlitScreamerBurst(Color32[] pixels, MonsterDeathCloud cloud)
   {
+    int number = cloud.screamFrame;
     if (!TryLoadScreamerBurstFrames()) return;
     ScreamerBurstPicture picture = cloud.scream;
-    ScreamerBurstFrame frame = screamerBurstFrames[cloud.screamFrame];
+    ScreamerBurstFrame frame = screamerBurstFrames[number];
     Color32[] source = (Color32[])frame.pixels.Clone();
     // Same distance colours as the living monster.
     if (picture.depth > 1 && !TryRemapDosMonsterDistance(picture.data, picture.descriptor,

@@ -928,7 +928,7 @@ public partial class ViewportLayoutEditor
           depthScale = scale,
           strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
         };
-        cloudAnchor.burst = CaptureScreamerBurst(item.type, left, top, width / (float)sprite.width,
+        cloudAnchor.burst = CaptureScreamerBurst(item, left, top, width / (float)sprite.width,
             depth, mirrorSprite, data, descriptor, art);
         renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
         // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which less than 85% of the
@@ -1093,9 +1093,11 @@ public partial class ViewportLayoutEditor
         changed = true;
         continue;
       }
-      if (cloud.scream != null)
+      // Screamer: burst first, then the cloud below, then the falling slices.
+      if (cloud.scream != null && (cloud.screamFrame < ScreamerBurstFrames || cloud.dropStart > 0))
       {
         changed |= AdvanceScreamerBurst(cloud, now);
+        if (cloud.scream == null) monsterDeathClouds.RemoveAt(i);
         continue;
       }
       while (now >= cloud.nextTick)
@@ -1103,7 +1105,8 @@ public partial class ViewportLayoutEditor
         changed = true;
         if (cloud.strength <= 55)
         {
-          monsterDeathClouds.RemoveAt(i);
+          if (cloud.scream != null) cloud.dropStart = now; // cloud over: slices fall
+          else monsterDeathClouds.RemoveAt(i);
           break;
         }
         cloud.strength -= 40;
@@ -1129,8 +1132,8 @@ public partial class ViewportLayoutEditor
           && cloud.playerTile.x == previewX && cloud.playerTile.y == previewY
           && (cloud.afterBurst == null || !spellMissiles.Contains(cloud.afterBurst)))
       {
-        if (cloud.scream != null) BlitScreamerBurst(pixels, cloud);
-        else BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
+        if (IsScreamerBurstShowing(cloud)) BlitScreamerBurst(pixels, cloud);
+        else if (cloud.dropStart <= 0) BlitMonsterDeathCloudPixels(pixels, cloud, texture, art);
       }
   }
 
