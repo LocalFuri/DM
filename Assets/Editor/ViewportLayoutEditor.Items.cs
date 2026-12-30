@@ -322,6 +322,19 @@ public partial class ViewportLayoutEditor
   private int speedDraftPerSquare = -1;
   private int speedDraftLevel, speedDraftX, speedDraftY;
 
+  // Per square at top speed, measured in the owner's DOS recording.
+  private const int DosRefDelayPerSquareMs = 280;
+
+  private static GUIStyle ColorDelayRowStyle(GUIStyle source, Color color)
+  {
+    var style = new GUIStyle(source);
+    style.normal.textColor = color;
+    style.hover.textColor = color;
+    style.active.textColor = color;
+    style.focused.textColor = color;
+    return style;
+  }
+
   private void DrawGenericThrowViewEditControls()
   {
     // Shown per square; stored per half square, the flight step.
@@ -335,13 +348,21 @@ public partial class ViewportLayoutEditor
     bool pending = speedDraftPerSquare >= 0;
     int shown = pending ? speedDraftPerSquare : applied;
     EditorGUILayout.BeginHorizontal();
-    Color normalColor = GUI.contentColor;
-    if (pending) GUI.contentColor = Color.red;
+    // Owner 2026-12-30: the row is yellow, and red when the value is not the
+    // DOS value. Set on the styles: a content tint would darken the grey text.
+    Color rowColor = shown == DosRefDelayPerSquareMs ? Color.yellow : Color.red;
+    GUIStyle rowLabel = ColorDelayRowStyle(EditorStyles.label, rowColor);
     // Labels only as wide as their text, so the row stays tight.
-    GUILayout.Label("Delay (ms)", GUILayout.ExpandWidth(false));
-    int typed = EditorGUILayout.IntField(shown, GUILayout.Width(32f));
-    GUI.contentColor = normalColor;
-    bool apply = pending && GUILayout.Button("Apply", GUILayout.Width(58f));
+    GUILayout.Label("Delay (ms)", rowLabel, GUILayout.ExpandWidth(false));
+    int typed = EditorGUILayout.IntField(shown,
+        ColorDelayRowStyle(EditorStyles.numberField, rowColor), GUILayout.Width(32f));
+    // Owner 2026-12-30: the DOS value stays beside the input. One Apply: a
+    // typed value if there is one, otherwise the DOS value.
+    GUILayout.Label("Ref " + DosRefDelayPerSquareMs, rowLabel, GUILayout.ExpandWidth(false));
+    bool clicked = GUILayout.Button("Apply",
+        ColorDelayRowStyle(GUI.skin.button, rowColor), GUILayout.Width(50f));
+    bool apply = pending && clicked;
+    bool applyRef = !pending && clicked;
     NoteContentRight();
     EditorGUILayout.EndHorizontal();
     if (typed != shown)
@@ -350,6 +371,12 @@ public partial class ViewportLayoutEditor
       speedDraftLevel = previewDungeonLevel;
       speedDraftX = previewX;
       speedDraftY = previewY;
+      Repaint();
+    }
+    if (applyRef)
+    {
+      GenericThrowDelayMs = DosRefDelayPerSquareMs / 2;
+      GUI.FocusControl(null); // the text field must show the new value
       Repaint();
     }
     if (apply)

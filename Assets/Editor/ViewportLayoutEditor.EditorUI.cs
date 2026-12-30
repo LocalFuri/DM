@@ -1868,22 +1868,6 @@ public partial class ViewportLayoutEditor
       Repaint();
     }
     NoteContentRight();
-    GUILayout.Space(8f);
-    bool delayOn = NavigationDelayEnabled;
-    GUIStyle delayButtonStyle = new GUIStyle(GUI.skin.button);
-    delayButtonStyle.normal.textColor = delayOn ? Color.green : Color.yellow;
-    delayButtonStyle.hover.textColor = delayOn ? Color.green : Color.yellow;
-    delayButtonStyle.active.textColor = delayOn ? Color.green : Color.yellow;
-    delayButtonStyle.focused.textColor = delayOn ? Color.green : Color.yellow;
-    if (GUILayout.Button(delayOn ? "Delay On" : "Delay Off", delayButtonStyle,
-        GUILayout.Width(83f)))
-    {
-      NavigationDelayEnabled = !delayOn;
-      s_nextMovementAllowedTime = 0;
-      s_nextTurningAllowedTime = 0;
-      Repaint();
-    }
-    NoteContentRight();
     EditorGUILayout.EndHorizontal();
 
 
@@ -4265,7 +4249,6 @@ public partial class ViewportLayoutEditor
     if (previewMiniMap == null)
       return;
 
-    DrawGenericThrowViewEditControls();
     DrawWallInscriptionRows();
     DrawStrictDosWallOrnamentRows();
 

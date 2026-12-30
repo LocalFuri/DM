@@ -18,7 +18,6 @@ public partial class ViewportLayoutEditor : EditorWindow
 
   // Edit-mode navigation throttle. Commands inside the interval are discarded,
   // never queued. Dungeon Features teleporting bypasses these checks.
-  private const string PrefsNavigationDelayKey = "ViewportLayoutEditor.NavigationDelayEnabled";
   private const double MovementDelaySeconds = 0.200;
   private const double TurningDelaySeconds = 0.150;
 
@@ -50,12 +49,6 @@ public partial class ViewportLayoutEditor : EditorWindow
 
   private static double s_nextMovementAllowedTime;
   private static double s_nextTurningAllowedTime;
-
-  private static bool NavigationDelayEnabled
-  {
-    get { return EditorPrefs.GetBool(PrefsNavigationDelayKey, true); }
-    set { EditorPrefs.SetBool(PrefsNavigationDelayKey, value); }
-  }
 
   // D21/D22: temporary collision feedback only; never inflict party damage.
   private const bool DoorMotionBlockedSoundEnabled = true;
@@ -2411,6 +2404,8 @@ public partial class ViewportLayoutEditor : EditorWindow
       fittedContentRight = 0f;
 
     DrawMapPosePreviewControls();
+    // Owner 2026-12-30: the delay row stays here, above the scrolling list.
+    DrawGenericThrowViewEditControls();
 
     editorScroll = EditorGUILayout.BeginScrollView(editorScroll);
 

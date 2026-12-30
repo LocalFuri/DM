@@ -51,7 +51,6 @@ public partial class ViewportLayoutEditor
       return false;
     }
     doorMotionBlockedSoundPlayed = false;
-    if (!NavigationDelayEnabled) return true;
     double now = GameTime;
     if (isTurn)
     {
@@ -2046,9 +2045,8 @@ private static void HandleGameViewPointerDown(
     // object, so the fastest party is exactly as fast and never catches up.
     // Default 140 ms = 0.28 s per square, the party's top speed measured in
     // the owner's DOS recording.
-    if (NavigationDelayEnabled)
-      s_nextMovementAllowedTime = GameTime
-          + movementTicks * GenericThrowStepSeconds;
+    s_nextMovementAllowedTime = GameTime
+        + movementTicks * GenericThrowStepSeconds;
 
     // Backward input on any staircase takes the linked stairs, just like
     // turning. Forward/strafe retain normal movement semantics.
