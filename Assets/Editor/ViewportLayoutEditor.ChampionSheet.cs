@@ -1280,7 +1280,8 @@ public partial class ViewportLayoutEditor
         FillChampionSheetRect(pixels, left, 0, PartyNameStripWidth, PartyNameStripHeight,
             DungeonViewportLightPalettes[0][1]);
         DrawPreviewStatusLine(pixels, glyphs, statusName, 1,
-            DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9],
+            LevelUpNameInk(hero.Name,
+                DungeonViewportLightPalettes[0][slot == partyLeaderIndex ? 11 : 9]),
             screenX: left + leftHandInset - 2);
         PaintPartyStatusHand(pixels, hero, left + leftHandInset, ChampionSheetLeftHandX, ChampionSheetLeftHandY, border);
         PaintPartyStatusHand(pixels, hero, left + 23, ChampionSheetRightHandX, ChampionSheetRightHandY, border);

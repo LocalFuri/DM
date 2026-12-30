@@ -16,6 +16,7 @@ public partial class ViewportLayoutEditor
   private static readonly Dictionary<string, (double end, Color32 color)> s_levelUpFrames =
       new Dictionary<string, (double, Color32)>();
   private static bool s_levelUpFramesChanged;
+  private static double s_levelUpNextFrame;
 
   // Champion name -> the sheet values before the level, shown as "old" next to
   // the new ones for the same time (owner 2026-12-30). Order: strength,
@@ -59,6 +60,17 @@ public partial class ViewportLayoutEditor
     EditorApplication.update += UpdateLevelUpFrames;
   }
 
+  // The name in the champion's status box pulses every 5 seconds, between its own
+  // colour and green, while the frame shows (owner 2026-12-30).
+  private static Color32 LevelUpNameInk(string heroName, Color32 ink)
+  {
+    if (!s_levelUpFrames.TryGetValue(NormalizeChampionAssetKey(heroName), out var frame)
+        || GameTime >= frame.end)
+      return ink;
+    float phase = 0.5f + 0.5f * Mathf.Cos((float)((frame.end - GameTime) / 5.0 * 2.0 * System.Math.PI));
+    return Color32.Lerp(ink, new Color32(0, 255, 0, 255), phase);
+  }
+
   // The 1 px border of the 18x18 eye box around the 16x16 eye at (12,46).
   private void PaintChampionLevelUpFrame(Color32[] pixels)
   {
@@ -72,7 +84,8 @@ public partial class ViewportLayoutEditor
     FillChampionSheetRect(pixels, 28, 45, 1, 18, frame.color);
   }
 
-  // Redraws once after a new level and once when a frame runs out.
+  // Redraws after a new level, ten times a second for the pulsing name, and
+  // once when the time runs out. A frozen game is left as it is.
   private void UpdateLevelUpFrames()
   {
     if (this == null)
@@ -86,7 +99,10 @@ public partial class ViewportLayoutEditor
       if (GameTime >= pair.Value.end) ended.Add(pair.Key);
     foreach (string key in ended) s_levelUpFrames.Remove(key);
 
-    if (!s_levelUpFramesChanged && ended.Count == 0) return;
+    double now = EditorApplication.timeSinceStartup;
+    bool pulseStep = !IsGamePaused && s_levelUpFrames.Count > 0 && now >= s_levelUpNextFrame;
+    if (!s_levelUpFramesChanged && ended.Count == 0 && !pulseStep) return;
+    s_levelUpNextFrame = now + 0.1;
     s_levelUpFramesChanged = false;
     if (s_levelUpFrames.Count == 0) EditorApplication.update -= UpdateLevelUpFrames;
     PresentEditModePreviewToGameView();
