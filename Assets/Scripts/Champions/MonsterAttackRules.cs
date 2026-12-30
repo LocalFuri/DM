@@ -10,6 +10,7 @@ namespace DM.Champions
   public static class MonsterAttackRules
   {
     public const int ScreamerType = 6;
+    public const int MummyType = 10;
     // DOS monster descriptor of the Screamer: attack 5, dexterity 5, attack
     // type 6, no poison, no Parry experience.
     private const int ScreamerAttack = 5;

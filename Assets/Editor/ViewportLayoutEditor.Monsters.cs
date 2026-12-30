@@ -929,7 +929,7 @@ public partial class ViewportLayoutEditor
           strength = type.sizeClass == 0 ? 110 : type.sizeClass == 1 ? 190 : 255
         };
         cloudAnchor.burst = CaptureScreamerBurst(item, left, top, width / (float)sprite.width,
-            depth, mirrorSprite, data, descriptor, art);
+            depth, mirrorSprite, data, descriptor, art, width, height);
         renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
         // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which less than 85% of the
         // opaque pixels remain visible (viewport edge or wall occlusion) is not shown at all.
@@ -1096,7 +1096,8 @@ public partial class ViewportLayoutEditor
         continue;
       }
       // Screamer: burst first, then the cloud below, then the falling slices.
-      if (cloud.scream != null && (cloud.screamFrame < ScreamerBurstFrames || cloud.dropStart > 0))
+      // Mummy: the collapse only.
+      if (cloud.scream != null && (cloud.screamFrame < cloud.scream.frameCount || cloud.dropStart > 0))
       {
         changed |= AdvanceScreamerBurst(cloud, now);
         if (cloud.scream == null) monsterDeathClouds.RemoveAt(i);

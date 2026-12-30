@@ -601,6 +601,9 @@ public partial class ViewportLayoutEditor
     public DosMonsterPreviewRoot data;
     public DosMonsterDescriptorRow descriptor;
     public DosMonsterArtworkRow art;
+    // Mummy collapse instead of the Screamer burst; size of the drawn sprite.
+    public bool mummy;
+    public int frameCount, spriteWidth, spriteHeight;
     // Drops on this tile created from this serial on stay hidden during the burst.
     public int level, x, y, firstDropSerial;
   }

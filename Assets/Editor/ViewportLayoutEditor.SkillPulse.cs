@@ -75,35 +75,4 @@ public partial class ViewportLayoutEditor
     EditorApplication.QueuePlayerLoopUpdate();
     RepaintGameViews();
   }
-
-  // TEMPORARY TEST (owner 2026-12-27): remove once the pulse has been checked.
-  [MenuItem("Tools/Temp Test Tiggy Fighter", false, 124)]
-  private static void TempTestTiggyFighterMenu() { TempTestTiggyLevel("FIGHTER"); }
-
-  [MenuItem("Tools/Temp Test Tiggy Wizard", false, 124)]
-  private static void TempTestTiggyWizardMenu() { TempTestTiggyLevel("WIZARD"); }
-
-  private static void TempTestTiggyLevel(string className)
-  {
-    ViewportLayoutEditor window = FindOverviewSource();
-    for (int slot = 0; window != null && slot < 4; slot++)
-      if (window.GetResurrectedPartyChampion(slot)?.Name == "TIGGY")
-      {
-        // Exactly what the next level needs, so every run gains one.
-        var hero = window.GetResurrectedPartyChampion(slot);
-        int[] levels = className == "WIZARD" ? hero.Skills?.Wizard : hero.Skills?.Fighter;
-        int earned = GetChampionEarnedClassExperience(hero.Name, className);
-        int rank = DM.Champions.ChampionRules.SkillRank(levels, earned);
-        if (rank >= 15)
-        {
-          EditorUtility.DisplayDialog("Temp Test", "Tiggy already has the highest " + className + " level.", "OK");
-          return;
-        }
-        window.AwardChampionClassExperience(slot, className,
-            (int)((500L << rank) - OverviewExperience(levels, earned)));
-        window.RefreshOverviewSource();
-        return;
-      }
-    EditorUtility.DisplayDialog("Temp Test", "Open ViewEdit with Tiggy in the party.", "OK");
-  }
 }

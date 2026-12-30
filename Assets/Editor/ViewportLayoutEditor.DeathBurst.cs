@@ -12,6 +12,10 @@ public partial class ViewportLayoutEditor
   // PNG numbers that are played; add or remove numbers to change the length.
   private static readonly int[] ScreamerBurstSequence = { 1, 3, 5, 7 };
   private static int ScreamerBurstFrames => ScreamerBurstSequence.Length;
+  // Mummy collapse (owner 2026-12-30, not in DOS): "Monster +" only, in place
+  // of the death cloud. The last picture is the head alone.
+  private const string MummyBurstFolder = "Assets/Art/Monster/Mummy_Burst/";
+  private static readonly int[] MummyBurstSequence = { 1, 2, 3, 4, 5, 6, 7, 8 };
   // Off (owner 2026-12-29): the Screamer dies like the original, with the
   // death cloud; only the slices still fall from mid-wall. Set true to try the
   // burst again.
@@ -36,18 +40,23 @@ public partial class ViewportLayoutEditor
   }
 
   [System.NonSerialized] private ScreamerBurstFrame[] screamerBurstFrames;
+  [System.NonSerialized] private ScreamerBurstFrame[] mummyBurstFrames;
 
   // Null = no burst; the death cloud is shown as before.
   private ScreamerBurstPicture CaptureScreamerBurst(DosMonsterPlacementRow monster, int left, int top, float scale,
       int depth, bool mirror, DosMonsterPreviewRoot data, DosMonsterDescriptorRow descriptor,
-      DosMonsterArtworkRow art)
+      DosMonsterArtworkRow art, int spriteWidth, int spriteHeight)
   {
     // Owner 2026-12-29: cloud, then falling slices, in both modes. The burst
     // itself (when switched on) stays "Monster +" only and needs its frames.
-    if (monster.type != MonsterAttackRules.ScreamerType) return null;
-    if (ScreamerBurstEnabled && !TryLoadScreamerBurstFrames()) return null;
+    bool mummy = monster.type == MonsterAttackRules.MummyType;
+    if (!mummy && monster.type != MonsterAttackRules.ScreamerType) return null;
+    if (mummy && !ScreamerBurstEnabled) return null; // original: plain death cloud
+    if (ScreamerBurstEnabled && !TryLoadBurstFrames(mummy)) return null;
     return new ScreamerBurstPicture
     {
+      mummy = mummy, frameCount = mummy ? MummyBurstSequence.Length : ScreamerBurstFrames,
+      spriteWidth = spriteWidth, spriteHeight = spriteHeight,
       left = left, top = top, scale = scale, depth = depth, mirror = mirror,
       data = data, descriptor = descriptor, art = art,
       level = monster.level, x = monster.x, y = monster.y,
@@ -104,16 +113,18 @@ public partial class ViewportLayoutEditor
 
   // Read straight from the file, so texture import settings cannot blur or
   // resize the frames. Read again after every script recompile.
-  private bool TryLoadScreamerBurstFrames()
+  private bool TryLoadBurstFrames(bool mummy)
   {
-    if (screamerBurstFrames != null) return true;
-    var frames = new ScreamerBurstFrame[ScreamerBurstFrames];
-    for (int i = 0; i < ScreamerBurstFrames; i++)
+    if ((mummy ? mummyBurstFrames : screamerBurstFrames) != null) return true;
+    int[] sequence = mummy ? MummyBurstSequence : ScreamerBurstSequence;
+    string stem = mummy ? MummyBurstFolder + "Mummy_burst_" : ScreamerBurstFolder + "Screamer_burst_";
+    var frames = new ScreamerBurstFrame[sequence.Length];
+    for (int i = 0; i < sequence.Length; i++)
     {
-      string path = ScreamerBurstFolder + "Screamer_burst_" + ScreamerBurstSequence[i].ToString("00") + ".png";
+      string path = stem + sequence[i].ToString("00") + ".png";
       if (!System.IO.File.Exists(path))
       {
-        ReportDosMonsterPreview("missing Screamer burst frame " + path);
+        ReportDosMonsterPreview("missing death burst frame " + path);
         return false;
       }
       var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -126,17 +137,18 @@ public partial class ViewportLayoutEditor
       DestroyImmediate(texture);
       if (!loaded)
       {
-        ReportDosMonsterPreview("unreadable Screamer burst frame " + path);
+        ReportDosMonsterPreview("unreadable death burst frame " + path);
         return false;
       }
     }
-    screamerBurstFrames = frames;
+    if (mummy) mummyBurstFrames = frames;
+    else screamerBurstFrames = frames;
     return true;
   }
 
   private bool IsScreamerBurstShowing(MonsterDeathCloud cloud)
   {
-    return cloud.scream != null && cloud.screamFrame < ScreamerBurstFrames && cloud.dropStart <= 0;
+    return cloud.scream != null && cloud.screamFrame < cloud.scream.frameCount && cloud.dropStart <= 0;
   }
 
   // Burst pictures, and later the fall of the slices; the death cloud between
@@ -163,8 +175,13 @@ public partial class ViewportLayoutEditor
     else
     {
       frame = (int)((now - cloud.screamStart) / ScreamerBurstFrameSeconds);
-      if (frame >= ScreamerBurstFrames)
+      if (frame >= cloud.scream.frameCount)
       {
+        if (cloud.scream.mummy)
+        {
+          cloud.scream = null; // no cloud and no falling slices
+          return true;
+        }
         if (ScreamerSkipDeathCloudForTest)
         {
           cloud.dropStart = now; // no cloud: the slices show mid-air first
@@ -195,9 +212,9 @@ public partial class ViewportLayoutEditor
   private void BlitScreamerBurst(Color32[] pixels, MonsterDeathCloud cloud)
   {
     int number = cloud.screamFrame;
-    if (!TryLoadScreamerBurstFrames()) return;
     ScreamerBurstPicture picture = cloud.scream;
-    ScreamerBurstFrame frame = screamerBurstFrames[number];
+    if (!TryLoadBurstFrames(picture.mummy)) return;
+    ScreamerBurstFrame frame = (picture.mummy ? mummyBurstFrames : screamerBurstFrames)[number];
     Color32[] source = (Color32[])frame.pixels.Clone();
     // Same distance colours as the living monster.
     if (picture.depth > 1 && !TryRemapDosMonsterDistance(picture.data, picture.descriptor,
@@ -207,6 +224,11 @@ public partial class ViewportLayoutEditor
     int height = Mathf.RoundToInt(frame.height * picture.scale);
     int left = picture.left - Mathf.RoundToInt(ScreamerBurstOriginX * picture.scale);
     int top = picture.top - Mathf.RoundToInt(ScreamerBurstOriginY * picture.scale);
+    if (picture.mummy) // side and back art differ in size: centre on it, feet on its floor line
+    {
+      left = picture.left + (picture.spriteWidth - width) / 2;
+      top = picture.top + picture.spriteHeight - height;
+    }
     for (int y = Mathf.Max(0, -top); y < Mathf.Min(height, DungeonViewportHeight - top); y++)
     {
       int sourceY = Mathf.Min(frame.height - 1, (int)(y / picture.scale));
