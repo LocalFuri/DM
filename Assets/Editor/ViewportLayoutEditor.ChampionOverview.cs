@@ -203,6 +203,8 @@ public partial class ViewportLayoutEditor
       yield return (ChampionClassExperienceKey(name, className), false);
     for (int skill = 4; skill < 20; skill++)
       yield return (ChampionSkillExperienceKey(name, skill), false);
+    foreach (string key in LevelGainKeys(name))
+      yield return (key, false);
   }
 
   private Dictionary<string, int>[] OverviewLiveValues() =>

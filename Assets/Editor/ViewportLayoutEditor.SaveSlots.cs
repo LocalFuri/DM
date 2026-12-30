@@ -75,6 +75,8 @@ public partial class ViewportLayoutEditor
         yield return (ChampionClassExperienceKey(name, className), 1);
       for (int skill = 4; skill < 20; skill++)
         yield return (ChampionSkillExperienceKey(name, skill), 1);
+      foreach (string key in LevelGainKeys(name))
+        yield return (key, 1);
     }
     yield return (PrefsLearnedSpellRecipesKey, 2);
   }
@@ -187,6 +189,8 @@ public partial class ViewportLayoutEditor
     ReturnToLevel(saved.level);
     if (saved.monsters.Count > 0) RestoreMonsters(saved.monsters);
 
+    // An older slot has no level gains, so none of the current ones may stay.
+    foreach (string name in saved.party) DeleteLevelGains(name);
     foreach (SavedPref pref in saved.prefs)
       if (!pref.exists) EditorPrefs.DeleteKey(pref.key);
       else if (pref.type == 0) EditorPrefs.SetBool(pref.key, pref.number != 0);

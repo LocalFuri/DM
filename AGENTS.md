@@ -187,6 +187,8 @@ Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs,
 
 **Screamer burst frames** (owner, 2026-12-29, "Monster +"): `Assets/Art/Monster/Screamer_Burst/Screamer_burst_01, 03, 05, 07.png` (64x60, no white) are approved; do not redraw or replace them. Whether the burst stays is still being tested (see waiting list).
 
+**Level-up display** (owner approved 2026-12-30, not in DOS): for 60 s after a new class level, raised values on the eye panel show as new / old with the new one green (ViewportLayoutEditor.LevelUpFrame.cs); eye frame in the champion's colour and class-line pulse for the same time. The gain amounts (LevelUpRules.cs, CSBwin) are not compared with DOS.
+
 ## Implemented – waiting for owner check
 - Screamer death (2026-12-29, compiles, look not confirmed): "Monster +" plays the 4-picture burst (0.17 s each, drawn over spell explosions, no death cloud); "Monster Dos" shows the death cloud; both then drop the slices from mid-wall with Wooden_Thud; ViewportLayoutEditor.DeathBurst.cs (`ScreamerBurstSwitch`)
 - Two Screamer slices lie left and right as the party sees the tile (owner 2026-12-29, replaces side by side / same cell of 2026-12-25); MonsterDropRules.cs

@@ -18,10 +18,16 @@ public partial class ViewportLayoutEditor
       new Dictionary<int, double>(); // panel line -> pulse end time
   private static double s_skillPulseNextFrame;
 
-  private void StartSkillPulse(string heroName, string className)
+  // A new level pulses longer (LevelUpFrameSeconds, owner 2026-12-30). Later
+  // experience must not cut a running pulse short, so the later end wins.
+  private void StartSkillPulse(string heroName, string className,
+      double seconds = SkillPulseSeconds)
   {
-    s_skillPulseEnds[heroName + "|" + className] =
-        EditorApplication.timeSinceStartup + SkillPulseSeconds;
+    string key = heroName + "|" + className;
+    double end = EditorApplication.timeSinceStartup + seconds;
+    if (s_skillPulseEnds.TryGetValue(key, out double running) && running > end)
+      end = running;
+    s_skillPulseEnds[key] = end;
     EditorApplication.update -= UpdateSkillPulse;
     EditorApplication.update += UpdateSkillPulse;
   }
@@ -78,7 +84,18 @@ public partial class ViewportLayoutEditor
     for (int slot = 0; window != null && slot < 4; slot++)
       if (window.GetResurrectedPartyChampion(slot)?.Name == "TIGGY")
       {
-        window.AwardChampionClassExperience(slot, "FIGHTER", 500);
+        // Exactly what the next Fighter level needs, so every run gains one.
+        var hero = window.GetResurrectedPartyChampion(slot);
+        int[] levels = hero.Skills?.Fighter;
+        int earned = GetChampionEarnedClassExperience(hero.Name, "FIGHTER");
+        int rank = DM.Champions.ChampionRules.SkillRank(levels, earned);
+        if (rank >= 15)
+        {
+          EditorUtility.DisplayDialog("Temp Test", "Tiggy already has the highest Fighter level.", "OK");
+          return;
+        }
+        window.AwardChampionClassExperience(slot, "FIGHTER",
+            (int)((500L << rank) - OverviewExperience(levels, earned)));
         window.RefreshOverviewSource();
         return;
       }

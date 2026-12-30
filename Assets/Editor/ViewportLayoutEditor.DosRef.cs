@@ -25,15 +25,20 @@ public partial class ViewportLayoutEditor
       new Dictionary<string, DosRefValues>(StringComparer.OrdinalIgnoreCase);
 
   private static int DosRefMaximumHealth(HeroDefinition hero) =>
-      dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.Health : hero.Resources.Health;
+      (dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.Health : hero.Resources.Health)
+      + LevelGain(hero.Name, LevelGainHealth);
   private static int DosRefMaximumStaminaTenths(HeroDefinition hero) =>
-      dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.StaminaTenths : hero.Resources.Stamina;
+      (dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.StaminaTenths : hero.Resources.Stamina)
+      + LevelGain(hero.Name, LevelGainStamina);
   private static int DosRefBaseMana(HeroDefinition hero) =>
-      dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.Mana : hero.Resources.Mana;
+      (dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.Mana : hero.Resources.Mana)
+      + LevelGain(hero.Name, LevelGainMana);
   private static int DosRefAntiMagic(HeroDefinition hero) =>
-      dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.AntiMagic : hero.Attributes.AntiMagic;
+      (dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.AntiMagic : hero.Attributes.AntiMagic)
+      + LevelGain(hero.Name, LevelGainAntiMagic);
   private static int DosRefAntiFire(HeroDefinition hero) =>
-      dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.AntiFire : hero.Attributes.AntiFire;
+      (dosRefValues.TryGetValue(hero.Name, out DosRefValues v) ? v.AntiFire : hero.Attributes.AntiFire)
+      + LevelGain(hero.Name, LevelGainAntiFire);
 
   private static void ClearDosRefValues(string name)
   {
@@ -168,6 +173,7 @@ public partial class ViewportLayoutEditor
         if (difference != 0) championState.AttributeBonus[(hero.Name, (PreviewAttribute)i)] = difference;
       }
       dosRefValues[hero.Name] = copy;
+      DeleteLevelGains(hero.Name); // DOS maximums already include its levels.
       championState.Health[hero.Name] = dos.Health;
       championState.Stamina[hero.Name] = dos.Stamina * 10;
       championState.Mana[hero.Name] = dos.Mana;

@@ -1761,6 +1761,7 @@ public partial class ViewportLayoutEditor
     // moved-eye PNG 1:1 over the same 16x16 pixels.
     PaintChampionMovedEyeOverlay(pixels);
     PaintChampionMiddleEyeOverlay(pixels);
+    PaintChampionLevelUpFrame(pixels);
     PaintChampionEatingAnimation(pixels);
     // Diagnostic numbers are painted after the mouth sprite so slot 32 stays visible.
     if (showChampionSlotNumbers)

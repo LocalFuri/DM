@@ -40,13 +40,14 @@ public partial class ViewportLayoutEditor
 
   private static int GetChampionBaseAttribute(HeroDefinition hero, PreviewAttribute attribute)
   {
-    if (dosRefValues.TryGetValue(hero.Name, out DosRefValues dos)) return dos.Attribute[(int)attribute];
+    if (dosRefValues.TryGetValue(hero.Name, out DosRefValues dos)) return dos.Attribute[(int)attribute] + LevelGain(hero.Name, attribute);
+    int gained = LevelGain(hero.Name, attribute);
     switch (attribute)
     {
-      case PreviewAttribute.Strength: return hero.Attributes.Strength;
-      case PreviewAttribute.Dexterity: return hero.Attributes.Dexterity;
-      case PreviewAttribute.Wisdom: return hero.Attributes.Wisdom;
-      default: return hero.Attributes.Vitality;
+      case PreviewAttribute.Strength: return hero.Attributes.Strength + gained;
+      case PreviewAttribute.Dexterity: return hero.Attributes.Dexterity + gained;
+      case PreviewAttribute.Wisdom: return hero.Attributes.Wisdom + gained;
+      default: return hero.Attributes.Vitality + gained;
     }
   }
 
@@ -606,6 +607,7 @@ public partial class ViewportLayoutEditor
       var attribute = (PreviewAttribute)row;
       int current = GetPreviewChampionAttribute(hero, attribute);
       int normal = previewRaisedValues ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
+      normal = LevelUpShownNormal(hero, row, normal);
       DrawChampionAttributeLine(pixels, glyphs, attributeLabels[row], current, normal,
           labelX, valueX, statY + row * 7);
       // Boosted value in green, as in DOS.
@@ -613,12 +615,19 @@ public partial class ViewportLayoutEditor
         DrawChampionSheetTextWithInk(pixels, glyphs, valueX, statY + row * 7,
             $"{current,3}", new Color32(0, 255, 0, 255));
     }
-    DrawChampionAttributeLine(pixels, glyphs, "ANTI-MAGIC",
-        previewRaisedValues ? RaisedValue : DosRefAntiMagic(hero),
-        previewRaisedValues ? RaisedValue : DosRefAntiMagic(hero), labelX, valueX, statY + 28);
-    DrawChampionAttributeLine(pixels, glyphs, "ANTI-FIRE",
-        previewRaisedValues ? RaisedValue : DosRefAntiFire(hero),
-        previewRaisedValues ? RaisedValue : DosRefAntiFire(hero), labelX, valueX, statY + 35);
+    string[] resistanceLabels = { "ANTI-MAGIC", "ANTI-FIRE" };
+    for (int row = 0; row < resistanceLabels.Length; row++)
+    {
+      int current = previewRaisedValues ? RaisedValue
+          : row == 0 ? DosRefAntiMagic(hero) : DosRefAntiFire(hero);
+      int normal = LevelUpShownNormal(hero, 4 + row, current);
+      int top = statY + 28 + row * 7;
+      DrawChampionAttributeLine(pixels, glyphs, resistanceLabels[row], current, normal,
+          labelX, valueX, top);
+      if (current > normal)
+        DrawChampionSheetTextWithInk(pixels, glyphs, valueX, top,
+            $"{current,3}", new Color32(0, 255, 0, 255));
+    }
   }
 
   private int DrawChampionRankLine(
@@ -743,6 +752,7 @@ public partial class ViewportLayoutEditor
     foreach (string className in new[] { "FIGHTER", "NINJA", "PRIEST", "WIZARD" })
       EditorPrefs.DeleteKey(ChampionClassExperienceKey(name, className));
     DeleteChampionSkillExperience(name);
+    DeleteLevelGains(name);
   }
 
   // DOS: an action adds its experience to one skill and to that skill's class
@@ -767,8 +777,14 @@ public partial class ViewportLayoutEditor
     EditorPrefs.SetInt(key, earnedExperience);
     StartSkillPulse(hero.Name, className);
     if (GetChampionSkillRank(levels, earnedExperience) > GetChampionSkillRank(levels, previousExperience))
+    {
+      ApplyLevelUpGains(hero, System.Array.IndexOf(OverviewClasses, className),
+          GetChampionSkillRank(levels, earnedExperience));
       ShowDosMessageAreaLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant()
           + " JUST GAINED A " + className + " LEVEL", GetDosChampionColor(partySlot));
+      StartLevelUpFrame(hero.Name, GetDosChampionColor(partySlot));
+      StartSkillPulse(hero.Name, className, LevelUpFrameSeconds);
+    }
   }
 
   // DOS action experience (graphic 0x230 experienceForAttacking + SkillNumber,
