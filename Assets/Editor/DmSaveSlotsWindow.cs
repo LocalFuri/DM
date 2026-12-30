@@ -25,7 +25,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   [NonSerialized] private bool resumeOnClose;
   private int selected;
   private string note = string.Empty;
-  private string asking; // "SAVE", "LOAD", "DELETE" or "RESET" while the question is open
+  private string asking; // the pressed button while its question is open
   private Texture2D panel;
   private Texture2D preview; // the picture SAVE would store now
   private byte[] font;
@@ -300,8 +300,8 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       }
     }
 
-    string[] buttons = { "SAVE", "LOAD", "DELETE", "RESET" };
-    float buttonWidth = (gridWidth - 3 * gap) / 4f;
+    string[] buttons = { "SAVE", "LOAD", "DELETE", "DELETE ALL", "RESET" };
+    float buttonWidth = (gridWidth - (buttons.Length - 1) * gap) / buttons.Length;
     for (int i = 0; i < buttons.Length; i++)
       if (Button(new Rect(box.x + pad + i * (buttonWidth + gap), box.yMax - pad - buttonHeight,
           buttonWidth, buttonHeight), buttons[i], live))
@@ -437,24 +437,27 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         panel, new Rect(0f, 0f, 1f, lower / 136f));
 
     bool saving = asking == "SAVE", resetting = asking == "RESET",
-        deleting = asking == "DELETE";
-    Label(resetting ? "DELETE ALL SAVES ?"
+        deleting = asking == "DELETE", deletingAll = asking == "DELETE ALL";
+    Label(resetting ? "RESET SAVES ?"
+        : deletingAll ? "DELETE ALL SAVES ?"
         : saving ? "OVERWRITE SLOT " + ScreenNumber(selected) + " ?"
         : deleting ? "DELETE SLOT " + ScreenNumber(selected) + " ?"
         : "LOAD SLOT " + ScreenNumber(selected) + " ?", box.center.x, box.y + 21f * zoom, zoom);
-    Label(resetting || deleting ? "THIS CANNOT BE UNDONE"
+    Label(resetting ? "ONLY THIS GAME STAYS SAVED"
+        : deleting || deletingAll ? "THIS CANNOT BE UNDONE"
         : saving ? "THE OLD SAVE WILL BE LOST" : "UNSAVED PROGRESS WILL BE LOST",
         box.center.x, box.y + 35f * zoom, zoom);
 
     // The two lower buttons of the picture.
     var yes = new Rect(box.x + 11f * zoom, box.y + 63f * zoom, 96f * zoom, 24f * zoom);
     var no = new Rect(box.x + 118f * zoom, yes.y, yes.width, yes.height);
-    Label(resetting ? "DELETE ALL" : saving ? "OVERWRITE" : deleting ? "DELETE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
+    Label(resetting ? "RESET" : deletingAll ? "DELETE ALL" : saving ? "OVERWRITE" : deleting ? "DELETE" : "LOAD", yes.center.x, yes.center.y - 3f * zoom, zoom);
     Label("CANCEL", no.center.x, no.center.y - 3f * zoom, zoom);
     if (GUI.Button(yes, GUIContent.none, GUIStyle.none))
     {
       asking = null;
-      if (resetting) DeleteAllSaves();
+      if (resetting) ResetSaves();
+      else if (deletingAll) DeleteAllSaves();
       else if (deleting) DeleteSave(selected);
       else Carry(saving, selected);
       Repaint();
@@ -473,7 +476,8 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     int slot = selected;
     if ((button == "LOAD" || button == "DELETE") && times[slot] == null) note = "THIS SLOT IS EMPTY";
     else if (button == "SAVE" && times[slot] == null) Carry(true, slot);
-    else asking = button; // SAVE over a used slot, LOAD, DELETE or RESET
+    else if (button == "DELETE ALL" && times.All(time => time == null)) note = "NOTHING TO DELETE";
+    else asking = button; // SAVE over a used slot, LOAD, DELETE, DELETE ALL or RESET
     Repaint();
   }
 
@@ -482,13 +486,21 @@ public sealed class DmSaveSlotsWindow : EditorWindow
 
   // RESET (owner 2026-12-27): every slot's data and pictures are deleted, then the
   // game being played is saved into the first slot and the screen closes.
+  private void ResetSaves()
+  {
+    DeleteAllSaves();
+    Carry(true, 0);
+  }
+
+  // DELETE ALL (owner 2026-12-30): every slot, nothing is saved, the screen
+  // stays open.
   private void DeleteAllSaves()
   {
     // Without the folder nothing was ever saved.
     if (Directory.Exists(ViewportLayoutEditor.SaveSlotFolder))
       for (int slot = 0; slot < Slots; slot++) DeleteSlotFiles(slot);
     for (int slot = 0; slot < Slots; slot++) ReadSlot(slot);
-    Carry(true, 0);
+    SelectNewSlot();
   }
 
   // DELETE (owner 2026-12-27): only the selected slot; the screen stays open.
