@@ -16,6 +16,8 @@ public partial class ViewportLayoutEditor
   // of the death cloud. The last picture is the head alone.
   private const string MummyBurstFolder = "Assets/Art/Monster/Mummy_Burst/";
   private static readonly int[] MummyBurstSequence = { 1, 2, 3, 4, 5, 6, 7, 8 };
+  // Off (owner 2026-12-30): the collapse is the whole death, no cloud after it.
+  private static readonly bool MummyCloudAfterBurst = false;
   // Off (owner 2026-12-29): the Screamer dies like the original, with the
   // death cloud; only the slices still fall from mid-wall. Set true to try the
   // burst again.
@@ -179,7 +181,8 @@ public partial class ViewportLayoutEditor
       {
         if (cloud.scream.mummy)
         {
-          cloud.scream = null; // no cloud and no falling slices
+          cloud.scream = null; // no falling slices
+          cloud.nextTick = now + MonsterDeathCloudTickSeconds; // the cloud's time starts now
           return true;
         }
         if (ScreamerSkipDeathCloudForTest)

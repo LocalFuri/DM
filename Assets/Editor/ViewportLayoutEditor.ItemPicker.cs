@@ -12,7 +12,13 @@ public partial class ViewportLayoutEditor
   private const string ItemTablePath = "Assets/Art/Items/DungeonMasterItems-with-slot-rules.json";
   private const int ItemPickerButtonChars = 10;
 
-  private string lastDroppedItemName;
+  // Last pick of the list, kept over recompiles (owner 2026-12-30).
+  private const string LastDroppedItemKey = "ViewportLayoutEditor.LastPickedItem";
+  private string lastDroppedItemName
+  {
+    get => EditorPrefs.GetString(LastDroppedItemKey, string.Empty);
+    set => EditorPrefs.SetString(LastDroppedItemKey, value);
+  }
   private List<KeyValuePair<string, string>> itemPickerEntries; // category, name
   private static Texture2D itemPickerGreen;
   private static Texture2D itemPickerGreenHover;

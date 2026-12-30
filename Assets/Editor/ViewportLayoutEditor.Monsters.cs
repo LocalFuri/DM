@@ -1096,11 +1096,13 @@ public partial class ViewportLayoutEditor
         continue;
       }
       // Screamer: burst first, then the cloud below, then the falling slices.
-      // Mummy: the collapse only.
+      // Mummy: the collapse, then the plain cloud (MummyCloudAfterBurst).
       if (cloud.scream != null && (cloud.screamFrame < cloud.scream.frameCount || cloud.dropStart > 0))
       {
         changed |= AdvanceScreamerBurst(cloud, now);
-        if (cloud.scream == null) monsterDeathClouds.RemoveAt(i);
+        // Over: slices landed, or a Mummy collapse without a cloud after it.
+        if (cloud.scream == null && (cloud.dropStart > 0 || !MummyCloudAfterBurst))
+          monsterDeathClouds.RemoveAt(i);
         continue;
       }
       while (now >= cloud.nextTick)

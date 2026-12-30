@@ -189,8 +189,9 @@ Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs,
 
 **Level-up display** (owner approved 2026-12-30, not in DOS): for 60 s after a new class level, raised values on the eye panel show as new / old with the new one green (ViewportLayoutEditor.LevelUpFrame.cs); eye frame in the champion's colour and class-line pulse for the same time; the name in the status box blinks between its own colour (leader yellow, others orange) and green, 5 s per cycle (approved 2026-12-30). The gain amounts (LevelUpRules.cs, CSBwin) are not compared with DOS.
 
+**Mummy death animation** (approved 2026-12-30, not in DOS): "Monster +" only; 8 frames in `Assets/Art/Monster/Mummy_Burst/` at 0.17 s each, the last shows the head alone, no death cloud (owner 2026-12-30, `MummyCloudAfterBurst`). Code: `ViewportLayoutEditor.DeathBurst.cs`.
+
 ## Implemented – waiting for owner check
-- **Mummy death animation** (2026-12-30, not in DOS): "Monster +" only; 8 frames in `Assets/Art/Monster/Mummy_Burst/` at 0.17 s each replace the death cloud, the last shows the head alone. Code: `ViewportLayoutEditor.DeathBurst.cs`.
 - Screamer death (2026-12-29, compiles, look not confirmed): "Monster +" plays the 4-picture burst (0.17 s each, drawn over spell explosions, no death cloud); "Monster Dos" shows the death cloud; both then drop the slices from mid-wall with Wooden_Thud; ViewportLayoutEditor.DeathBurst.cs (`ScreamerBurstSwitch`)
 - Two Screamer slices lie left and right as the party sees the tile (owner 2026-12-29, replaces side by side / same cell of 2026-12-25); MonsterDropRules.cs
 - Item button: single click opens the list, double click places the last pick again (2026-12-29); ViewportLayoutEditor.ItemPicker.cs
