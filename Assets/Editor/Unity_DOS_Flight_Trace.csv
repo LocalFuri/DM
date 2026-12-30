@@ -3145,3 +3145,8 @@ STEP_END,16317.654947,0,"monster-drop:683","Screamer Slice",4,17,3,2,101,5,16,70
 TICK_BEGIN,16317.756598,0,"monster-drop:683","Screamer Slice",4,17,3,2,101,5,16,70.25,122,74,8,10,""
 BLOCKED,16317.757479,0,"monster-drop:683","Screamer Slice",4,17,3,2,96,5,16,70.25,122,74,8,10,"next tile=4:18"
 LAND,16317.818115,0,"monster-drop:683","Screamer Slice",4,17,3,2,96,5,16,70.25,122,74,8,10,"blocked or other; corner=N closedDoorAhead=False doorBlocked=False right=True facing=South tile=4,17"
+LAUNCH,17818.162287,1,"P00196","Club",6,0,2,2,44,10,0,100.00,36,70,64,10,"press; waiting for release"
+RELEASE,17818.247552,1,"P00196","Club",6,0,2,2,57,8,0,100.00,36,70,64,10,"mouse button released; range=57 decay=8"
+TICK_BEGIN,17818.484569,1,"P00196","Club",6,0,2,2,57,8,0,100.00,36,70,64,10,""
+BLOCKED,17818.485894,1,"P00196","Club",6,0,2,2,57,8,0,100.00,36,70,64,10,"next tile=6:1"
+LAND,17818.489580,1,"P00196","Club",6,1,1,2,57,8,1,100.00,47,71,55,9,"blocked or other; corner=E closedDoorAhead=True doorBlocked=True right=False facing=South tile=6,1"

@@ -91,6 +91,7 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 17. **No GitHub (owner rule, 2026-12-12):** never send or store anything on GitHub (no push, upload, pull request, issue or gist), and never fetch, pull, clone or restore files from GitHub. Never restore or overwrite a file from any source, including local Git history, without asking the owner first.
 18. **Rules apart from the editor (owner, 2026-12-12):** new game rules and game state go in `Assets/Scripts/` as plain C# (no `UnityEditor`, no EditorPrefs); ViewEdit calls them and keeps menus, buttons, input and (for now) drawing. Move old code in small steps, mainly when working on it anyway, one step per commit, with no behaviour change.
 19. **One download folder (owner, 2026-12-14):** `C:\download` is the only download folder.
+20. **Commit timing (owner, 2026-12-30):** never ask or remind the owner when to commit.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file
@@ -190,6 +191,8 @@ Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs,
 **Level-up display** (owner approved 2026-12-30, not in DOS): for 60 s after a new class level, raised values on the eye panel show as new / old with the new one green (ViewportLayoutEditor.LevelUpFrame.cs); eye frame in the champion's colour and class-line pulse for the same time; the name in the status box blinks between its own colour (leader yellow, others orange) and green, 5 s per cycle (approved 2026-12-30). The gain amounts (LevelUpRules.cs, CSBwin) are not compared with DOS.
 
 **Mummy death animation** (approved 2026-12-30, not in DOS): "Monster +" only; 8 frames in `Assets/Art/Monster/Mummy_Burst/` at 0.17 s each, the last shows the head alone, no death cloud (owner 2026-12-30, `MummyCloudAfterBurst`). Code: `ViewportLayoutEditor.DeathBurst.cs`.
+
+**Save screen** (approved 2026-12-30): saving first asks for a description (24 characters, reincarnation-style panel); a slot shows date and time in one row with the description under it (`<slot>.txt`); DELETE ALL removes every save without saving; RESET keeps its old behaviour. `DmSaveSlotsWindow.cs`.
 
 ## Implemented – waiting for owner check
 - Screamer death (2026-12-29, compiles, look not confirmed): "Monster +" plays the 4-picture burst (0.17 s each, drawn over spell explosions, no death cloud); "Monster Dos" shows the death cloud; both then drop the slices from mid-wall with Wooden_Thud; ViewportLayoutEditor.DeathBurst.cs (`ScreamerBurstSwitch`)
