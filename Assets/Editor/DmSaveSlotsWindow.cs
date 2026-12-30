@@ -27,6 +27,13 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   private string note = string.Empty;
   private string asking; // the pressed button while its question is open
   private Texture2D panel;
+  // The description typed when saving (owner 2026-12-30), kept beside each slot.
+  private const int DescriptionLength = 24, KeyColumns = 10;
+  private const string DescriptionKeys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,- ";
+  private bool naming; // the description panel is open
+  private int namingSlot;
+  private string description = string.Empty;
+  private readonly string[] descriptions = new string[Slots];
   private Texture2D preview; // the picture SAVE would store now
   private byte[] font;
   private readonly Texture2D[] pictures = new Texture2D[Slots];
@@ -108,6 +115,9 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     pictures[slot] = null;
     times[slot] = ViewportLayoutEditor.SaveSlotTime(slot);
     places[slot] = times[slot] == null ? null : ViewportLayoutEditor.SaveSlotPlace(slot);
+    string notePath = ViewportLayoutEditor.SaveSlotPath(slot, ".txt");
+    descriptions[slot] = times[slot] != null && File.Exists(notePath)
+        ? File.ReadAllText(notePath) : string.Empty;
     string path = ViewportLayoutEditor.SaveSlotPath(slot, ".png");
     if (times[slot] == null || !File.Exists(path)) return;
     pictures[slot] = LoadPicture(path);
@@ -157,6 +167,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     // A recompile loses the link to the game: close instead of staying empty.
     if (game == null) { Close(); return; }
     Event current = Event.current;
+    if (naming) HandleNamingInput(current);
     if (current.type == EventType.KeyDown && current.keyCode == KeyCode.Escape)
     {
       current.Use();
@@ -220,7 +231,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     Label(note.Length > 0 ? note : "SAVE AND LOAD", title.center.x, title.center.y - 9f, 3f);
 
     // Nothing behind the question panel takes clicks.
-    bool live = asking == null && viewing == null;
+    bool live = asking == null && viewing == null && !naming;
     float gridTop = title.yMax + gap;
     float left = box.x + pad
         + (gridWidth - (columns * (cellWidth + gap) - gap)) / 2f;
@@ -261,8 +272,9 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       {
         var field = new Rect(cell.x, cell.yMax + 6f, cell.width, textHeight - 6f);
         Recessed(field);
-        Label(times[slot].Value.ToString("dd'.'MM'.'yyyy"), field.center.x, field.y + 8f, 2f);
-        Label(times[slot].Value.ToString("HH':'mm':'ss"), field.center.x, field.y + 26f, 2f);
+        // Date and time in one row, the description under it (owner 2026-12-30).
+        FieldLine(times[slot].Value.ToString("dd'.'MM'.'yyyy HH':'mm':'ss"), field, 8f);
+        FieldLine(descriptions[slot], field, 26f);
       }
       // A double click on a saved picture or its date loads it at once (owner
       // 2026-12-27). The champion boxes keep opening the inventory.
@@ -287,7 +299,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
         current.Use();
         selected = slot;
         note = string.Empty;
-        Carry(true, slot);
+        StartNaming(slot);
       }
       // Before the slot's own button, so a champion box takes the click first.
       if (live && times[slot] != null) ChampionBoxes(slot, cell, zoom);
@@ -301,14 +313,142 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     }
 
     string[] buttons = { "SAVE", "LOAD", "DELETE", "DELETE ALL", "RESET" };
-    float buttonWidth = (gridWidth - (buttons.Length - 1) * gap) / buttons.Length;
+    // Each button is as wide as its caption plus an equal share of the rest, so
+    // every caption stays inside (owner 2026-12-30). A letter is 6 font pixels.
+    float room = gridWidth - (buttons.Length - 1) * gap;
+    int letters = buttons.Sum(text => text.Length);
+    float captionScale = letters * 6f * 3f + buttons.Length * 18f <= room ? 3f : 2f;
+    float spare = (room - letters * 6f * captionScale) / buttons.Length;
+    float buttonLeft = box.x + pad;
     for (int i = 0; i < buttons.Length; i++)
-      if (Button(new Rect(box.x + pad + i * (buttonWidth + gap), box.yMax - pad - buttonHeight,
-          buttonWidth, buttonHeight), buttons[i], live))
+    {
+      float buttonWidth = buttons[i].Length * 6f * captionScale + spare;
+      if (Button(new Rect(buttonLeft, box.yMax - pad - buttonHeight,
+          buttonWidth, buttonHeight), buttons[i], captionScale, live))
         Press(buttons[i]);
+      buttonLeft += buttonWidth + gap;
+    }
 
     if (asking != null) DrawQuestion(width, height);
     if (viewing != null) DrawInventory(width, height);
+    if (naming) DrawNaming(width, height);
+  }
+
+  // One line in a slot's field, made smaller if the field is too narrow.
+  private void FieldLine(string text, Rect field, float top)
+  {
+    if (string.IsNullOrEmpty(text)) return;
+    float scale = Mathf.Min(2f, (field.width - 8f) / (text.Length * 6f));
+    Label(text, field.center.x, field.y + top, scale);
+  }
+
+  // Saving asks for a description first, like the reincarnation name panel
+  // (owner 2026-12-30). An overwritten slot starts with its old text.
+  private void StartNaming(int slot)
+  {
+    namingSlot = slot;
+    description = descriptions[slot] ?? string.Empty;
+    naming = true;
+    Repaint();
+  }
+
+  private void TypeDescription(char character)
+  {
+    char upper = char.ToUpperInvariant(character);
+    if (DescriptionKeys.IndexOf(upper) < 0 || description.Length >= DescriptionLength
+        || (upper == ' ' && description.Length == 0)) return;
+    description += upper;
+  }
+
+  private void EraseDescription()
+  {
+    if (description.Length > 0) description = description.Substring(0, description.Length - 1);
+  }
+
+  private void ConfirmNaming()
+  {
+    naming = false;
+    description = description.Trim();
+    Carry(true, namingSlot);
+  }
+
+  private void CancelNaming()
+  {
+    PlayCancelSound();
+    naming = false;
+  }
+
+  // The keyboard types, Enter saves, Esc and the right mouse button cancel.
+  private void HandleNamingInput(Event current)
+  {
+    if (current.type == EventType.MouseDown && current.button == 1) CancelNaming();
+    else if (current.type != EventType.KeyDown) return;
+    else if (current.keyCode == KeyCode.Escape) CancelNaming();
+    else if (current.keyCode == KeyCode.Return || current.keyCode == KeyCode.KeypadEnter)
+      ConfirmNaming();
+    else if (current.keyCode == KeyCode.Backspace) EraseDescription();
+    else if (current.character != 0) TypeDescription(current.character);
+    current.Use();
+    Repaint();
+  }
+
+  // Measured in DOS pixels, in the colours of the reincarnation panel.
+  private void DrawNaming(float width, float height)
+  {
+    Fill(new Rect(0, 0, width, height), new Color32(0, 0, 0, 170));
+    const float wide = 156f, high = 90f;
+    float perPoint = EditorGUIUtility.pixelsPerPoint;
+    float zoom = Mathf.Max(1f, Mathf.Floor(
+        Mathf.Min(width / wide, height / high) * perPoint * 0.55f)) / perPoint;
+    var box = new Rect(Mathf.Round((width - wide * zoom) / 2f),
+        Mathf.Round((height - high * zoom) / 2f), wide * zoom, high * zoom);
+    Rect At(float x, float y, float w, float h) =>
+        new Rect(box.x + x * zoom, box.y + y * zoom, w * zoom, h * zoom);
+
+    Color32 face = new Color32(73, 73, 73, 255), line = new Color32(182, 182, 182, 255);
+    Color32 amber = new Color32(255, 182, 0, 255);
+    Fill(box, face);
+    Color tint = GUI.color;
+    GUI.color = amber;
+    Label("DESCRIPTION", box.center.x, box.y + 4f * zoom, zoom);
+    GUI.color = tint;
+
+    float textLeft = (wide - DescriptionLength * 6f) / 2f;
+    bool lit = EditorApplication.timeSinceStartup % 1.0 < 0.5;
+    for (int i = description.Length; i < DescriptionLength; i++)
+      Fill(At(textLeft + i * 6f, 21f, 5f, 1f), lit && i == description.Length ? amber : line);
+    if (description.Length > 0)
+      Label(description, box.x + (textLeft + description.Length * 3f) * zoom,
+          box.y + 15f * zoom, zoom);
+
+    const float cell = 12f;
+    float keysLeft = (wide - KeyColumns * cell) / 2f;
+    for (int i = 0; i < DescriptionKeys.Length; i++)
+    {
+      Rect key = At(keysLeft + i % KeyColumns * cell, 27f + i / KeyColumns * 11f, cell, 11f);
+      Fill(key, line);
+      Fill(new Rect(key.x + zoom, key.y + zoom, key.width - zoom, key.height - zoom),
+          new Color32(109, 109, 109, 255));
+      Label(DescriptionKeys[i].ToString(), key.center.x, key.y + 3f * zoom, zoom);
+      if (GUI.Button(key, GUIContent.none, GUIStyle.none)) TypeDescription(DescriptionKeys[i]);
+    }
+
+    bool NamingButton(Rect rect, string text, Color32 edge, Color32 fill)
+    {
+      Fill(rect, edge);
+      Fill(new Rect(rect.x + zoom, rect.y + zoom, rect.width - 2f * zoom,
+          rect.height - 2f * zoom), fill);
+      Label(text, rect.center.x, rect.center.y - 3f * zoom, zoom);
+      return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+    }
+
+    Color32 brown = new Color32(146, 73, 0, 255);
+    if (NamingButton(At(keysLeft, 75f, 59f, 11f), "BACKSPACE",
+        new Color32(255, 0, 0, 255), brown)) EraseDescription();
+    if (NamingButton(At(keysLeft + 61f, 75f, 20f, 11f), "OK",
+        new Color32(0, 219, 0, 255), new Color32(0, 146, 0, 255))) ConfirmNaming();
+    if (NamingButton(At(keysLeft + 83f, 75f, 37f, 11f), "CANCEL",
+        line, new Color32(109, 109, 109, 255))) CancelNaming();
   }
 
   // The field behind "NOT SAVED YET" pulses every 3 seconds from orange to yellow
@@ -459,7 +599,8 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (resetting) ResetSaves();
       else if (deletingAll) DeleteAllSaves();
       else if (deleting) DeleteSave(selected);
-      else Carry(saving, selected);
+      else if (saving) StartNaming(selected);
+      else Carry(false, selected);
       Repaint();
     }
     else if (GUI.Button(no, GUIContent.none, GUIStyle.none))
@@ -475,7 +616,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
     note = string.Empty;
     int slot = selected;
     if ((button == "LOAD" || button == "DELETE") && times[slot] == null) note = "THIS SLOT IS EMPTY";
-    else if (button == "SAVE" && times[slot] == null) Carry(true, slot);
+    else if (button == "SAVE" && times[slot] == null) StartNaming(slot);
     else if (button == "DELETE ALL" && times.All(time => time == null)) note = "NOTHING TO DELETE";
     else asking = button; // SAVE over a used slot, LOAD, DELETE, DELETE ALL or RESET
     Repaint();
@@ -489,6 +630,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   private void ResetSaves()
   {
     DeleteAllSaves();
+    description = string.Empty; // RESET saves at once, without a description
     Carry(true, 0);
   }
 
@@ -515,6 +657,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
   {
     File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".json"));
     File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".png"));
+    File.Delete(ViewportLayoutEditor.SaveSlotPath(slot, ".txt"));
     for (int column = 0; column < 4; column++)
     {
       File.Delete(ViewportLayoutEditor.InventoryPicturePath(slot, column));
@@ -531,6 +674,7 @@ public sealed class DmSaveSlotsWindow : EditorWindow
       if (saving)
       {
         game.WriteSaveSlot(slot, picture, inventories, eyes);
+        File.WriteAllText(ViewportLayoutEditor.SaveSlotPath(slot, ".txt"), description);
         game.CloseSheetAfterSave();
         Close(); // owner 2026-12-27: every save closes the screen
         return;
@@ -565,12 +709,12 @@ public sealed class DmSaveSlotsWindow : EditorWindow
 
   private static void Recessed(Rect rect) => Bevel(rect, Shadow, Shine, Orange);
 
-  private bool Button(Rect rect, string text, bool live)
+  private bool Button(Rect rect, string text, float scale, bool live)
   {
     Fill(rect, Black);
     Bevel(new Rect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6),
         Highlight, Shadow, Orange);
-    Label(text, rect.center.x, rect.center.y - 9f, 3f);
+    Label(text, rect.center.x, rect.center.y - 3f * scale, scale);
     return live && GUI.Button(rect, GUIContent.none, GUIStyle.none);
   }
 
