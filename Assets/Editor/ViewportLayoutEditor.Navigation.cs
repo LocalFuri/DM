@@ -415,6 +415,7 @@ public partial class ViewportLayoutEditor
   private void HandlePreviewFacingKeyboard()
   {
     if (IsGamePaused) return;
+    if (EditorGUIUtility.editingTextField) return; // numpad digits are being typed
     Event current = Event.current;
     if (current.type != EventType.KeyDown)
       return;
@@ -422,18 +423,18 @@ public partial class ViewportLayoutEditor
     if (!s_viewEditGlobalNavDispatch && focusedWindow != this)
       return;
 
-    // End/PageDown are reserved ViewEdit turn keys. Do not let a stale
+    // Numpad 7/9 are the ViewEdit turn keys. Do not let a stale
     // TextField/DelayedIntField focus block direction changes.
     DungeonFacing nextFacing;
     KeyCode key = current.keyCode;
     switch (key)
     {
-      case KeyCode.End:
-        // End is the ViewEdit LEFT-TURN key. Turn 90 degrees left relative
+      case KeyCode.Keypad7:
+        // Numpad 7 is the ViewEdit LEFT-TURN key. Turn 90 degrees left relative
         // to the current facing; do not force an absolute map direction.
         nextFacing = TurnPreviewFacingLeft(previewFacing);
         break;
-      case KeyCode.PageDown:
+      case KeyCode.Keypad9:
         nextFacing = TurnPreviewFacingRight(previewFacing);
         break;
       default:
@@ -456,9 +457,9 @@ public partial class ViewportLayoutEditor
     {
       // Preserve Preview X / Preview Y; only facing changes.
       SwitchPreviewPose(previewX, previewY, nextFacing);
-      // End must not refocus the window. Game View repaint and Focus()
+      // Numpad 7 must not refocus the window. Game View repaint and Focus()
       // were trading the keyboard after this key.
-      if (!s_viewEditGlobalNavDispatch && key != KeyCode.End)
+      if (!s_viewEditGlobalNavDispatch && key != KeyCode.Keypad7)
         TryRefocusPreviewWindow();
     }
 
@@ -468,6 +469,7 @@ public partial class ViewportLayoutEditor
   private void HandlePreviewStrafeKeyboard()
   {
     if (IsGamePaused) return;
+    if (EditorGUIUtility.editingTextField) return; // numpad digits are being typed
     Event current = Event.current;
     if (current.type != EventType.KeyDown)
       return;
@@ -475,16 +477,16 @@ public partial class ViewportLayoutEditor
     if (!s_viewEditGlobalNavDispatch && focusedWindow != this)
       return;
 
-    // ViewEdit reserves Left/Right for player-facing-relative strafe.
-    // Left moves 90 degrees to the left of the direction arrow; Right moves
+    // ViewEdit reserves numpad 4/6 for player-facing-relative strafe.
+    // 4 moves 90 degrees to the left of the direction arrow; 6 moves
     // 90 degrees to its right. Preview Facing itself does not change.
     int localX;
     switch (current.keyCode)
     {
-      case KeyCode.LeftArrow:
+      case KeyCode.Keypad4:
         localX = -1;
         break;
-      case KeyCode.RightArrow:
+      case KeyCode.Keypad6:
         localX = 1;
         break;
       default:
@@ -501,6 +503,7 @@ public partial class ViewportLayoutEditor
   private void HandlePreviewMoveKeyboard()
   {
     if (IsGamePaused) return;
+    if (EditorGUIUtility.editingTextField) return; // numpad digits are being typed
     Event current = Event.current;
     if (current.type != EventType.KeyDown)
       return;
@@ -508,17 +511,17 @@ public partial class ViewportLayoutEditor
     if (!s_viewEditGlobalNavDispatch && focusedWindow != this)
       return;
 
-    // Arrow keys are dedicated to ViewEdit navigation. Up moves in the
-    // direction of the green facing triangle; Down moves exactly opposite it.
+    // Numpad 8/2 move the party (owner 2026-12-30). 8 moves in the
+    // direction of the green facing triangle; 2 moves exactly opposite it.
     // Both go through TryPreviewNavigateRelative so a stair destination is
     // accepted the same way as the on-screen pad.
     int localY;
     switch (current.keyCode)
     {
-      case KeyCode.UpArrow:
+      case KeyCode.Keypad8:
         localY = 1;
         break;
-      case KeyCode.DownArrow:
+      case KeyCode.Keypad2:
         localY = -1;
         break;
       default:
@@ -1608,12 +1611,12 @@ private static void HandleGameViewPointerDown(
   {
     switch (keyCode)
     {
-      case KeyCode.UpArrow:
-      case KeyCode.DownArrow:
-      case KeyCode.LeftArrow:
-      case KeyCode.RightArrow:
-      case KeyCode.End:
-      case KeyCode.PageDown:
+      case KeyCode.Keypad8:
+      case KeyCode.Keypad2:
+      case KeyCode.Keypad4:
+      case KeyCode.Keypad6:
+      case KeyCode.Keypad7:
+      case KeyCode.Keypad9:
         return true;
       default:
         return false;
@@ -1623,6 +1626,7 @@ private static void HandleGameViewPointerDown(
   private static bool TryDispatchViewEditTurnKeyDirect(KeyCode keyCode)
   {
     if (IsGamePaused) return false;
+    if (EditorGUIUtility.editingTextField) return false; // numpad digits are being typed
     if (Application.isPlaying)
       return false;
 
@@ -1637,10 +1641,10 @@ private static void HandleGameViewPointerDown(
     {
       switch (keyCode)
       {
-        case KeyCode.End:
+        case KeyCode.Keypad7:
           window.PreviewNavigateTurnLeft();
           break;
-        case KeyCode.PageDown:
+        case KeyCode.Keypad9:
           window.PreviewNavigateTurnRight();
           break;
         default:
@@ -1668,7 +1672,7 @@ private static void HandleGameViewPointerDown(
     if (Application.isPlaying)
       return;
 
-    if ((current.keyCode == KeyCode.End || current.keyCode == KeyCode.PageDown)
+    if ((current.keyCode == KeyCode.Keypad7 || current.keyCode == KeyCode.Keypad9)
         && current.keyCode == s_lastPreprocessedTurnKey
         && EditorApplication.timeSinceStartup - s_lastPreprocessedTurnTime < 0.1)
     {

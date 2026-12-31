@@ -52,7 +52,7 @@ public partial class ViewportLayoutEditor : EditorWindow
 
   // D21/D22: temporary collision feedback only; never inflict party damage.
   private const bool DoorMotionBlockedSoundEnabled = true;
-  private const bool WallBlockedSoundEnabled = true;
+  private const bool WallBlockedSoundEnabled = false;
   private const string NavigationBlockedSoundPath = "Assets/Audio/Party_Damaged.wav";
   private bool doorMotionBlockedSoundPlayed;
   private bool navigationBlockedSoundMissingReported;
@@ -2985,11 +2985,11 @@ public partial class ViewportLayoutEditor : EditorWindow
     if (!IsViewEditNavigationKey(keyCode))
       return;
 
-    // End/PageDown can be consumed by the currently focused IMGUI/UI Toolkit
+    // Numpad 7/9 can be consumed by the currently focused IMGUI/UI Toolkit
     // control before ViewEdit's normal OnGUI handler sees them. Dispatch these
     // turn keys directly from GUIView.beforeEventProcessed, which runs before
     // the focused control gets a chance to swallow the key.
-    if (keyCode == KeyCode.End || keyCode == KeyCode.PageDown)
+    if (keyCode == KeyCode.Keypad7 || keyCode == KeyCode.Keypad9)
     {
       if (TryDispatchViewEditTurnKeyDirect(keyCode))
       {
@@ -3589,13 +3589,13 @@ public partial class ViewportLayoutEditor : EditorWindow
     }
   }
 
-  // Unity's focused IMGUI/UI Toolkit control can consume End before the
-  // normal ViewEdit event paths see it. Register End with Unity's Shortcut
-  // Manager as a final editor-level route so End always means TURN LEFT
+  // Unity's focused IMGUI/UI Toolkit control can consume numpad 7 before the
+  // normal ViewEdit event paths see it. Register numpad 7 with Unity's Shortcut
+  // Manager as a final editor-level route so numpad 7 always means TURN LEFT
   // while ViewEdit is open.
   [UnityEditor.ShortcutManagement.Shortcut(
       "Dungeon Master/ViewEdit Turn Left",
-      KeyCode.End)]
+      KeyCode.Keypad7)]
   private static void ViewEditTurnLeftShortcut()
   {
     if (Application.isPlaying)
