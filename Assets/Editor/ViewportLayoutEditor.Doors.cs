@@ -1634,7 +1634,31 @@ public partial class ViewportLayoutEditor
     return false;
   }
 
-  private MonsterStepResult TryRetreatFromPreviewDoor(DosMonsterPlacementRow monster, double now)
+  // One step out of the doorway without waiting to turn. The monster faces the
+  // way it goes, so its back shows (owner 2026-12-31). False when there is no
+  // square to go to.
+  private bool TryLeapFromPreviewDoor(DosMonsterPlacementRow monster)
+  {
+    Vector2Int escape = FindPreviewDoorEscape(monster);
+    if (escape == Vector2Int.zero) return false;
+    DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+    monster.x += escape.x;
+    monster.y += escape.y;
+    monster.facing = GetMonsterStepFacing(escape.x, escape.y).ToString();
+    // Keeps its back to the door for a moment instead of turning round at once.
+    monster.lastDetectedParty = null;
+    monster.nextTurnTime = monster.nextMoveTime = GameTime + LeapBackShownSeconds;
+    monster.retreatFromDoor = false;
+    PlayMonsterMovementCue(monster);
+    lastDoorVisualSignature = null;
+    RefreshEditModePreview();
+    return true;
+  }
+
+  private const double LeapBackShownSeconds = 2.0;
+
+  // The open neighbouring square farthest from the party, or zero.
+  private Vector2Int FindPreviewDoorEscape(DosMonsterPlacementRow monster)
   {
     Vector2Int escape = Vector2Int.zero;
     int farthest = -1;
@@ -1648,7 +1672,12 @@ public partial class ViewportLayoutEditor
       farthest = distance;
       escape = new Vector2Int(dx, dy);
     }
+    return escape;
+  }
 
+  private MonsterStepResult TryRetreatFromPreviewDoor(DosMonsterPlacementRow monster, double now)
+  {
+    Vector2Int escape = FindPreviewDoorEscape(monster);
     MonsterStepResult step = TryStepPreviewMonster(monster, escape.x, escape.y, now);
     monster.retreatFromDoor = step == MonsterStepResult.Turned;
     return step;

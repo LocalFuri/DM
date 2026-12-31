@@ -190,9 +190,6 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private int attackShownType = -1;
   private double attackShownUntil;
 
-  // Follows the game's Monster + / Monster Dos button.
-  private void OnInspectorUpdate() => Repaint();
-
   // Puts the normal picture back.
   private void Update()
   {
@@ -505,22 +502,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
     Header("Attack s", 56); Header("+Attack s", 68, Tips[6]); Header("Damage %", 66); Header("+Damage %", 76, Tips[7]);
     // Over the Reset and Apply buttons.
     int set = MonsterTuningStore.UseDosValues ? 0 : 1;
-    // Owner 2026-12-31: green text on the mode the game is running now. CodeRed
-    // runs only in Monster +.
-    bool? plus = ViewportLayoutEditor.RunningMonsterPlus;
-    int running = plus == null ? -1 : plus.Value && set == 1 ? 1 : 0;
-    int chosen = set;
-    for (int mode = 0; mode < 2; mode++)
-    {
-      var style = new GUIStyle(GUI.skin.button);
-      if (mode == running)
-        style.normal.textColor = style.hover.textColor = style.active.textColor =
-            style.focused.textColor = style.onNormal.textColor = style.onHover.textColor =
-            style.onActive.textColor = style.onFocused.textColor = Color.green;
-      if (GUILayout.Toggle(set == mode, mode == 0 ? "Dos" : "CodeRed", style,
-              GUILayout.Width(63)) && set != mode)
-        chosen = mode;
-    }
+    // Owner 2026-12-31: one button that flips the set; Dos green, CodeRed red.
+    var setStyle = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
+    setStyle.normal.textColor = setStyle.hover.textColor = setStyle.active.textColor =
+        setStyle.focused.textColor = set == 0 ? Color.green : Color.red;
+    int chosen = GUILayout.Button(set == 0 ? "Dos" : "CodeRed", setStyle, GUILayout.Width(80))
+        ? 1 - set : set;
     if (chosen != set)
     {
       MonsterTuningStore.UseDosValues = chosen == 0;

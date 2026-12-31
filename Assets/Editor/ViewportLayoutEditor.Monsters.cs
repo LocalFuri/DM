@@ -346,6 +346,11 @@ public partial class ViewportLayoutEditor
     DosMonsterTypeRow type = System.Array.Find(dosMonsterPreviewData.types, row => row != null && row.type == monster.type);
     if (type == null || type.nonMaterial || door.CurrentState < (door.OpensVertically ? type.doorCrushHeight : 1))
       return false;
+    // Owner 2026-12-31: in CodeRed the monster leaves the doorway at once, so
+    // the door closes without hurting it.
+    if (!type.invincible && aggressiveMonsterAi && !MonsterTuningStore.UseDosValues
+        && TryLeapFromPreviewDoor(monster))
+      return false;
     PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Wooden_Thud.wav"));
     if (type.invincible) return true;
 
@@ -642,17 +647,6 @@ public partial class ViewportLayoutEditor
     if (sound.generatedClip != null) Object.DestroyImmediate(sound.generatedClip);
   }
 
-  // For Monster Overview: true in Monster +, false in Monster Dos, null while
-  // ViewEdit is closed.
-  internal static bool? RunningMonsterPlus
-  {
-    get
-    {
-      ViewportLayoutEditor window = FindOpenViewEditWindow();
-      return window == null ? (bool?)null : window.aggressiveMonsterAi;
-    }
-  }
-
   // Monster Overview tuning of health and defense; Aggressive only.
   private void ApplyPreviewMonsterHealthTuning(DosMonsterPlacementRow monster)
   {
@@ -709,6 +703,15 @@ public partial class ViewportLayoutEditor
         continue;
 
       ApplyPreviewMonsterHealthTuning(item);
+      // Owner 2026-12-31: in CodeRed a monster leaves a doorway the moment its
+      // door starts to close.
+      if (aggressiveMonsterAi && !MonsterTuningStore.UseDosValues && previewMiniMap != null
+          && previewMiniMap.TryGetDoorData(item.x, item.y, out DungeonMap.DoorData closing)
+          && closing.IsClosing && TryLeapFromPreviewDoor(item))
+      {
+        moved = true;
+        if (System.Enum.TryParse(item.facing, true, out DungeonFacing leapt)) facing = leapt;
+      }
       // An occupied doorway can close or reset around a monster. Until the
       // panel opens again, the monster cannot pursue or strike from that tile.
       bool tileOpen = IsMonsterSightTileOpen(item.x, item.y);

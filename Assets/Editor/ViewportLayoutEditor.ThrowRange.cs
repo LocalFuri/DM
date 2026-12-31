@@ -116,6 +116,9 @@ public partial class ViewportLayoutEditor
     int range = distance + missileBonus;
     range = range + Random.Range(0, 16) + range / 2 + throwMastery;
     item.decay = decay;
+    item.flightEnergy = range;
+    item.strikePower = ThrownHitRules.StrikePower(throwMastery,
+        count => Random.Range(0, count));
 
     // Owner table Assets/Data/ThrowRanges.json: measured DOS maximum in tiles
     // per item. Two flight stages per tile, decay per stage.

@@ -32,7 +32,13 @@ public sealed class DosRefWindow : EditorWindow
   [NonSerialized] private readonly List<Color> tints = new List<Color>();
 
   [MenuItem("Tools/Dos Ref &d", false, 104)]
-  private static void Open() => GetWindow<DosRefWindow>("Dos Ref").minSize = new Vector2(600f, 400f);
+  private static void Open()
+  {
+    // Owner 2026-12-31: the champions come from ViewEdit, so it is started
+    // when closed, as a click on the game does.
+    ViewportLayoutEditor.OpenBehindInspector(null);
+    GetWindow<DosRefWindow>("Dos Ref").minSize = new Vector2(600f, 400f);
+  }
 
   private void OnEnable() => readTime = default(DateTime);
 

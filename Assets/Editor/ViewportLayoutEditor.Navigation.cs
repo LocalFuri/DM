@@ -232,7 +232,7 @@ public partial class ViewportLayoutEditor
     EditorApplication.delayCall += () => OpenBehindInspector(gameView);
   }
 
-  private static void OpenBehindInspector(EditorWindow gameView)
+  internal static void OpenBehindInspector(EditorWindow gameView)
   {
     if (FindOpenViewEditWindow() != null)
       return;

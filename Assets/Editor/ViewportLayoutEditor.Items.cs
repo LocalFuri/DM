@@ -1915,10 +1915,18 @@ public partial class ViewportLayoutEditor
       {
       // CSBwin Timer.cpp MissileTimer: TT_Missile0 first moves without energy
       // decay. Later events test range <= decay BEFORE the next subtile step.
-      bool land = item.flightStage > 0 && item.remainingRange <= item.decay;
+      // CSBwin looks for a monster on the missile's square before it moves on.
+      item.hitMonster = item.flightStage > 0 && TryHitMonsterWithThrownItem(item);
+      bool land = item.hitMonster
+          || (item.flightStage > 0 && item.remainingRange <= item.decay);
       if (!land)
       {
-        if (item.flightStage > 0) item.remainingRange -= item.decay;
+        if (item.flightStage > 0)
+        {
+          item.remainingRange -= item.decay;
+          item.flightEnergy -= item.decay;
+          item.strikePower = System.Math.Max(1, item.strikePower - item.decay);
+        }
         int dir = ((int)item.direction) & 3;
         int oldCorner = ThrowCornerIndex(item.landingCorner);
         bool leavingCell = dir == oldCorner || ((dir + 1) & 3) == oldCorner;
@@ -2008,7 +2016,7 @@ public partial class ViewportLayoutEditor
           || (!item.silentWallDrop && previewMiniMap != null
               && previewMiniMap.IsInside(item.tileX + item.forwardX, item.tileY + item.forwardY)
               && IsClosedDoorForThrownItem(item.tileX + item.forwardX, item.tileY + item.forwardY));
-      string corner = item.inDoorTile
+      string corner = item.inDoorTile || item.hitMonster // drops where it struck
           ? item.landingCorner
           : closedDoorAhead
           ? GetFarCornerNextToDoor(item.direction, item.right)

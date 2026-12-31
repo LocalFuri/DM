@@ -727,6 +727,9 @@ public partial class ViewportLayoutEditor
     internal double landingTime;
     internal int flightStage;
     internal int remainingRange, decay;
+    // Hitting a monster: range before the distance table, and strike power.
+    internal int flightEnergy, strikePower;
+    internal bool hitMonster;
     internal DungeonFacing direction;
     internal ThrownItemSoundCategory impactCategory;
     internal string itemType; // for the throwing experience
