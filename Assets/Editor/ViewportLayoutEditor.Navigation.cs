@@ -1724,6 +1724,7 @@ private static void HandleGameViewPointerDown(
     if (editModePreviewTexture == null)
       return;
 
+    NoteWornItemBonuses();
     ComposeEditModePreview();
     if (editModePreviewTexture == null)
       return;

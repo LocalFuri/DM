@@ -10,6 +10,17 @@
             "moveWaitTicks": 0,
             "attackWaitTicks": 0,
             "damagePercent": 100
+        },
+        {
+            "type": 10,
+            "sightBonus": 0,
+            "healthBonus": 33,
+            "defenseBonus": 0,
+            "attackBonus": 0,
+            "poisonBonus": 0,
+            "moveWaitTicks": 0,
+            "attackWaitTicks": 0,
+            "damagePercent": 100
         }
     ]
 }

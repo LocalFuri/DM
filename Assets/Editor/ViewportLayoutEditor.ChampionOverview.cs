@@ -86,7 +86,8 @@ public partial class ViewportLayoutEditor
       var attribute = (PreviewAttribute)i;
       result.Attribute[i] = GetPreviewChampionAttribute(hero, attribute);
       result.AttributeNormal[i] = previewRaisedValues
-          ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
+          ? RaisedValue : GetChampionBaseAttribute(hero, attribute)
+              + WornItemAttributeBonus(hero, attribute);
     }
     result.Attribute[4] = result.AttributeNormal[4] =
         previewRaisedValues ? RaisedValue : DosRefAntiMagic(hero);

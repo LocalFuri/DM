@@ -56,7 +56,8 @@ public partial class ViewportLayoutEditor
     if (previewRaisedValues) return RaisedValue;
     int bonus = 0;
     previewAttributeBonus?.TryGetValue((hero.Name, attribute), out bonus);
-    return GetChampionBaseAttribute(hero, attribute) + bonus;
+    return GetChampionBaseAttribute(hero, attribute) + bonus
+        + WornItemAttributeBonus(hero, attribute);
   }
 
   private int BoostPreviewChampionAttribute(HeroDefinition hero, PreviewAttribute attribute,
@@ -607,11 +608,14 @@ public partial class ViewportLayoutEditor
       var attribute = (PreviewAttribute)row;
       int current = GetPreviewChampionAttribute(hero, attribute);
       int normal = previewRaisedValues ? RaisedValue : GetChampionBaseAttribute(hero, attribute);
-      normal = LevelUpShownNormal(hero, row, normal);
+      // A worn item raises the maximum by the same amount (owner 2026-12-31).
+      int worn = previewRaisedValues ? 0 : WornItemAttributeBonus(hero, attribute);
+      normal = LevelUpShownNormal(hero, row, normal) + worn;
       DrawChampionAttributeLine(pixels, glyphs, attributeLabels[row], current, normal,
           labelX, valueX, statY + row * 7);
-      // Boosted value in green, as in DOS.
-      if (current > normal)
+      // Boosted value in green, as in DOS. A worn item's bonus is green only
+      // for a while after it is put on (owner 2026-12-31).
+      if (current > normal || (worn > 0 && IsWornItemBonusNew(hero)))
         DrawChampionSheetTextWithInk(pixels, glyphs, valueX, statY + row * 7,
             $"{current,3}", new Color32(0, 255, 0, 255));
     }

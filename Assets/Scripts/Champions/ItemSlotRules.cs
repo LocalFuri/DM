@@ -211,6 +211,9 @@ namespace DM.Champions
         return VerifiedChampionItemSlotRules.TryGetValue(itemKey,
             out ChampionAllowedSlots neckAllowed)
             && (neckAllowed & ChampionAllowedSlots.Neck) != 0;
+      // Cloak of Night is also body armour in the original: torso (33,45).
+      if (targetX == 33 && targetY == 45 && itemKey == "CLOAKOFNIGHT")
+        return true;
       // Feet slot (inventory-local 33,85): footwear only, including Boots of Speed.
       if (targetX == ChampionFeetSlotX && targetY == ChampionFeetSlotY)
         return IsChampionFootwear(itemName);
