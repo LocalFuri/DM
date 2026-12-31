@@ -1219,7 +1219,9 @@ public partial class ViewportLayoutEditor
       var nameStyle = new GUIStyle(style) { alignment = TextAnchor.MiddleCenter };
       GUI.Label(nameRect, nameContent, nameStyle);
       if (!string.IsNullOrEmpty(suffix))
-        GUILayout.Label(suffix, style, GUILayout.Width(style.CalcSize(new GUIContent(suffix)).x + 3f));
+        GUILayout.Label(suffix, style, GUILayout.Width(Mathf.Max(
+            style.CalcSize(new GUIContent(suffix)).x + 3f,
+            GetViewEditItemCaptionWidth(style, row.caption + "  ") - (style.CalcSize(nameContent).x + 8f) - style.margin.right)));
       bool enabledBefore = IsPreviewFeatureEnabled(row.visibilityKey);
       bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
       int dx = current.x, dy = current.y;

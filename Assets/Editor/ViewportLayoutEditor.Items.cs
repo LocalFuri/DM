@@ -1014,13 +1014,12 @@ public partial class ViewportLayoutEditor
     float previousLabelWidth = EditorGUIUtility.labelWidth;
     EditorGUIUtility.labelWidth = 12f;
     GUI.contentColor = x != r.X + (accepted == null ? 0 : accepted.x) ? Color.red : normal;
-    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 24f, ViewEditCoordinateInputWidth);
+    bool changedX = DrawIntStepperInline("X", ref x, 1, false, true, 19f, 34f);
     GUI.contentColor = y != r.Y + (accepted == null ? 0 : accepted.y) ? Color.red : normal;
-    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 24f, ViewEditCoordinateInputWidth);
+    bool changedY = DrawIntStepperInline("Y", ref y, 1, false, true, 19f, 34f);
     EditorGUIUtility.labelWidth = previousLabelWidth;
     GUI.contentColor = normal;
     bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
-    GUILayout.Label(r.Width + "x" + r.Height + " DOS", EditorStyles.miniLabel);
     if (changedX || changedY || apply)
     {
       var updated = new FloorProjectionCalibrationEntry { itemType = item.type, view = view, corner = 0,

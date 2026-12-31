@@ -4303,24 +4303,7 @@ public partial class ViewportLayoutEditor
       }
     }
 
-    // Stairsdown S2 calibration for the verified (4,14) South view.
-    // The D0L controls for (4,15) South are preserved unchanged.
-    if (IsStairsDownD1RightSideVisible())
-      DrawStairsdownS2CalibrationRow();
-    // F2 North reference (4,16): independent S2 20x39 calibration.
-    if (HasVisibleStairs(-1, 1, false, false))
-      DrawStairsdownS2F2NorthCalibrationRow();
-    // North S0 reference: independent calibration; does not modify South S2 or South S0.
-    if (HasVisibleStairs(-1, 0, false, false))
-      DrawStairsdownS2LeftCalibrationRow();
-
-    // Always expose the calibration control at the reference pose, even if
-    // stair-map detection is not yet correct. The draw path remains gated
-    // independently; ViewEdit must make missing elements inspectable.
-    if (IsStairsDownD2LeftVisible())
-      DrawStairsS0D2NorthCalibrationRow();
-    if (IsStairsDownD2RightVisible())
-      DrawStairsS3RightSouthCalibrationRow();
+    DrawSideStairsRows();
 
     if (IsPressurePadF1ReferencePose())
       DrawPressurePadF1CalibrationRow();
@@ -4341,14 +4324,6 @@ public partial class ViewportLayoutEditor
       DrawStairsUpFrontS1CalibrationRow();
     if (IsStairsUpFrontS1LeftVisible())
       DrawStairsUpFrontS1LeftCalibrationRow();
-    if (IsStairsUpFrontS2Visible())
-      DrawStairsUpFrontS2CalibrationRow();
-    if (IsStairsUpFrontS2RightVisible())
-      DrawStairsUpFrontS2RightCalibrationRow();
-    if (IsStairsUpFrontS3Visible())
-      DrawStairsUpFrontS3CalibrationRow();
-    if (IsStairsUpFrontS3RightVisible())
-      DrawStairsUpFrontS3RightCalibrationRow();
     if (IsStairsUpStandingVisible())
     {
       DrawStairsUpS2CalibrationRow(false);
@@ -4358,17 +4333,6 @@ public partial class ViewportLayoutEditor
     {
       DrawStairsLevel0S0CalibrationRow(false);
       DrawStairsLevel0S0CalibrationRow(true);
-    }
-
-    // D0L side artwork is visible when the stairs-down tile is immediately
-    // to the player's right (the calibrated 4,15 South view). Use the same
-    // relative map sampler as the wall renderer; do not require the player
-    // to be standing on the stair tile.
-    EnsurePreviewMiniMapLoaded();
-    if (previewMiniMap != null)
-    {
-      if (HasVisibleStairs(1, 0, false, false))
-        DrawStairsDownD0LCalibrationRow();
     }
 
     // S1 is the D1-right viewport cell: one step forward, one step right.
@@ -4387,7 +4351,7 @@ public partial class ViewportLayoutEditor
   private void DrawFeatureInspectionCaption(string caption, GUIStyle style, Texture2D source,
       bool mirror, int topClip = 0, int bottomClip = 0, bool opaqueOnly = false, float minimumWidth = 0f)
   {
-    float width = Mathf.Max(minimumWidth, style.CalcSize(new GUIContent(caption)).x + 3f);
+    float width = Mathf.Max(minimumWidth, GetViewEditItemCaptionWidth(style, caption));
     if (GUILayout.Button(caption, style, GUILayout.Width(width)))
     {
       if (source == null || !source.isReadable)

@@ -1251,23 +1251,11 @@ public partial class ViewportLayoutEditor
     switch (phase)
     {
       case StairProjectionPhase.Far:
-        if (IsStairsUpFrontS3Visible() && stairsUpFrontS3Enabled)
-          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
-              stairsUpFrontS3X, stairsUpFrontS3Y, stairsUpFrontS3Mirror, false);
-        if (IsStairsUpFrontS3RightVisible() && stairsUpFrontS3RightEnabled)
-          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
-              stairsUpFrontS3RightX, stairsUpFrontS3RightY, stairsUpFrontS3RightMirror, false);
-        if (IsStairsDownD2LeftVisible() && stairsS0D2NorthEnabled)
-          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
-              stairsS0D2NorthX, stairsS0D2NorthTopY, stairsS0D2NorthMirror, false);
-        if (IsStairsDownD2RightVisible() && stairsS3RightSouthEnabled)
-          DrawNativeStairProjection(pixels, root + "Stairsdown_S3_16x5.png", 16, 5,
-              stairsS3RightSouthX, stairsS3RightSouthTopY, stairsS3RightSouthMirror, false);
+        DrawSideStairs(pixels, 2, false);
+        DrawSideStairs(pixels, 2, true);
         break;
       case StairProjectionPhase.BeforeRightWall:
-        if (IsStairsDownD1RightSideVisible() && stairsdownS2Enabled)
-          DrawNativeStairProjection(pixels, root + "Stairsdown_S2_20x39.png", 20, 39,
-              stairsdownS2X, stairsdownS2TopY, stairsdownS2Mirror, false);
+        DrawSideStairs(pixels, 1, true);
         break;
       case StairProjectionPhase.RightWallReplacement:
         if (IsStairsDownRightD1ForCurrentPose())
@@ -1281,12 +1269,8 @@ public partial class ViewportLayoutEditor
         if (IsStairsDownS1LeftVisible())
           DrawNativeStairProjection(pixels, root + "Stairs_Down_Front_D1_32x91.png", 32, 91,
               stairsS1LeftX, stairsS1LeftTopY, stairsS1LeftMirror, true);
-        if (HasVisibleStairs(1, 0, false, false) && stairsD0LEnabled)
-          DrawNativeStairProjection(pixels, root + "Stairs_Side_D0L_16x13.png", 16, 13,
-              stairsD0LX, stairsD0LTopY, stairsD0LMirror, false);
-        if (HasVisibleStairs(-1, 0, false, false) && stairsdownS2LeftEnabled)
-          DrawNativeStairProjection(pixels, root + "Stairs_Side_D0L_16x13.png", 16, 13,
-              stairsdownS2LeftX, stairsdownS2LeftTopY, stairsdownS2LeftMirror, false);
+        DrawSideStairs(pixels, 0, true);
+        DrawSideStairs(pixels, 0, false);
         break;
       case StairProjectionPhase.NearAfterPads:
         if (IsStairsUpF1Visible() && stairsUpF1Enabled)
@@ -1298,12 +1282,7 @@ public partial class ViewportLayoutEditor
         if (IsStairsUpFrontS1LeftVisible() && stairsUpFrontS1LeftEnabled)
           DrawNativeStairProjection(pixels, root + "StairsUp_Front_S1_32x100.png", 32, 100,
               stairsUpFrontS1LeftX, stairsUpFrontS1LeftY, stairsUpFrontS1LeftMirror, false);
-        if (IsStairsUpFrontS2Visible() && stairsUpFrontS2Enabled)
-          DrawNativeStairProjection(pixels, root + "StairsUp_S2_20x43.png", 20, 43,
-              stairsUpFrontS2X, stairsUpFrontS2Y, stairsUpFrontS2Mirror, false);
-        if (IsStairsUpFrontS2RightVisible() && stairsUpFrontS2RightEnabled)
-          DrawNativeStairProjection(pixels, root + "StairsUp_S2_20x43.png", 20, 43,
-              stairsUpFrontS2RightX, stairsUpFrontS2RightY, stairsUpFrontS2RightMirror, false);
+        DrawSideStairs(pixels, 1, false);
         if (IsStairsUpStandingVisible() && stairsUpS2LeftEnabled)
           DrawNativeStairProjection(pixels, root + "Stairs_S0_30x44.png", 30, 44,
               stairsUpS2LeftX, stairsUpS2LeftY, stairsUpS2LeftMirror, false);
@@ -1316,11 +1295,162 @@ public partial class ViewportLayoutEditor
         if (IsStairsDownStandingVisible() && stairsLevel0S0RightEnabled)
           DrawNativeStairProjection(pixels, root + "Stairs_Down_S0_30x60.png", 30, 60,
               stairsLevel0S0RightX, stairsLevel0S0RightY, stairsLevel0S0RightMirror, false);
-        if (HasVisibleStairs(-1, 1, false, false) && stairsdownS2F2NorthEnabled)
-          DrawNativeStairProjection(pixels, root + "Stairsdown_S2_20x39.png", 20, 39,
-              stairsdownS2F2NorthX, stairsdownS2F2NorthTopY, stairsdownS2F2NorthMirror, false);
         break;
     }
+  }
+
+  // Stairs seen from the side (owner 2026-12-31: one rule for every place).
+  // One entry per distance: the picture and its place on the LEFT, on the
+  // 320x200 screen. The right side is always the mirror image of the left.
+  // As in CSBwin, only one square ahead has separate up and down pictures.
+  // Drawing and the ViewEdit rows both ask here, so they list the same pieces.
+  // The positions are in SideStairsAccepted (ViewportLayoutEditor.cs).
+  [System.NonSerialized] private Vector2Int[] sideStairsLeft; // unsaved edits included
+
+  private static int SideStairsEntry(int depth, bool up)
+  {
+    return depth == 0 ? 0 : depth == 1 ? (up ? 1 : 2) : 3;
+  }
+
+  private static Vector2Int[] ParseSideStairs(string text)
+  {
+    string[] entries = text.Split(';');
+    var result = new Vector2Int[entries.Length];
+    for (int i = 0; i < entries.Length; i++)
+    {
+      string[] values = entries[i].Split(',');
+      result[i] = new Vector2Int(int.Parse(values[0]), int.Parse(values[1]));
+    }
+    return result;
+  }
+
+  private Vector2Int[] SideStairsLeft()
+  {
+    return sideStairsLeft ??= ParseSideStairs(SideStairsAccepted);
+  }
+
+  // Saves one entry; unsaved edits of the other entries stay unsaved.
+  private bool SaveSideStairs(int entry)
+  {
+    if (!TryReadSavedStairCalibration("SideStairsAccepted", out string old)) return false;
+    Vector2Int[] saved = ParseSideStairs(old);
+    saved[entry] = SideStairsLeft()[entry];
+    string[] parts = System.Array.ConvertAll(saved, p => p.x + "," + p.y);
+    string token = "private const string SideStairsAccepted = \"";
+    string sourcePath = GetThisEditorSourceAssetPath();
+    try
+    {
+      string source = File.ReadAllText(sourcePath);
+      string updated = source.Replace(token + old + "\"", token + string.Join(";", parts) + "\"");
+      if (updated == source) return true;
+      WriteViewEditTextWithTimestamp(sourcePath, updated);
+      AssetDatabase.ImportAsset(sourcePath, ImportAssetOptions.ForceUpdate);
+      return true;
+    }
+    catch (System.Exception exception)
+    {
+      Debug.LogError("SIDE STAIRS Apply: " + exception);
+      return false;
+    }
+  }
+
+  private bool TryGetSideStairs(int depth, bool rightSide, out bool up,
+      out string name, out int width, out int height, out int x, out int y,
+      out int mapX, out int mapY, out string key)
+  {
+    int lane = rightSide ? 1 : -1;
+    name = null;
+    key = null;
+    width = height = x = y = mapX = mapY = 0;
+    up = HasVisibleStairs(lane, depth, true, false);
+    if (!up && !HasVisibleStairs(lane, depth, false, false)) return false;
+
+    if (depth == 0)
+    {
+      name = "Stairs_Side_D0L_16x13"; width = 16; height = 13;
+    }
+    else if (depth == 1 && up)
+    {
+      name = "StairsUp_S2_20x43"; width = 20; height = 43;
+    }
+    else if (depth == 1)
+    {
+      name = "Stairsdown_S2_20x39"; width = 20; height = 39;
+    }
+    else
+    {
+      name = "Stairsdown_S3_16x5"; width = 16; height = 5;
+    }
+    Vector2Int left = SideStairsLeft()[SideStairsEntry(depth, up)];
+    x = rightSide ? DungeonViewportWidth - left.x - width : left.x;
+    y = left.y;
+    Viewport17Cell cell = SampleViewport17Cell(lane, depth);
+    mapX = cell.MapX;
+    mapY = cell.MapY;
+    key = MakePreviewFeatureKey("StairsSide", mapX, mapY, null);
+    return true;
+  }
+
+  private void DrawSideStairs(Color32[] pixels, int depth, bool rightSide)
+  {
+    if (!TryGetSideStairs(depth, rightSide, out _, out string name, out int width,
+        out int height, out int x, out int y, out _, out _, out string key)
+        || !IsPreviewFeatureEnabled(key)) return;
+    DrawNativeStairProjection(pixels, "Assets/Art/Walls/Stairs/" + name + ".png",
+        width, height, x, y, rightSide, false);
+  }
+
+  // One ViewEdit row for every side stair piece in view. X/Y change the shared
+  // table, so the edit applies to both sides and to every such place.
+  private void DrawSideStairsRows()
+  {
+    if (!TryReadSavedStairCalibration("SideStairsAccepted", out string accepted)) return;
+    Vector2Int[] saved = ParseSideStairs(accepted);
+    bool refresh = false;
+    for (int depth = 0; depth <= 2; depth++)
+      for (int side = 0; side < 2; side++)
+      {
+        bool rightSide = side == 1;
+        if (!TryGetSideStairs(depth, rightSide, out bool up, out _, out int width,
+            out _, out int x, out int y, out _, out _, out string key))
+          continue;
+        int entry = SideStairsEntry(depth, up);
+        bool dirty = SideStairsLeft()[entry] != saved[entry];
+        EditorGUILayout.BeginHorizontal();
+        var style = new GUIStyle(EditorStyles.boldLabel);
+        style.normal.textColor = Color.magenta;
+        string caption = (up ? "Stairs Up D" : "Stairs Down D") + depth + " "
+            + (rightSide ? "R " : "L ") + previewFacing.ToString().Substring(0, 1);
+        GUILayout.Label(caption, style, GUILayout.Width(GetViewEditItemCaptionWidth(style, caption)));
+        bool enabled = IsPreviewFeatureEnabled(key);
+        bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
+        int nextX = x, nextY = y;
+        DrawIntStepperInline("X", ref nextX, 1, dirty, true, 19f, 34f);
+        DrawIntStepperInline("Y", ref nextY, 1, dirty, true, 19f, 34f);
+        bool apply = GUILayout.Button("Apply", GUILayout.Width(58f));
+        NoteContentRight();
+        EditorGUILayout.EndHorizontal();
+        if (enabled != nextEnabled)
+        {
+          SetPreviewFeatureEnabled(key, nextEnabled);
+          previewEnabledChangedThisFrame = true;
+          refresh = true;
+        }
+        if (nextX != x || nextY != y)
+        {
+          // The right side is the mirror image, so turn X back into the left X.
+          SideStairsLeft()[entry] = new Vector2Int(
+              rightSide ? DungeonViewportWidth - nextX - width : nextX, nextY);
+          refresh = true;
+        }
+        else if (apply && SaveSideStairs(entry))
+          refresh = true;
+      }
+    if (!refresh) return;
+    previewPositionChangedThisFrame = true;
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
   }
 
   private bool HasVisibleStairs(int lane, int depth, bool up, bool front)

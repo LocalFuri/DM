@@ -366,7 +366,10 @@ public partial class ViewportLayoutEditor : EditorWindow
 
   // Stair fragment on the left at Level 1 (5,0) West; uses the supplied native S3 sprite.
   private const string StairsUpFrontS3Prefs = "DM.ViewEdit.StairsUpFrontS3.";
-  private const string StairsUpFrontS3Accepted = "58|87|false|true";
+  // Side stairs, left positions "x,y": own row; one ahead up; one ahead down;
+  // two ahead. ViewEdit Apply rewrites this line.
+  private const string SideStairsAccepted = "0,106;0,52;32,95;60,88";
+  private const string StairsUpFrontS3Accepted = "60|88|false|true";
   private int stairsUpFrontS3X = 58, stairsUpFrontS3Y = 87;
   private bool stairsUpFrontS3Mirror = false, stairsUpFrontS3Enabled = true;
 

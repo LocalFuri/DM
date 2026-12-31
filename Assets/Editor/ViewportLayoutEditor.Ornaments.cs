@@ -1387,7 +1387,7 @@ public partial class ViewportLayoutEditor
           ? row.placement.champion : row.family;
       string caption = displayName + " " + ShortProjectionLabel(projection) + " " + row.placement.x + "," + row.placement.y
           + " " + ShortDirectionLabel(row.placement.wall);
-      GUILayout.Label(caption, style, GUILayout.Width(style.CalcSize(new GUIContent(caption)).x + 3f));
+      GUILayout.Label(caption, style, GUILayout.Width(GetViewEditItemCaptionWidth(style, caption)));
       bool enabled = IsPreviewFeatureEnabled(featureKey);
       bool nextEnabled = DrawCompactMouseOnlyToggle("Set", enabled, false);
       int dx = current.x, dy = current.y;

@@ -4,7 +4,7 @@ using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Owner 2026-12-18: save the exact
 // 224x136 dungeon viewport of the ViewEdit preview as a PNG in C:\download.
-// Menu: Tools/DM/Save Viewport Screenshot (224x136), hotkey F12.
+// Menu: Tools/DM/Save Viewport Screenshot (224x136), hotkey F5.
 // The viewport sits at screen X=0, Y=33 of the 320x200 frame (same as the
 // click area test in the items code); texture rows run bottom to top.
 
@@ -13,7 +13,7 @@ public partial class ViewportLayoutEditor
   private const string ViewportScreenshotFolder = "C:/download";
   private const int ViewportScreenshotScreenTop = 33;
 
-  [MenuItem("Tools/DM/Save Viewport Screenshot (224x136) _F12", false, 105)]
+  [MenuItem("Tools/DM/Save Viewport Screenshot (224x136) _F5", false, 105)]
   private static void SaveViewportScreenshotMenu()
   {
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
