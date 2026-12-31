@@ -102,6 +102,10 @@ public partial class ViewportLayoutEditor
     RemoveViewEditGlobalEventHandler(handler);
     AddViewEditGlobalEventHandler(handler);
 
+    EditorApplication.CallbackFunction autoOpenHandler = HandleGameViewClickAutoOpen;
+    RemoveViewEditGlobalEventHandler(autoOpenHandler);
+    AddViewEditGlobalEventHandler(autoOpenHandler);
+
     // When ViewEdit and Dungeon Features are both open, a right-click anywhere
     // inside the Dungeon Features editor closes Dungeon Features.  Keep this
     // in ViewportLayoutEditor.cs so no DungeonFeatureEditor source change is
@@ -210,6 +214,38 @@ public partial class ViewportLayoutEditor
 
     current.Use();
     OpenCoveringInspector(hovered.position);
+  }
+
+  // Owner 2026-12-31: the game runs inside ViewEdit, so a left click on the
+  // Game view starts it when it is closed, as a tab behind the Inspector. That
+  // first click only starts it.
+  private static void HandleGameViewClickAutoOpen()
+  {
+    Event current = Event.current;
+    if (current == null || current.type != EventType.MouseDown || current.button != 0
+        || Application.isPlaying)
+      return;
+    EditorWindow gameView = GetCurrentExecutingGameView();
+    if (gameView == null || FindOpenViewEditWindow() != null)
+      return;
+    current.Use();
+    EditorApplication.delayCall += () => OpenBehindInspector(gameView);
+  }
+
+  private static void OpenBehindInspector(EditorWindow gameView)
+  {
+    if (FindOpenViewEditWindow() != null)
+      return;
+    EditorWindow inspector = FindInspectorWindow();
+    if (inspector == null)
+    {
+      Debug.LogError("ViewEdit: no Inspector window to open behind; press Alt+V.");
+      return;
+    }
+    GetWindow<ViewportLayoutEditor>("ViewEdit", false, inspector.GetType());
+    inspector.Focus(); // brings the Inspector tab back to the front
+    if (gameView != null)
+      gameView.Focus();
   }
 
   /// <summary>
@@ -1067,6 +1103,16 @@ private static void HandleGameViewPointerDown(
         gameView,
         windowMouse,
         out Vector2 logical);
+
+    // Owner 2026-12-31: a click in the 224x136 dungeon view gives the movement
+    // keys to the game, also after typing in an editor field.
+    if (hasLogical && logical.x >= 0 && logical.x < DungeonViewportWidth
+        && logical.y >= 33 && logical.y < 33 + DungeonViewportHeight)
+    {
+      gameView.Focus();
+      EditorGUIUtility.editingTextField = false;
+      GUIUtility.keyboardControl = 0;
+    }
 
     // The IMGUI event can be relative to a clipped Game View GUI group.
     // Use the same window coordinates that position the visible formation cursor.

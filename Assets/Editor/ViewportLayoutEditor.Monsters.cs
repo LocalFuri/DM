@@ -642,6 +642,17 @@ public partial class ViewportLayoutEditor
     if (sound.generatedClip != null) Object.DestroyImmediate(sound.generatedClip);
   }
 
+  // For Monster Overview: true in Monster +, false in Monster Dos, null while
+  // ViewEdit is closed.
+  internal static bool? RunningMonsterPlus
+  {
+    get
+    {
+      ViewportLayoutEditor window = FindOpenViewEditWindow();
+      return window == null ? (bool?)null : window.aggressiveMonsterAi;
+    }
+  }
+
   // Monster Overview tuning of health and defense; Aggressive only.
   private void ApplyPreviewMonsterHealthTuning(DosMonsterPlacementRow monster)
   {

@@ -196,6 +196,8 @@ Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs,
 
 **Club throw sound and picture time** (owner approved 2026-12-31): throw and landing sound timing confirmed by ear ("perfect"); only the thrown Club uses 16/70 s per flight picture (`ThrownClubRules.PictureSeconds`), other flying objects keep 140 ms. Flight art in `ViewportLayoutEditor.ClubFlight.cs`, timing in `UpdateSuspendedThrowLandings`.
 
+**Click on the game starts ViewEdit** (owner approved 2026-12-31, "works now"): when ViewEdit is closed, a left click on the Game view opens it as a tab behind the Inspector (`HandleGameViewClickAutoOpen`, `OpenBehindInspector` in `ViewportLayoutEditor.Navigation.cs`).
+
 ## Implemented – waiting for owner check
 - Screamer death (2026-12-29, compiles, look not confirmed): "Monster +" plays the 4-picture burst (0.17 s each, drawn over spell explosions, no death cloud); "Monster Dos" shows the death cloud; both then drop the slices from mid-wall with Wooden_Thud; ViewportLayoutEditor.DeathBurst.cs (`ScreamerBurstSwitch`)
 - Two Screamer slices lie left and right as the party sees the tile (owner 2026-12-29, replaces side by side / same cell of 2026-12-25); MonsterDropRules.cs
