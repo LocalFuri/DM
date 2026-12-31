@@ -79,6 +79,23 @@ namespace DM.Dungeon
       damagePercent = 100
     };
 
+    // Owner 2026-12-31: the hard "CodeRed" values. Only the Mummy has some so
+    // far; every other type stays at the DOS values. Health 120, defense 40,
+    // attack 35, sight 6, move and attack 8 ticks (2.0 s), damage 200 %.
+    public static Row CodeRed(int type)
+    {
+      Row row = Default(type);
+      if (type != 10) return row;
+      row.healthBonus = 87;
+      row.defenseBonus = 15;
+      row.attackBonus = 15;
+      row.sightBonus = 2;
+      row.moveWaitTicks = 8;
+      row.attackWaitTicks = 8;
+      row.damagePercent = 200;
+      return row;
+    }
+
     // Raises or lowers the living members by the change of the health bonus.
     // 65535 marks a member that cannot be hurt.
     public static void ChangeHealth(int[] health, int count, int change)

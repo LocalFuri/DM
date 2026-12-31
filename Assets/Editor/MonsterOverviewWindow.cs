@@ -55,12 +55,27 @@ public static class MonsterTuningStore
     return behaviour.TryGetValue(type, out Behaviour row) ? row : null;
   }
 
+  // Owner 2026-12-31: the Dos/CodeRed switch of the overview. Dos uses the DOS
+  // values and leaves the saved ones untouched.
+  private const string DosValuesKey = "DM.MonsterTuning.UseDosValues";
+  private static bool? useDosValues;
+  public static bool UseDosValues
+  {
+    get => useDosValues ??= EditorPrefs.GetBool(DosValuesKey, false);
+    set
+    {
+      useDosValues = value;
+      EditorPrefs.SetBool(DosValuesKey, value);
+    }
+  }
+
   public static MonsterTuning.Row DefaultOf(int type) => MonsterTuning.Default(type);
 
   public static MonsterTuning.Row Get(int type)
   {
     if (saved == null) Reload();
-    return saved.TryGetValue(type, out MonsterTuning.Row row) ? row : DefaultOf(type);
+    return !UseDosValues && saved.TryGetValue(type, out MonsterTuning.Row row)
+        ? row : DefaultOf(type);
   }
 
   public static bool IsTuned(int type)
@@ -272,12 +287,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
   {
     "Extra health for every monster of this type.\nHigher: it survives more hits. Max 999.",
     "Higher: harder to hurt with melee and direct spell hits\n(not explosions or poison clouds). Max 999.",
-    "Higher: champions lose more health per hit.\nOnly the Screamer attacks so far. Max 255.",
+    "Higher: champions lose more health per hit.\nOnly Screamer and Mummy attack so far. Max 255.",
     "No effect yet: monsters cannot poison champions. Max 255.",
     "Squares the monster can see.\nHigher: it notices the party from farther away. Up to original + 6.",
     "Seconds between two steps.\nLower: the monster is faster. Changes in steps of about 0.26 s.",
     "Seconds between two attacks.\nLower: it attacks more often.",
-    "Multiplies the damage of a hit: 200 is double, 0 is none.\nOnly the Screamer attacks so far. Max 999."
+    "Multiplies the damage of a hit: 200 is double, 0 is none.\nOnly Screamer and Mummy attack so far. Max 999."
   };
 
   // Hover text over the field drawn last; it does not take clicks.
@@ -372,21 +387,29 @@ public sealed class MonsterOverviewWindow : EditorWindow
     lastPopAt = now;
   }
 
-  // Red while the value differs from what Reset would restore.
-  private int Field(int value, int standard, float width, bool pulse)
+  // Owner 2026-12-31: white at the DOS value, red while it waits for Apply,
+  // yellow once applied.
+  private static Color ValueColor(int value, int standard, int applied) =>
+      value == standard ? Color.white : value == applied ? Color.yellow : Color.red;
+
+  private int Field(int value, int standard, int applied, float width, bool pulse)
   {
     string shown = value.ToString();
-    string text = Entry(shown, value != standard, width, pulse, out string name);
+    string text = Entry(shown, ValueColor(value, standard, applied), width, pulse,
+        out string name);
     return text == shown ? value : ParseInteger(text, value, name);
   }
 
   // Seconds with decimals (comma or point), stored as whole game ticks. 0 ticks
   // stands for the DOS wait.
-  private int SecondsField(int ticks, int dosTicks, float tick, float width, bool pulse)
+  private int SecondsField(int ticks, int appliedTicks, int dosTicks, float tick,
+      float width, bool pulse)
   {
     int current = ticks > 0 ? ticks : dosTicks;
     string shown = (current * tick).ToString("0.0");
-    string text = Entry(shown, current != dosTicks, width, pulse, out string name);
+    int applied = appliedTicks > 0 ? appliedTicks : dosTicks;
+    string text = Entry(shown, ValueColor(current, dosTicks, applied), width, pulse,
+        out string name);
     if (text == shown) return ticks;
     if (!double.TryParse(text.Trim().Replace(',', '.'),
             System.Globalization.NumberStyles.AllowDecimalPoint
@@ -401,12 +424,11 @@ public sealed class MonsterOverviewWindow : EditorWindow
   }
 
   // The box itself; returns the confirmed text, or the shown one.
-  private string Entry(string shown, bool red, float width, bool pulse, out string name)
+  private string Entry(string shown, Color color, float width, bool pulse, out string name)
   {
     GUIStyle style = White(EditorStyles.numberField, TextAnchor.MiddleCenter);
-    if (red)
-      style.normal.textColor = style.hover.textColor =
-          style.active.textColor = style.focused.textColor = Color.red;
+    style.normal.textColor = style.hover.textColor =
+        style.active.textColor = style.focused.textColor = color;
     // A text field, so that something that is not a number can be reported.
     // Its name is its place in drawing order, to give it the focus again.
     name = "tune" + fieldCount++;
@@ -478,6 +500,20 @@ public sealed class MonsterOverviewWindow : EditorWindow
     Header("Poison", 45); Header("+Poison", 52, Tips[3]); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45, Tips[4]);
     Header("Move s", 52); Header("+Move s", 62, Tips[5]);
     Header("Attack s", 56); Header("+Attack s", 68, Tips[6]); Header("Damage %", 66); Header("+Damage %", 76, Tips[7]);
+    // Over the Reset and Apply buttons.
+    int set = MonsterTuningStore.UseDosValues ? 0 : 1;
+    int chosen = GUILayout.Toolbar(set, new[] { "Dos", "CodeRed" }, GUILayout.Width(130));
+    if (chosen != set)
+    {
+      MonsterTuningStore.UseDosValues = chosen == 0;
+      pending.Clear();
+      // A field still being edited would write its old number back.
+      refocusName = null;
+      EditorGUIUtility.editingTextField = false;
+      GUIUtility.keyboardControl = 0;
+      ignoreEntriesUntil = EditorApplication.timeSinceStartup + PopPauseSeconds;
+      Repaint();
+    }
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndScrollView();
 
@@ -488,8 +524,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
     {
       MonsterTuning.Dos dos = MonsterTuning.DosValues[type];
       MonsterTuningStore.Behaviour data = MonsterTuningStore.BehaviourOf(type);
+      // In effect now. CodeRed shows its values as a proposal until Apply.
+      MonsterTuning.Row applied = MonsterTuningStore.Get(type);
       MonsterTuning.Row tuned = pending.TryGetValue(type, out MonsterTuning.Row waiting)
-          ? waiting : MonsterTuningStore.Get(type);
+          ? waiting
+          : MonsterTuningStore.UseDosValues || MonsterTuningStore.IsTuned(type)
+              ? applied : MonsterTuning.CodeRed(type);
       MonsterTuning.Row standard = MonsterTuningStore.DefaultOf(type);
       float tick = MonsterTuningStore.SecondsPerTick;
       int moveTicks = data != null ? data.moveTicks : dos.MoveTicks == 255 ? 0 : dos.MoveTicks;
@@ -515,32 +555,33 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
       // The "+" fields show the value itself and are stored as the added part.
       // The column before each one always keeps the DOS value.
+      EditorGUI.BeginDisabledGroup(MonsterTuningStore.UseDosValues); // Dos: read only
       EditorGUI.BeginChangeCheck();
       Cell(dos.Health.ToString(), 45);
-      int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, 55, Pulses(type, 0)) - dos.Health;
+      int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, dos.Health + applied.healthBonus, 55, Pulses(type, 0)) - dos.Health;
       Tip(0);
       Cell(dos.Defense.ToString(), 52);
-      int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, 62, Pulses(type, 1)) - dos.Defense;
+      int defense = Field(dos.Defense + tuned.defenseBonus, dos.Defense + standard.defenseBonus, dos.Defense + applied.defenseBonus, 62, Pulses(type, 1)) - dos.Defense;
       Tip(1);
       Cell(dos.Attack.ToString(), 45);
-      int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, 52, Pulses(type, 2)) - dos.Attack;
+      int attackValue = Field(dos.Attack + tuned.attackBonus, dos.Attack + standard.attackBonus, dos.Attack + applied.attackBonus, 52, Pulses(type, 2)) - dos.Attack;
       Tip(2);
       Cell(dos.Poison.ToString(), 45);
-      int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, 52, Pulses(type, 3)) - dos.Poison;
+      int poison = Field(dos.Poison + tuned.poisonBonus, dos.Poison + standard.poisonBonus, dos.Poison + applied.poisonBonus, 52, Pulses(type, 3)) - dos.Poison;
       Tip(3);
       Cell(dos.AttackType < AttackTypes.Length ? AttackTypes[dos.AttackType] : "?", 48);
       int dosSight = data != null ? data.sightDistance : dos.Sight;
       Cell(dosSight.ToString(), 38);
 
       // Shown as the sight itself; stored as squares added to the DOS value.
-      int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, 45, Pulses(type, 4)) - dosSight;
+      int sight = Field(dosSight + tuned.sightBonus, dosSight + standard.sightBonus, dosSight + applied.sightBonus, 45, Pulses(type, 4)) - dosSight;
       Tip(4);
       Cell(moveTicks > 0 ? (moveTicks * tick).ToString("0.0") : "-", 52);
       // "+Move s" starts at the DOS wait. A type that never moves has none.
       int move = 0;
       if (moveTicks > 0)
       {
-        move = SecondsField(tuned.moveWaitTicks, moveTicks, tick, 62, Pulses(type, 5));
+        move = SecondsField(tuned.moveWaitTicks, applied.moveWaitTicks, moveTicks, tick, 62, Pulses(type, 5));
         Tip(5);
       }
       else Cell("-", 62);
@@ -549,13 +590,13 @@ public sealed class MonsterOverviewWindow : EditorWindow
       int attack = 0;
       if (attackTicks > 0)
       {
-        attack = SecondsField(tuned.attackWaitTicks, attackTicks, tick, 68, Pulses(type, 6));
+        attack = SecondsField(tuned.attackWaitTicks, applied.attackWaitTicks, attackTicks, tick, 68, Pulses(type, 6));
         Tip(6);
       }
       else Cell("-", 68);
       // The DOS damage is 100 % for every type.
       Cell("100", 66);
-      int damage = Field(tuned.damagePercent, standard.damagePercent, 76, Pulses(type, 7));
+      int damage = Field(tuned.damagePercent, standard.damagePercent, applied.damagePercent, 76, Pulses(type, 7));
       Tip(7);
       if (EditorGUI.EndChangeCheck())
       {
@@ -579,8 +620,9 @@ public sealed class MonsterOverviewWindow : EditorWindow
         else pending[type] = row;
         StartPulse(type, typed, Columns(row));
       }
+      EditorGUI.EndDisabledGroup();
 
-      // Only while at least one value is red.
+      // Only while at least one value is red or yellow.
       bool deviates = tuned.sightBonus != standard.sightBonus
           || tuned.healthBonus != standard.healthBonus
           || tuned.defenseBonus != standard.defenseBonus
@@ -590,12 +632,13 @@ public sealed class MonsterOverviewWindow : EditorWindow
           || tuned.attackWaitTicks != standard.attackWaitTicks
           || tuned.damagePercent != standard.damagePercent;
       bool resetPressed = false;
-      if (deviates)
+      // A CodeRed proposal alone has nothing to reset.
+      if (deviates && (pending.ContainsKey(type) || MonsterTuningStore.IsTuned(type)))
         resetPressed = GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50));
-      else if (pending.ContainsKey(type))
+      else if (deviates || pending.ContainsKey(type))
         GUILayout.Space(50 + GUI.skin.button.margin.horizontal); // Apply keeps its column
       // Next to Reset, and while a typed value is waiting.
-      bool hasWaiting = pending.TryGetValue(type, out MonsterTuning.Row toApply);
+      bool hasWaiting = !Columns(tuned).SequenceEqual(Columns(applied));
       if (deviates || hasWaiting)
       {
         GUIStyle applyStyle = White(GUI.skin.button);
@@ -604,7 +647,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
         if (GUILayout.Button("Apply", applyStyle, GUILayout.Width(50)) && !resetPressed
             && hasWaiting)
         {
-          MonsterTuningStore.Set(toApply);
+          MonsterTuningStore.Set(tuned);
           pending.Remove(type);
           Repaint();
         }

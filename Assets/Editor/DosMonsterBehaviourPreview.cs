@@ -253,8 +253,10 @@ public static class DosMonsterBehaviourPreview
     if (s.phase == Phase.Idle)
     {
       // First contact: move-to-attack delay before the first strike.
+      // Owner 2026-12-31: none in CodeRed mode (Monster + only).
       s.phase = Phase.WaitingToAttack;
-      s.nextTick = tickClock + Math.Max(1, t.moveToAttackDelay + random.Next(2)) * AttackWaitFactor(t);
+      s.nextTick = Aggressive && !MonsterTuningStore.UseDosValues ? tickClock
+          : tickClock + Math.Max(1, t.moveToAttackDelay + random.Next(2)) * AttackWaitFactor(t);
       return;
     }
     // At most one transition per editor frame keeps poses visible.
