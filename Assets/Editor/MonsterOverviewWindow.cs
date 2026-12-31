@@ -278,7 +278,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
   {
     GUIStyle style = White(GUI.skin.label, TextAnchor.MiddleCenter);
     style.fontStyle = FontStyle.Bold;
-    GUILayout.Label(new GUIContent(text, tip.Length > 0 ? tip + "\nMonster + mode only." : ""), style, GUILayout.Width(width));
+    GUILayout.Label(new GUIContent(text, tip.Length > 0 ? tip + "\nCodeRed only." : ""), style, GUILayout.Width(width));
   }
 
   // What changing each value does, in column order. Shown on hovering the
@@ -292,13 +292,15 @@ public sealed class MonsterOverviewWindow : EditorWindow
     "Squares the monster can see.\nHigher: it notices the party from farther away. Up to original + 6.",
     "Seconds between two steps.\nLower: the monster is faster. Changes in steps of about 0.26 s.",
     "Seconds between two attacks.\nLower: it attacks more often.",
-    "Multiplies the damage of a hit: 200 is double, 0 is none.\nOnly Screamer and Mummy attack so far. Max 999."
+    "Multiplies the damage of a hit: 200 is double, 0 is none.\nOnly Screamer and Mummy attack so far. Max 999.",
+    "Health a closing door takes from each monster under it. 0 is none. Max 999.",
+    "Yes: it leaves the doorway as soon as the door starts to close.\nNo: it stays and is hit."
   };
 
   // Hover text over the field drawn last; it does not take clicks.
   private static void Tip(int column) =>
       GUI.Label(GUILayoutUtility.GetLastRect(),
-          new GUIContent("", Tips[column] + "\nMonster + mode only."), GUIStyle.none);
+          new GUIContent("", Tips[column] + "\nCodeRed only."), GUIStyle.none);
 
   private static void Cell(string text, float width) =>
       GUILayout.Label(text, White(GUI.skin.label, TextAnchor.MiddleCenter), GUILayout.Width(width));
@@ -313,7 +315,8 @@ public sealed class MonsterOverviewWindow : EditorWindow
   private static int[] Columns(MonsterTuning.Row row) => new[]
   {
     row.healthBonus, row.defenseBonus, row.attackBonus, row.poisonBonus,
-    row.sightBonus, row.moveWaitTicks, row.attackWaitTicks, row.damagePercent
+    row.sightBonus, row.moveWaitTicks, row.attackWaitTicks, row.damagePercent,
+    row.doorDamageBonus, row.doorStays
   };
 
   private void StartPulse(int type, int[] typed, int[] kept)
@@ -500,6 +503,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
     Header("Poison", 45); Header("+Poison", 52, Tips[3]); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45, Tips[4]);
     Header("Move s", 52); Header("+Move s", 62, Tips[5]);
     Header("Attack s", 56); Header("+Attack s", 68, Tips[6]); Header("Damage %", 66); Header("+Damage %", 76, Tips[7]);
+    Header("Door dmg", 66); Header("+Door dmg", 76, Tips[8]); Header("+Leaves door", 90, Tips[9]);
     // Over the Reset and Apply buttons.
     int set = MonsterTuningStore.UseDosValues ? 0 : 1;
     // Owner 2026-12-31: one button that flips the set; Dos green, CodeRed red.
@@ -603,13 +607,27 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Cell("100", 66);
       int damage = Field(tuned.damagePercent, standard.damagePercent, applied.damagePercent, 76, Pulses(type, 7));
       Tip(7);
+      int dosDoor = MonsterTuning.DosDoorDamage;
+      Cell(dosDoor.ToString(), 66);
+      int door = Field(dosDoor + tuned.doorDamageBonus, dosDoor + standard.doorDamageBonus,
+          dosDoor + applied.doorDamageBonus, 76, Pulses(type, 8)) - dosDoor;
+      Tip(8);
+      // Dos: a monster never leaves at once.
+      int stays = tuned.doorStays;
+      GUIStyle leaveStyle = White(GUI.skin.button);
+      leaveStyle.normal.textColor = leaveStyle.hover.textColor = leaveStyle.active.textColor =
+          leaveStyle.focused.textColor = ValueColor(stays, standard.doorStays, applied.doorStays);
+      string leaves = MonsterTuningStore.UseDosValues || stays != 0 ? "No" : "Yes";
+      if (GUILayout.Button(leaves, leaveStyle, GUILayout.Width(90))) stays = 1 - stays;
+      Tip(9);
       if (EditorGUI.EndChangeCheck())
       {
         var row = new MonsterTuning.Row {
           type = type, sightBonus = sight, moveWaitTicks = move,
           healthBonus = health, defenseBonus = defense, attackBonus = attackValue,
           poisonBonus = poison,
-          attackWaitTicks = attack, damagePercent = damage
+          attackWaitTicks = attack, damagePercent = damage,
+          doorDamageBonus = door, doorStays = stays
         };
         int[] typed = Columns(row);
         MonsterTuning.Clamp(row); // cuts the row down to the limits
@@ -635,7 +653,9 @@ public sealed class MonsterOverviewWindow : EditorWindow
           || tuned.poisonBonus != standard.poisonBonus
           || tuned.moveWaitTicks != standard.moveWaitTicks
           || tuned.attackWaitTicks != standard.attackWaitTicks
-          || tuned.damagePercent != standard.damagePercent;
+          || tuned.damagePercent != standard.damagePercent
+          || tuned.doorDamageBonus != standard.doorDamageBonus
+          || tuned.doorStays != standard.doorStays;
       bool resetPressed = false;
       // A CodeRed proposal alone has nothing to reset.
       if (deviates && (pending.ContainsKey(type) || MonsterTuningStore.IsTuned(type)))

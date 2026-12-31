@@ -338,25 +338,6 @@ public partial class ViewportLayoutEditor
     return MonsterStepResult.Moved;
   }
 
-  // TEMPORARY (2026-12-31): why did the monster not leave the doorway?
-  private void WriteDoorHitDiagnostic(Vector2Int tile, DosMonsterPlacementRow monster)
-  {
-    string line = System.DateTime.Now.ToString("HH:mm:ss.fff") + " monsterPlus=" + aggressiveMonsterAi
-        + " codeRed=" + !MonsterTuningStore.UseDosValues + " type=" + monster.type + " count=" + monster.count
-        + " door=" + tile.x + "," + tile.y + " party=" + previewX + "," + previewY;
-    for (int direction = 0; direction < 4; direction++)
-    {
-      DungeonMap.GetForwardOffset((DungeonFacing)direction, out int dx, out int dy);
-      int x = tile.x + dx, y = tile.y + dy;
-      line += " | " + (DungeonFacing)direction + " " + x + "," + y
-          + " open=" + IsMonsterSightTileOpen(x, y)
-          + " occupied=" + (FindPreviewMonsterAt(x, y) != null)
-          + " enter=" + CanPreviewMonsterEnter(x, y);
-    }
-    System.IO.Directory.CreateDirectory("Claude outputs");
-    System.IO.File.AppendAllText("Claude outputs/door_diag.txt", line + "\n");
-  }
-
   private bool TryCrushPreviewMonster(Vector2Int tile, DungeonMap.DoorData door)
   {
     DosMonsterPlacementRow monster = FindPreviewMonsterAt(tile.x, tile.y);
@@ -365,23 +346,25 @@ public partial class ViewportLayoutEditor
     DosMonsterTypeRow type = System.Array.Find(dosMonsterPreviewData.types, row => row != null && row.type == monster.type);
     if (type == null || type.nonMaterial || door.CurrentState < (door.OpensVertically ? type.doorCrushHeight : 1))
       return false;
-    WriteDoorHitDiagnostic(tile, monster); // TEMPORARY
     // Owner 2026-12-31: in CodeRed the monster leaves the doorway at once, so
     // the door closes without hurting it.
     if (!type.invincible && aggressiveMonsterAi && !MonsterTuningStore.UseDosValues
+        && MonsterTuningStore.Get(monster.type).doorStays == 0
         && TryLeapFromPreviewDoor(monster))
       return false;
     PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Wooden_Thud.wav"));
     if (type.invincible) return true;
 
-    const int baseDamage = 5;
-    const int spread = baseDamage / 8 + 1;
+    int baseDamage = DM.Dungeon.MonsterTuning.DosDoorDamage
+        + (aggressiveMonsterAi ? MonsterTuningStore.Get(monster.type).doorDamageBonus : 0);
+    int spread = baseDamage / 8 + 1;
     int survivors = 0;
     int survivorCells = 0;
     bool tookDamage = false;
     for (int member = 0; member < monster.count; member++)
     {
-      int damage = baseDamage - spread + UnityEngine.Random.Range(0, spread * 2);
+      int damage = baseDamage <= 0 ? 0
+          : Mathf.Max(0, baseDamage - spread + UnityEngine.Random.Range(0, spread * 2));
       int health = monster.health[member];
       int remaining = health == ushort.MaxValue ? health : health - damage;
       tookDamage |= remaining < health;
@@ -677,6 +660,32 @@ public partial class ViewportLayoutEditor
     monster.healthBonus = wanted;
   }
 
+  // Owner 2026-12-31: Monster Reset lists the fresh monsters of this level in
+  // the Console.
+  private void LogMonsterReset()
+  {
+    string mode = MonsterTuningStore.UseDosValues ? "Dos" : "CodeRed";
+    if (dosMonsterPreviewData == null)
+    {
+      Debug.LogWarning("MONSTER RESET (" + mode + "): no monster data loaded.");
+      return;
+    }
+    var text = new System.Text.StringBuilder("MONSTER RESET (" + mode + "), level " + previewDungeonLevel);
+    int listed = 0;
+    foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
+    {
+      if (item == null || item.count <= 0 || item.level != previewDungeonLevel) continue;
+      ApplyPreviewMonsterHealthTuning(item);
+      text.Append("\n" + item.name + " at " + item.x + "," + item.y + ", health ");
+      for (int member = 0; member < item.count; member++)
+        text.Append((member > 0 ? " / " : "")
+            + (item.health != null && member < item.health.Length ? item.health[member].ToString() : "?"));
+      listed++;
+    }
+    if (listed == 0) text.Append("\nno monsters on this level");
+    Debug.Log(text.ToString());
+  }
+
   private DM.Champions.MeleeDamageRules.Monster TunedMonsterStats(int type)
   {
     var stats = DM.Champions.MeleeDamageRules.MonsterOfType(type);
@@ -727,7 +736,8 @@ public partial class ViewportLayoutEditor
       // door starts to close.
       if (aggressiveMonsterAi && !MonsterTuningStore.UseDosValues && previewMiniMap != null
           && previewMiniMap.TryGetDoorData(item.x, item.y, out DungeonMap.DoorData closing)
-          && closing.IsClosing && TryLeapFromPreviewDoor(item))
+          && closing.IsClosing && MonsterTuningStore.Get(item.type).doorStays == 0
+          && TryLeapFromPreviewDoor(item))
       {
         moved = true;
         if (System.Enum.TryParse(item.facing, true, out DungeonFacing leapt)) facing = leapt;
@@ -757,7 +767,8 @@ public partial class ViewportLayoutEditor
       PlayMonsterPreviewSound(strike.path, strike.level, strike.x, strike.y, movement: false);
     foreach (var strike in DosMonsterBehaviourPreview.StrikeSoundsThisUpdate)
       ApplyPreviewMonsterStrike(strike.level, strike.x, strike.y);
-    if (moved || changed || cloudChanged)
+    // A strike redraws too, or its damage mark is never seen.
+    if (moved || changed || cloudChanged || DosMonsterBehaviourPreview.StrikeSoundsThisUpdate.Count > 0)
     {
       RefreshEditModePreview();
       RepaintGameViews();

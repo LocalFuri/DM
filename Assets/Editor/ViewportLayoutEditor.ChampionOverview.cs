@@ -146,6 +146,11 @@ public partial class ViewportLayoutEditor
       previewChampionMana.Remove(hero.Name);
       ClearPreviewAttributeBoosts(hero.Name);
       CurePreviewPoison(hero.Name);
+      // Owner 2026-12-31: everything as when resurrected.
+      previewChampionFood[hero.Name] = ChampionMaximumFood;
+      previewChampionWater[hero.Name] = ChampionMaximumWater;
+      previewChampionLuck?.Remove(hero.Name);
+      previewChampionShield?.Remove(hero.Name);
       if (wasDead) ReturnDeadChampionItems(hero);
     }
     // Once the party has left the Hall, dungeon items are never reset (owner 2026-12-27).

@@ -20,7 +20,7 @@
             "poisonBonus": 0,
             "moveWaitTicks": 8,
             "attackWaitTicks": 8,
-            "damagePercent": 200
+            "damagePercent": 100
         }
     ]
 }

@@ -63,7 +63,13 @@ namespace DM.Dungeon
       public int moveWaitTicks;     // wait between moves; 0 = the DOS wait
       public int attackWaitTicks;   // wait between attacks; 0 = the DOS wait
       public int damagePercent;     // of the DOS damage
+      // Owner 2026-12-31. 0 = DOS / as before, so older saved rows stay valid.
+      public int doorDamageBonus;   // added to the DOS door damage
+      public int doorStays;         // CodeRed: 1 = stays under a closing door
     }
+
+    // Damage of a closing door to every monster under it.
+    public const int DosDoorDamage = 5;
 
     // Every type starts at the DOS values: no extra sight, 100 % everywhere.
     public static Row Default(int type) => new Row
@@ -118,6 +124,9 @@ namespace DM.Dungeon
       row.moveWaitTicks = Math.Max(0, Math.Min(3917, row.moveWaitTicks));
       row.attackWaitTicks = Math.Max(0, Math.Min(3917, row.attackWaitTicks));
       row.damagePercent = Math.Max(0, Math.Min(999, row.damagePercent));
+      row.doorDamageBonus = Math.Max(-DosDoorDamage,
+          Math.Min(999 - DosDoorDamage, row.doorDamageBonus));
+      row.doorStays = Math.Max(0, Math.Min(1, row.doorStays));
     }
   }
 }

@@ -894,6 +894,7 @@ public partial class ViewportLayoutEditor
     itemState.StartingItemSlots.Remove(hero.Name);
     deadChampionDrops.Remove(hero.Name);
     deadChampionDropPlace.Remove(hero.Name);
+    SaveDeadDrops();
     if (clearPointer)
     {
       ClearPointerItem();
@@ -966,6 +967,7 @@ public partial class ViewportLayoutEditor
     }
     deadChampionDrops.Remove(hero.Name);
     deadChampionDropPlace.Remove(hero.Name);
+    SaveDeadDrops();
     restorePointer();
   }
 
@@ -1008,6 +1010,7 @@ public partial class ViewportLayoutEditor
       dropped.Add((bonesId, new Vector2Int(-1, -1)));
     }
 
+    SaveDeadDrops();
     restorePointer();
   }
 

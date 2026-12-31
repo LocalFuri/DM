@@ -1682,11 +1682,12 @@ public partial class ViewportLayoutEditor
     Debug.Log("DAMAGE SNAPSHOT saved: " + path);
   }
 
-  private void ShowChampionDamage(string championName, int lost)
+  // seconds 0 = the own-square time of the explosive spells.
+  private void ShowChampionDamage(string championName, int lost, double seconds = 0)
   {
     damageSnapshotPending = true;
     if (shownDamage == null) shownDamage = new Dictionary<string, (int, double)>();
-    shownDamage[championName] = (lost, GameTime + OwnSquareSeconds);
+    shownDamage[championName] = (lost, GameTime + (seconds > 0 ? seconds : OwnSquareSeconds));
     EditorApplication.update -= ExpireChampionDamage;
     EditorApplication.update += ExpireChampionDamage;
   }

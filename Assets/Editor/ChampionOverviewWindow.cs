@@ -18,7 +18,7 @@ public sealed class ChampionOverviewWindow : EditorWindow
   // Not kept over a script reload, so MakeStyles builds all of them again.
   [System.NonSerialized] private GUIStyle text, bold, input, number;
 
-  [MenuItem("Tools/Champion Overview &c", false, 103)]
+  [MenuItem("Tools/Champion Overview", false, 103)]
   private static void Open()
   {
     // A utility window has no tab line above its content.

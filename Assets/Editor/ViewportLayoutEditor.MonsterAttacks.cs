@@ -63,7 +63,9 @@ public partial class ViewportLayoutEditor
 
     int health = GetPreviewChampionHealth(hero);
     previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
-    ShowChampionDamage(hero.Name, lost);
+    // DOS removes the damage mark 5 ticks after the hit (CSBwin
+    // DisplayCharacterDamage).
+    ShowChampionDamage(hero.Name, lost, 5 * DosMessageAreaSecondsPerTick);
     damageSnapshotPending = false; // no screenshot for every monster hit
     if (previewChampionHealth[hero.Name] > 0) return;
     (pendingDeadDrops ??= new List<(HeroDefinition, int)>()).Add((hero, hitSlot));

@@ -32,6 +32,8 @@ public partial class ViewportLayoutEditor
         item.flightEnergy, item.strikePower, stats.Defense,
         count => Random.Range(0, count));
     ShowInfo("THROWN " + item.itemType + ": " + damage + " DAMAGE");
+    // Owner 2026-12-31: the same damage burst in the action area as for melee.
+    if (damage > 0) ShowActionDamageBurst(damage);
 
     int health = monster.health[member];
     if (!stats.Invincible && health != ushort.MaxValue && damage > 0)

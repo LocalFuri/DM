@@ -1967,6 +1967,7 @@ public partial class ViewportLayoutEditor
       {
         ResetDosMonsterPreview();
         RefreshEditModePreview();
+        LogMonsterReset();
         RepaintGameViews();
         Repaint();
       }

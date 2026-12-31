@@ -37,6 +37,7 @@ public partial class ViewportLayoutEditor
     genericThrowsInFlight.Clear();
     deadChampionDrops.Clear();
     deadChampionDropPlace.Clear();
+    SaveDeadDrops();
     s_pickupFloorCorner.Clear();
     lastKeyUndo = null;
     SaveItemSession();
@@ -158,5 +159,39 @@ public partial class ViewportLayoutEditor
     foreach (var n in saved.charges) previewItemCharges[n.key] = n.value;
     previewPotionPower = new Dictionary<string, int>();
     foreach (var n in saved.potionPowers) previewPotionPower[n.key] = n.value;
+    RemoveDroppedDeadItems();
+  }
+
+  private const string PrefsDeadDropsKey = "ViewportLayoutEditor.DeadDrops";
+
+  // One line per dropped item: id, x, y, level.
+  private void SaveDeadDrops()
+  {
+    var lines = new List<string>();
+    foreach (var pair in deadChampionDrops)
+    {
+      Vector3Int place = deadChampionDropPlace[pair.Key];
+      foreach (var (id, _) in pair.Value)
+        lines.Add(id + "\t" + place.x + "\t" + place.y + "\t" + place.z);
+    }
+    EditorPrefs.SetString(PrefsDeadDropsKey, string.Join("\n", lines));
+  }
+
+  // Owner 2026-12-31: after a recompile the dead champion is alive again, so
+  // what he dropped and his bones are deleted. Items taken or moved away stay.
+  private void RemoveDroppedDeadItems()
+  {
+    string text = EditorPrefs.GetString(PrefsDeadDropsKey, string.Empty);
+    if (string.IsNullOrEmpty(text)) return;
+    EditorPrefs.DeleteKey(PrefsDeadDropsKey);
+    foreach (string line in text.Split('\n'))
+    {
+      string[] part = line.Split('\t');
+      if (part.Length == 4 && previewMovedFloorItems.TryGetValue(part[0], out FloorItemPlacement item)
+          && item.x.ToString() == part[1] && item.y.ToString() == part[2]
+          && item.level.ToString() == part[3])
+        RemoveItemEverywhere(part[0]);
+    }
+    SaveItemSession();
   }
 }

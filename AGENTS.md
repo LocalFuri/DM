@@ -198,6 +198,8 @@ Saves: `persistentDataPath/SaveSlots`; code in ViewportLayoutEditor.SaveMenu.cs,
 
 **Click on the game starts ViewEdit** (owner approved 2026-12-31, "works now"): when ViewEdit is closed, a left click on the Game view opens it as a tab behind the Inspector (`HandleGameViewClickAutoOpen`, `OpenBehindInspector` in `ViewportLayoutEditor.Navigation.cs`).
 
+**CodeRed door retreat** (owner approved 2026-12-31, not in DOS): a monster leaves a doorway the moment its door starts to close, turns its back and stays turned for 2 s (`TryLeapFromPreviewDoor`, `LeapBackShownSeconds` in `ViewportLayoutEditor.Doors.cs`). The Monster Overview Dos/CodeRed toggle is the only monster switch (the ViewEdit "Monster +" button is removed); "Monster +" in older notes means CodeRed.
+
 ## Implemented – waiting for owner check
 - Screamer death (2026-12-29, compiles, look not confirmed): "Monster +" plays the 4-picture burst (0.17 s each, drawn over spell explosions, no death cloud); "Monster Dos" shows the death cloud; both then drop the slices from mid-wall with Wooden_Thud; ViewportLayoutEditor.DeathBurst.cs (`ScreamerBurstSwitch`)
 - Two Screamer slices lie left and right as the party sees the tile (owner 2026-12-29, replaces side by side / same cell of 2026-12-25); MonsterDropRules.cs
