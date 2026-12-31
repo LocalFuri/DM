@@ -637,15 +637,14 @@ public sealed class MonsterOverviewWindow : EditorWindow
         resetPressed = GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50));
       else if (deviates || pending.ContainsKey(type))
         GUILayout.Space(50 + GUI.skin.button.margin.horizontal); // Apply keeps its column
-      // Next to Reset, and while a typed value is waiting.
+      // Owner 2026-12-31: only while a value is waiting; gone once applied.
       bool hasWaiting = !Columns(tuned).SequenceEqual(Columns(applied));
-      if (deviates || hasWaiting)
+      if (hasWaiting)
       {
         GUIStyle applyStyle = White(GUI.skin.button);
         applyStyle.normal.textColor = applyStyle.hover.textColor =
             applyStyle.active.textColor = applyStyle.focused.textColor = Color.red;
-        if (GUILayout.Button("Apply", applyStyle, GUILayout.Width(50)) && !resetPressed
-            && hasWaiting)
+        if (GUILayout.Button("Apply", applyStyle, GUILayout.Width(50)) && !resetPressed)
         {
           MonsterTuningStore.Set(tuned);
           pending.Remove(type);
