@@ -1282,7 +1282,6 @@ public partial class ViewportLayoutEditor
         if (IsStairsUpFrontS1LeftVisible() && stairsUpFrontS1LeftEnabled)
           DrawNativeStairProjection(pixels, root + "StairsUp_Front_S1_32x100.png", 32, 100,
               stairsUpFrontS1LeftX, stairsUpFrontS1LeftY, stairsUpFrontS1LeftMirror, false);
-        DrawSideStairs(pixels, 1, false);
         if (IsStairsUpStandingVisible() && stairsUpS2LeftEnabled)
           DrawNativeStairProjection(pixels, root + "Stairs_S0_30x44.png", 30, 44,
               stairsUpS2LeftX, stairsUpS2LeftY, stairsUpS2LeftMirror, false);

@@ -368,7 +368,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const string StairsUpFrontS3Prefs = "DM.ViewEdit.StairsUpFrontS3.";
   // Side stairs, left positions "x,y": own row; one ahead up; one ahead down;
   // two ahead. ViewEdit Apply rewrites this line.
-  private const string SideStairsAccepted = "0,106;0,52;32,95;60,88";
+  private const string SideStairsAccepted = "0,106;32,91;32,95;60,88";
   private const string StairsUpFrontS3Accepted = "60|88|false|true";
   private int stairsUpFrontS3X = 58, stairsUpFrontS3Y = 87;
   private bool stairsUpFrontS3Mirror = false, stairsUpFrontS3Enabled = true;

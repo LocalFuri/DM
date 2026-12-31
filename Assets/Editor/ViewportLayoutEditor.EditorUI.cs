@@ -3149,6 +3149,7 @@ public partial class ViewportLayoutEditor
       // This is not conditional on any wall's Enabled setting.
       bool stairsDepth2Drawn = false;
       bool stairsRightSideDrawn = false;
+      bool stairsLeftSideDrawn = false;
       for (int i = 0; i < layout.Pieces.Count; i++)
       {
         ViewportPiece piece = layout.Pieces[i];
@@ -3661,6 +3662,13 @@ public partial class ViewportLayoutEditor
         // S2 stairs sit behind the near right wall at the calibration pose.
         // Draw once immediately before RightF0, so RightF0 masks the stair
         // artwork naturally. Never redraw S2 in the post-wall feature pass.
+        // The left S1 stairs are masked by LeftF0 in the same way.
+        if (!stairsLeftSideDrawn && IsWallF0LeftPiece(piece))
+        {
+          stairsLeftSideDrawn = true;
+          DrawSideStairs(pixels, 1, false);
+        }
+
         if (!stairsRightSideDrawn && IsWallF0RightPiece(piece))
         {
           stairsRightSideDrawn = true;
@@ -3704,6 +3712,8 @@ public partial class ViewportLayoutEditor
 
       if (!stairsRightSideDrawn)
         DrawStairProjections(pixels, StairProjectionPhase.BeforeRightWall);
+      if (!stairsLeftSideDrawn)
+        DrawSideStairs(pixels, 1, false);
 
       // The right S1 slot is resolved with the wall geometry above, and its
       // exact 32x91 source is emitted here as the last right-wall contribution.
