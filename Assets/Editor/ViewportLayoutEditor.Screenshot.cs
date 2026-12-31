@@ -2,18 +2,18 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-// Part of ViewportLayoutEditor (partial class). Owner 2026-12-18: save the exact
-// 224x136 dungeon viewport of the ViewEdit preview as a PNG in C:\download.
-// Menu: Tools/DM/Save Viewport Screenshot (224x136), hotkey F5.
-// The viewport sits at screen X=0, Y=33 of the 320x200 frame (same as the
-// click area test in the items code); texture rows run bottom to top.
+// Part of ViewportLayoutEditor (partial class). Owner 2026-12-31: save the whole
+// 320x200 frame of the ViewEdit preview as a PNG in C:\download.
+// Menu: Tools/DM/Save Screenshot (320x200), hotkey F5.
+// The AVI recording stays at the 224x136 dungeon viewport, which sits at screen
+// X=0, Y=33 of the frame; texture rows run bottom to top.
 
 public partial class ViewportLayoutEditor
 {
   private const string ViewportScreenshotFolder = "C:/download";
   private const int ViewportScreenshotScreenTop = 33;
 
-  [MenuItem("Tools/DM/Save Viewport Screenshot (224x136) _F5", false, 105)]
+  [MenuItem("Tools/DM/Save Screenshot (320x200) _F5", false, 105)]
   private static void SaveViewportScreenshotMenu()
   {
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
@@ -224,33 +224,31 @@ public partial class ViewportLayoutEditor
     try
     {
       Color32[] frame = editModePreviewTexture.GetPixels32();
-      var shot = new Color32[DungeonViewportWidth * DungeonViewportHeight];
+      var shot = new Color32[PreviewWidth * PreviewHeight];
       int transparentCount = 0, cyanCount = 0, cyanMinX = 9999, cyanMaxX = -1, cyanMinY = 9999, cyanMaxY = -1;
       string transparentSample = "";
-      // Output row r (bottom first) is frame row (PreviewHeight - 1 - top - (H - 1 - r)).
-      int firstRow = PreviewHeight - ViewportScreenshotScreenTop - DungeonViewportHeight;
-      for (int r = 0; r < DungeonViewportHeight; r++)
-        for (int x = 0; x < DungeonViewportWidth; x++)
+      for (int r = 0; r < PreviewHeight; r++)
+        for (int x = 0; x < PreviewWidth; x++)
         {
-          Color32 c = frame[(firstRow + r) * PreviewWidth + x];
+          Color32 c = frame[r * PreviewWidth + x];
           if (c.a != 255)
           {
             transparentCount++;
             if (transparentCount <= 3)
-              transparentSample += " (" + x + "," + (DungeonViewportHeight - 1 - r) + ")=" + c.r + "," + c.g + "," + c.b + "," + c.a;
+              transparentSample += " (" + x + "," + (PreviewHeight - 1 - r) + ")=" + c.r + "," + c.g + "," + c.b + "," + c.a;
           }
           c.a = 255;
           if (c.r == 0 && c.g == 255 && c.b == 255)
           {
             cyanCount++;
-            int sy = DungeonViewportHeight - 1 - r;
+            int sy = PreviewHeight - 1 - r;
             cyanMinX = Mathf.Min(cyanMinX, x); cyanMaxX = Mathf.Max(cyanMaxX, x);
             cyanMinY = Mathf.Min(cyanMinY, sy); cyanMaxY = Mathf.Max(cyanMaxY, sy);
           }
-          shot[r * DungeonViewportWidth + x] = c;
+          shot[r * PreviewWidth + x] = c;
         }
 
-      var texture = new Texture2D(DungeonViewportWidth, DungeonViewportHeight,
+      var texture = new Texture2D(PreviewWidth, PreviewHeight,
           TextureFormat.RGBA32, false);
       texture.SetPixels32(shot);
       texture.Apply(false);
@@ -263,8 +261,8 @@ public partial class ViewportLayoutEditor
       string path = ViewportScreenshotFolder + "/" + name;
       Directory.CreateDirectory(Path.GetDirectoryName(path));
       File.WriteAllBytes(path, png);
-      if (!quiet) Debug.Log("SCREENSHOT: saved " + DungeonViewportWidth + "x" + DungeonViewportHeight
-          + " viewport to " + path + " | pixels with alpha<255: " + transparentCount + transparentSample
+      if (!quiet) Debug.Log("SCREENSHOT: saved " + PreviewWidth + "x" + PreviewHeight
+          + " screen to " + path + " | pixels with alpha<255: " + transparentCount + transparentSample
           + " | pure cyan pixels: " + cyanCount + (cyanCount > 0 ? " x " + cyanMinX + ".." + cyanMaxX + " y " + cyanMinY + ".." + cyanMaxY : ""));
     }
     catch (System.Exception ex)
