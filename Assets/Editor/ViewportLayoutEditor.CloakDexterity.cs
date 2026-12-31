@@ -42,6 +42,10 @@ public partial class ViewportLayoutEditor
       s_cloakStates[key] = (worn, end);
       if (end > 0.0)
       {
+        // Tells the player what the item changes (owner 2026-12-31).
+        ShowDosMessageAreaLine(GetPreviewChampionDisplayName(hero.Name).ToUpperInvariant()
+            + " DEXTERITY +" + WornItemAttributeBonus(hero, PreviewAttribute.Dexterity),
+            GetDosChampionColor(slot));
         EditorApplication.update -= UpdateWornItemGreen;
         EditorApplication.update += UpdateWornItemGreen;
       }

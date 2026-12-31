@@ -615,9 +615,12 @@ public partial class ViewportLayoutEditor
           labelX, valueX, statY + row * 7);
       // Boosted value in green, as in DOS. A worn item's bonus is green only
       // for a while after it is put on (owner 2026-12-31).
-      if (current > normal || (worn > 0 && IsWornItemBonusNew(hero)))
+      // A newly worn item shows both numbers green, a boost only the first.
+      bool newlyWorn = worn > 0 && IsWornItemBonusNew(hero);
+      if (current > normal || newlyWorn)
         DrawChampionSheetTextWithInk(pixels, glyphs, valueX, statY + row * 7,
-            $"{current,3}", new Color32(0, 255, 0, 255));
+            newlyWorn ? $"{current,3}/{normal,3}" : $"{current,3}",
+            new Color32(0, 255, 0, 255));
     }
     string[] resistanceLabels = { "ANTI-MAGIC", "ANTI-FIRE" };
     for (int row = 0; row < resistanceLabels.Length; row++)
