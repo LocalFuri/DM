@@ -717,6 +717,8 @@ public partial class ViewportLayoutEditor
     internal string landingCorner;
     internal float displayY;
     internal bool releaseCaptured;
+    internal bool holdStepTimer; // this step's timer is not started yet
+    internal double stepStartedAt; // when the step began, before it was drawn
     internal bool silentWallDrop;
     internal bool doorBlocked; // stopped by a door
     internal bool inDoorTile;  // stepped into the closed door tile; lands on its flight corner

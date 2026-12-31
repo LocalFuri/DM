@@ -56,7 +56,7 @@ public class AviFrameViewerWindow : EditorWindow
     }
   }
 
-  // The newest Ctrl+T recording goes to the Unity side.
+  // The newest Alt+T recording goes to the Unity side.
   private void OpenLatestRecording()
   {
     if (!Directory.Exists(RecordingFolder)) return;
@@ -79,6 +79,7 @@ public class AviFrameViewerWindow : EditorWindow
     try
     {
       side.clip = DmAviClip.Load(path);
+      if (which == 0) path = side.path = CutBeforeThrow(side, path);
       EditorPrefs.SetString(PathKey + which, path);
     }
     catch (Exception exception)
@@ -89,6 +90,37 @@ public class AviFrameViewerWindow : EditorWindow
     Repaint();
   }
 
+  // Owner 2026-12-31: a DOS capture is saved again as "<name> cut.avi", starting
+  // 20 frames before the first change in the dungeon view. The original is kept.
+  private static string CutBeforeThrow(Side side, string path)
+  {
+    DmAviClip clip = side.clip;
+    string name = Path.GetFileNameWithoutExtension(path);
+    if (clip.Width != 320 || clip.Height != 200 || name.EndsWith(" cut")) return path;
+    int first = FirstViewChange(clip) - 20;
+    if (first <= 0) return path;
+    string cut = Path.Combine(Path.GetDirectoryName(path), name + " cut.avi");
+    DmAviSound.SaveFrom(cut, clip, first);
+    side.clip = DmAviClip.Load(cut);
+    Debug.Log("AVI VIEWER: cut " + first + " frames before the throw, saved " + cut);
+    return cut;
+  }
+
+  // First frame whose dungeon view (224x136 at screen (0,33), rows bottom up)
+  // differs from the first frame; 0 when none does.
+  private static int FirstViewChange(DmAviClip clip)
+  {
+    byte[] start = clip.Frames[0];
+    for (int k = 1; k < clip.Frames.Count; k++)
+    {
+      byte[] frame = clip.Frames[k];
+      for (int y = 31; y < 167; y++)
+        for (int i = y * 320 * 4; i < (y * 320 + 224) * 4; i++)
+          if (frame[i] != start[i]) return k;
+    }
+    return 0;
+  }
+
   private void OnGUI()
   {
     HandleKeys();
@@ -96,14 +128,14 @@ public class AviFrameViewerWindow : EditorWindow
     {
       linked = GUILayout.Toggle(linked, "Step both together", EditorStyles.toolbarButton);
       dungeonOnly = GUILayout.Toggle(dungeonOnly, "Dungeon view only", EditorStyles.toolbarButton);
-      if (GUILayout.Button("Latest Ctrl+T recording", EditorStyles.toolbarButton)) OpenLatestRecording();
+      if (GUILayout.Button("Latest Alt+T recording", EditorStyles.toolbarButton)) OpenLatestRecording();
       if (GUILayout.Button("Full screen (F)", EditorStyles.toolbarButton)) maximized = !maximized;
       GUILayout.FlexibleSpace();
     }
     using (new EditorGUILayout.HorizontalScope())
       for (int i = 0; i < 2; i++) DrawSide(i);
     EditorGUILayout.LabelField("Left/Right: 1 frame (Shift: 10)   Up/Down: previous/next change"
-        + "   Space: play   Home/End   Click a side to select it", EditorStyles.miniLabel);
+        + "   Space: play   Home/End   Click a side to select it   Esc/right click: close", EditorStyles.miniLabel);
   }
 
   private void DrawSide(int which)
@@ -315,6 +347,15 @@ public class AviFrameViewerWindow : EditorWindow
   private void HandleKeys()
   {
     Event e = Event.current;
+    // Owner 2026-12-31: Escape or a right click closes the viewer.
+    if ((e.type == EventType.MouseDown && e.button == 1)
+        || (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape))
+    {
+      e.Use();
+      maximized = false;
+      EditorApplication.delayCall += Close;
+      return;
+    }
     if (e.type != EventType.KeyDown) return;
     int many = e.shift ? 10 : 1;
     switch (e.keyCode)

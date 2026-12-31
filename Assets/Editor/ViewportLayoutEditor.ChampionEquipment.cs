@@ -2344,6 +2344,7 @@ public partial class ViewportLayoutEditor
     });
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     HideHeldItemPointerOverlay();
+    if (!silentWallDrop) MarkAviThrow();
     if (!silentWallDrop)
       TraceUnityThrow("LAUNCH", suspendedThrownItems[suspendedThrownItems.Count - 1],
           "press; waiting for release");

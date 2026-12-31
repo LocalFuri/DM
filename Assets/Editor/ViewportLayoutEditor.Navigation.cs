@@ -655,6 +655,7 @@ public partial class ViewportLayoutEditor
     if (current != null
         && current.type == EventType.KeyDown
         && current.keyCode == KeyCode.Escape
+        && !(EditorWindow.focusedWindow is AviFrameViewerWindow) // it closes itself
         && TryHandleViewEditEscape())
     {
       current.Use();

@@ -7,6 +7,10 @@ namespace DM.Champions
   {
     public const int AngledA = 0, AngledB = 1, Side = 2;
 
+    // Time each flight picture stays on screen: 16 frames at 70 per second,
+    // measured in the DOS clip (owner 2026-12-31).
+    public const double PictureSeconds = 16.0 / 70.0;
+
     // Directions are 0 N, 1 E, 2 S, 3 W. relativeCorner: 0 far left,
     // 1 far right, 2 near right, 3 near left, as the party sees the square.
     // lane: -1 left of the party, 0 ahead, 1 right.

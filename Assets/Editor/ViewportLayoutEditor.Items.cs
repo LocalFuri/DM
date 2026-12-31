@@ -1815,6 +1815,9 @@ public partial class ViewportLayoutEditor
       item.landingCorner = FloorCornerForFacing(item.direction, item.right);
     }
     item.landingTime = GameTime + GenericThrowStepSeconds;
+    // Owner 2026-12-31: a slow screen update must not eat a Club picture's time.
+    item.holdStepTimer = NormalizeChampionAssetKey(item.itemType) == "CLUB";
+    item.stepStartedAt = GameTime;
     if (!awardThrowingExperience) { }
     else if (throwerPartySlot >= 0)
       AwardThrowingExperience(throwerPartySlot, item.itemType, fromActionMenu: true);
@@ -1880,6 +1883,16 @@ public partial class ViewportLayoutEditor
     {
       SuspendedThrownItem item = suspendedThrownItems[i];
       if (!item.releaseCaptured) continue;
+      if (item.holdStepTimer)
+      {
+        // A step is timed from the first editor update after its picture was
+        // drawn. The time that drawing took is taken off, because the next
+        // picture needs about as long to appear.
+        item.holdStepTimer = false;
+        item.landingTime = now + System.Math.Max(0.0,
+            ThrownClubRules.PictureSeconds - (now - item.stepStartedAt));
+        continue;
+      }
       if (!item.silentWallDrop && now < item.landingTime) continue;
       if (!item.silentWallDrop) TraceUnityThrow("TICK_BEGIN", item);
       if (!item.silentWallDrop)
@@ -1936,6 +1949,8 @@ public partial class ViewportLayoutEditor
           item.landingCorner = ThrowCornerName(newCorner);
           item.flightStage++;
           item.landingTime = now + GenericThrowStepSeconds;
+          item.holdStepTimer = NormalizeChampionAssetKey(item.itemType) == "CLUB";
+          item.stepStartedAt = now;
           TraceUnityThrow("STEP_END", item);
           changed = true;
           continue;
@@ -1981,7 +1996,9 @@ public partial class ViewportLayoutEditor
           ? item.landingCorner
           : closedDoorAhead
           ? GetFarCornerNextToDoor(item.direction, item.right)
-          : item.silentWallDrop
+          // Owner 2026-12-31: a Club lands on the corner it flew over, as in
+          // CSBwin Timer.cpp MissileTimer.
+          : item.silentWallDrop || NormalizeChampionAssetKey(item.itemType) == "CLUB"
               ? item.landingCorner
               : FloorForwardVisibleCornerForFacing(item.direction, item.right);
       // Prefer the physical item's saved type, not a newly allocated object.

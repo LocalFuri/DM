@@ -21,6 +21,12 @@ public partial class ViewportLayoutEditor
   private const float ClubStartCenterX = 158f;
   private const float ClubStartCenterY = 59.5f;
 
+  // The first three flight pictures as measured in the DOS clip (right side):
+  // size in 32nds of the picture, centre x, and the screen row below the picture.
+  private static readonly int[] ClubStageSize32 = { 32, 27, 21 };
+  private static readonly float[] ClubStageCenterX = { 158f, 148f, 139.5f };
+  private const int ClubStageBottom = 81;
+
   // True when the item is a Club, drawn or not.
   private bool TryBlitClubFlight(Color32[] pixels, SuspendedThrownItem item)
   {
@@ -51,24 +57,31 @@ public partial class ViewportLayoutEditor
     if (!item.right) centerX = 224f - centerX;
     int left = Mathf.RoundToInt(centerX - width * 0.5f);
     int top = Mathf.RoundToInt(centerY - height * 0.5f);
+    if (stage < ClubStageSize32.Length)
+    {
+      width = (texture.width * ClubStageSize32[stage] + 16) / 32;
+      height = (texture.height * ClubStageSize32[stage] + 16) / 32;
+      left = Mathf.FloorToInt(ClubStageCenterX[stage] - width * 0.5f);
+      if (!item.right) left = 224 - left - width;
+      top = ClubStageBottom - height;
+    }
 
     Color32[] source = texture.GetPixels32(); // rows run bottom up
     for (int sy = 0; sy < height; sy++)
     {
       int dy = PreviewHeight - top - height + sy;
       if (dy < 0 || dy >= PreviewHeight) continue;
-      int row = sy * texture.height / height;
-      if (flip) row = texture.height - 1 - row;
+      // Sample the middle of each pixel, counting rows from the top.
+      int row = (2 * (height - 1 - sy) + 1) * texture.height / (2 * height);
+      if (!flip) row = texture.height - 1 - row;
       for (int sx = 0; sx < width; sx++)
       {
         int dx = left + sx;
         if (dx < 0 || dx >= 224) continue;
-        int column = sx * texture.width / width;
+        int column = (2 * sx + 1) * texture.width / (2 * width);
         if (mirror) column = texture.width - 1 - column;
         Color32 c = source[row * texture.width + column];
         if (c.a == 0) continue;
-        // DOS draws this light brown as a redder one.
-        if (c.r == 146 && c.g == 73 && c.b == 0) c.g = 36;
         pixels[dy * PreviewWidth + dx] = c;
       }
     }
