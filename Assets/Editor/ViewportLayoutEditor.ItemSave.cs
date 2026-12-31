@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DM.Champions;
+using DM.Heroes;
 using UnityEditor;
 using UnityEngine;
 
@@ -98,6 +99,24 @@ public partial class ViewportLayoutEditor
     EditorPrefs.SetString(PrefsItemStateKey, json);
   }
 
+  // The item records survive a recompile but HeroDatabase starts again with the
+  // original names. Put back the names that changed in play, e.g. an Empty Flask
+  // made into a potion, so the hand and a throw show the same item.
+  private void RestoreChampionItemNames()
+  {
+    foreach (ItemInstance item in previewItemInstances.Values)
+    {
+      if (string.IsNullOrEmpty(item.SourceChampion)) continue;
+      HeroDefinition source = HeroDatabase.GetByName(item.SourceChampion);
+      if (source?.StartingItems == null || item.SourceIndex < 0
+          || item.SourceIndex >= source.StartingItems.Count) continue;
+      HeroStartingItem starting = source.StartingItems[item.SourceIndex];
+      if (NormalizeChampionAssetKey(GetChampionStartingItemName(starting))
+          != NormalizeChampionAssetKey(item.ItemType))
+        starting.ObjectType = item.ItemType;
+    }
+  }
+
   private void RestoreItemSession()
   {
     string json = EditorPrefs.GetString(PrefsItemStateKey, string.Empty);
@@ -109,6 +128,7 @@ public partial class ViewportLayoutEditor
       return;
     }
     saved.RestoreCarried(itemState);
+    RestoreChampionItemNames();
     previewPickedFloorItemIds.Clear();
     foreach (string id in saved.pickedFloorIds) previewPickedFloorItemIds.Add(id);
     previewMovedFloorItems.Clear();
