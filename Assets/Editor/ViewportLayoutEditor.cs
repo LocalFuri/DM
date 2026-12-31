@@ -4356,7 +4356,9 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const double PreviewPartyFootstepLifetime = 12.0;
   private const double AggressivePartyFootstepLifetime = 24.0;
   [System.NonSerialized] private bool monsterTestEnabled;
-  private bool aggressiveMonsterAi;
+  // Owner 2026-12-31: the Dos/CodeRed toggle of the Monster Overview is the
+  // only monster switch; CodeRed is the former "Monster +".
+  private bool aggressiveMonsterAi => !MonsterTuningStore.UseDosValues;
   private readonly List<(Vector2Int from, Vector2Int to, double time, long sequence)> previewPartyFootsteps =
       new List<(Vector2Int from, Vector2Int to, double time, long sequence)>(MaxPreviewPartyFootsteps);
   private long previewPartyFootstepSequence;

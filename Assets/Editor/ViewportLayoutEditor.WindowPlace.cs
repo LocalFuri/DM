@@ -14,13 +14,10 @@ public partial class ViewportLayoutEditor
     {
       ViewportLayoutEditor window = FindOpenViewEditWindow();
       if (window == null) return; // it was not open: leave it closed
-      bool monsterPlus = window.aggressiveMonsterAi; // a new window starts in "Monster Dos"
       window.Close();
       EditorApplication.delayCall += () =>
       {
         Open();
-        ViewportLayoutEditor reopened = FindOpenViewEditWindow();
-        if (reopened != null) reopened.aggressiveMonsterAi = monsterPlus;
       };
     };
   }

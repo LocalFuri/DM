@@ -338,6 +338,25 @@ public partial class ViewportLayoutEditor
     return MonsterStepResult.Moved;
   }
 
+  // TEMPORARY (2026-12-31): why did the monster not leave the doorway?
+  private void WriteDoorHitDiagnostic(Vector2Int tile, DosMonsterPlacementRow monster)
+  {
+    string line = System.DateTime.Now.ToString("HH:mm:ss.fff") + " monsterPlus=" + aggressiveMonsterAi
+        + " codeRed=" + !MonsterTuningStore.UseDosValues + " type=" + monster.type + " count=" + monster.count
+        + " door=" + tile.x + "," + tile.y + " party=" + previewX + "," + previewY;
+    for (int direction = 0; direction < 4; direction++)
+    {
+      DungeonMap.GetForwardOffset((DungeonFacing)direction, out int dx, out int dy);
+      int x = tile.x + dx, y = tile.y + dy;
+      line += " | " + (DungeonFacing)direction + " " + x + "," + y
+          + " open=" + IsMonsterSightTileOpen(x, y)
+          + " occupied=" + (FindPreviewMonsterAt(x, y) != null)
+          + " enter=" + CanPreviewMonsterEnter(x, y);
+    }
+    System.IO.Directory.CreateDirectory("Claude outputs");
+    System.IO.File.AppendAllText("Claude outputs/door_diag.txt", line + "\n");
+  }
+
   private bool TryCrushPreviewMonster(Vector2Int tile, DungeonMap.DoorData door)
   {
     DosMonsterPlacementRow monster = FindPreviewMonsterAt(tile.x, tile.y);
@@ -346,6 +365,7 @@ public partial class ViewportLayoutEditor
     DosMonsterTypeRow type = System.Array.Find(dosMonsterPreviewData.types, row => row != null && row.type == monster.type);
     if (type == null || type.nonMaterial || door.CurrentState < (door.OpensVertically ? type.doorCrushHeight : 1))
       return false;
+    WriteDoorHitDiagnostic(tile, monster); // TEMPORARY
     // Owner 2026-12-31: in CodeRed the monster leaves the doorway at once, so
     // the door closes without hurting it.
     if (!type.invincible && aggressiveMonsterAi && !MonsterTuningStore.UseDosValues
