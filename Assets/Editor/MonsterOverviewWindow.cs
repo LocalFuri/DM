@@ -112,6 +112,9 @@ public sealed class MonsterOverviewWindow : EditorWindow
   }
 
   private Dictionary<int, Texture2D> icons;
+  // Owner 2026-12-31: typed values wait here and do nothing until Apply.
+  private readonly Dictionary<int, MonsterTuning.Row> pending =
+      new Dictionary<int, MonsterTuning.Row>();
 
   private void PlayAttackSound(string path)
   {
@@ -485,7 +488,8 @@ public sealed class MonsterOverviewWindow : EditorWindow
     {
       MonsterTuning.Dos dos = MonsterTuning.DosValues[type];
       MonsterTuningStore.Behaviour data = MonsterTuningStore.BehaviourOf(type);
-      MonsterTuning.Row tuned = MonsterTuningStore.Get(type);
+      MonsterTuning.Row tuned = pending.TryGetValue(type, out MonsterTuning.Row waiting)
+          ? waiting : MonsterTuningStore.Get(type);
       MonsterTuning.Row standard = MonsterTuningStore.DefaultOf(type);
       float tick = MonsterTuningStore.SecondsPerTick;
       int moveTicks = data != null ? data.moveTicks : dos.MoveTicks == 255 ? 0 : dos.MoveTicks;
@@ -562,7 +566,17 @@ public sealed class MonsterOverviewWindow : EditorWindow
           attackWaitTicks = attack, damagePercent = damage
         };
         int[] typed = Columns(row);
-        MonsterTuningStore.Set(row); // cuts the row down to the limits
+        MonsterTuning.Clamp(row); // cuts the row down to the limits
+        // Owner 2026-12-31: back at the original values there is nothing to
+        // apply or reset, so they are restored at once and no button shows.
+        if (Columns(row).SequenceEqual(Columns(standard)))
+        {
+          pending.Remove(type);
+          MonsterTuningStore.Reset(type);
+        }
+        else if (Columns(row).SequenceEqual(Columns(MonsterTuningStore.Get(type))))
+          pending.Remove(type);
+        else pending[type] = row;
         StartPulse(type, typed, Columns(row));
       }
 
@@ -575,8 +589,29 @@ public sealed class MonsterOverviewWindow : EditorWindow
           || tuned.moveWaitTicks != standard.moveWaitTicks
           || tuned.attackWaitTicks != standard.attackWaitTicks
           || tuned.damagePercent != standard.damagePercent;
-      if (deviates && GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50)))
+      bool resetPressed = false;
+      if (deviates)
+        resetPressed = GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50));
+      else if (pending.ContainsKey(type))
+        GUILayout.Space(50 + GUI.skin.button.margin.horizontal); // Apply keeps its column
+      // Next to Reset, and while a typed value is waiting.
+      bool hasWaiting = pending.TryGetValue(type, out MonsterTuning.Row toApply);
+      if (deviates || hasWaiting)
       {
+        GUIStyle applyStyle = White(GUI.skin.button);
+        applyStyle.normal.textColor = applyStyle.hover.textColor =
+            applyStyle.active.textColor = applyStyle.focused.textColor = Color.red;
+        if (GUILayout.Button("Apply", applyStyle, GUILayout.Width(50)) && !resetPressed
+            && hasWaiting)
+        {
+          MonsterTuningStore.Set(toApply);
+          pending.Remove(type);
+          Repaint();
+        }
+      }
+      if (resetPressed)
+      {
+        pending.Remove(type);
         MonsterTuningStore.Reset(type);
         // A field still being edited would write its old number back.
         refocusName = null;
