@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AVI Frame Viewer</title>
+<style>
+body{margin:0;padding:12px;background:#1b1b1b;color:#ddd;font:14px system-ui,sans-serif}
+.bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.panes{display:flex;gap:12px;align-items:flex-start}
+.pane{border:2px solid #444;border-radius:6px;padding:8px;flex:1;min-width:0}
+.pane.active{border-color:#4aa3ff}
+canvas{image-rendering:pixelated;background:#000;display:block;margin:8px auto}
+input[type=range]{width:100%}
+button,select{background:#333;color:#eee;border:1px solid #555;border-radius:4px;padding:4px 10px}
+.info{font-family:Consolas,monospace}
+.help{color:#999;margin-top:10px}
+</style></head><body>
+<div class="bar">
+  <label><input type="checkbox" id="link"> Step both together</label>
+  <label><input type="checkbox" id="crop" checked> Dungeon view only (320&times;200 clips)</label>
+  <label>Zoom <select id="zoom"><option value="fit" selected>Fit window</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+  <button id="full">Full screen (F)</button>
+</div>
+<div class="panes" id="panes"></div>
+<div class="help">Click a side or drop a file on it to make it active.<br>
+&larr; / &rarr; one frame &nbsp; Shift + arrow: 10 frames &nbsp; &uarr; / &darr; previous / next frame where the picture changes &nbsp; Space: play / pause &nbsp; Home / End: first / last</div>
+<script id="decoder">
+// ---- inflate (raw deflate blocks, window kept between calls: ZMBV uses one zlib stream) ----
+function makeInflater(){
+  let win = new Uint8Array(0);
+  const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  const LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  const DE=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  function tree(lens){
+    const count=new Uint16Array(16), sym=new Uint16Array(lens.length), off=new Uint16Array(16);
+    for(const l of lens) count[l]++; count[0]=0;
+    for(let i=1;i<16;i++) off[i]=off[i-1]+count[i-1];
+    lens.forEach((l,s)=>{ if(l) sym[off[l]++]=s; });
+    return {count,sym};
+  }
+  const fl=[]; for(let i=0;i<288;i++) fl.push(i<144?8:i<256?9:i<280?7:8);
+  const fixedL=tree(fl), fixedD=tree(new Array(30).fill(5));
+  return function(src){
+    let pos=0, bit=0, buf=0;
+    let out=new Uint8Array(Math.max(1<<17, win.length*2)), n=win.length; out.set(win);
+    const start=n;
+    const need=k=>{ if(n+k>out.length){ const t=new Uint8Array((n+k)*2); t.set(out); out=t; } };
+    const bits=k=>{ while(bit<k){ buf|=src[pos++]<<bit; bit+=8; } const v=buf&((1<<k)-1); buf>>>=k; bit-=k; return v; };
+    const dec=t=>{ let code=0, first=0, index=0;
+      for(let len=1;len<16;len++){ code|=bits(1); const c=t.count[len];
+        if(code-first<c) return t.sym[index+code-first];
+        index+=c; first=(first+c)<<1; code<<=1; }
+      throw new Error("bad compressed data"); };
+    while(pos<src.length){
+      const final=bits(1), type=bits(2);
+      if(type===0){
+        buf=0; bit=0;
+        const len=src[pos]|(src[pos+1]<<8); pos+=4; need(len);
+        out.set(src.subarray(pos,pos+len),n); n+=len; pos+=len;
+      } else {
+        let L=fixedL, D=fixedD;
+        if(type===2){
+          const hl=bits(5)+257, hd=bits(5)+1, hc=bits(4)+4;
+          const order=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15], cl=new Array(19).fill(0);
+          for(let i=0;i<hc;i++) cl[order[i]]=bits(3);
+          const C=tree(cl), lens=[];
+          while(lens.length<hl+hd){ const s=dec(C);
+            if(s<16) lens.push(s);
+            else { let v=0, r; if(s===16){ v=lens[lens.length-1]; r=3+bits(2); } else if(s===17) r=3+bits(3); else r=11+bits(7);
+              while(r--) lens.push(v); } }
+          L=tree(lens.slice(0,hl)); D=tree(lens.slice(hl));
+        }
+        for(;;){
+          const s=dec(L);
+          if(s<256){ need(1); out[n++]=s; }
+          else if(s===256) break;
+          else { const len=LB[s-257]+bits(LE[s-257]); const d=dec(D); const dist=DB[d]+bits(DE[d]);
+            need(len); for(let i=0;i<len;i++,n++) out[n]=out[n-dist]; }
+        }
+      }
+      if(final) break;
+    }
+    const result=out.slice(start,n);
+    win=out.slice(Math.max(0,n-32768),n);
+    return result;
+  };
+}
+
+// ---- AVI container ----
+function parseAvi(u8){
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  const cc=p=>String.fromCharCode(u8[p],u8[p+1],u8[p+2],u8[p+3]);
+  if(cc(0)!=="RIFF"||cc(8).trim()!=="AVI") throw new Error("This is not an AVI file.");
+  const info={chunks:[],fps:0,streams:0,video:-1};
+  let last=null;
+  (function walk(p,end){
+    while(p+8<=end){
+      const id=cc(p); let size=dv.getUint32(p+4,true);
+      if(id==="LIST"||id==="RIFF"){
+        // A recording that was not stopped has size 0: read to the end.
+        const stop=size?Math.min(end,p+8+size):end;
+        walk(p+12,stop); p=stop+(size&1); continue;
+      }
+      const d=p+8;
+      if(id==="strh"){ last=cc(d);
+        if(last==="vids"&&info.video<0){ info.video=info.streams; info.fps=dv.getUint32(d+24,true)/(dv.getUint32(d+20,true)||1); }
+        info.streams++; }
+      else if(id==="strf"&&last==="vids"&&info.width===undefined){
+        info.width=dv.getInt32(d+4,true); info.height=dv.getInt32(d+8,true);
+        info.bits=dv.getUint16(d+14,true); info.codec=dv.getUint32(d+16,true)?cc(d+16):"RGB";
+        info.palette=u8.subarray(d+40,d+size);
+      }
+      else if(/^\d\d(db|dc)$/.test(id)&&+id.slice(0,2)===info.video)
+        info.chunks.push(u8.subarray(d,Math.min(d+size,u8.length)));
+      p=d+size+(size&1);
+    }
+  })(0,u8.length);
+  if(!info.chunks.length) throw new Error("No video frames found.");
+  return info;
+}
+
+// ---- decoders: each returns a function chunk -> RGBA (top row first) ----
+function makeDecoder(a){
+  const w=a.width, h=Math.abs(a.height);
+  let prevRgba=new Uint8ClampedArray(w*h*4);
+  if(a.codec==="RGB"){
+    const bpp=a.bits/8, stride=((w*a.bits+31)>>5)<<2;
+    if(![8,24,32].includes(a.bits)) throw new Error("Unsupported bit depth "+a.bits);
+    return chunk=>{
+      if(!chunk.length) return prevRgba;
+      const o=new Uint8ClampedArray(w*h*4);
+      for(let y=0;y<h;y++){ const row=(a.height>0?h-1-y:y)*stride;
+        for(let x=0;x<w;x++){ let s=row+x*bpp, src=chunk; if(bpp===1){ s=chunk[s]*4; src=a.palette; }
+          const i=(y*w+x)*4; o[i]=src[s+2]; o[i+1]=src[s+1]; o[i+2]=src[s]; o[i+3]=255; } }
+      return prevRgba=o;
+    };
+  }
+  if(a.codec.toUpperCase()!=="ZMBV") throw new Error("Unsupported video format: "+a.codec);
+  let inflate, comp, fmt, bw, bh, B, prev, pal=new Uint8Array(768);
+  return chunk=>{
+    if(!chunk.length) return prevRgba;
+    const flags=chunk[0]; let p=1;
+    const key=flags&1;
+    if(key){
+      comp=chunk[3]; fmt=chunk[4]; bw=chunk[5]; bh=chunk[6]; p=7;
+      B={4:1,5:2,6:2,8:4}[fmt];
+      if(!B) throw new Error("Unsupported ZMBV pixel format "+fmt);
+      inflate=makeInflater();
+      if(comp===1) p+=2; // zlib header
+    }
+    if(!inflate) throw new Error("The clip does not start with a key frame.");
+    const data=comp===1?inflate(chunk.subarray(p)):chunk.subarray(p);
+    let q=0, cur;
+    if(key){
+      if(B===1){ pal=data.slice(0,768); q=768; }
+      cur=data.slice(q,q+w*h*B);
+    } else {
+      if(flags&2){ for(let i=0;i<768;i++) pal[i]^=data[i]; q=768; }
+      const nx=Math.ceil(w/bw), ny=Math.ceil(h/bh);
+      let v=q; q+=(nx*ny*2+3)&~3;
+      cur=new Uint8Array(w*h*B);
+      for(let by=0;by<h;by+=bh) for(let bx=0;bx<w;bx+=bw){
+        const x0=data[v]<<24>>24, y0=data[v+1]<<24>>24; v+=2;
+        const xor=x0&1, dx=x0>>1, dy=y0>>1;
+        for(let y=by;y<Math.min(by+bh,h);y++) for(let x=bx;x<Math.min(bx+bw,w);x++){
+          const sx=x+dx, sy=y+dy, inside=sx>=0&&sx<w&&sy>=0&&sy<h;
+          for(let k=0;k<B;k++){
+            let c=inside?prev[(sy*w+sx)*B+k]:0;
+            if(xor) c^=data[q++];
+            cur[(y*w+x)*B+k]=c;
+          }
+        }
+      }
+    }
+    prev=cur;
+    const o=new Uint8ClampedArray(w*h*4);
+    for(let i=0;i<w*h;i++){
+      let r,g,b;
+      if(B===1){ const c=cur[i]*3; r=pal[c]; g=pal[c+1]; b=pal[c+2]; }
+      else if(B===4){ b=cur[i*4]; g=cur[i*4+1]; r=cur[i*4+2]; }
+      else { const c=cur[i*2]|(cur[i*2+1]<<8), six=fmt===6;
+        r=((c>>(six?11:10))&31)*255/31; g=six?((c>>5)&63)*255/63:((c>>5)&31)*255/31; b=(c&31)*255/31; }
+      o[i*4]=r; o[i*4+1]=g; o[i*4+2]=b; o[i*4+3]=255;
+    }
+    return prevRgba=o;
+  };
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const panes=[]; let active=0;
+function setActive(i){ active=i; panes.forEach((p,k)=>p.el.classList.toggle("active",k===i)); }
+function makePane(title,i){
+  const el=document.createElement("div"); el.className="pane";
+  el.innerHTML=`<b>${title}</b> <input type="file" accept=".avi"><canvas width="224" height="136"></canvas>
+    <input type="range" min="0" max="0" value="0">
+    <div><button data-s="-1">&#9664; Frame</button> <button data-s="1">Frame &#9654;</button> <button data-play>Play</button></div>
+    <div class="info">No clip loaded</div>`;
+  $("panes").appendChild(el);
+  const p={el,frames:[],i:0,timer:null,canvas:el.querySelector("canvas"),
+    file:el.querySelector("input[type=file]"),slider:el.querySelector("input[type=range]"),info:el.querySelector(".info")};
+  el.addEventListener("mousedown",()=>setActive(i));
+  p.file.addEventListener("change",()=>p.file.files[0]&&load(p,p.file.files[0]));
+  el.addEventListener("dragover",e=>e.preventDefault());
+  el.addEventListener("drop",e=>{ e.preventDefault(); setActive(i); if(e.dataTransfer.files[0]) load(p,e.dataTransfer.files[0]); });
+  p.slider.addEventListener("input",()=>show(p,+p.slider.value));
+  el.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>step(+b.dataset.s));
+  el.querySelector("[data-play]").onclick=()=>play(p);
+  panes.push(p);
+}
+async function load(p,file){
+  stop(p); p.frames=[]; p.info.textContent="Reading "+file.name+" ...";
+  try{
+    const a=parseAvi(new Uint8Array(await file.arrayBuffer())), dec=makeDecoder(a);
+    p.w=a.width; p.h=Math.abs(a.height); p.fps=a.fps||70; p.name=file.name;
+    for(let k=0;k<a.chunks.length;k++){
+      const f=dec(a.chunks[k]);
+      p.frames.push(f);
+      if(k%25===24){ p.info.textContent=`Decoding ${k+1} / ${a.chunks.length}`; await new Promise(r=>setTimeout(r)); }
+    }
+    p.slider.max=p.frames.length-1; show(p,0);
+  }catch(e){ p.info.textContent="Could not open: "+e.message; }
+}
+function show(p,i){
+  if(!p.frames.length) return;
+  p.i=Math.max(0,Math.min(p.frames.length-1,i)); p.slider.value=p.i;
+  const crop=$("crop").checked&&p.w===320&&p.h===200, w=crop?224:p.w, h=crop?136:p.h;
+  // Fit: as large as the pane is wide, without pushing the controls off the screen.
+  const z=$("zoom").value==="fit"?Math.max(1,Math.min((p.el.clientWidth-18)/w,(innerHeight-230)/h)):+$("zoom").value;
+  p.canvas.width=w; p.canvas.height=h; p.canvas.style.width=w*z+"px"; p.canvas.style.height=h*z+"px";
+  p.canvas.getContext("2d").putImageData(new ImageData(p.frames[p.i],p.w,p.h),0,crop?-33:0);
+  p.info.textContent=`${p.name}  |  frame ${p.i+1} / ${p.frames.length}  |  ${(p.i/p.fps).toFixed(3)} s`;
+}
+const targets=()=>$("link").checked?panes:[panes[active]];
+function step(n){ targets().forEach(p=>{ stop(p); show(p,p.i+n); }); }
+// Only the visible area counts, so champion boxes outside the dungeon view are ignored when cropped.
+function changed(p,k){ const a=p.frames[k], b=p.frames[k-1]; if(a===b) return false;
+  const x=new Uint32Array(a.buffer), y=new Uint32Array(b.buffer), crop=$("crop").checked&&p.w===320&&p.h===200;
+  const top=crop?33:0, h=crop?136:p.h, w=crop?224:p.w;
+  for(let r=top;r<top+h;r++) for(let c=r*p.w;c<r*p.w+w;c++) if(x[c]!==y[c]) return true;
+  return false; }
+function jump(dir){ const p=panes[active];
+  for(let k=p.i+dir;k>0&&k<p.frames.length;k+=dir) if(changed(p,k)){ step(k-p.i); return; } }
+function stop(p){ clearInterval(p.timer); p.timer=null; }
+function play(p){
+  const list=$("link").checked?panes:[p];
+  if(list.some(q=>q.timer)){ list.forEach(stop); return; }
+  list.forEach(q=>{ if(!q.frames.length) return; if(q.i>=q.frames.length-1) show(q,0);
+    const t0=performance.now(), from=q.i;
+    q.timer=setInterval(()=>{ show(q,from+Math.floor((performance.now()-t0)/1000*q.fps)); if(q.i>=q.frames.length-1) stop(q); },10); });
+}
+makePane("DOS",0); makePane("Unity",1); setActive(0);
+$("zoom").onchange=$("crop").onchange=()=>panes.forEach(p=>show(p,p.i));
+function fullScreen(){ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(); }
+$("full").onclick=e=>{ e.target.blur(); fullScreen(); };
+addEventListener("resize",()=>panes.forEach(p=>show(p,p.i)));
+document.addEventListener("keydown",e=>{
+  const n=e.shiftKey?10:1;
+  const act={f:()=>fullScreen(),F:()=>fullScreen(),ArrowLeft:()=>step(-n),ArrowRight:()=>step(n),ArrowUp:()=>jump(-1),ArrowDown:()=>jump(1),
+    Home:()=>step(-1e9),End:()=>step(1e9)," ":()=>play(panes[active])}[e.key];
+  if(act){ e.preventDefault(); if(document.activeElement) document.activeElement.blur(); act(); }
+});
+</script></body></html>

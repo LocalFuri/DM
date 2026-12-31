@@ -25,7 +25,7 @@ public partial class ViewportLayoutEditor
     windows[0].SaveViewportScreenshot();
   }
 
-  // Tools/Capture Throw Frames (Alt+T): toggles an AVI recording of the 224x136
+  // Tools/Capture Throw Frames (Ctrl+T): toggles an AVI recording of the 224x136
   // dungeon viewport, 70 fps (as the DOS clips), uncompressed 24-bit, saved in C:/download as
   // DM_Throw_<time>.avi when switched off.
   private const int ThrowAviFps = 70;
@@ -36,7 +36,7 @@ public partial class ViewportLayoutEditor
   private static readonly System.Collections.Generic.List<int> s_aviOffsets
       = new System.Collections.Generic.List<int>();
 
-  [MenuItem("Tools/Capture Throw Frames &t", false, 102)]
+  [MenuItem("Tools/Capture Throw Frames %t", false, 102)]
   private static void ToggleCaptureThrowFrames()
   {
     if (s_aviStream != null) { StopThrowAvi(); return; }
@@ -46,6 +46,7 @@ public partial class ViewportLayoutEditor
     s_aviStream = new FileStream(s_aviPath, FileMode.Create, FileAccess.ReadWrite);
     s_aviFrames = 0;
     s_aviOffsets.Clear();
+    s_aviSounds.Clear();
     s_aviStart = EditorApplication.timeSinceStartup;
     WriteAviHeader();
     EditorApplication.update += AviUpdate;
@@ -53,7 +54,7 @@ public partial class ViewportLayoutEditor
     Debug.Log("<color=red>RECORDING = ON</color>");
   }
 
-  [MenuItem("Tools/Capture Throw Frames &t", true, 135)]
+  [MenuItem("Tools/Capture Throw Frames %t", true, 135)]
   private static bool ToggleCaptureThrowFramesValidate()
   {
     Menu.SetChecked("Tools/Capture Throw Frames", s_aviStream != null);
@@ -120,6 +121,27 @@ public partial class ViewportLayoutEditor
     AviFourCC(bw, "LIST"); bw.Write(0); AviFourCC(bw, "movi");
   }
 
+  private static readonly System.Collections.Generic.List<DmAviSound.Event> s_aviSounds
+      = new System.Collections.Generic.List<DmAviSound.Event>();
+
+  // Called for every sound the editor plays; keeps it while Ctrl+T records.
+  private static void CaptureAviSound(AudioClip clip, float volume = 1f)
+  {
+    if (s_aviStream == null || clip == null) return;
+    double time = EditorApplication.timeSinceStartup - s_aviStart;
+    if (clip.loadState != AudioDataLoadState.Loaded) clip.LoadAudioData();
+    var samples = new float[clip.samples * clip.channels];
+    if (!clip.GetData(samples, 0))
+    {
+      Debug.LogWarning("THROW AVI: cannot read sound '" + clip.name
+          + "' (needs Decompress On Load); it is missing from the recording.");
+      return;
+    }
+    float[] stereo = ConvertAudioFormat(samples, clip.channels, clip.frequency, 2, DmAviSound.Rate);
+    for (int i = 0; i < stereo.Length; i++) stereo[i] *= volume;
+    s_aviSounds.Add(new DmAviSound.Event { Time = time, Samples = stereo });
+  }
+
   private static void StopThrowAvi()
   {
     if (s_aviStream == null) return;
@@ -148,6 +170,14 @@ public partial class ViewportLayoutEditor
       s_aviStream = null;
       Debug.Log("<color=green>RECORDING = OFF</color>");
     }
+    try
+    {
+      DmAviSound.AddTrack(s_aviPath, DmAviSound.Mix(s_aviSounds, s_aviFrames, ThrowAviFps),
+          DungeonViewportWidth, DungeonViewportHeight, s_aviFrames, ThrowAviFps);
+      Debug.Log("THROW AVI: added " + s_aviSounds.Count + " sounds.");
+    }
+    catch (System.Exception ex) { Debug.LogError("THROW AVI: no sound added: " + ex.Message); }
+    s_aviSounds.Clear();
   }
 
   private void SaveViewportScreenshot(string customName = null, bool quiet = false)

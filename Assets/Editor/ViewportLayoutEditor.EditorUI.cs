@@ -1509,6 +1509,7 @@ public partial class ViewportLayoutEditor
   {
     if (clip == null)
       return;
+    CaptureAviSound(clip);
 
     System.Type audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
     if (audioUtil == null)

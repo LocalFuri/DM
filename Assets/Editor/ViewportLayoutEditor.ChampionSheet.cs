@@ -375,6 +375,7 @@ public partial class ViewportLayoutEditor
       }
 
       const uint asyncFileWithNoFallback = 0x00020003;
+      CaptureAviSound(clip, volume);
       return PlayWindowsWaveFile(path, System.IntPtr.Zero, asyncFileWithNoFallback);
     }
     catch (IOException)
