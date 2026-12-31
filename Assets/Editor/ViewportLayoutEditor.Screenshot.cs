@@ -50,6 +50,7 @@ public partial class ViewportLayoutEditor
     WriteAviHeader();
     EditorApplication.update += AviUpdate;
     AssemblyReloadEvents.beforeAssemblyReload += StopThrowAvi;
+    Debug.Log("<color=red>RECORDING = ON</color>");
   }
 
   [MenuItem("Tools/Capture Throw Frames &t", true, 135)]
@@ -141,7 +142,12 @@ public partial class ViewportLayoutEditor
       Debug.Log("THROW AVI: saved " + s_aviFrames + " frames to " + s_aviPath);
     }
     catch (System.Exception ex) { Debug.LogError("THROW AVI: could not save: " + ex.Message); }
-    finally { s_aviStream.Dispose(); s_aviStream = null; }
+    finally
+    {
+      s_aviStream.Dispose();
+      s_aviStream = null;
+      Debug.Log("<color=green>RECORDING = OFF</color>");
+    }
   }
 
   private void SaveViewportScreenshot(string customName = null, bool quiet = false)
