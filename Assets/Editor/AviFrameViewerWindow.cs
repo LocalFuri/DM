@@ -66,6 +66,27 @@ public class AviFrameViewerWindow : EditorWindow
     if (latest != null) Load(1, latest);
   }
 
+  private static byte[] DecodeJpeg(byte[] jpeg, int width, int height)
+  {
+    var picture = new Texture2D(2, 2);
+    try
+    {
+      if (!picture.LoadImage(jpeg) || picture.width != width || picture.height != height)
+        throw new InvalidDataException("A JPEG frame could not be read.");
+      Color32[] pixels = picture.GetPixels32(); // bottom row first
+      var frame = new byte[width * height * 4];
+      for (int i = 0; i < pixels.Length; i++)
+      {
+        frame[i * 4] = pixels[i].r;
+        frame[i * 4 + 1] = pixels[i].g;
+        frame[i * 4 + 2] = pixels[i].b;
+        frame[i * 4 + 3] = 255;
+      }
+      return frame;
+    }
+    finally { DestroyImmediate(picture); }
+  }
+
   private void Load(int which, string path)
   {
     Side side = sides[which];
@@ -78,6 +99,7 @@ public class AviFrameViewerWindow : EditorWindow
     side.shown = -1;
     try
     {
+      DmAviClip.DecodeJpeg = DecodeJpeg;
       side.clip = DmAviClip.Load(path);
       if (which == 0) path = side.path = CutBeforeThrow(side, path);
       EditorPrefs.SetString(PathKey + which, path);
@@ -175,6 +197,12 @@ public class AviFrameViewerWindow : EditorWindow
     int moved = Mathf.RoundToInt(GUILayout.HorizontalSlider(side.index, 0, clip.Frames.Count - 1));
     GUILayout.Space(12);
     if (moved != side.index) Show(side, moved);
+    // Owner 2026-12-31: skip to where the picture changes (as Up/Down).
+    using (new EditorGUILayout.HorizontalScope())
+    {
+      if (GUILayout.Button("<< Change")) { active = which; Jump(-1); }
+      if (GUILayout.Button("Change >>")) { active = which; Jump(1); }
+    }
     using (new EditorGUILayout.HorizontalScope())
     {
       if (GUILayout.Button("< Frame")) { active = which; Step(-1); }

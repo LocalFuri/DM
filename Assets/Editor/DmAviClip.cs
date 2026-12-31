@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 
-// Reads an AVI for the AVI Frame Viewer: uncompressed (Alt+T recordings) and
-// DOSBox ZMBV. Plain C#. Frames are RGBA, 4 bytes a pixel, BOTTOM row first
+// Reads an AVI for the AVI Frame Viewer: uncompressed (Alt+T recordings),
+// DOSBox ZMBV and Motion JPEG. Plain C#. Frames are RGBA, 4 bytes a pixel, BOTTOM row first
 // (the order of a Unity texture). An unchanged frame reuses the same array.
 public sealed class DmAviClip
 {
@@ -19,6 +19,10 @@ public sealed class DmAviClip
   private readonly MemoryStream soundBytes = new MemoryStream();
   private int audio = -1;
   private bool audioHeader;
+
+  // Turns one JPEG picture into RGBA, bottom row first, of Width x Height.
+  // The viewer sets it, because this file has no JPEG reader of its own.
+  public static Func<byte[], int, int, byte[]> DecodeJpeg;
 
   private struct Chunk { public int Start, Length; }
 
@@ -37,6 +41,7 @@ public sealed class DmAviClip
       throw new InvalidDataException("The clip is too long to hold in memory.");
     if (clip.codec == "RGB") clip.DecodeRgb();
     else if (clip.codec.ToUpperInvariant() == "ZMBV") clip.DecodeZmbv();
+    else if (clip.codec.ToUpperInvariant() == "MJPG" && DecodeJpeg != null) clip.DecodeMjpg();
     else throw new InvalidDataException("Unsupported video format: " + clip.codec);
     if (clip.SoundChannels > 0)
     {
@@ -150,6 +155,22 @@ public sealed class DmAviClip
         previous = frame;
       }
       Frames.Add(previous);
+    }
+  }
+
+  // Motion JPEG: every chunk is a whole picture; an empty one repeats the last.
+  private void DecodeMjpg()
+  {
+    byte[] shown = new byte[Width * Height * 4];
+    foreach (Chunk chunk in chunks)
+    {
+      if (chunk.Length > 0)
+      {
+        var jpeg = new byte[chunk.Length];
+        Buffer.BlockCopy(file, chunk.Start, jpeg, 0, chunk.Length);
+        shown = DecodeJpeg(jpeg, Width, Height);
+      }
+      Frames.Add(shown);
     }
   }
 

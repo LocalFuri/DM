@@ -48,6 +48,8 @@ public partial class ViewportLayoutEditor
     s_aviOffsets.Clear();
     s_aviSounds.Clear();
     s_aviThrowFrame = -1;
+    s_aviThrowPending = false;
+    s_aviLastPicture = null;
     s_aviStart = EditorApplication.timeSinceStartup;
     WriteAviHeader();
     EditorApplication.update += AviUpdate;
@@ -66,7 +68,8 @@ public partial class ViewportLayoutEditor
   {
     if (s_aviStream == null) return;
     // Frames the file should hold by now. A late editor update repeats the
-    // current picture, so playback time stays equal to real time.
+    // picture that was on screen meanwhile, so playback time stays equal to real
+    // time and a new picture is not shown before it was drawn.
     int due = (int)((EditorApplication.timeSinceStartup - s_aviStart) * ThrowAviFps) + 1;
     if (s_aviFrames >= due) return;
     ViewportLayoutEditor[] windows = Resources.FindObjectsOfTypeAll<ViewportLayoutEditor>();
@@ -85,12 +88,20 @@ public partial class ViewportLayoutEditor
         data[i] = c.b; data[i + 1] = c.g; data[i + 2] = c.r;
       }
     var bw = new BinaryWriter(s_aviStream);
+    byte[] earlier = s_aviLastPicture ?? data;
+    s_aviLastPicture = data;
+    if (s_aviThrowPending)
+    {
+      s_aviThrowPending = false;
+      s_aviThrowFrame = due - 1; // the first frame with the thrown item
+    }
     while (s_aviFrames < due)
     {
+      byte[] picture = s_aviFrames < due - 1 ? earlier : data;
       s_aviOffsets.Add((int)s_aviStream.Position - 220);
       bw.Write(new byte[] { (byte)'0', (byte)'0', (byte)'d', (byte)'b' });
-      bw.Write(data.Length);
-      bw.Write(data);
+      bw.Write(picture.Length);
+      bw.Write(picture);
       s_aviFrames++;
     }
   }
@@ -128,12 +139,13 @@ public partial class ViewportLayoutEditor
   // Owner 2026-12-31: the saved clip starts shortly before the first throw.
   private const int AviFramesBeforeThrow = 20;
   private static int s_aviThrowFrame = -1;
+  private static bool s_aviThrowPending;
+  private static byte[] s_aviLastPicture;
 
-  // Called when a thrown item starts to fly. The frames not yet written are the
-  // first that can show it.
+  // Called when a thrown item starts to fly; the next picture taken shows it.
   private static void MarkAviThrow()
   {
-    if (s_aviStream != null && s_aviThrowFrame < 0) s_aviThrowFrame = s_aviFrames;
+    if (s_aviStream != null && s_aviThrowFrame < 0) s_aviThrowPending = true;
   }
 
   // Called for every sound the editor plays; keeps it while Alt+T records.

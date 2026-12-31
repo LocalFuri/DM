@@ -3,7 +3,8 @@
 # Get latest from https://github.com/github/gitignore/blob/main/Unity.gitignore
 #
 .utmp/
-/TexasGame
+
+/Claude outputs
 /!Test
 /[Ll]ibrary/
 /[Tt]emp/

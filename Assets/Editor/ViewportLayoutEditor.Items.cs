@@ -1874,8 +1874,24 @@ public partial class ViewportLayoutEditor
         && (door.CurrentState == 0 || door.CurrentState == 5));
   }
 
+  // Owner 2026-12-31: how long Unity last took to show the Club's next flight
+  // picture and the landed Club, so each picture can stay on screen for
+  // ThrownClubRules.PictureSeconds. The start values were measured in Alt+T
+  // recordings and are replaced by each throw.
+  private double clubFlyDrawSeconds = 0.11, clubLandDrawSeconds = 0.2;
+  private double clubLandedAt = -1.0; // set until the landed Club was shown
+  private ThrownItemSoundCategory clubThudCategory;
+  private int clubThudDistance;
+
   private void UpdateSuspendedThrowLandings()
   {
+    if (clubLandedAt >= 0.0)
+    {
+      // First editor update after the landing was drawn: the thud now.
+      clubLandDrawSeconds = GameTime - clubLandedAt;
+      clubLandedAt = -1.0;
+      PlayItemLandingThudSound(clubThudCategory, clubThudDistance);
+    }
     if (suspendedThrownItems.Count == 0) return;
     double now = GameTime;
     bool changed = false;
@@ -1886,11 +1902,12 @@ public partial class ViewportLayoutEditor
       if (item.holdStepTimer)
       {
         // A step is timed from the first editor update after its picture was
-        // drawn. The time that drawing took is taken off, because the next
-        // picture needs about as long to appear.
+        // drawn. The time the NEXT picture needs to appear is taken off.
         item.holdStepTimer = false;
-        item.landingTime = now + System.Math.Max(0.0,
-            ThrownClubRules.PictureSeconds - (now - item.stepStartedAt));
+        if (item.flightStage > 0) clubFlyDrawSeconds = now - item.stepStartedAt;
+        bool landsNext = item.flightStage > 0 && item.remainingRange <= item.decay;
+        item.landingTime = now + System.Math.Max(0.0, ThrownClubRules.PictureSeconds
+            - (landsNext ? clubLandDrawSeconds : clubFlyDrawSeconds));
         continue;
       }
       if (!item.silentWallDrop && now < item.landingTime) continue;
@@ -2039,7 +2056,13 @@ public partial class ViewportLayoutEditor
       MoveItemInstance(physical, "Floor", level: item.level,
           tileX: item.tileX, tileY: item.tileY, corner: corner);
       // Wall collision or maximum-range landing: play the category's impact once.
-      if (!item.silentWallDrop)
+      if (!item.silentWallDrop && NormalizeChampionAssetKey(item.itemType) == "CLUB")
+      {
+        clubThudCategory = item.impactCategory;
+        clubThudDistance = Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance);
+        clubLandedAt = now;
+      }
+      else if (!item.silentWallDrop)
         PlayItemLandingThudSound(item.impactCategory,
             Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance));
       TraceUnityThrow("LAND", item, item.silentWallDrop ? "silent wall drop" :

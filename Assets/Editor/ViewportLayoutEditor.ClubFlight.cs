@@ -15,23 +15,24 @@ public partial class ViewportLayoutEditor
     "Wooden_projectile_side_44x45"
   };
 
-  // Screen position (320x200) of the picture's centre at release on the right
-  // side, measured in the DOS clip. Later stages shrink toward the same
-  // vanishing point as other thrown items; they are not compared with DOS.
-  private const float ClubStartCenterX = 158f;
-  private const float ClubStartCenterY = 59.5f;
-
-  // The first three flight pictures as measured in the DOS clip (right side):
-  // size in 32nds of the picture, centre x, and the screen row below the picture.
-  private static readonly int[] ClubStageSize32 = { 32, 27, 21 };
-  private static readonly float[] ClubStageCenterX = { 158f, 148f, 139.5f };
-  private const int ClubStageBottom = 81;
+  // The six flight pictures DOS draws, measured in the DOS clips (right side):
+  // size, centre x, and the screen row below the picture. The sizes of the
+  // angled pictures A and B are measured pixel sizes. The side picture (and B in
+  // the sixth step) is not measured and uses the size in 32nds.
+  // From the seventh step on DOS does not show the flying Club (F4 clip).
+  private static readonly int[] ClubStageSize32 = { 32, 27, 21, 18, 14, 12 };
+  private static readonly int[] ClubStageWidthA = { 38, 32, 25, 21, 16, 14 };
+  private static readonly int[] ClubStageHeightA = { 43, 36, 28, 24, 19, 16 };
+  private static readonly int[] ClubStageWidthB = { 28, 24, 18, 16, 12 };
+  private static readonly int[] ClubStageHeightB = { 45, 38, 29, 25, 19 };
+  private static readonly float[] ClubStageCenterX = { 158f, 148f, 140f, 136f, 132f, 129f };
+  private static readonly int[] ClubStageBottom = { 81, 81, 81, 81, 80, 81 };
 
   // True when the item is a Club, drawn or not.
   private bool TryBlitClubFlight(Color32[] pixels, SuspendedThrownItem item)
   {
     if (NormalizeChampionAssetKey(item.itemType) != "CLUB") return false;
-    if (item.flightStage < 0) return true;
+    if (item.flightStage < 0 || item.flightStage >= ClubStageSize32.Length) return true;
 
     int partyFacing = (int)previewFacing;
     DungeonMap.GetForwardOffset(previewFacing, out int forwardX, out int forwardY);
@@ -48,23 +49,22 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    int stage = Mathf.Clamp(item.flightStage, 0, DosAppleFlightW.Length - 1);
-    float scale = DosAppleFlightW[stage] / (float)DosAppleFlightW[0];
-    int width = Mathf.Max(1, Mathf.RoundToInt(texture.width * scale));
-    int height = Mathf.Max(1, Mathf.RoundToInt(texture.height * scale));
-    float centerX = DosAppleVanishingX + (ClubStartCenterX - DosAppleVanishingX) * scale;
-    float centerY = DosAppleVanishingY + (ClubStartCenterY - DosAppleVanishingY) * scale;
-    if (!item.right) centerX = 224f - centerX;
-    int left = Mathf.RoundToInt(centerX - width * 0.5f);
-    int top = Mathf.RoundToInt(centerY - height * 0.5f);
-    if (stage < ClubStageSize32.Length)
+    int stage = item.flightStage;
+    int width = (texture.width * ClubStageSize32[stage] + 16) / 32;
+    int height = (texture.height * ClubStageSize32[stage] + 16) / 32;
+    if (picture == ThrownClubRules.AngledA)
     {
-      width = (texture.width * ClubStageSize32[stage] + 16) / 32;
-      height = (texture.height * ClubStageSize32[stage] + 16) / 32;
-      left = Mathf.FloorToInt(ClubStageCenterX[stage] - width * 0.5f);
-      if (!item.right) left = 224 - left - width;
-      top = ClubStageBottom - height;
+      width = ClubStageWidthA[stage];
+      height = ClubStageHeightA[stage];
     }
+    else if (picture == ThrownClubRules.AngledB && stage < ClubStageWidthB.Length)
+    {
+      width = ClubStageWidthB[stage];
+      height = ClubStageHeightB[stage];
+    }
+    int left = Mathf.FloorToInt(ClubStageCenterX[stage] - width * 0.5f);
+    if (!item.right) left = 224 - left - width;
+    int top = ClubStageBottom[stage] - height;
 
     Color32[] source = texture.GetPixels32(); // rows run bottom up
     for (int sy = 0; sy < height; sy++)
@@ -82,6 +82,8 @@ public partial class ViewportLayoutEditor
         if (mirror) column = texture.width - 1 - column;
         Color32 c = source[row * texture.width + column];
         if (c.a == 0) continue;
+        // From the fifth picture on DOS draws the far Club in the darker brown only.
+        if (stage >= 4 && c.r == 146 && c.g == 73 && c.b == 0) { c.r = 109; c.g = 36; }
         pixels[dy * PreviewWidth + dx] = c;
       }
     }

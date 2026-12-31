@@ -2016,6 +2016,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     RestoreOriginalFloorTestItemsAfterReload();
     RestoreItemSession();
     RestoreDosRefSession();
+    EditorApplication.delayCall += ReturnClubToWuuf; // after the assets are back
     LoadPressurePadF1AcceptedCalibration();
     LoadPressurePadF2AcceptedCalibration();
     LoadPressurePadF3AcceptedCalibration();
