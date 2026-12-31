@@ -2336,6 +2336,21 @@ public partial class ViewportLayoutEditor
   // Potion power per item instance (DOS DB8 strength). Not saved.
   [System.NonSerialized] private Dictionary<string, int> previewPotionPower;
 
+  // A potion made or picked in play has its power stored; a dungeon potion has
+  // the power of its original DOS record.
+  private bool TryGetPotionPower(string id, out int power)
+  {
+    power = 0;
+    if (id == null) return false;
+    if (previewPotionPower != null && previewPotionPower.TryGetValue(id, out power)) return true;
+    var record = System.Array.Find(DungeonOriginalItemLoader.Load(),
+        item => item.id == id && item.recordType == "Potion"
+            && item.thing.Type != 20); // a dungeon Empty Flask has no power
+    if (record == null) return false;
+    power = record.thing.Power;
+    return true;
+  }
+
   private bool TryTurnFlaskIntoPotion(HeroDefinition hero, string potionName, int power = -1)
   {
     foreach (Vector2Int hand in new[] {
@@ -2438,8 +2453,7 @@ public partial class ViewportLayoutEditor
     if (fromFloor) previewItemInstances.TryGetValue(previewHeldFloorItemId, out physical);
     else physical = EnsureChampionItemInstance(previewHeldChampionName,
         previewHeldChampionItemIndex, name, previewHeldChampionSourceSlot);
-    if (physical == null || previewPotionPower == null
-        || !previewPotionPower.TryGetValue(physical.InstanceId, out int power))
+    if (physical == null || !TryGetPotionPower(physical.InstanceId, out int power))
     {
       Debug.LogError("Potion: no power stored for the held " + name + "; not drunk.");
       return true;
@@ -2505,7 +2519,7 @@ public partial class ViewportLayoutEditor
       Debug.Log($"POTION {drinker.Name}: {name} (power {power}) health +{healed - health}, "
           + $"{health} -> {healed} of {maximum}");
     }
-    previewPotionPower.Remove(physical.InstanceId);
+    previewPotionPower?.Remove(physical.InstanceId);
     physical.ItemType = "Empty Flask";
     if (fromFloor)
     {

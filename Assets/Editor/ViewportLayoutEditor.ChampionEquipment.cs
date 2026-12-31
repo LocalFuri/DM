@@ -892,6 +892,7 @@ public partial class ViewportLayoutEditor
     }
     previewRemovedChampionItemIndexes.Remove(hero.Name);
     itemState.StartingItemSlots.Remove(hero.Name);
+    EmptyStartingFlasks(hero);
     deadChampionDrops.Remove(hero.Name);
     deadChampionDropPlace.Remove(hero.Name);
     SaveDeadDrops();
@@ -1690,10 +1691,10 @@ public partial class ViewportLayoutEditor
           previewHeldChampionItemIndex);
       DungeonBitmapFont runeFont = FindEditModeBitmapFont();
       string potionId = previewHeldFloorItemId;
-      if (runeFont != null && previewPotionPower != null
+      if (runeFont != null
           && (dungeonItem || previewChampionItemInstanceIds.TryGetValue(potionKey, out potionId))
           && potionId != null
-          && previewPotionPower.TryGetValue(potionId, out int potionPower))
+          && TryGetPotionPower(potionId, out int potionPower))
       {
         int powerRune = PotionRules.PowerLevel(potionPower) - 1;
         runeFont.DrawRune(pixels, PreviewWidth, PreviewHeight, powerRune, itemNameX,
@@ -2388,8 +2389,7 @@ public partial class ViewportLayoutEditor
     else return false;
 
     int bombPower = 120; // power level 3 if the record is missing
-    if (physical != null && previewPotionPower != null
-        && previewPotionPower.TryGetValue(physical.InstanceId, out int storedPower))
+    if (physical != null && TryGetPotionPower(physical.InstanceId, out int storedPower))
       bombPower = storedPower;
 
     // Use the flask up: clear the cursor and mark the instance consumed.

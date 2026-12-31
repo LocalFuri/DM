@@ -38,10 +38,40 @@ public partial class ViewportLayoutEditor
     deadChampionDrops.Clear();
     deadChampionDropPlace.Clear();
     SaveDeadDrops();
+    foreach (HeroDefinition hero in HeroDatabase.Heroes) EmptyStartingFlasks(hero);
     s_pickupFloorCorner.Clear();
     lastKeyUndo = null;
     SaveItemSession();
     lastDoorVisualSignature = null;
+  }
+
+  // No champion starts with a potion, so a potion among the starting items is a
+  // flask filled in play: a reset empties it again.
+  private void EmptyStartingFlasks(HeroDefinition hero)
+  {
+    if (hero?.StartingItems == null) return;
+    foreach (HeroStartingItem item in hero.StartingItems)
+      if (GetChampionStartingItemName(item).EndsWith(" Potion", System.StringComparison.OrdinalIgnoreCase))
+        item.ObjectType = "Empty Flask";
+  }
+
+  // A champion's flask named as a potion but with no power stored cannot be
+  // drunk or filled: it is an Empty Flask again.
+  private void EmptyFlasksWithoutPower()
+  {
+    foreach (ItemInstance item in previewItemInstances.Values)
+    {
+      if (string.IsNullOrEmpty(item.SourceChampion)
+          || !item.ItemType.EndsWith(" Potion", System.StringComparison.OrdinalIgnoreCase)
+          || TryGetPotionPower(item.InstanceId, out _)) continue;
+      item.ItemType = "Empty Flask";
+      HeroDefinition source = HeroDatabase.GetByName(item.SourceChampion);
+      if (source?.StartingItems != null && item.SourceIndex >= 0
+          && item.SourceIndex < source.StartingItems.Count)
+        source.StartingItems[item.SourceIndex].ObjectType = "Empty Flask";
+      if (previewMovedFloorItems.TryGetValue(item.InstanceId, out FloorItemPlacement lying))
+        lying.type = "Empty Flask";
+    }
   }
 
   private void SaveItemSession()
@@ -159,6 +189,7 @@ public partial class ViewportLayoutEditor
     foreach (var n in saved.charges) previewItemCharges[n.key] = n.value;
     previewPotionPower = new Dictionary<string, int>();
     foreach (var n in saved.potionPowers) previewPotionPower[n.key] = n.value;
+    EmptyFlasksWithoutPower();
     RemoveDroppedDeadItems();
   }
 

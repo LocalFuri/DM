@@ -7,8 +7,22 @@ public partial class ViewportLayoutEditor
 {
   private const string ResurrectOnceKey = "DM.ResurrectPartyOnce.2026-12-31";
 
+  private const string DropClubOnceKey = "DM.DropClubOnce.2026-12-31";
+
+  // Owner 2026-12-31: one new Club on the floor in front of the party.
+  private void DropClubOnce()
+  {
+    if (this == null || EditorPrefs.GetBool(DropClubOnceKey, false)) return;
+    int before = previewMovedFloorItemOrder.Count;
+    DropTestItem("Club");
+    if (previewMovedFloorItemOrder.Count == before) return; // try at the next opening
+    EditorPrefs.SetBool(DropClubOnceKey, true);
+    SaveItemSession();
+  }
+
   private void ResurrectPartyOnce()
   {
+    DropClubOnce();
     if (this == null || EditorPrefs.GetBool(ResurrectOnceKey, false)
         || GetResurrectedPartyChampion(0) == null) return;
     EditorPrefs.SetBool(ResurrectOnceKey, true);

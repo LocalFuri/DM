@@ -19,7 +19,7 @@ internal static class DungeonOriginalItemLoader
     public string tileClass;
     public Thing thing;
   }
-  [Serializable] internal sealed class Thing { public int Type; public int TextStringThingIndex; }
+  [Serializable] internal sealed class Thing { public int Type; public int TextStringThingIndex; public int Power; }
   [Serializable] private sealed class Database
   {
     public Record[] placements;

@@ -246,8 +246,7 @@ public partial class ViewportLayoutEditor
     {
       string bombId = GetHandItemInstanceId(acting, actionSlot.x, actionSlot.y);
       int bombPower = 120; // power level 3 if the record is missing
-      if (bombId != null && previewPotionPower != null
-          && previewPotionPower.TryGetValue(bombId, out int storedBombPower))
+      if (TryGetPotionPower(bombId, out int storedBombPower))
         bombPower = storedBombPower;
       UseUpActionHandItem(acting, actionSlot);
       if (HasAnyItemOnCursor()) return false;

@@ -1001,7 +1001,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private string reincarnationFirstName = string.Empty;
   private string reincarnationTitle = string.Empty;
   // Temporary ViewEdit override for testing rune combinations. Use -1 to restore normal mana.
-  private static readonly int PreviewSpellTestMana = -1;
+  private static readonly int PreviewSpellTestMana = 800;
   private const bool ClearInvalidSpellDraftOnCast = true;
   private const string PrefsLearnedSpellRecipesKey = "ViewportLayoutEditor.LearnedSpellRecipes";
   // Owner 2026-12-11: false = "DOS Spell" (every valid spell is cast),
