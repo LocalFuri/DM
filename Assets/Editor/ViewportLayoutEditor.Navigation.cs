@@ -2829,19 +2829,21 @@ private static void HandleGameViewPointerDown(
       int pieceHeight,
       int step,
       bool valueDiffersFromRef = false,
-      bool immediate = false)
+      bool immediate = false,
+      float buttonWidth = 36f,
+      float fieldWidth = ViewEditCoordinateInputWidth)
   {
     int oldUnityY = unityY;
     int displayY = UnityYToDisplayY(unityY, pieceHeight);
 
     EditorGUI.BeginChangeCheck();
     displayY = DrawDelayedIntFieldMaybeRed(
-        "Y", displayY, valueDiffersFromRef, immediate);
+        "Y", displayY, valueDiffersFromRef, immediate, fieldWidth);
 
-    if (GUILayout.Button($"-{step}", GUILayout.Width(36f)))
+    if (GUILayout.Button($"-{step}", GUILayout.Width(buttonWidth)))
       displayY -= step;
 
-    if (GUILayout.Button($"+{step}", GUILayout.Width(36f)))
+    if (GUILayout.Button($"+{step}", GUILayout.Width(buttonWidth)))
       displayY += step;
 
     int maxDisplayY = Mathf.Max(0, PreviewHeight - Mathf.Max(1, pieceHeight));

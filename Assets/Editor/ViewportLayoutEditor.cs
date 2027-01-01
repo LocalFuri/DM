@@ -5121,7 +5121,7 @@ public partial class ViewportLayoutEditor : EditorWindow
 
       bool enabledBefore = IsPreviewFeatureEnabled(key);
       bool enabledAfter = DrawCompactMouseOnlyToggle("Set", enabledBefore, false);
-      if (enabledAfter && IsNativeDosFloorItem(item))
+      if (IsNativeDosFloorItem(item))
       {
         if (!item.inWallRecess)
         {
@@ -5132,7 +5132,7 @@ public partial class ViewportLayoutEditor : EditorWindow
           catch (System.Exception ex) { ReportFloorItemTextureProblem(item.type, ItemArtworkRegistryPath, ex.Message); }
         }
       }
-      else if (enabledAfter) GUILayout.Label("Missing Registration " + item.type.Trim().Replace(' ', '_')
+      else GUILayout.Label("Missing Registration " + item.type.Trim().Replace(' ', '_')
           + "_F1_WxH.png", EditorStyles.miniLabel);
       EditorGUILayout.EndHorizontal();
 

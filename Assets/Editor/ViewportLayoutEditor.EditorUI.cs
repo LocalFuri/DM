@@ -211,7 +211,10 @@ public partial class ViewportLayoutEditor
       string drawnFamily = GetViewport17NormalWallFamily(piece);
       if (string.IsNullOrEmpty(drawnFamily))
         drawnFamily = piece.Name;
-      if (!WasV17WallBlittedOnScreen(drawnFamily) && !HasPendingWallCardCalibration(piece))
+      // A card whose Set was clicked stays listed, so it can be ticked again.
+      if (!WasV17WallBlittedOnScreen(drawnFamily) && !HasPendingWallCardCalibration(piece)
+          && !HasPreviewEnabledOverrideForPieceOrFamily(piece)
+          && !IsWallCardStickyVisibleForCurrentPose(piece))
         return true;
     }
 
@@ -476,7 +479,7 @@ public partial class ViewportLayoutEditor
     if (isSelected)
       GUI.backgroundColor = new Color(0.2f, 0.55f, 1f, 1f);
 
-    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+    EditorGUILayout.BeginVertical(IsWallEditorPiece(piece) ? GUIStyle.none : EditorStyles.helpBox);
     GUI.backgroundColor = previousBg;
 
     DungeonGraphicType graphicBeforePopup = piece.Graphic;
@@ -512,10 +515,11 @@ public partial class ViewportLayoutEditor
         || piece.Name == "RightS3"
         || piece.Name == "RightD3";
     bool hideNameForWall = IsWallEditorPiece(piece);
+    // Walls use one row: name, Set, X, Y, Mirror, Apply.
+    bool oneLine = hideNameForWall || compactFrontWallHeader
+        || compactD3Header || compactSideWallHeader;
 
-    if (!compactFrontWallHeader
-        && !compactD3Header
-        && !compactSideWallHeader)
+    if (!oneLine)
     {
       EditorGUILayout.BeginHorizontal();
       string displayName = GetViewEditDisplayName(piece);
@@ -620,6 +624,16 @@ public partial class ViewportLayoutEditor
       EditorGUILayout.EndHorizontal();
       EditorGUILayout.BeginHorizontal();
     }
+    else
+    {
+      string headerText = GetViewEditDisplayName(piece);
+      if (isSelected) headerText = $"▶ {headerText}";
+      EditorGUILayout.LabelField(
+          headerText,
+          TryGetPieceFamilyLabelColor(piece, out Color rowColor)
+              ? GetPieceFamilyHeaderStyle(rowColor) : EditorStyles.label,
+          GUILayout.Width(110f));
+    }
     EditorGUIUtility.labelWidth = savedNameLabelWidth;
 
     float previousLabelWidth = EditorGUIUtility.labelWidth;
@@ -667,12 +681,14 @@ public partial class ViewportLayoutEditor
       enabledBefore = manualPreviewEnabled;
     }
 
-    bool enabledAfter = DrawMouseOnlyToggle(
-        EnabledLabel,
-        enabledBefore,
-        enabledBefore,
-        GUILayout.Width(enabledLabelWidth + ToggleBoxWidth),
-        GUILayout.ExpandWidth(false));
+    bool enabledAfter = oneLine
+        ? DrawCompactMouseOnlyToggle(EnabledLabel, enabledBefore, false)
+        : DrawMouseOnlyToggle(
+            EnabledLabel,
+            enabledBefore,
+            enabledBefore,
+            GUILayout.Width(enabledLabelWidth + ToggleBoxWidth),
+            GUILayout.ExpandWidth(false));
     bool nameOrEnabledChanged = EditorGUI.EndChangeCheck();
 
     if (usePreviewEnabledOverride
@@ -746,7 +762,7 @@ public partial class ViewportLayoutEditor
       mirrorBefore = previewMirror;
     }
 
-    GUILayout.Space(ToggleGroupGap);
+    if (!oneLine) GUILayout.Space(ToggleGroupGap);
     const string MirrorLabel = "Mirror";
     float mirrorLabelWidth =
         EditorStyles.label.CalcSize(new GUIContent(MirrorLabel)).x;
@@ -755,12 +771,14 @@ public partial class ViewportLayoutEditor
     Color previousMirrorColor = GUI.contentColor;
     if (normalWallMirrorPreview && hasAppliedWallValues && mirrorBefore != appliedWallValues.mirror)
       GUI.contentColor = Color.red;
-    bool mirrorAfter = DrawMouseOnlyToggle(
-        MirrorLabel,
-        mirrorBefore,
-        true,
-        GUILayout.Width(mirrorLabelWidth + ToggleBoxWidth),
-        GUILayout.ExpandWidth(false));
+    bool mirrorAfter = oneLine
+        ? mirrorBefore // one-line rows draw Mirror after Y
+        : DrawMouseOnlyToggle(
+            MirrorLabel,
+            mirrorBefore,
+            true,
+            GUILayout.Width(mirrorLabelWidth + ToggleBoxWidth),
+            GUILayout.ExpandWidth(false));
     GUI.contentColor = previousMirrorColor;
     NoteContentRight();
     EditorGUIUtility.labelWidth = previousLabelWidth;
@@ -769,7 +787,7 @@ public partial class ViewportLayoutEditor
     bool hasPieceCardReference = TryGetPieceCardReferenceXY(
         piece, mirrorAfter, out int canonicalRefX, out int canonicalRefY);
 
-    if (compactD3Header)
+    if (compactD3Header && !oneLine)
     {
       string refLabel = hasPieceCardReference
           ? $"Ref X {canonicalRefX} / Y {canonicalRefY}"
@@ -780,12 +798,10 @@ public partial class ViewportLayoutEditor
       NoteContentRight();
     }
 
-    EditorGUILayout.EndHorizontal();
+    if (!oneLine) EditorGUILayout.EndHorizontal();
 
     EditorGUI.BeginChangeCheck();
-    if (!compactFrontWallHeader
-        && !compactD3Header
-        && !compactSideWallHeader)
+    if (!oneLine)
     {
       EditorGUILayout.BeginHorizontal();
 
@@ -823,7 +839,7 @@ public partial class ViewportLayoutEditor
           MessageType.None);
     }
 
-    if (mirrorAfter != mirrorBefore)
+    if (!oneLine && mirrorAfter != mirrorBefore)
     {
       if (normalWallMirrorPreview)
       {
@@ -906,9 +922,10 @@ public partial class ViewportLayoutEditor
           snap,
           false,
           true);
-      EditorGUILayout.LabelField(
-          $"Full {fullFrontF3Width}",
-          GUILayout.Width(60f));
+      if (!oneLine)
+        EditorGUILayout.LabelField(
+            $"Full {fullFrontF3Width}",
+            GUILayout.Width(60f));
       EditorGUILayout.EndHorizontal();
 
       frontF3Width = Mathf.Clamp(
@@ -922,7 +939,7 @@ public partial class ViewportLayoutEditor
       }
     }
 
-    EditorGUILayout.BeginHorizontal();
+    if (!oneLine) EditorGUILayout.BeginHorizontal();
 
     if (hasFrontF1Width)
     {
@@ -994,7 +1011,9 @@ public partial class ViewportLayoutEditor
         snap,
         temporaryPositionPreview ? editX != appliedWallValues.x
             : hasCanonicalRef && editX != canonicalRefX,
-        true);
+        true,
+        oneLine ? 19f : 36f,
+        oneLine ? 34f : ViewEditCoordinateInputWidth);
     if (xChanged && editX != xBefore)
     {
       SelectPiece(index);
@@ -1028,7 +1047,9 @@ public partial class ViewportLayoutEditor
         snap,
         temporaryPositionPreview ? displayYForRef != appliedWallValues.y
             : hasCanonicalRef && displayYForRef != canonicalRefY,
-        true);
+        true,
+        oneLine ? 19f : 36f,
+        oneLine ? 34f : ViewEditCoordinateInputWidth);
     if (yChanged && editUnityY != yBefore)
     {
       SelectPiece(index);
@@ -1052,6 +1073,31 @@ public partial class ViewportLayoutEditor
       }
     }
     EditorGUIUtility.labelWidth = savedXyLabelWidth;
+
+    if (oneLine)
+    {
+      Color rowMirrorColor = GUI.contentColor;
+      if (normalWallMirrorPreview && hasAppliedWallValues && mirrorBefore != appliedWallValues.mirror)
+        GUI.contentColor = Color.red;
+      mirrorAfter = DrawCompactMouseOnlyToggle(MirrorLabel, mirrorBefore, true);
+      GUI.contentColor = rowMirrorColor;
+
+      if (mirrorAfter != mirrorBefore)
+      {
+        if (normalWallMirrorPreview)
+        {
+          previewMirrorOverrideByPiece[piece] = mirrorAfter;
+          previewMirrorChangedThisFrame = true;
+          RefreshTemporaryNormalWallPreview();
+        }
+        else
+        {
+          piece.MirrorHorizontally = mirrorAfter;
+          changed = true;
+          ApplyMirrorHorizontallyChangeForCurrentPose();
+        }
+      }
+    }
 
     if (temporaryPositionPreview)
     {
@@ -1080,7 +1126,7 @@ public partial class ViewportLayoutEditor
 
     // W is a read-only diagnostic from the actual V17 blit record.
     // It does not change the image, clipping, layout, or saved calibration.
-    if (IsViewport17WallAuthorityActive() && IsNormalWallPiece(piece))
+    if (!oneLine && IsViewport17WallAuthorityActive() && IsNormalWallPiece(piece))
     {
       string drawnFamily = piece.Name;
       bool widthAvailable = TryGetV17ActuallyDrawnWidth(
@@ -1090,7 +1136,7 @@ public partial class ViewportLayoutEditor
           widthAvailable ? "W " + drawnWidth : "W -",
           GUILayout.Width(48f), GUILayout.ExpandWidth(false));
     }
-    if (compactSideWallHeader || compactFrontWallHeader)
+    if (!oneLine && (compactSideWallHeader || compactFrontWallHeader))
     {
       string refLabel = hasCanonicalRef
           ? $"Ref X {canonicalRefX} / Y {canonicalRefY}"
@@ -1103,6 +1149,11 @@ public partial class ViewportLayoutEditor
       NoteContentRight();
     }
 
+    if (oneLine)
+    {
+      NoteContentRight();
+      GUILayout.FlexibleSpace();
+    }
     EditorGUILayout.EndHorizontal();
 
     EditorGUILayout.EndVertical();

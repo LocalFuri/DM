@@ -1970,21 +1970,16 @@ public partial class ViewportLayoutEditor
       applied = (state.x, state.y, state.mirror);
       appliedOuterD2WallValues[side] = applied;
     }
-    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
     EditorGUILayout.BeginHorizontal();
-    GUILayout.Label(side < 0 ? "D2L2" : "D2R2", EditorStyles.boldLabel, GUILayout.Width(116f));
-    GUILayout.Label("Set", EditorStyles.miniLabel, GUILayout.Width(22f));
-    state.enabled = EditorGUILayout.Toggle(state.enabled, GUILayout.Width(18f));
+    GUILayout.Label(side < 0 ? "D2L2" : "D2R2", EditorStyles.boldLabel, GUILayout.Width(110f));
+    state.enabled = DrawCompactMouseOnlyToggle("Set", state.enabled, false);
+    DrawIntStepperInline("X", ref state.x, 1, state.x != applied.x, true, 19f, 34f);
+    DrawIntStepperInline("Y", ref state.y, 1, state.y != applied.y, true, 19f, 34f);
     Color previousColor = GUI.contentColor;
     if (state.mirror != applied.mirror)
       GUI.contentColor = Color.red;
-    GUILayout.Label("Mirror", EditorStyles.miniLabel, GUILayout.Width(40f));
+    state.mirror = DrawCompactMouseOnlyToggle("Mirror", state.mirror, true);
     GUI.contentColor = previousColor;
-    state.mirror = EditorGUILayout.Toggle(state.mirror, GUILayout.Width(18f));
-    EditorGUILayout.EndHorizontal();
-    EditorGUILayout.BeginHorizontal();
-    DrawIntStepperInline("X", ref state.x, 1, state.x != applied.x, true, 31f);
-    DrawIntStepperInline("Y", ref state.y, 1, state.y != applied.y, true, 31f);
     var draft = (state.x, state.y, state.mirror);
     if (DrawWallCalibrationApply(!draft.Equals(applied)))
     {
@@ -1992,9 +1987,8 @@ public partial class ViewportLayoutEditor
       appliedOuterWallsByPose[(CurrentCalibrationPose, side)] = draft;
       Repaint();
     }
-    GUILayout.Label("W 8", GUILayout.Width(35f));
+    GUILayout.FlexibleSpace();
     EditorGUILayout.EndHorizontal();
-    EditorGUILayout.EndVertical();
 
     if (!state.Equals(previous))
     {
@@ -2013,31 +2007,28 @@ public partial class ViewportLayoutEditor
     // for this pose. The preview switch alone does not make a wall visible.
     // Reuse the compositor's recorded draw, not a second geometry decision.
     bool frontF3EdgeDrawn = WasV17WallBlittedOnScreen("FrontF3 D3 edge crop");
-    if (!frontF3EdgeDrawn && !IsFrontF3DraftModified())
+    if (!frontF3EdgeDrawn && !IsFrontF3DraftModified()
+        && (previewAllowFrontF3Left16 || previewDisableAllWalls
+            || !IsViewport17LeftD3FrontF3Extension(BuildViewport17Inspection())))
       return;
     GUILayout.Space(2f);
     // Present the native V17 wall exactly where ordinary wall cards appear.
-    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-    // The direct V17 FrontF3 edge blit must have a visible, operable switch
-    // inside the actual-draw section, even if the strip has been disabled.
-    // This is intentionally not a ViewportPiece Enabled flag.
     bool frontF3Left16Available = !previewDisableAllWalls
         && IsViewport17LeftD3FrontF3Extension(BuildViewport17Inspection());
+    const int FrontF3CropOffscreenX = -20;
+    int editX = previewFrontF3Left16X - FrontF3CropOffscreenX;
+    int editY = FrontF3Left16ReferenceY + previewFrontF3Left16YOffset;
     EditorGUILayout.BeginHorizontal();
-    // Match the normal LeftF3 wall card header and control order.
-    GUILayout.Space(15f);
-    GUILayout.Label("FrontF3", EditorStyles.boldLabel, GUILayout.Width(116f));
-    GUILayout.Label("Set", EditorStyles.miniLabel, GUILayout.Width(22f));
-    bool newLeft16 = EditorGUILayout.Toggle(
-        previewAllowFrontF3Left16, GUILayout.Width(18f));
-    GUILayout.Space(10f);
+    GUILayout.Label("FrontF3", EditorStyles.boldLabel, GUILayout.Width(110f));
+    bool newLeft16 = DrawCompactMouseOnlyToggle("Set", previewAllowFrontF3Left16, false);
+    DrawIntStepperInline("X", ref editX, 1,
+        previewFrontF3Left16X != frontF3AppliedX, true, 19f, 34f);
+    DrawIntStepperInline("Y", ref editY, 1, editY != frontF3AppliedY, true, 19f, 34f);
     Color previousMirrorColor = GUI.contentColor;
     if (previewFrontF3CropMirror != frontF3AppliedMirror)
       GUI.contentColor = Color.red;
-    GUILayout.Label("Mirror", EditorStyles.miniLabel, GUILayout.Width(40f));
+    bool newFrontF3Mirror = DrawCompactMouseOnlyToggle("Mirror", previewFrontF3CropMirror, true);
     GUI.contentColor = previousMirrorColor;
-    bool newFrontF3Mirror = EditorGUILayout.Toggle(
-        previewFrontF3CropMirror, GUILayout.Width(18f));
     using (new EditorGUI.DisabledScope(!IsFrontF3DraftModified()))
     {
       if (GUILayout.Button("Apply", GUILayout.Width(52f)))
@@ -2060,19 +2051,6 @@ public partial class ViewportLayoutEditor
       RefreshTemporaryNormalWallPreview();
       Repaint();
     }
-    // Keep the displayed X relative to the accepted crop origin.
-    const int FrontF3CropOffscreenX = -20;
-    EditorGUILayout.BeginHorizontal();
-    int editX = previewFrontF3Left16X - FrontF3CropOffscreenX;
-    int editY = FrontF3Left16ReferenceY + previewFrontF3Left16YOffset;
-    DrawIntStepperInline("X", ref editX, 1,
-        previewFrontF3Left16X != frontF3AppliedX, true, 31f);
-    DrawIntStepperInline("Y", ref editY, 1, editY != frontF3AppliedY, true, 31f);
-    GUILayout.Space(6f);
-    GUILayout.Label("Ref X " + (frontF3AppliedX - FrontF3CropOffscreenX)
-        + " / Y " + frontF3AppliedY,
-        EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
-    EditorGUILayout.EndHorizontal();
     if (editX + FrontF3CropOffscreenX != previewFrontF3Left16X
         || editY != FrontF3Left16ReferenceY + previewFrontF3Left16YOffset)
     {
@@ -2081,7 +2059,6 @@ public partial class ViewportLayoutEditor
       RefreshTemporaryNormalWallPreview();
       Repaint();
     }
-    EditorGUILayout.EndVertical();
   }
 
   private static void RecordPaintedWallPixel(byte[] depths, int index, int depth)
