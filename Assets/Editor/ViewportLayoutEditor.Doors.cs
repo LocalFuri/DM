@@ -1127,7 +1127,11 @@ public partial class ViewportLayoutEditor
           int dx = dest.x + x;
           if (dx < 0 || dx >= DungeonViewportWidth) continue;
           Color32 pixel = art[(source.height - 1 - y - lift) * source.width + x];
-          if (pixel.a == 0) continue;
+          if (pixel.a == 0)
+          {
+            if (depth == 2 && lane != 0) FillDosDoorOpening(pixels, lane, dx, dy);
+            continue;
+          }
           pixel.a = 255;
           int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
           pixels[destination] = pixel;
@@ -1137,6 +1141,30 @@ public partial class ViewportLayoutEditor
         }
       }
     }
+  }
+
+  // Owner 2027-01-01 (DOS capture, 1,14 East): through the window of an F2 side
+  // door DOS shows the far-outer D3 wall. Only fills pixels still black.
+  private void FillDosDoorOpening(Color32[] pixels, int lane, int dx, int dy)
+  {
+    const int width = 44, height = 49, top = 58 - 33;
+    bool left = lane < 0;
+    int column = left ? dx : dx - (DungeonViewportWidth - width);
+    int row = dy - top;
+    if (previewDisableAllWalls || graphics == null
+        || column < 0 || column >= width || row < 0 || row >= height) return;
+    int destination = (PreviewHeight - 1 - 33 - dy) * PreviewWidth + dx;
+    Color32 behind = pixels[destination];
+    if (behind.r != 0 || behind.g != 0 || behind.b != 0) return;
+    if (IsViewport17Solid(SampleViewport17Cell(lane, 3))
+        || !IsViewport17Solid(SampleViewport17Cell(lane * 2, 3))) return;
+    bool mirror = GetSideWallMirrorFromPose();
+    Texture2D wall = graphics.GetTexture(left != mirror
+        ? DungeonGraphicType.WallD3L2 : DungeonGraphicType.WallD3R2);
+    if (wall == null || !wall.isReadable || wall.width != width || wall.height != height) return;
+    Color32 colour = wall.GetPixel(mirror ? width - 1 - column : column, height - 1 - row);
+    colour.a = 255;
+    pixels[destination] = colour;
   }
 
   // Owner 2027-01-01: the decoration on a door (arched grid, lock, ...) is an

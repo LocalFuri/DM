@@ -2352,7 +2352,7 @@ public partial class ViewportLayoutEditor
         colour.a = 255;
         int index = destRow + targetX;
         dest[index] = colour;
-        RecordPaintedWallPixel(wallDepths, index, 3);
+        if (wallDepths != null) RecordPaintedWallPixel(wallDepths, index, 3);
       }
     }
   }
@@ -2774,10 +2774,36 @@ public partial class ViewportLayoutEditor
     if (previewDisableAllWalls || pixels == null || graphics == null || inspection.Cells == null)
       return;
 
-    BlitViewport17NativeD3WallFaces(pixels, inspection, finalCommands);
     bool mirror = GetSideWallMirrorFromPose();
+    // First, so every nearer wall covers them.
+    BlitViewport17OuterD3Wall(pixels, inspection, -1, mirror);
+    BlitViewport17OuterD3Wall(pixels, inspection, 1, mirror);
+    BlitViewport17NativeD3WallFaces(pixels, inspection, finalCommands);
     BlitViewport17OuterD3Edge(pixels, inspection, -1, mirror);
     BlitViewport17OuterD3Edge(pixels, inspection, 1, mirror);
+  }
+
+  // Owner 2027-01-01 (DOS capture, 1,14 East): the whole far-outer wall shows
+  // where the square beside it is not a wall, e.g. through a door window.
+  private void BlitViewport17OuterD3Wall(
+      Color32[] pixels, Viewport17Inspection inspection, int side, bool mirror)
+  {
+    if (inspection.Cells == null
+        || IsViewport17Solid(FindViewport17Cell(inspection.Cells, side, 3))
+        || !IsViewport17Solid(FindViewport17Cell(inspection.Cells, side * 2, 3)))
+      return;
+
+    const int height = 49;
+    bool left = side < 0;
+    Texture2D source = graphics.GetTexture(left != mirror
+        ? DungeonGraphicType.WallD3L2 : DungeonGraphicType.WallD3R2);
+    if (source == null || !source.isReadable || source.width != 44 || source.height != height)
+      return;
+
+    int x = left ? 0 : DungeonViewportWidth - source.width;
+    // No wall depth: it is the backdrop and hides nothing on the squares before it.
+    BlitViewport17SourceStripPreview(pixels, source, 0, source.width - 1,
+        x, DisplayYToUnityY(58, height), mirror, null);
   }
 
   private void BlitViewport17OuterD3Edge(
