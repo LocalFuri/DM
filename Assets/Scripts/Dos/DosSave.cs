@@ -57,6 +57,16 @@ namespace DM.Dos
     public int Level, X, Y, State;
   }
 
+  // One item lying in the saved dungeon. Type and Number are those of
+  // DUNGEON.DAT; Cell is 0 north, 1 east, 2 south, 3 west.
+  public struct DosFloorItem
+  {
+    public int Level, X, Y, Cell, Number;
+    public string Type;
+    public bool InWall;
+    public DosItem Item; // charges, torch, potion and water state
+  }
+
   // Item names by the number DOS stores, and where the carried items are.
   internal static class DosItems
   {
@@ -199,6 +209,67 @@ namespace DM.Dos
           }
       }
       return doors.ToArray();
+    }
+
+    // Every item lying on a square of the saved dungeon, bottom of a pile first.
+    // What champions and creatures carry and what is in a chest is not listed.
+    public static DosFloorItem[] ReadFloorItems(string path)
+    {
+      byte[] file = ReadAll(path);
+      int[] lists = new int[16], counts = new int[16];
+      if (file.Length < 640 || !DosItems.TryFindLists(file, 640, lists, counts, out int dungeon))
+        throw new InvalidDataException("No dungeon found in the DOS save.");
+      string[] types = { "Weapon", "Armour", "Scroll", "Potion", "Container", "Junk" };
+      // Bytes of one record in each object list, as in DosItems.
+      int[] recordBytes = { 4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4 };
+      int levels = file[dungeon + 4];
+      int squares = file.Length - 2 - Word(file, dungeon + 2);
+      int columnTable = dungeon + 44 + 16 * levels;
+      int allColumns = 0;
+      for (int level = 0; level < levels; level++)
+        allColumns += ((Word(file, dungeon + 44 + 16 * level + 8) >> 6) & 31) + 1;
+      // For each square with objects: the first of them.
+      int firstThings = columnTable + 2 * allColumns;
+
+      var found = new System.Collections.Generic.List<DosFloorItem>();
+      int column = 0;
+      for (int level = 0; level < levels; level++)
+      {
+        int map = dungeon + 44 + 16 * level;
+        int columns = ((Word(file, map + 8) >> 6) & 31) + 1;
+        int rows = ((Word(file, map + 8) >> 11) & 31) + 1;
+        for (int x = 0; x < columns; x++, column++)
+        {
+          int next = Word(file, columnTable + 2 * column);
+          for (int y = 0; y < rows; y++)
+          {
+            int square = file[squares + Word(file, map) + x * rows + y];
+            if ((square & 0x10) == 0) continue;
+            int reference = Word(file, firstThings + 2 * next++);
+            for (int guard = 0; reference < 0xfffe && guard < 1000; guard++)
+            {
+              int type = (reference >> 10) & 15, index = reference & 1023;
+              if (recordBytes[type] == 0 || index >= counts[type])
+                throw new InvalidDataException("Unknown object in the DOS save: "
+                    + reference.ToString("X4"));
+              int record = lists[type] + recordBytes[type] * index;
+              if (type >= 5 && type <= 10)
+              {
+                int value = Word(file, record + 2);
+                int number = type == 7 || type == 9 ? 0
+                    : type == 8 ? (value >> 8) & 127 : value & 127;
+                found.Add(new DosFloorItem {
+                  Level = level, X = x, Y = y, Cell = reference >> 14,
+                  Type = types[type - 5], Number = number, InWall = square >> 5 == 0,
+                  Item = DosItems.Read(file, lists, counts, reference & 0x3fff)
+                });
+              }
+              reference = Word(file, record);
+            }
+          }
+        }
+      }
+      return found.ToArray();
     }
 
     // The game may still have the file open.

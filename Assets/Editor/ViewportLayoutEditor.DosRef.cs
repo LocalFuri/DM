@@ -60,7 +60,7 @@ public partial class ViewportLayoutEditor
     public ChampionLiveState.Snapshot live, undoLive;
     public List<DosRefEntry> values, undoValues;
     public bool canUndo;
-    public string undoExperience, undoItems;
+    public string undoExperience, undoItems, undoFloor;
     public int[] formation, undoFormation;
     public bool hasLight;
     public int light, undoLight;
@@ -97,6 +97,7 @@ public partial class ViewportLayoutEditor
       session.undoLive = dosRefBackup.Live;
       session.undoValues = ToDosRefList(dosRefBackup.Values);
       session.undoItems = dosRefBackup.Items;
+      session.undoFloor = dosRefBackup.Floor;
       session.undoFormation = dosRefBackup.Formation;
       session.undoLight = dosRefBackup.Light;
     }
@@ -124,6 +125,7 @@ public partial class ViewportLayoutEditor
       Live = session.undoLive,
       Values = before,
       Items = session.undoItems,
+      Floor = session.undoFloor,
       Formation = session.undoFormation,
       Light = session.undoLight
     };
@@ -136,6 +138,7 @@ public partial class ViewportLayoutEditor
     public ChampionLiveState.Snapshot Live;
     public Dictionary<string, DosRefValues> Values;
     public string Items; // what the champions carried
+    public string Floor; // what lay in the dungeon
     public int[] Formation;
     public int Light;
     public List<PreviewSpellTimer> LightTimers; // lost on a script reload
@@ -162,6 +165,7 @@ public partial class ViewportLayoutEditor
     ChampionLiveState.Snapshot live = championState.Capture(previewGameTick);
     var values = new Dictionary<string, DosRefValues>(dosRefValues, StringComparer.OrdinalIgnoreCase);
     string carried = CaptureDosCarried();
+    string floor = CaptureDosFloor();
     int[] formation = (int[])partyFormationPositions.Clone();
     int light = previewMagicBrightness;
     List<PreviewSpellTimer> lightTimers = previewSpellTimers?.FindAll(
@@ -174,6 +178,7 @@ public partial class ViewportLayoutEditor
       Live = live,
       Values = values,
       Items = carried,
+      Floor = floor,
       Formation = formation,
       Light = light,
       LightTimers = lightTimers
@@ -227,7 +232,21 @@ public partial class ViewportLayoutEditor
       previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
       SetDosLight(champions[0].MagicLight);
     }
-    ShowInfo(itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE");
+    string floorResult;
+    try
+    {
+      floorResult = ", " + CopyDosFloorItems(DosSave.ReadFloorItems(path)) + " FLOOR ITEMS";
+    }
+    catch (Exception exception) when (exception is System.IO.IOException
+        || exception is System.IO.InvalidDataException || exception is IndexOutOfRangeException)
+    {
+      floorResult = ", FLOOR ITEMS NOT COPIED";
+      Debug.LogWarning("COPY DOS TO UNITY: floor items not copied. " + exception.Message);
+    }
+    ShowInfo((itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE")
+        + floorResult);
+    RefreshEditModePreview();
+    RepaintGameViews();
     RefreshOverviewSource();
   }
 
@@ -242,6 +261,7 @@ public partial class ViewportLayoutEditor
     dosRefValues.Clear();
     foreach (var pair in backup.Values) dosRefValues[pair.Key] = pair.Value;
     RestoreDosCarried(backup.Items);
+    RestoreDosFloor(backup.Floor);
     SetFormation(backup.Formation);
     previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
     if (backup.LightTimers != null && backup.LightTimers.Count > 0)

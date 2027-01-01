@@ -26,6 +26,14 @@ internal static class DungeonOriginalItemLoader
     public DungeonOrnamentPlacement[] ornamentPlacements;
   }
   private static Record[] cached;
+  private static HashSet<(int level, int x, int y, string face)> alcoveFaces;
+
+  // A wall face that holds items: an alcove.
+  internal static bool IsAlcoveFace(int level, int x, int y, string face)
+  {
+    Load();
+    return alcoveFaces != null && alcoveFaces.Contains((level, x, y, face));
+  }
   private static DateTime lastWriteUtc;
   internal static Record[] Load()
   {
@@ -54,6 +62,7 @@ internal static class DungeonOriginalItemLoader
           throw new InvalidDataException("Missing thing/ID or duplicated floor record ID: " + (r == null ? "null" : r.id));
         result.Add(r);
       }
+      alcoveFaces = squareAlcoveFaces;
       cached = result.ToArray(); lastWriteUtc = stamp;
       return cached;
     }

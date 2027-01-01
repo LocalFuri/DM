@@ -7,8 +7,8 @@ using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Owner 2027-01-01: Copy DOS to
 // Unity also copies what each champion carries and his place in the party.
-// Items lying in the dungeon, a chest's contents and a scroll's text are not
-// copied.
+// Items lying in the dungeon are copied too. A chest's contents and a scroll's
+// text are not copied.
 public partial class ViewportLayoutEditor
 {
   // Sheet slot of each of the 30 DOS slots (see DosChampion.Items).
@@ -115,6 +115,150 @@ public partial class ViewportLayoutEditor
     SetFormation(places);
     SaveItemSession();
     return readable;
+  }
+
+  // Makes the items lying in every level the same as in the save. An item that
+  // has not moved since the start keeps its original record. Returns the count.
+  private int CopyDosFloorItems(DosFloorItem[] items)
+  {
+    DungeonOriginalItemLoader.Record[] originals = DungeonOriginalItemLoader.Load();
+    if (originals.Length == 0) throw new System.IO.InvalidDataException("No original items.");
+
+    // Forget the floor as Unity has it.
+    foreach (string id in previewMovedFloorItemOrder)
+    {
+      if (!previewItemInstances.TryGetValue(id, out ItemInstance old)
+          || old.Location != "Floor") continue;
+      MoveItemInstance(old, "Consumed");
+    }
+    previewMovedFloorItems.Clear();
+    previewMovedFloorItemOrder.Clear();
+    previewChampionFloorIds.Clear();
+    previewDroppedTorches.Clear();
+    previewDroppedTorchOrder.Clear();
+    suspendedThrownItems.Clear();
+    genericThrowsInFlight.Clear();
+    deadChampionDrops.Clear();
+    deadChampionDropPlace.Clear();
+    SaveDeadDrops();
+    s_pickupFloorCorner.Clear();
+
+    var unmatched = new Dictionary<string, List<DungeonOriginalItemLoader.Record>>();
+    string Key(int level, int x, int y, string cell, string type, int number) =>
+        level + ":" + x + ":" + y + ":" + cell + ":" + type + ":" + number;
+    previewPickedFloorItemIds.Clear();
+    foreach (DungeonOriginalItemLoader.Record record in originals)
+    {
+      // Off the floor until the save shows it there.
+      previewPickedFloorItemIds.Add(record.id);
+      if (previewItemInstances.TryGetValue(record.id, out ItemInstance held))
+      {
+        // Still carried by a champion who is not in the save.
+        if (held.Location == "ChampionSlot") continue;
+        previewItemInstances.Remove(record.id);
+      }
+      int number = record.recordType == "Scroll" || record.recordType == "Container"
+          ? 0 : record.thing.Type;
+      string key = Key(record.level, record.localX, record.localY, record.direction,
+          record.recordType, number);
+      if (!unmatched.TryGetValue(key, out var list))
+        unmatched[key] = list = new List<DungeonOriginalItemLoader.Record>();
+      list.Add(record);
+    }
+
+    int copied = 0;
+    foreach (DosFloorItem item in items)
+    {
+      string cell = "NESW".Substring(item.Cell, 1);
+      string name = DungeonOriginalItemLoader.DecodeFloorItemName(item.Type, item.Number);
+      if (string.IsNullOrEmpty(name)) continue;
+      string id;
+      string key = Key(item.Level, item.X, item.Y, cell, item.Type, item.Number);
+      if (unmatched.TryGetValue(key, out var same) && same.Count > 0)
+      {
+        id = same[0].id;
+        same.RemoveAt(0);
+        previewPickedFloorItemIds.Remove(id);
+      }
+      else
+      {
+        // On a wall only an alcove or a scroll shows an item.
+        if (item.InWall && item.Type != "Scroll" && !DungeonOriginalItemLoader.IsAlcoveFace(
+                item.Level, item.X, item.Y, cell)) continue;
+        do id = "dos-floor:" + (++previewItemInstanceSerial);
+        while (previewItemInstances.ContainsKey(id));
+        previewMovedFloorItems.Add(id, new FloorItemPlacement {
+          level = item.Level, type = name, x = item.X, y = item.Y, cell = cell,
+          instanceId = id, inWallRecess = item.InWall
+        });
+        previewMovedFloorItemOrder.Add(id);
+      }
+      ItemInstance instance = EnsureWorldItemInstance(id, name, "Floor",
+          item.Level, item.X, item.Y, cell);
+      if (instance == null) continue;
+      SetDosItemState(instance, id, name, item.Item);
+      copied++;
+    }
+    SaveItemSession();
+    return copied;
+  }
+
+  private void SetDosItemState(ItemInstance instance, string id, string name, DosItem item)
+  {
+    if (name == "Torch")
+    {
+      instance.HasTorchState = true;
+      instance.RemainingFuel = item.Charges;
+      instance.IsBurning = item.Lit;
+    }
+    else if (item.Charges >= 0) previewItemCharges[id] = item.Charges;
+    if (item.WaterServings >= 0) instance.WaterServings = item.WaterServings;
+    if (item.PotionPower >= 0 && (name.Contains("Potion")
+            || name.EndsWith(" Bomb", System.StringComparison.Ordinal)))
+    {
+      previewPotionPower ??= new Dictionary<string, int>();
+      previewPotionPower[id] = item.PotionPower;
+    }
+  }
+
+  // For Undo copy: what lies in the dungeon, as a text.
+  private string CaptureDosFloor()
+  {
+    var saved = new SavedItemState();
+    saved.pickedFloorIds.AddRange(previewPickedFloorItemIds);
+    foreach (string id in previewMovedFloorItemOrder)
+      if (previewMovedFloorItems.TryGetValue(id, out FloorItemPlacement item))
+        saved.floorItems.Add(item);
+    foreach (var pair in previewDroppedTorches)
+      saved.droppedTorches.Add(new FloorItemPlacement {
+        instanceId = pair.Value.id, level = pair.Value.level, x = pair.Value.x,
+        y = pair.Value.y, cell = pair.Value.corner });
+    return JsonUtility.ToJson(saved);
+  }
+
+  private void RestoreDosFloor(string json)
+  {
+    if (string.IsNullOrEmpty(json)) return;
+    var saved = JsonUtility.FromJson<SavedItemState>(json);
+    previewPickedFloorItemIds.Clear();
+    foreach (string id in saved.pickedFloorIds) previewPickedFloorItemIds.Add(id);
+    previewMovedFloorItems.Clear();
+    previewMovedFloorItemOrder.Clear();
+    foreach (FloorItemPlacement item in saved.floorItems)
+    {
+      previewMovedFloorItems[item.instanceId] = item;
+      previewMovedFloorItemOrder.Add(item.instanceId);
+    }
+    previewDroppedTorches.Clear();
+    previewDroppedTorchOrder.Clear();
+    foreach (FloorItemPlacement torch in saved.droppedTorches)
+    {
+      previewDroppedTorches[torch.instanceId] = new DroppedTorch {
+        id = torch.instanceId, level = torch.level, x = torch.x, y = torch.y,
+        corner = torch.cell };
+      previewDroppedTorchOrder.Add(torch.instanceId);
+    }
+    SaveItemSession();
   }
 
   private void SetFormation(int[] places)
