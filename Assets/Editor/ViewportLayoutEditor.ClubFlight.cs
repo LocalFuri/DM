@@ -59,17 +59,30 @@ public partial class ViewportLayoutEditor
     ("Leather_Jerkin_projectile_away_step3_42x10", 119, 71)
   };
 
-  // False: not a Dagger or Leather Jerkin flying away, or a picture is missing.
+  // Owner 2027-01-01, DOS clip "Apple.avi": the Apple flying away, darker with
+  // distance. Left side: the place is mirrored, the picture is not.
+  private static readonly (string name, int left, int top)[] AppleAwaySteps =
+  {
+    ("Apple_projectile_away_step1_19x13", 148, 68),
+    ("Apple_projectile_away_step2_16x11", 140, 70),
+    ("Apple_projectile_away_step3_12x8", 134, 73),
+    ("Apple_projectile_away_step4_10x6", 131, 75),
+    ("Apple_projectile_away_step5_6x5", 128, 75),
+    ("Apple_projectile_away_step6_6x5", 125, 76)
+  };
+
+  // False: no pictures for this item flying away, or a picture is missing.
   private bool TryBlitDaggerFlight(Color32[] pixels, SuspendedThrownItem item)
   {
     string key = NormalizeChampionAssetKey(item.itemType);
     bool dagger = key == "DAGGER";
-    if ((!dagger && key != "LEATHERJERKIN")
+    if ((!dagger && key != "LEATHERJERKIN" && key != "APPLE")
         || (int)item.direction != (int)previewFacing || item.flightStage < 0) return false;
 
     // From the fourth step on the clip shows nothing: the first picture is
     // scaled in 32nds, an estimate.
-    var steps = dagger ? DaggerAwaySteps : JerkinAwaySteps;
+    var steps = dagger ? DaggerAwaySteps
+        : key == "APPLE" ? AppleAwaySteps : JerkinAwaySteps;
     bool cut = item.flightStage < steps.Length;
     if (!cut && item.flightStage >= ClubStageSize32.Length) return true;
     var step = steps[cut ? item.flightStage : 0];
@@ -120,12 +133,13 @@ public partial class ViewportLayoutEditor
   }
 
   // Items with their own projectile pictures, the Club's kind of timing and its
-  // landing corner. Owner 2027-01-01: the Dagger and Leather Jerkin too.
+  // landing corner. Owner 2027-01-01: the Dagger, Leather Jerkin
+  // and Apple too.
   private static bool UsesProjectilePictures(string itemType)
   {
     string key = NormalizeChampionAssetKey(itemType);
     return key == "CLUB" || key == "FALCHION" || key == "SWORD" || key == "DAGGER"
-        || key == "LEATHERJERKIN";
+        || key == "LEATHERJERKIN" || key == "APPLE";
   }
 
   // The six flight pictures DOS draws, measured in the DOS clips (right side):

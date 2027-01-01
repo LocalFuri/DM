@@ -734,6 +734,8 @@ public partial class ViewportLayoutEditor
         }
     }
     if (IsChampionBones(itemType)) itemType = "Bones"; // "Wuuf Bones" and the like
+    // The game calls it "Potion Empty", the item table "Empty Flask".
+    if (NormalizeChampionAssetKey(itemType) == "POTIONEMPTY") itemType = "Empty Flask";
     isWeapon = false; itemClass = 0; kineticEnergy = 0;
     if (string.IsNullOrEmpty(itemType)
         || !previewItemThrowInfo.TryGetValue(NormalizeChampionAssetKey(itemType), out var found))

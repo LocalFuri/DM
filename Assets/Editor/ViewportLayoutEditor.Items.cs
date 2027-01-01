@@ -1824,8 +1824,15 @@ public partial class ViewportLayoutEditor
       AwardPartyLeaderThrowingExperience(item.itemType);
     // DOS range and decay from the thrower and the item (ThrowByCharacter).
     ApplyDosThrowRange(item, throwerPartySlot >= 0 ? throwerPartySlot : partyLeaderIndex);
+    // Who threw, and the values the range came from (testing, owner 2027-01-01).
+    HeroDefinition thrower = GetResurrectedPartyChampion(
+        throwerPartySlot >= 0 ? throwerPartySlot : partyLeaderIndex);
     TraceUnityThrow("RELEASE", item, "mouse button released; range=" + item.remainingRange
-        + " decay=" + item.decay);
+        + " decay=" + item.decay + (thrower == null ? " thrower=none"
+        : " thrower=" + thrower.Name
+          + " strength=" + GetPreviewChampionAttribute(thrower, DM.Champions.ChampionAttribute.Strength)
+          + " stamina=" + GetChampionStaminaTenths(thrower)
+          + " throwSkill=" + GetDosSkillMastery(thrower, 10)));
     // Start the throw sound with the first visible release-frame update.
     // Do not add a fixed audio delay or alter flight physics.
     RefreshEditModePreview();
@@ -2024,11 +2031,9 @@ public partial class ViewportLayoutEditor
           ? item.landingCorner
           : closedDoorAhead
           ? GetFarCornerNextToDoor(item.direction, item.right)
-          // Owner 2026-12-31: a Club lands on the corner it flew over, as in
-          // CSBwin Timer.cpp MissileTimer. Owner 2027-01-01: blades too.
-          : item.silentWallDrop || UsesProjectilePictures(item.itemType)
-              ? item.landingCorner
-              : FloorForwardVisibleCornerForFacing(item.direction, item.right);
+          // Owner 2027-01-01 (DOS): every item rests on the quarter it had reached,
+          // near or far, as in CSBwin Timer.cpp MissileTimer.
+          : item.landingCorner;
       // Prefer the physical item's saved type, not a newly allocated object.
       if (item.torch)
       {
@@ -2074,6 +2079,7 @@ public partial class ViewportLayoutEditor
           // The F5 sound limit is an owner rule for the Club and blades only.
           && NormalizeChampionAssetKey(item.itemType) != "DAGGER"
           && NormalizeChampionAssetKey(item.itemType) != "LEATHERJERKIN"
+          && NormalizeChampionAssetKey(item.itemType) != "APPLE"
           && System.Math.Abs(item.tileX - previewX) + System.Math.Abs(item.tileY - previewY) > 3)
       {
         // No thud.

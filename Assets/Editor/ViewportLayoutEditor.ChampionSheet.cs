@@ -168,7 +168,9 @@ public partial class ViewportLayoutEditor
       Repaint();
       return;
     }
-    CloseChampionSheet(true);
+    // Owner 2027-01-01: closing a party champion's inventory is silent; leaving
+    // a mirror without resurrecting keeps the sound.
+    CloseChampionSheet(!IsPreviewChampionTaken(championSheetName));
   }
 
   /// <summary>
