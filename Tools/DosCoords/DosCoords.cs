@@ -18,8 +18,8 @@ static class DosCoords
   // variables come from three memory copies at known positions (2027-01-01).
   static readonly byte[] Landmark = Encoding.ASCII.GetBytes("FIGHTER\0NINJA\0PRIEST\0WIZARD\0");
   const int FacingAt = 0x29CC, XAt = 0x29CE, YAt = 0x2A1A;
-  // All three held 1 on level 1; the real one is not yet known (see LevelOf).
-  static readonly int[] LevelAt = { 0x29C4, 0x29D6, 0x2A1E };
+  // Followed the party over the stairs (2027-01-01 log).
+  const int LevelAt = 0x29C4;
 
   [StructLayout(LayoutKind.Sequential)]
   struct MemoryInfo
@@ -42,7 +42,6 @@ static class DosCoords
   class Game
   {
     public IntPtr Process, Landmark;
-    public string Logged;
   }
 
   static string logPath;
@@ -104,28 +103,14 @@ static class DosCoords
     return IntPtr.Zero;
   }
 
-  // The candidate that differs from the other two is the one that followed the
-  // party to another level.
-  static int LevelOf(int a, int b, int c)
-  {
-    if (a == b) return c;
-    if (a == c) return b;
-    return a;
-  }
-
   // Null when the values are not a party position.
   static string Read(Game game)
   {
     int facing = Word(game, FacingAt), x = Word(game, XAt), y = Word(game, YAt);
     if (facing < 0 || facing > 3 || x < 0 || x > 31 || y < 0 || y > 31) return null;
-    int a = Word(game, LevelAt[0]), b = Word(game, LevelAt[1]), c = Word(game, LevelAt[2]);
-    string levels = a + "/" + b + "/" + c;
-    if (levels != game.Logged)
-    {
-      game.Logged = levels;
-      Log("level values " + levels + " at " + x + "," + y);
-    }
-    return "LEVEL " + LevelOf(a, b, c) + " - " + x + "," + y + " - " + Facings[facing];
+    int level = Word(game, LevelAt);
+    if (level < 0 || level > 13) return null;
+    return "LEVEL " + level + " - " + x + "," + y + " - " + Facings[facing];
   }
 
   static int Main()
