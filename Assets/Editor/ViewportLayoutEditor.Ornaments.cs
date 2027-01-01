@@ -1776,16 +1776,48 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // Temporary (2027-01-01): what a click does while a fountain is drawn.
+  private void LogFountainClick(float x, float y)
+  {
+    foreach (RenderedDosWallOrnament drawn in renderedDosWallOrnaments)
+    {
+      if (drawn.family != "Fountain") continue;
+      HeroDefinition leader = partyLeaderIndex < 0 ? null
+          : GetResurrectedPartyChampion(partyLeaderIndex);
+      Debug.Log("FOUNTAIN CLICK: click " + x + "," + y + " image " + drawn.screenBounds
+          + " view " + drawn.view + " hit " + TryGetRenderedDosFrontOrnamentHit("Fountain", x, y, out _)
+          + " pointer full " + HasAnyItemOnCursor() + " leader "
+          + (leader == null ? "none" : leader.Name + " water " + GetChampionWater(leader.Name)));
+    }
+  }
+
   private bool TryFillHeldContainerAtFountain(float x, float y)
   {
-    if (!TryGetRenderedDosFrontOrnamentHit("Fountain", x, y, out _)
-        || !TryGetHeldWaterContainer(out ItemInstance item, out bool fromChampion, out int capacity))
+    LogFountainClick(x, y);
+    if (!TryGetRenderedDosFrontOrnamentHit("Fountain", x, y, out _)) return false;
+    if (!HasAnyItemOnCursor()) return TryDrinkAtFountain();
+    if (!TryGetHeldWaterContainer(out ItemInstance item, out bool fromChampion, out int capacity))
       return false;
     if (GetWaterServings(item) < capacity
         && TrySetHeldWaterServings(item, fromChampion, capacity, capacity))
     {
       PresentEditModePreviewToGameView();
     }
+    return true;
+  }
+
+  // Owner 2027-01-01, as in DOS: with an empty pointer the leader drinks from
+  // the fountain and the water is full again.
+  private bool TryDrinkAtFountain()
+  {
+    HeroDefinition leader = partyLeaderIndex < 0 ? null
+        : GetResurrectedPartyChampion(partyLeaderIndex);
+    if (leader == null || GetPreviewChampionHealth(leader) <= 0) return false;
+    previewChampionWater[leader.Name] = ChampionMaximumWater;
+    AudioClip swallow = AssetDatabase.LoadAssetAtPath<AudioClip>(WaterDrinkSoundPath);
+    if (swallow == null) LogMissingArtworkCyan("DRINK: missing audio " + WaterDrinkSoundPath + ".");
+    else PlayEditorPreviewClip(swallow);
+    PresentEditModePreviewToGameView();
     return true;
   }
 }

@@ -1025,6 +1025,12 @@ private static void HandleGameViewPointerDown(
       return true;
     }
     ViewportLayoutEditor window = FindOpenViewEditWindow();
+    if (window != null && window.TheEndVisible)
+    {
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
     if (window != null && (EditorApplication.timeSinceStartup - window.partyFormationRightHandledAt
         < PartyFormationDuplicatePressSeconds || window.partyFormationCursor != null))
     {
@@ -1093,6 +1099,16 @@ private static void HandleGameViewPointerDown(
         gameView,
         windowMouse,
         out Vector2 logical);
+
+    // "The End": only its two buttons take clicks.
+    if (window.TheEndVisible)
+    {
+      if (!hasLogical) return false;
+      window.ClickTheEnd(logical);
+      imguiEvent?.Use();
+      pointerEvent?.StopPropagation();
+      return true;
+    }
 
     // Owner 2026-12-31: a click in the 224x136 dungeon view gives the movement
     // keys to the game, also after typing in an editor field.

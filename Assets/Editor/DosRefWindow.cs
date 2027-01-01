@@ -45,7 +45,31 @@ public sealed class DosRefWindow : EditorWindow
   // Champion colours of the columns being drawn, as in Champion Overview.
   [NonSerialized] private readonly List<Color> tints = new List<Color>();
 
+  // Owner 2027-01-01: Alt+D copies without showing this window. Only a copy that
+  // did not happen is reported, in the Console.
   [MenuItem("Tools/Copy DOS to Unity &d", false, 104)]
+  private static void CopySilently()
+  {
+    ViewportLayoutEditor.OpenBehindInspector(null);
+    SessionState.EraseString(CopiedKey);
+    // ViewEdit may only just have been opened.
+    EditorApplication.delayCall += () =>
+    {
+      var copier = CreateInstance<DosRefWindow>();
+      try
+      {
+        copier.CopyDoorsIfChanged();
+        copier.CopyIfChanged();
+        if (SessionState.GetString(CopiedKey, string.Empty).Length == 0)
+          Debug.LogWarning("COPY DOS TO UNITY: " + (copier.error
+              ?? "nothing copied. Leave Play mode or pause, put down an item on the mouse "
+              + "pointer, and have a champion of the save in the Unity party."));
+      }
+      finally { DestroyImmediate(copier); }
+    };
+  }
+
+  [MenuItem("Tools/Copy DOS to Unity (show values)", false, 105)]
   private static void Open()
   {
     // Owner 2026-12-31: the champions come from ViewEdit, so it is started

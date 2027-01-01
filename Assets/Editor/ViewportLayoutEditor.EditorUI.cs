@@ -3057,6 +3057,8 @@ public partial class ViewportLayoutEditor
     if (editModePreviewTexture == null)
       return;
 
+    if (ComposeTheEnd()) return;
+
     Color32 background = DungeonViewportLightPalettes[0][0];
     Color32[] pixels = new Color32[PreviewWidth * PreviewHeight];
     for (int i = 0; i < pixels.Length; i++)
