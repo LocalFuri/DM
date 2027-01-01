@@ -30,6 +30,7 @@ public partial class ViewportLayoutEditor
     public readonly int[] AttributeNormal = new int[6];
     public int LoadTenths, MaximumLoadTenths;
     public int Health, MaximumHealth, Stamina, MaximumStamina, Mana, MaximumMana;
+    public int Food, Water;
   }
 
   public static ViewportLayoutEditor FindOverviewSource()
@@ -59,7 +60,10 @@ public partial class ViewportLayoutEditor
       Stamina = GetChampionStaminaTenths(hero) / 10,
       MaximumStamina = GetPreviewChampionMaximumStamina(hero) / 10,
       Mana = GetPreviewChampionMana(hero),
-      MaximumMana = GetPreviewChampionMaximumMana(hero)
+      MaximumMana = GetPreviewChampionMaximumMana(hero),
+      // A champion without a stored value was resurrected with full food.
+      Food = previewChampionFood.TryGetValue(hero.Name, out int food) ? food : ChampionMaximumFood,
+      Water = GetChampionWater(hero.Name)
     };
 
     for (int i = 0; i < 4; i++)
@@ -194,6 +198,7 @@ public partial class ViewportLayoutEditor
   {
     public bool raisedSkills, raisedValues;
     public int wizardLevel;
+    public int liveValues; // per champion; 0 = saved before food and water (3)
     public List<OverviewSaved> prefs = new List<OverviewSaved>();
     public List<OverviewSaved> live = new List<OverviewSaved>();
     public List<string> raisedHealth = new List<string>();
@@ -214,7 +219,8 @@ public partial class ViewportLayoutEditor
   }
 
   private Dictionary<string, int>[] OverviewLiveValues() =>
-      new[] { previewChampionHealth, previewChampionStamina, previewChampionMana };
+      new[] { previewChampionHealth, previewChampionStamina, previewChampionMana,
+          previewChampionFood, previewChampionWater };
 
   // Not restored: poison, potion boosts and items returned to a revived champion.
   private void SaveOverviewRestorePoint()
@@ -223,7 +229,8 @@ public partial class ViewportLayoutEditor
     {
       raisedSkills = previewRaisedSkills,
       raisedValues = previewRaisedValues,
-      wizardLevel = previewWizardLevel
+      wizardLevel = previewWizardLevel,
+      liveValues = OverviewLiveValues().Length
     };
     for (int slot = 0; slot < 4; slot++)
     {
@@ -266,11 +273,12 @@ public partial class ViewportLayoutEditor
         EditorPrefs.SetBool(saved.key, saved.value);
       else EditorPrefs.SetInt(saved.key, saved.number);
     var values = OverviewLiveValues();
+    int perChampion = data.liveValues > 0 ? data.liveValues : 3;
     for (int i = 0; i < data.live.Count; i++)
     {
       OverviewSaved saved = data.live[i];
-      if (saved.number == int.MinValue) values[i % 3].Remove(saved.key);
-      else values[i % 3][saved.key] = saved.number;
+      if (saved.number == int.MinValue) values[i % perChampion].Remove(saved.key);
+      else values[i % perChampion][saved.key] = saved.number;
       previewRaisedHealth.Remove(saved.key);
     }
     foreach (string name in data.raisedHealth) previewRaisedHealth.Add(name);

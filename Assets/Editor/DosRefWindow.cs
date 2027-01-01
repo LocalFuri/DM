@@ -7,8 +7,9 @@ using DM.Magic;
 using UnityEditor;
 using UnityEngine;
 
-// Tools > Dos Ref: the DOS save next to Unity, per champion. Differences are
-// red. "Copy DOS to Unity" changes Unity; the DOS save is only read.
+// Tools > Copy DOS to Unity (was "Dos Ref"): the DOS save next to Unity, per champion. Differences are
+// red. Owner 2027-01-01: while the window is open, the DOS values are copied
+// into Unity by themselves; the DOS save is only read.
 public sealed class DosRefWindow : EditorWindow
 {
   // Owner 2026-12-28: the DOS save is always this file.
@@ -18,6 +19,9 @@ public sealed class DosRefWindow : EditorWindow
   private static readonly string[] Powers = { "Lo", "Um", "On", "Ee", "Pal", "Mon" };
   private static readonly string[] Attributes =
       { "Strength", "Dexterity", "Wisdom", "Vitality", "Anti-Magic", "Anti-Fire" };
+
+  // The save time and party of the last copy. Kept over a script reload.
+  private const string CopiedKey = "DM.DosRef.CopiedState";
 
   private Vector2 scroll;
   // Where the header put each champion's column; the body colour follows it.
@@ -31,19 +35,55 @@ public sealed class DosRefWindow : EditorWindow
   // Champion colours of the columns being drawn, as in Champion Overview.
   [NonSerialized] private readonly List<Color> tints = new List<Color>();
 
-  [MenuItem("Tools/Dos Ref &d", false, 104)]
+  [MenuItem("Tools/Copy DOS to Unity &d", false, 104)]
   private static void Open()
   {
     // Owner 2026-12-31: the champions come from ViewEdit, so it is started
     // when closed, as a click on the game does.
     ViewportLayoutEditor.OpenBehindInspector(null);
-    GetWindow<DosRefWindow>("Dos Ref").minSize = new Vector2(600f, 400f);
+    // Choosing the menu item copies again, also when nothing has changed.
+    SessionState.EraseString(CopiedKey);
+    GetWindow<DosRefWindow>("Copy DOS to Unity").minSize = new Vector2(600f, 400f);
   }
 
   private void OnEnable() => readTime = default(DateTime);
 
   // Also picks up a new DOS save and changes made in ViewEdit.
-  private void OnInspectorUpdate() => Repaint();
+  private void OnInspectorUpdate()
+  {
+    CopyIfChanged();
+    Repaint();
+  }
+
+  // A new DOS save or another champion in the Unity party starts a copy.
+  private void CopyIfChanged()
+  {
+    ReadIfChanged(SavePath);
+    ViewportLayoutEditor source = ViewportLayoutEditor.FindOverviewSource();
+    if (dos == null || source == null) return;
+    string party = string.Empty;
+    for (int slot = 0; slot < 4; slot++)
+    {
+      ViewportLayoutEditor.OverviewChampion champion = source.GetOverviewChampion(slot);
+      if (champion != null && Array.Exists(dos,
+              d => string.Equals(d.Name, champion.Name, StringComparison.OrdinalIgnoreCase)))
+        party += " " + champion.Name;
+    }
+    if (party.Length == 0) return;
+    string state = readTime.Ticks + party;
+    if (state == SessionState.GetString(CopiedKey, string.Empty)) return;
+    try
+    {
+      source.CopyDosRefToUnity(dos, SavePath);
+      SessionState.SetString(CopiedKey, state);
+      error = null;
+    }
+    // Tried again at the next update: DOS may be writing the file.
+    catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
+    {
+      error = exception.Message;
+    }
+  }
 
   private void ReadIfChanged(string path)
   {
@@ -144,18 +184,7 @@ public sealed class DosRefWindow : EditorWindow
     int count = slots.Count;
 
     EditorGUILayout.BeginHorizontal();
-    if (GUILayout.Button("Copy DOS to Unity", GUILayout.Width(160f)))
-    {
-      try
-      {
-        source.CopyDosRefToUnity(dos, SavePath);
-      }
-      catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
-      {
-        error = exception.Message;
-      }
-      GUIUtility.ExitGUI();
-    }
+    GUILayout.Label("Copies by itself while this window is open.", GUILayout.ExpandWidth(false));
     using (new EditorGUI.DisabledScope(!ViewportLayoutEditor.CanUndoDosRefCopy))
       if (GUILayout.Button("Undo copy", GUILayout.Width(100f)))
       {

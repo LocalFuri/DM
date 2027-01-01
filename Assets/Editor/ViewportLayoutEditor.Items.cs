@@ -1913,7 +1913,10 @@ public partial class ViewportLayoutEditor
         if (item.flightStage > 0) clubFlyDrawSeconds = now - item.stepStartedAt;
         bool landsNext = item.flightStage > 0 && item.remainingRange <= item.decay;
         item.landingTime = now + System.Math.Max(0.0, ProjectilePictureSeconds(item.itemType)
-            - (landsNext ? clubLandDrawSeconds : clubFlyDrawSeconds));
+            // Owner 2027-01-01: the Apple's last picture was cut short (9 frames
+            // of 70, the others 13), so it does not use the landing draw time.
+            - (landsNext && NormalizeChampionAssetKey(item.itemType) != "APPLE"
+                ? clubLandDrawSeconds : clubFlyDrawSeconds));
         // Owner 2027-01-01: the Dagger's first picture appears late after the
         // release (recording: 9 frames of 70, DOS 15), so it is held longer.
         if (item.flightStage == 0 && NormalizeChampionAssetKey(item.itemType) == "DAGGER")

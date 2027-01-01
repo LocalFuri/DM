@@ -6,37 +6,11 @@ using DM.Heroes;
 using UnityEditor;
 using UnityEngine;
 
-// Part of ViewportLayoutEditor (partial class). Tools > Import DOS Save
-// (owner request 2026-12-27): copies the party's class and hidden-skill
-// experience from a DOS DMSAVE.DAT, for step-by-step comparison. Nothing else
-// is changed. DOS temporary experience is not modelled here, so not imported.
+// Part of ViewportLayoutEditor (partial class). Reads the party's class and
+// hidden-skill experience from a DOS DMSAVE.DAT, for Tools > Copy DOS to Unity.
+// Owner 2027-01-01: the separate menu item "Import DOS Save" is removed.
 public partial class ViewportLayoutEditor
 {
-  private const string DosSaveFolderKey = "ViewportLayoutEditor.DosSaveFolder";
-
-  [MenuItem("Tools/Import DOS Save", false, 110)]
-  private static void ImportDosSaveMenu()
-  {
-    ViewportLayoutEditor window = FindOverviewSource();
-    if (window == null)
-    {
-      EditorUtility.DisplayDialog("Import DOS Save", "Open ViewEdit first.", "OK");
-      return;
-    }
-    string path = EditorUtility.OpenFilePanel("DOS save game",
-        EditorPrefs.GetString(DosSaveFolderKey, string.Empty), "DAT");
-    if (string.IsNullOrEmpty(path)) return;
-    EditorPrefs.SetString(DosSaveFolderKey, Path.GetDirectoryName(path));
-    try
-    {
-      window.ImportDosSaveExperience(path);
-    }
-    catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
-    {
-      EditorUtility.DisplayDialog("Import DOS Save", exception.Message, "OK");
-    }
-  }
-
   // PC save: 512-byte header (second half scrambled), a 128-byte block, the
   // 16-byte items, then four champion records of 319 bytes and 128 more bytes.
   private void ImportDosSaveExperience(string path)

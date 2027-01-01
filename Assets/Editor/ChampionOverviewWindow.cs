@@ -286,6 +286,8 @@ public sealed class ChampionOverviewWindow : EditorWindow
     Row("Health", champion.Health + "/" + champion.MaximumHealth);
     Row("Stamina", champion.Stamina + "/" + champion.MaximumStamina);
     Row("Mana", champion.Mana + "/" + champion.MaximumMana);
+    Row("Food", champion.Food.ToString());
+    Row("Water", champion.Water.ToString());
     Line();
 
     EditorGUILayout.BeginHorizontal();
