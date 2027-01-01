@@ -1907,6 +1907,10 @@ public partial class ViewportLayoutEditor
         bool landsNext = item.flightStage > 0 && item.remainingRange <= item.decay;
         item.landingTime = now + System.Math.Max(0.0, ProjectilePictureSeconds(item.itemType)
             - (landsNext ? clubLandDrawSeconds : clubFlyDrawSeconds));
+        // Owner 2027-01-01: the Dagger's first picture appears late after the
+        // release (recording: 9 frames of 70, DOS 15), so it is held longer.
+        if (item.flightStage == 0 && NormalizeChampionAssetKey(item.itemType) == "DAGGER")
+          item.landingTime += 6.0 / 70.0;
         continue;
       }
       if (!item.silentWallDrop && now < item.landingTime) continue;
@@ -2067,6 +2071,9 @@ public partial class ViewportLayoutEditor
       // heard up to F5 (three squares ahead); farther away it makes no sound.
       // Owner 2027-01-01: the same for the Falchion and Sword.
       if (!item.silentWallDrop && UsesProjectilePictures(item.itemType)
+          // The F5 sound limit is an owner rule for the Club and blades only.
+          && NormalizeChampionAssetKey(item.itemType) != "DAGGER"
+          && NormalizeChampionAssetKey(item.itemType) != "LEATHERJERKIN"
           && System.Math.Abs(item.tileX - previewX) + System.Math.Abs(item.tileY - previewY) > 3)
       {
         // No thud.
@@ -2149,6 +2156,7 @@ public partial class ViewportLayoutEditor
       // this visual-flight path.
       if (item.silentWallDrop) continue;
       if (TryBlitClubFlight(pixels, item)) continue;
+      if (TryBlitDaggerFlight(pixels, item)) continue;
       bool dosApple = !ItemSlotRules.IsNeverStorable(item.itemType);
       if (!TryGetActiveFlyingRect(item, out Rect sprite)) continue;
       RectInt visible = new RectInt(0, 0, tex.width, tex.height);

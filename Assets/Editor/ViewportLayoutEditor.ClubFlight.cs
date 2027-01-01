@@ -41,17 +41,91 @@ public partial class ViewportLayoutEditor
   // each blade picture about 3 frames longer than in DOS (owner 2027-01-01).
   private const double BladePictureSeconds = 13.0 / 70.0;
 
+  // Owner 2027-01-01, DOS clip "Dagger F2.avi": the Dagger flying away, seen
+  // from behind, with its place on screen (right side; left is mirrored).
+  private static readonly (string name, int left, int top)[] DaggerAwaySteps =
+  {
+    ("Dagger_projectile_away_step1_17x11", 151, 70),
+    ("Dagger_projectile_away_step2_14x9", 142, 72),
+    ("Dagger_projectile_away_step3_11x5", 135, 75)
+  };
+
+  // Owner 2027-01-01, DOS clip "Armor F2.avi": the Leather Jerkin flying away.
+  // Left side: the place is mirrored, the picture is not.
+  private static readonly (string name, int left, int top)[] JerkinAwaySteps =
+  {
+    ("Leather_Jerkin_projectile_away_step1_64x16", 126, 65),
+    ("Leather_Jerkin_projectile_away_step2_52x13", 123, 68),
+    ("Leather_Jerkin_projectile_away_step3_42x10", 119, 71)
+  };
+
+  // False: not a Dagger or Leather Jerkin flying away, or a picture is missing.
+  private bool TryBlitDaggerFlight(Color32[] pixels, SuspendedThrownItem item)
+  {
+    string key = NormalizeChampionAssetKey(item.itemType);
+    bool dagger = key == "DAGGER";
+    if ((!dagger && key != "LEATHERJERKIN")
+        || (int)item.direction != (int)previewFacing || item.flightStage < 0) return false;
+
+    // From the fourth step on the clip shows nothing: the first picture is
+    // scaled in 32nds, an estimate.
+    var steps = dagger ? DaggerAwaySteps : JerkinAwaySteps;
+    bool cut = item.flightStage < steps.Length;
+    if (!cut && item.flightStage >= ClubStageSize32.Length) return true;
+    var step = steps[cut ? item.flightStage : 0];
+    string path = ClubProjectileFolder + step.name + ".png";
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (texture == null || !texture.isReadable)
+    {
+      LogMissingArtworkCyan("ITEM FLIGHT: missing or unreadable " + path);
+      return false;
+    }
+
+    int width = texture.width;
+    int height = texture.height;
+    int left = step.left;
+    int top = step.top;
+    if (!cut)
+    {
+      width = (texture.width * ClubStageSize32[item.flightStage] + 16) / 32;
+      height = (texture.height * ClubStageSize32[item.flightStage] + 16) / 32;
+      left = Mathf.FloorToInt(ClubStageCenterX[item.flightStage] - width * 0.5f);
+      top = BladeStageCenterY[item.flightStage] - height / 2;
+    }
+    if (!item.right) left = 224 - left - width;
+
+    Color32[] source = texture.GetPixels32(); // rows run bottom up
+    for (int sy = 0; sy < height; sy++)
+    {
+      int dy = PreviewHeight - top - height + sy;
+      if (dy < 0 || dy >= PreviewHeight) continue;
+      int row = (2 * sy + 1) * texture.height / (2 * height);
+      for (int sx = 0; sx < width; sx++)
+      {
+        int dx = left + sx;
+        if (dx < 0 || dx >= 224) continue;
+        int column = (2 * sx + 1) * texture.width / (2 * width);
+        if (dagger && !item.right) column = texture.width - 1 - column;
+        Color32 c = source[row * texture.width + column];
+        if (c.a != 0) pixels[dy * PreviewWidth + dx] = c;
+      }
+    }
+    return true;
+  }
+
   private static double ProjectilePictureSeconds(string itemType)
   {
     return NormalizeChampionAssetKey(itemType) == "CLUB"
         ? ThrownClubRules.PictureSeconds : BladePictureSeconds;
   }
 
-  // Items that fly with these pictures and the Club's timing and landing corner.
+  // Items with their own projectile pictures, the Club's kind of timing and its
+  // landing corner. Owner 2027-01-01: the Dagger and Leather Jerkin too.
   private static bool UsesProjectilePictures(string itemType)
   {
     string key = NormalizeChampionAssetKey(itemType);
-    return key == "CLUB" || key == "FALCHION" || key == "SWORD";
+    return key == "CLUB" || key == "FALCHION" || key == "SWORD" || key == "DAGGER"
+        || key == "LEATHERJERKIN";
   }
 
   // The six flight pictures DOS draws, measured in the DOS clips (right side):
