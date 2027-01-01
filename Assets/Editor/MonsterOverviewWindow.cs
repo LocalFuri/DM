@@ -58,14 +58,30 @@ public static class MonsterTuningStore
   // Owner 2026-12-31: the Dos/CodeRed switch of the overview. Dos uses the DOS
   // values and leaves the saved ones untouched.
   private const string DosValuesKey = "DM.MonsterTuning.UseDosValues";
-  private static bool? useDosValues;
-  public static bool UseDosValues
+  // Owner 2027-01-01: Dos/CodeRed for each monster type. A type without its own
+  // setting is Dos.
+  private static readonly Dictionary<int, bool> dosTypes = new Dictionary<int, bool>();
+
+  public static bool IsDos(int type)
   {
-    get => useDosValues ??= EditorPrefs.GetBool(DosValuesKey, false);
-    set
+    if (!dosTypes.TryGetValue(type, out bool dos))
+      dosTypes[type] = dos = EditorPrefs.GetBool(DosValuesKey + "." + type, true);
+    return dos;
+  }
+
+  public static void SetDos(int type, bool dos)
+  {
+    dosTypes[type] = dos;
+    EditorPrefs.SetBool(DosValuesKey + "." + type, dos);
+  }
+
+  public static bool AnyCodeRed
+  {
+    get
     {
-      useDosValues = value;
-      EditorPrefs.SetBool(DosValuesKey, value);
+      for (int type = 0; type < MonsterTuning.DosValues.Length; type++)
+        if (!IsDos(type)) return true;
+      return false;
     }
   }
 
@@ -74,7 +90,7 @@ public static class MonsterTuningStore
   public static MonsterTuning.Row Get(int type)
   {
     if (saved == null) Reload();
-    return !UseDosValues && saved.TryGetValue(type, out MonsterTuning.Row row)
+    return !IsDos(type) && saved.TryGetValue(type, out MonsterTuning.Row row)
         ? row : DefaultOf(type);
   }
 
@@ -499,30 +515,11 @@ public sealed class MonsterOverviewWindow : EditorWindow
     EditorGUILayout.BeginScrollView(new Vector2(scroll.x, 0f), GUIStyle.none, GUIStyle.none,
         GUILayout.Height(EditorGUIUtility.singleLineHeight + 4f));
     EditorGUILayout.BeginHorizontal();
-    Header("", IconWidth); Header("Monster", 120); Header("Level", 38); Header("Health", 45); Header("+Health", 55, Tips[0]); Header("Defense", 52); Header("+Defense", 62, Tips[1]); Header("Attack", 45); Header("+Attack", 52, Tips[2]);
+    Header("", IconWidth); Header("Monster", 120); Header("Mode", 70); Header("Level", 38); Header("Health", 45); Header("+Health", 55, Tips[0]); Header("Defense", 52); Header("+Defense", 62, Tips[1]); Header("Attack", 45); Header("+Attack", 52, Tips[2]);
     Header("Poison", 45); Header("+Poison", 52, Tips[3]); Header("Type", 48); Header("Sight", 38); Header("+Sight", 45, Tips[4]);
     Header("Move s", 52); Header("+Move s", 62, Tips[5]);
     Header("Attack s", 56); Header("+Attack s", 68, Tips[6]); Header("Damage %", 66); Header("+Damage %", 76, Tips[7]);
-    Header("Door dmg", 66); Header("+Door dmg", 76, Tips[8]); Header("+Leaves door", 90, Tips[9]);
-    // Over the Reset and Apply buttons.
-    int set = MonsterTuningStore.UseDosValues ? 0 : 1;
-    // Owner 2026-12-31: one button that flips the set; Dos green, CodeRed red.
-    var setStyle = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
-    setStyle.normal.textColor = setStyle.hover.textColor = setStyle.active.textColor =
-        setStyle.focused.textColor = set == 0 ? Color.green : Color.red;
-    int chosen = GUILayout.Button(set == 0 ? "Dos" : "CodeRed", setStyle, GUILayout.Width(80))
-        ? 1 - set : set;
-    if (chosen != set)
-    {
-      MonsterTuningStore.UseDosValues = chosen == 0;
-      pending.Clear();
-      // A field still being edited would write its old number back.
-      refocusName = null;
-      EditorGUIUtility.editingTextField = false;
-      GUIUtility.keyboardControl = 0;
-      ignoreEntriesUntil = EditorApplication.timeSinceStartup + PopPauseSeconds;
-      Repaint();
-    }
+    Header("+Leaves door", 90, Tips[9]);
     EditorGUILayout.EndHorizontal();
     EditorGUILayout.EndScrollView();
 
@@ -537,7 +534,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
       MonsterTuning.Row applied = MonsterTuningStore.Get(type);
       MonsterTuning.Row tuned = pending.TryGetValue(type, out MonsterTuning.Row waiting)
           ? waiting
-          : MonsterTuningStore.UseDosValues || MonsterTuningStore.IsTuned(type)
+          : MonsterTuningStore.IsDos(type) || MonsterTuningStore.IsTuned(type)
               ? applied : MonsterTuning.CodeRed(type);
       MonsterTuning.Row standard = MonsterTuningStore.DefaultOf(type);
       float tick = MonsterTuningStore.SecondsPerTick;
@@ -561,10 +558,26 @@ public sealed class MonsterOverviewWindow : EditorWindow
         PlayAttackSound(data?.attackSoundPath);
       }
       Cell(dos.Name + (data == null ? " (idle)" : ""), 120);
+      bool rowDos = MonsterTuningStore.IsDos(type);
+      var rowStyle = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
+      rowStyle.normal.textColor = rowStyle.hover.textColor = rowStyle.active.textColor =
+          rowStyle.focused.textColor = rowDos ? Color.green : Color.red;
+      if (GUILayout.Button(rowDos ? "Dos" : "CodeRed", rowStyle, GUILayout.Width(70)))
+      {
+        MonsterTuningStore.SetDos(type, !rowDos);
+        pending.Remove(type);
+        // A field still being edited would write its old number back.
+        refocusName = null;
+        EditorGUIUtility.editingTextField = false;
+        GUIUtility.keyboardControl = 0;
+        ignoreEntriesUntil = EditorApplication.timeSinceStartup + PopPauseSeconds;
+        Repaint();
+        GUIUtility.ExitGUI();
+      }
       Cell(firstLevels.TryGetValue(type, out int firstLevel) ? firstLevel.ToString() : "-", 38);
       // The "+" fields show the value itself and are stored as the added part.
       // The column before each one always keeps the DOS value.
-      EditorGUI.BeginDisabledGroup(MonsterTuningStore.UseDosValues); // Dos: read only
+      EditorGUI.BeginDisabledGroup(rowDos); // Dos: read only
       EditorGUI.BeginChangeCheck();
       Cell(dos.Health.ToString(), 45);
       int health = Field(dos.Health + tuned.healthBonus, dos.Health + standard.healthBonus, dos.Health + applied.healthBonus, 55, Pulses(type, 0)) - dos.Health;
@@ -607,17 +620,12 @@ public sealed class MonsterOverviewWindow : EditorWindow
       Cell("100", 66);
       int damage = Field(tuned.damagePercent, standard.damagePercent, applied.damagePercent, 76, Pulses(type, 7));
       Tip(7);
-      int dosDoor = MonsterTuning.DosDoorDamage;
-      Cell(dosDoor.ToString(), 66);
-      int door = Field(dosDoor + tuned.doorDamageBonus, dosDoor + standard.doorDamageBonus,
-          dosDoor + applied.doorDamageBonus, 76, Pulses(type, 8)) - dosDoor;
-      Tip(8);
       // Dos: a monster never leaves at once.
       int stays = tuned.doorStays;
       GUIStyle leaveStyle = White(GUI.skin.button);
       leaveStyle.normal.textColor = leaveStyle.hover.textColor = leaveStyle.active.textColor =
           leaveStyle.focused.textColor = ValueColor(stays, standard.doorStays, applied.doorStays);
-      string leaves = MonsterTuningStore.UseDosValues || stays != 0 ? "No" : "Yes";
+      string leaves = rowDos || stays != 0 ? "No" : "Yes";
       if (GUILayout.Button(leaves, leaveStyle, GUILayout.Width(90))) stays = 1 - stays;
       Tip(9);
       if (EditorGUI.EndChangeCheck())
@@ -627,7 +635,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
           healthBonus = health, defenseBonus = defense, attackBonus = attackValue,
           poisonBonus = poison,
           attackWaitTicks = attack, damagePercent = damage,
-          doorDamageBonus = door, doorStays = stays
+          doorDamageBonus = tuned.doorDamageBonus, doorStays = stays
         };
         int[] typed = Columns(row);
         MonsterTuning.Clamp(row); // cuts the row down to the limits

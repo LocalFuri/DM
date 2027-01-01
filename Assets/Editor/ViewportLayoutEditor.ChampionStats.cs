@@ -733,6 +733,7 @@ public partial class ViewportLayoutEditor
           }
         }
     }
+    if (IsChampionBones(itemType)) itemType = "Bones"; // "Wuuf Bones" and the like
     isWeapon = false; itemClass = 0; kineticEnergy = 0;
     if (string.IsNullOrEmpty(itemType)
         || !previewItemThrowInfo.TryGetValue(NormalizeChampionAssetKey(itemType), out var found))

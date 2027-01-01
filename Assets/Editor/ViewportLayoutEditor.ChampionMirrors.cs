@@ -462,7 +462,7 @@ public partial class ViewportLayoutEditor
   private MonsterStepResult TryFollowPreviewPartyFootstep(DosMonsterPlacementRow monster, double now)
   {
     var position = new Vector2Int(monster.x, monster.y);
-    double lifetime = aggressiveMonsterAi ? AggressivePartyFootstepLifetime : PreviewPartyFootstepLifetime;
+    double lifetime = aggressiveMonsterAi && !MonsterTuningStore.IsDos(monster.type) ? AggressivePartyFootstepLifetime : PreviewPartyFootstepLifetime;
     for (int i = previewPartyFootsteps.Count - 1; i >= 0; i--)
     {
       var step = previewPartyFootsteps[i];

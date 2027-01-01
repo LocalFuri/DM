@@ -132,6 +132,7 @@ public partial class ViewportLayoutEditor
       window.championHeldItemOverEye = false;
       window.championEyeMoved = false;
       window.championEyeMiddle = true;
+      window.championEyeStatsVisible = false; // Owner 2027-01-01: stats only while held.
     }
 
     if (window.championMouthPressed)
@@ -768,7 +769,7 @@ public partial class ViewportLayoutEditor
         championEyePressed = true;
         championEyeMoved = true;
         championEyeMiddle = false;
-        championEyeStatsVisible = !championEyeStatsVisible;
+        championEyeStatsVisible = true; // Owner 2027-01-01: the eye only shows stats.
         championMouthPressed = false;
         PresentEditModePreviewToGameView();
         Repaint();

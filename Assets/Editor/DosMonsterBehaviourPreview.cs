@@ -255,7 +255,7 @@ public static class DosMonsterBehaviourPreview
       // First contact: move-to-attack delay before the first strike.
       // Owner 2026-12-31: none in CodeRed mode (Monster + only).
       s.phase = Phase.WaitingToAttack;
-      s.nextTick = Aggressive && !MonsterTuningStore.UseDosValues ? tickClock
+      s.nextTick = Aggressive && !MonsterTuningStore.IsDos(t.type) ? tickClock
           : tickClock + Math.Max(1, t.moveToAttackDelay + random.Next(2)) * AttackWaitFactor(t);
       return;
     }

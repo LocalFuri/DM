@@ -190,39 +190,66 @@ public partial class ViewportLayoutEditor
     previewPotionPower = new Dictionary<string, int>();
     foreach (var n in saved.potionPowers) previewPotionPower[n.key] = n.value;
     EmptyFlasksWithoutPower();
-    RemoveDroppedDeadItems();
+    RemoveFloorBones();
+    ReturnDeadItemsAfterReload();
+  }
+
+  // Owner 2027-01-01: after a recompile no champion's bones stay on the ground.
+  private void RemoveFloorBones()
+  {
+    foreach (string id in new List<string>(previewMovedFloorItemOrder))
+      if (previewMovedFloorItems.TryGetValue(id, out FloorItemPlacement item)
+          && IsChampionBones(item.type))
+        RemoveItemEverywhere(id);
   }
 
   private const string PrefsDeadDropsKey = "ViewportLayoutEditor.DeadDrops";
 
-  // One line per dropped item: id, x, y, level.
+  // One line per dropped item: id, x, y, level, hero, slot x, slot y.
   private void SaveDeadDrops()
   {
     var lines = new List<string>();
     foreach (var pair in deadChampionDrops)
     {
       Vector3Int place = deadChampionDropPlace[pair.Key];
-      foreach (var (id, _) in pair.Value)
-        lines.Add(id + "\t" + place.x + "\t" + place.y + "\t" + place.z);
+      foreach (var (id, slot) in pair.Value)
+        lines.Add(id + "\t" + place.x + "\t" + place.y + "\t" + place.z + "\t"
+            + pair.Key + "\t" + slot.x + "\t" + slot.y);
     }
     EditorPrefs.SetString(PrefsDeadDropsKey, string.Join("\n", lines));
   }
 
-  // Owner 2026-12-31: after a recompile the dead champion is alive again, so
-  // what he dropped and his bones are deleted. Items taken or moved away stay.
-  private void RemoveDroppedDeadItems()
+  // Owner 2027-01-01: after a recompile the dead champion is alive again, so
+  // what still lies where he died goes back to him, as on Revive. Nothing he
+  // carried is deleted.
+  private void ReturnDeadItemsAfterReload()
   {
     string text = EditorPrefs.GetString(PrefsDeadDropsKey, string.Empty);
     if (string.IsNullOrEmpty(text)) return;
-    EditorPrefs.DeleteKey(PrefsDeadDropsKey);
+    deadChampionDrops.Clear();
+    deadChampionDropPlace.Clear();
     foreach (string line in text.Split('\n'))
     {
       string[] part = line.Split('\t');
-      if (part.Length == 4 && previewMovedFloorItems.TryGetValue(part[0], out FloorItemPlacement item)
-          && item.x.ToString() == part[1] && item.y.ToString() == part[2]
-          && item.level.ToString() == part[3])
-        RemoveItemEverywhere(part[0]);
+      if (part.Length != 7 || !int.TryParse(part[1], out int x) || !int.TryParse(part[2], out int y)
+          || !int.TryParse(part[3], out int level) || !int.TryParse(part[5], out int slotX)
+          || !int.TryParse(part[6], out int slotY)) continue;
+      if (!deadChampionDrops.TryGetValue(part[4], out var dropped))
+        deadChampionDrops[part[4]] = dropped = new List<(string id, Vector2Int slot)>();
+      dropped.Add((part[0], new Vector2Int(slotX, slotY)));
+      deadChampionDropPlace[part[4]] = new Vector3Int(x, y, level);
     }
-    SaveItemSession();
+    EditorApplication.delayCall += () =>
+    {
+      if (this == null) return;
+      foreach (string name in new List<string>(deadChampionDrops.Keys))
+      {
+        HeroDefinition hero = HeroDatabase.GetByName(name);
+        if (hero != null) ReturnDeadChampionItems(hero);
+      }
+      SaveItemSession();
+      RefreshEditModePreview();
+      Repaint();
+    };
   }
 }

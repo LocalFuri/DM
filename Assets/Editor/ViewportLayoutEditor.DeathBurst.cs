@@ -23,7 +23,8 @@ public partial class ViewportLayoutEditor
   // burst again.
   // TESTING (owner 2026-12-29): switched on again. The burst is "Monster +" only.
   private static readonly bool ScreamerBurstSwitch = true;
-  private bool ScreamerBurstEnabled => ScreamerBurstSwitch && aggressiveMonsterAi;
+  private bool BurstEnabled(bool mummy) => ScreamerBurstSwitch && !MonsterTuningStore.IsDos(
+      mummy ? MonsterAttackRules.MummyType : MonsterAttackRules.ScreamerType);
   // After the death cloud the slices fall from mid height to the floor.
   private const double ScreamerDropStepSeconds = 0.03;
   private const int ScreamerDropSteps = 5; // a 0.15 s fall (owner 2026-12-29)
@@ -53,8 +54,8 @@ public partial class ViewportLayoutEditor
     // itself (when switched on) stays "Monster +" only and needs its frames.
     bool mummy = monster.type == MonsterAttackRules.MummyType;
     if (!mummy && monster.type != MonsterAttackRules.ScreamerType) return null;
-    if (mummy && !ScreamerBurstEnabled) return null; // original: plain death cloud
-    if (ScreamerBurstEnabled && !TryLoadBurstFrames(mummy)) return null;
+    if (mummy && !BurstEnabled(mummy)) return null; // original: plain death cloud
+    if (BurstEnabled(mummy) && !TryLoadBurstFrames(mummy)) return null;
     return new ScreamerBurstPicture
     {
       mummy = mummy, frameCount = mummy ? MummyBurstSequence.Length : ScreamerBurstFrames,

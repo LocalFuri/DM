@@ -1001,7 +1001,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private string reincarnationFirstName = string.Empty;
   private string reincarnationTitle = string.Empty;
   // Temporary ViewEdit override for testing rune combinations. Use -1 to restore normal mana.
-  private static readonly int PreviewSpellTestMana = 800;
+  private static readonly int PreviewSpellTestMana = -1;
   private const bool ClearInvalidSpellDraftOnCast = true;
   private const string PrefsLearnedSpellRecipesKey = "ViewportLayoutEditor.LearnedSpellRecipes";
   // Owner 2026-12-11: false = "DOS Spell" (every valid spell is cast),
@@ -2565,6 +2565,7 @@ public partial class ViewportLayoutEditor : EditorWindow
       previewGraphicChangedThisFrame = false;
     }
 
+    DrawMonsterModeRow(); // owner 2027-01-01: last line of the list
     EditorGUILayout.EndScrollView();
 
     if (scrollToBottomOnNextRepaint
@@ -4359,7 +4360,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   [System.NonSerialized] private bool monsterTestEnabled;
   // Owner 2026-12-31: the Dos/CodeRed toggle of the Monster Overview is the
   // only monster switch; CodeRed is the former "Monster +".
-  private bool aggressiveMonsterAi => !MonsterTuningStore.UseDosValues;
+  private bool aggressiveMonsterAi => MonsterTuningStore.AnyCodeRed;
   private readonly List<(Vector2Int from, Vector2Int to, double time, long sequence)> previewPartyFootsteps =
       new List<(Vector2Int from, Vector2Int to, double time, long sequence)>(MaxPreviewPartyFootsteps);
   private long previewPartyFootstepSequence;

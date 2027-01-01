@@ -2388,6 +2388,7 @@ private static void HandleGameViewPointerDown(
     foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
     {
       if (monster.level != sourceLevel || !monster.lastDetectedParty.HasValue
+          || MonsterTuningStore.IsDos(monster.type) // Dos: no pursuit between levels
           || Mathf.Abs(monster.x - departure.x) + Mathf.Abs(monster.y - departure.y) > 2)
         continue;
 

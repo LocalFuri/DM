@@ -348,7 +348,7 @@ public partial class ViewportLayoutEditor
       return false;
     // Owner 2026-12-31: in CodeRed the monster leaves the doorway at once, so
     // the door closes without hurting it.
-    if (!type.invincible && aggressiveMonsterAi && !MonsterTuningStore.UseDosValues
+    if (!type.invincible && aggressiveMonsterAi && !MonsterTuningStore.IsDos(monster.type)
         && MonsterTuningStore.Get(monster.type).doorStays == 0
         && TryLeapFromPreviewDoor(monster))
       return false;
@@ -419,7 +419,8 @@ public partial class ViewportLayoutEditor
     }
 
     if (monster.stationary
-        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type, aggressiveMonsterAi,
+        || !DosMonsterBehaviourPreview.TryGetPursuitSettings(monster.type,
+            aggressiveMonsterAi && !MonsterTuningStore.IsDos(monster.type),
             previewDungeonLightStage - 1,
             out int sight, out int scentRange,
             out bool see360, out bool adjacentAwareness, out double delay))
@@ -664,19 +665,19 @@ public partial class ViewportLayoutEditor
   // the Console.
   private void LogMonsterReset()
   {
-    string mode = MonsterTuningStore.UseDosValues ? "Dos" : "CodeRed";
     if (dosMonsterPreviewData == null)
     {
-      Debug.LogWarning("MONSTER RESET (" + mode + "): no monster data loaded.");
+      Debug.LogWarning("MONSTER RESET: no monster data loaded.");
       return;
     }
-    var text = new System.Text.StringBuilder("MONSTER RESET (" + mode + "), level " + previewDungeonLevel);
+    var text = new System.Text.StringBuilder("MONSTER RESET, level " + previewDungeonLevel);
     int listed = 0;
     foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
     {
       if (item == null || item.count <= 0 || item.level != previewDungeonLevel) continue;
       ApplyPreviewMonsterHealthTuning(item);
-      text.Append("\n" + item.name + " at " + item.x + "," + item.y + ", health ");
+      text.Append("\n" + item.name + " (" + (MonsterTuningStore.IsDos(item.type) ? "Dos" : "CodeRed")
+          + ") at " + item.x + "," + item.y + ", health ");
       for (int member = 0; member < item.count; member++)
         text.Append((member > 0 ? " / " : "")
             + (item.health != null && member < item.health.Length ? item.health[member].ToString() : "?"));
@@ -684,6 +685,37 @@ public partial class ViewportLayoutEditor
     }
     if (listed == 0) text.Append("\nno monsters on this level");
     Debug.Log(text.ToString());
+  }
+
+  // Owner 2027-01-01: last line of the ViewEdit buttons, one Dos/CodeRed
+  // switch per monster type of this level (same setting as Monster Overview).
+  private void DrawMonsterModeRow()
+  {
+    if (dosMonsterPreviewData == null) return;
+    var types = new SortedSet<int>();
+    foreach (DosMonsterPlacementRow item in GetViewEditMonsterPlacements(dosMonsterPreviewData))
+      if (item != null && item.level == previewDungeonLevel && item.type >= 0
+          && item.type < DM.Dungeon.MonsterTuning.DosValues.Length)
+        types.Add(item.type);
+    if (types.Count == 0) return;
+    EditorGUILayout.BeginHorizontal();
+    foreach (int type in types)
+    {
+      bool dos = MonsterTuningStore.IsDos(type);
+      var style = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
+      style.normal.textColor = style.hover.textColor = style.active.textColor =
+          style.focused.textColor = dos ? Color.green : Color.red;
+      var label = new GUIContent(DM.Dungeon.MonsterTuning.DosValues[type].Name
+          + (dos ? ": Dos" : ": CodeRed"), "Click to switch this monster.");
+      if (GUILayout.Button(label, style, GUILayout.ExpandWidth(false)))
+      {
+        MonsterTuningStore.SetDos(type, !dos);
+        RefreshEditModePreview();
+        RepaintGameViews();
+        Repaint();
+      }
+    }
+    EditorGUILayout.EndHorizontal();
   }
 
   private DM.Champions.MeleeDamageRules.Monster TunedMonsterStats(int type)
@@ -734,7 +766,7 @@ public partial class ViewportLayoutEditor
       ApplyPreviewMonsterHealthTuning(item);
       // Owner 2026-12-31: in CodeRed a monster leaves a doorway the moment its
       // door starts to close.
-      if (aggressiveMonsterAi && !MonsterTuningStore.UseDosValues && previewMiniMap != null
+      if (aggressiveMonsterAi && !MonsterTuningStore.IsDos(item.type) && previewMiniMap != null
           && previewMiniMap.TryGetDoorData(item.x, item.y, out DungeonMap.DoorData closing)
           && closing.IsClosing && MonsterTuningStore.Get(item.type).doorStays == 0
           && TryLeapFromPreviewDoor(item))
@@ -1119,10 +1151,10 @@ public partial class ViewportLayoutEditor
       strength = anchor.strength,
       nextTick = GameTime + MonsterDeathCloudTickSeconds,
       // The scream burst starts on the hit; only a plain cloud waits for the spell.
-      afterBurst = anchor.burst != null && ScreamerBurstEnabled ? null : killingSpell,
+      afterBurst = anchor.burst != null && BurstEnabled(anchor.burst.mummy) ? null : killingSpell,
       scream = anchor.burst,
       // Burst off: count its pictures as shown, so only the cloud runs.
-      screamFrame = ScreamerBurstEnabled ? 0 : ScreamerBurstFrames
+      screamFrame = anchor.burst != null && BurstEnabled(anchor.burst.mummy) ? 0 : ScreamerBurstFrames
     });
   }
 
@@ -1164,7 +1196,7 @@ public partial class ViewportLayoutEditor
           break;
         }
         cloud.strength -= 40;
-        if (cloud.scream != null && ScreamerBurstEnabled)
+        if (cloud.scream != null && BurstEnabled(cloud.scream.mummy))
         {
           cloud.nextTick = now + ScreamerCloudFrameSeconds; // one frame per update, none skipped
           break;
