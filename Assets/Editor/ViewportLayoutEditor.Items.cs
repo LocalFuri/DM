@@ -1815,7 +1815,7 @@ public partial class ViewportLayoutEditor
     }
     item.landingTime = GameTime + GenericThrowStepSeconds;
     // Owner 2026-12-31: a slow screen update must not eat a Club picture's time.
-    item.holdStepTimer = NormalizeChampionAssetKey(item.itemType) == "CLUB";
+    item.holdStepTimer = UsesProjectilePictures(item.itemType);
     item.stepStartedAt = GameTime;
     if (!awardThrowingExperience) { }
     else if (throwerPartySlot >= 0)
@@ -1905,7 +1905,7 @@ public partial class ViewportLayoutEditor
         item.holdStepTimer = false;
         if (item.flightStage > 0) clubFlyDrawSeconds = now - item.stepStartedAt;
         bool landsNext = item.flightStage > 0 && item.remainingRange <= item.decay;
-        item.landingTime = now + System.Math.Max(0.0, ThrownClubRules.PictureSeconds
+        item.landingTime = now + System.Math.Max(0.0, ProjectilePictureSeconds(item.itemType)
             - (landsNext ? clubLandDrawSeconds : clubFlyDrawSeconds));
         continue;
       }
@@ -1973,7 +1973,7 @@ public partial class ViewportLayoutEditor
           item.landingCorner = ThrowCornerName(newCorner);
           item.flightStage++;
           item.landingTime = now + GenericThrowStepSeconds;
-          item.holdStepTimer = NormalizeChampionAssetKey(item.itemType) == "CLUB";
+          item.holdStepTimer = UsesProjectilePictures(item.itemType);
           item.stepStartedAt = now;
           TraceUnityThrow("STEP_END", item);
           changed = true;
@@ -2021,8 +2021,8 @@ public partial class ViewportLayoutEditor
           : closedDoorAhead
           ? GetFarCornerNextToDoor(item.direction, item.right)
           // Owner 2026-12-31: a Club lands on the corner it flew over, as in
-          // CSBwin Timer.cpp MissileTimer.
-          : item.silentWallDrop || NormalizeChampionAssetKey(item.itemType) == "CLUB"
+          // CSBwin Timer.cpp MissileTimer. Owner 2027-01-01: blades too.
+          : item.silentWallDrop || UsesProjectilePictures(item.itemType)
               ? item.landingCorner
               : FloorForwardVisibleCornerForFacing(item.direction, item.right);
       // Prefer the physical item's saved type, not a newly allocated object.
@@ -2063,7 +2063,15 @@ public partial class ViewportLayoutEditor
       MoveItemInstance(physical, "Floor", level: item.level,
           tileX: item.tileX, tileY: item.tileY, corner: corner);
       // Wall collision or maximum-range landing: play the category's impact once.
-      if (!item.silentWallDrop && NormalizeChampionAssetKey(item.itemType) == "CLUB")
+      // Owner 2027-01-01: the owner counts the party's own square as F2. A Club is
+      // heard up to F5 (three squares ahead); farther away it makes no sound.
+      // Owner 2027-01-01: the same for the Falchion and Sword.
+      if (!item.silentWallDrop && UsesProjectilePictures(item.itemType)
+          && System.Math.Abs(item.tileX - previewX) + System.Math.Abs(item.tileY - previewY) > 3)
+      {
+        // No thud.
+      }
+      else if (!item.silentWallDrop && UsesProjectilePictures(item.itemType))
       {
         clubThudCategory = item.impactCategory;
         clubThudDistance = Mathf.Clamp((item.flightStage + 1) / 2, 0, MaximumItemThrowDistance);

@@ -230,7 +230,13 @@ public partial class ViewportLayoutEditor
     bool canUseEitherHand = allowOrdinaryWorldItem && fromWorld && !HasPickedUpTorchOnCursor();
     if (!IsAutomaticAttackHandWeapon(heldName) && !canUseEitherHand) return false;
     Vector2Int destination = new Vector2Int(ChampionSheetRightHandX, ChampionSheetRightHandY);
-    if (!IsChampionAttackHandEmpty(target.Name))
+    if (!IsChampionAttackHandEmpty(target.Name) && allowOrdinaryWorldItem)
+    {
+      // Owner 2027-01-01: a weapon clicked on a champion's box goes to the
+      // action hand, or with that hand full to a free all-purpose slot.
+      if (!TryFindFreeChampionBackpackSlot(target, out destination)) return false;
+    }
+    else if (!IsChampionAttackHandEmpty(target.Name))
     {
       if (!canUseEitherHand
           || !IsChampionHandEmpty(target.Name, ChampionSheetLeftHandX, ChampionSheetLeftHandY))
@@ -274,6 +280,8 @@ public partial class ViewportLayoutEditor
     HideHeldItemPointerOverlay();
     Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
     BeginChampionAutoHighlight(target.Name, destination);
+    Debug.Log("WEAPON HERO CLICK: " + heldName + " -> " + target.Name
+        + " slot " + destination.x + "," + destination.y);
     return true;
   }
 

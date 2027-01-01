@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DM.Champions;
 using DM.Dungeon;
 using UnityEditor;
@@ -15,6 +16,44 @@ public partial class ViewportLayoutEditor
     "Wooden_projectile_side_44x45"
   };
 
+  // Owner 2027-01-01: Falchion and Sword, same picture order (angled A, B, side).
+  private static readonly string[] BladeProjectileNames =
+  {
+    "Blade_projectile_angled_A_34x17", "Blade_projectile_angled_B_38x18",
+    "Blade_projectile_side_84x18"
+  };
+
+  // Blade middle height per step (screen rows). Steps 1-3 measured in the DOS
+  // clip "Blade F2 cut.avi"; steps 4-6 are estimates.
+  private static readonly int[] BladeStageCenterY = { 72, 73, 75, 76, 77, 78 };
+
+  // Steps 2, 4 and 5 flying away: cut from the DOS clips "Blade F2 cut.avi" and
+  // "blade f3.avi", with their place on screen (right side; left is mirrored).
+  private static readonly Dictionary<int, (string name, int left, int top)> BladeAwaySteps =
+      new Dictionary<int, (string, int, int)>
+  {
+    { 1, ("Blade_projectile_away_step2_26x15", 138, 66) },
+    { 3, ("Blade_projectile_away_step4_17x9", 129, 71) },
+    { 4, ("Blade_projectile_away_step5_12x7", 128, 72) }
+  };
+
+  // Time per blade picture. Lower than the Club's 16/70 s: our recordings showed
+  // each blade picture about 3 frames longer than in DOS (owner 2027-01-01).
+  private const double BladePictureSeconds = 13.0 / 70.0;
+
+  private static double ProjectilePictureSeconds(string itemType)
+  {
+    return NormalizeChampionAssetKey(itemType) == "CLUB"
+        ? ThrownClubRules.PictureSeconds : BladePictureSeconds;
+  }
+
+  // Items that fly with these pictures and the Club's timing and landing corner.
+  private static bool UsesProjectilePictures(string itemType)
+  {
+    string key = NormalizeChampionAssetKey(itemType);
+    return key == "CLUB" || key == "FALCHION" || key == "SWORD";
+  }
+
   // The six flight pictures DOS draws, measured in the DOS clips (right side):
   // size, centre x, and the screen row below the picture. The sizes of the
   // angled pictures A and B are measured pixel sizes. The side picture (and B in
@@ -28,10 +67,12 @@ public partial class ViewportLayoutEditor
   private static readonly float[] ClubStageCenterX = { 158f, 148f, 140f, 136f, 132f, 129f };
   private static readonly int[] ClubStageBottom = { 81, 81, 81, 81, 80, 81 };
 
-  // True when the item is a Club, drawn or not.
+  // True when the item is a Club, Falchion or Sword, drawn or not.
   private bool TryBlitClubFlight(Color32[] pixels, SuspendedThrownItem item)
   {
-    if (NormalizeChampionAssetKey(item.itemType) != "CLUB") return false;
+    string key = NormalizeChampionAssetKey(item.itemType);
+    bool blade = key == "FALCHION" || key == "SWORD";
+    if (!blade && key != "CLUB") return false;
     if (item.flightStage < 0 || item.flightStage >= ClubStageSize32.Length) return true;
 
     int partyFacing = (int)previewFacing;
@@ -41,7 +82,20 @@ public partial class ViewportLayoutEditor
     ThrownClubRules.Choose(partyFacing, (int)item.direction, item.tileX, item.tileY,
         relative, System.Math.Sign(side), out int picture, out bool flip, out bool mirror);
 
-    string path = ClubProjectileFolder + ClubProjectileNames[picture] + ".png";
+    // Owner 2027-01-01, DOS clip: flying away a blade keeps picture B, upright,
+    // on every square (the Club alternates). Toward the party is not compared.
+    if (blade && picture != ThrownClubRules.Side)
+    {
+      picture = ThrownClubRules.AngledB;
+      flip = false;
+    }
+
+    int stage = item.flightStage;
+    (string name, int left, int top) exact = default;
+    bool cut = blade && picture != ThrownClubRules.Side
+        && BladeAwaySteps.TryGetValue(stage, out exact);
+    string path = ClubProjectileFolder
+        + (cut ? exact.name : (blade ? BladeProjectileNames : ClubProjectileNames)[picture]) + ".png";
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     if (texture == null || !texture.isReadable)
     {
@@ -49,22 +103,24 @@ public partial class ViewportLayoutEditor
       return true;
     }
 
-    int stage = item.flightStage;
     int width = (texture.width * ClubStageSize32[stage] + 16) / 32;
     int height = (texture.height * ClubStageSize32[stage] + 16) / 32;
-    if (picture == ThrownClubRules.AngledA)
+    // The measured sizes below belong to the Club; blades use the size in 32nds.
+    if (!blade && picture == ThrownClubRules.AngledA)
     {
       width = ClubStageWidthA[stage];
       height = ClubStageHeightA[stage];
     }
-    else if (picture == ThrownClubRules.AngledB && stage < ClubStageWidthB.Length)
+    else if (!blade && picture == ThrownClubRules.AngledB && stage < ClubStageWidthB.Length)
     {
       width = ClubStageWidthB[stage];
       height = ClubStageHeightB[stage];
     }
-    int left = Mathf.FloorToInt(ClubStageCenterX[stage] - width * 0.5f);
+    if (cut) { width = texture.width; height = texture.height; } // drawn as it is
+    int left = cut ? exact.left : Mathf.FloorToInt(ClubStageCenterX[stage] - width * 0.5f);
     if (!item.right) left = 224 - left - width;
     int top = ClubStageBottom[stage] - height;
+    if (blade) top = cut ? exact.top : BladeStageCenterY[stage] - height / 2;
 
     Color32[] source = texture.GetPixels32(); // rows run bottom up
     for (int sy = 0; sy < height; sy++)

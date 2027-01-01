@@ -1600,6 +1600,7 @@ public partial class ViewportLayoutEditor
       DelayDeadPanel(pendingDeadDrops[i].hero.Name, i);
     pendingDeadDrops.Clear();
     PassLeadershipFromDeadChampion();
+    OpenRestoreMenuIfPartyDead();
   }
 
   private void DamagePreviewPartyByFire(int energy, bool lightning = false)

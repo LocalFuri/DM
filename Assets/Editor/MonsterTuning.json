@@ -12,6 +12,19 @@
             "damagePercent": 100,
             "doorDamageBonus": 0,
             "doorStays": 0
+        },
+        {
+            "type": 10,
+            "sightBonus": 0,
+            "healthBonus": 0,
+            "defenseBonus": 0,
+            "attackBonus": 0,
+            "poisonBonus": 0,
+            "moveWaitTicks": 0,
+            "attackWaitTicks": 0,
+            "damagePercent": 100,
+            "doorDamageBonus": 0,
+            "doorStays": 0
         }
     ]
 }

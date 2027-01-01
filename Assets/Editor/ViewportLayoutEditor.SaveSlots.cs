@@ -159,6 +159,8 @@ public partial class ViewportLayoutEditor
   public bool ReadSaveSlot(int slot)
   {
     string path = SaveSlotPath(slot, ".json");
+    // A dead party cannot put an item down, and loading replaces all items.
+    if (File.Exists(path) && IsWholePartyDead()) ClearPointerItem();
     if (!File.Exists(path) || HasAnyItemOnCursor()) return false;
     SavedGame saved = JsonUtility.FromJson<SavedGame>(File.ReadAllText(path));
     if (saved == null || saved.champions == null || string.IsNullOrEmpty(saved.items))

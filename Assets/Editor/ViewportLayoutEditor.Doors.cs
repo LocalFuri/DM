@@ -191,13 +191,10 @@ public partial class ViewportLayoutEditor
       dosDoorButtonBlockedPressGameView = null;
     if (dosDoorButtonPressActive && (EditorWindow.focusedWindow != dosDoorButtonPressGameView
         || !IsDosDoorButtonPressTargetValid())) CancelDosDoorButtonPress(true);
-    if (previewMiniMap == null || !previewMiniMap.HasMovingDoors)
-      doorMotionBlockedSoundPlayed = false;
     if (Application.isPlaying || previewMiniMap == null) return;
     if (lastDoorVisualSignature == null) lastDoorVisualSignature = GetDoorVisualSignature();
     bool doorAnimationChanged = previewMiniMap.AdvanceDoorOpeningAnimations(elapsed, DoorStepMilliseconds,
         PlayDoorRattlePreview, DoorAnimationFrames > 4, TryCrushPreviewMonster);
-    if (!previewMiniMap.HasMovingDoors) doorMotionBlockedSoundPlayed = false;
     if (!doorAnimationChanged)
     {
       lastDoorVisualSignature = null;

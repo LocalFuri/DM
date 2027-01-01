@@ -54,7 +54,6 @@ public partial class ViewportLayoutEditor : EditorWindow
   private const bool DoorMotionBlockedSoundEnabled = true;
   private const bool WallBlockedSoundEnabled = false;
   private const string NavigationBlockedSoundPath = "Assets/Audio/Party_Damaged.wav";
-  private bool doorMotionBlockedSoundPlayed;
   private bool navigationBlockedSoundMissingReported;
   private double nextWallBlockedSoundTime;
 

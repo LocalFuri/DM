@@ -728,7 +728,8 @@ namespace DM.Dungeon
               && (tile.Raw & 0x01) != 0);
     }
 
-    // D21: the party cannot navigate while any door on this map is animating.
+    // Owner 2027-01-01: moving doors no longer stop the party (D21 removed);
+    // only the moving door's own square cannot be entered.
     public bool HasMovingDoors
     {
       get
@@ -743,7 +744,7 @@ namespace DM.Dungeon
     // CanEnter remains geometric for explicit editor poses and map loading.
     public bool CanTraverseTo(int x, int y)
     {
-      if (HasMovingDoors || !CanEnter(x, y)) return false;
+      if (!CanEnter(x, y)) return false;
       if (GetTile(x, y).SourceType != DungeonSourceTileType.Door) return true;
       // Missing door data is not permission to walk through a door.
       if (!TryGetDoorData(x, y, out DoorData door)) return false;
@@ -778,7 +779,6 @@ namespace DM.Dungeon
 
     public void TurnLeft()
     {
-      if (HasMovingDoors) return;
       PlayerFacing = PlayerFacing switch
       {
         DungeonFacing.North => DungeonFacing.West,
@@ -791,7 +791,6 @@ namespace DM.Dungeon
 
     public void TurnRight()
     {
-      if (HasMovingDoors) return;
       PlayerFacing = PlayerFacing switch
       {
         DungeonFacing.North => DungeonFacing.East,

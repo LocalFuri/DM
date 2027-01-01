@@ -688,6 +688,8 @@ public sealed class MonsterOverviewWindow : EditorWindow
       {
         pending.Remove(type);
         MonsterTuningStore.Set(MonsterTuningStore.DefaultOf(type));
+        // Owner 2027-01-01: Reset also switches a CodeRed type back to Dos.
+        MonsterTuningStore.SetDos(type, true);
         // A field still being edited would write its old number back.
         refocusName = null;
         EditorGUIUtility.editingTextField = false;

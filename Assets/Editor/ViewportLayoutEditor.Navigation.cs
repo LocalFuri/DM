@@ -41,16 +41,6 @@ public partial class ViewportLayoutEditor
   private bool CanExecuteNavigation(bool isTurn)
   {
     // Check before stairs transitions or navigation cooldowns. No queued move.
-    if (previewMiniMap != null && previewMiniMap.HasMovingDoors)
-    {
-      if (!doorMotionBlockedSoundPlayed)
-      {
-        doorMotionBlockedSoundPlayed = true;
-        PlayNavigationBlockedSound(false);
-      }
-      return false;
-    }
-    doorMotionBlockedSoundPlayed = false;
     double now = GameTime;
     if (isTurn)
     {

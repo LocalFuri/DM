@@ -119,7 +119,7 @@ Keep this file short: one line per item, no timestamps, coordinates or reasoning
 **Poison bomb** (owner rule, differs from DOS, 2026-12-12): ZO VEN needs no flask, the bomb goes to the first free all-purpose slot; Ven Potion can only be thrown and is gone on impact. Cloud and damage not built yet. Creating it approved 2026-12-12.
 **Automatic backpack placement**: counts floor and wall items as occupying their slot (2026-12-12).
 **Eye on floor and wall items**: shows name, weight and torch light power (owner-checked 2026-12-12).
-**Floor items on a champion box**: only weapons go to a hand, everything else to the next free all-purpose slot; a picked-up torch weighs 1.1 kg (2026-12-12).
+**Floor items on a champion box**: only weapons go to a hand, everything else to the next free all-purpose slot; a weapon goes to the action hand, or with it full to a free all-purpose slot, never the other hand (2027-01-01); a picked-up torch weighs 1.1 kg (2026-12-12).
 **Shields**: Ya potion (drinker only) and party shield spell, blue dashed status box frame (2026-12-12). Fire shield frame green; both: blue and green dashes alternate, gaps kept (approved). Spell shield frame not drawn yet.
 **Held item outside 320x200**: cursor sprite hidden, click ignored without error (2026-12-12).
 **Status-box hands and inventory (as DOS)**: left click on a hand takes, places or swaps (inventory open or closed), never opens it. Right click on a champion's box opens/closes his inventory; right click elsewhere closes it or opens the leader's. A torch dropped on a champion's box goes to the backpack (2026-12-12). Hand boxes checked at every Game View scale; empty-cursor status clicks use the event position, not the polled one.

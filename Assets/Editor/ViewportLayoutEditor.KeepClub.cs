@@ -4,7 +4,8 @@ using UnityEditor;
 using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Testing help, owner 2026-12-31:
-// after a script recompile a thrown Club goes back into Wuuf's action hand.
+// after a script recompile the tested weapon goes back into Wuuf's action hand.
+// Owner 2027-01-01: the tested weapon is now the Falchion (before: the Club).
 // Every other item stays where it was.
 public partial class ViewportLayoutEditor
 {
@@ -21,11 +22,11 @@ public partial class ViewportLayoutEditor
     int x = ChampionSheetRightHandX, y = ChampionSheetRightHandY; // action hand
     if (wuuf == null || !IsChampionHandEmpty(wuuf.Name, x, y)) return;
 
-    // The Club that was put down or thrown last.
+    // The Falchion that was put down or thrown last.
     string id = null;
     for (int i = previewMovedFloorItemOrder.Count - 1; i >= 0 && id == null; i--)
       if (previewMovedFloorItems.TryGetValue(previewMovedFloorItemOrder[i], out FloorItemPlacement moved)
-          && NormalizeChampionAssetKey(moved.type) == "CLUB") id = moved.instanceId;
+          && NormalizeChampionAssetKey(moved.type) == "FALCHION") id = moved.instanceId;
     if (id == null) return;
 
     FloorItemPlacement item = previewMovedFloorItems[id];
@@ -55,7 +56,7 @@ public partial class ViewportLayoutEditor
       previewChampionFloorIds.Remove(id);
       SaveItemSession();
     }
-    else Debug.LogWarning("KEEP CLUB: could not return the Club to " + wuuf.Name + ".");
+    else Debug.LogWarning("KEEP WEAPON: could not return the Falchion to " + wuuf.Name + ".");
     restorePointer();
     RefreshEditModePreview();
     RepaintGameViews();
