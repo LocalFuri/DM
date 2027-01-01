@@ -250,7 +250,7 @@
         {
             "key": "DoorPanelProjection:Set1:L1:O1:F2:Left",
             "dx": 28,
-            "dy": -1,
+            "dy": 0,
             "doorTopMirror": false
         },
         {
@@ -353,6 +353,12 @@
             "key": "DoorPanelProjection:Set2:L13:O1:F3:Right",
             "dx": -2,
             "dy": -1,
+            "doorTopMirror": false
+        },
+        {
+            "key": "DoorTopFrameProjection:F2:Left",
+            "dx": 0,
+            "dy": 0,
             "doorTopMirror": false
         }
     ]

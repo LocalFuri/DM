@@ -768,7 +768,8 @@ public partial class ViewportLayoutEditor
   }
 
   private static Texture2D CompositeDosDoorOrnament(Texture2D panel, DosDoorPanelView view,
-      DosDoorArtworkRule rule, Dictionary<string, GeneratedDoorPanel> generatedDoorPanels)
+      DosDoorArtworkRule rule, Dictionary<string, GeneratedDoorPanel> generatedDoorPanels,
+      Vector2Int shift = default)
   {
     var rect = view.ornament;
     if (rect == null || rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0
@@ -776,7 +777,8 @@ public partial class ViewportLayoutEditor
       throw new InvalidDataException("invalid door ornament geometry for F" + view.depth);
 
     string key = view.path + "|" + rule.ornamentPath + "|F" + view.depth
-        + "|" + rect.x + "," + rect.y + "," + rect.width + "," + rect.height;
+        + "|" + rect.x + "," + rect.y + "," + rect.width + "," + rect.height
+        + "|" + shift.x + "," + shift.y;
     Hash128 panelHash = AssetDatabase.GetAssetDependencyHash(view.path);
     Hash128 ornamentHash = AssetDatabase.GetAssetDependencyHash(rule.ornamentPath);
     if (generatedDoorPanels != null && generatedDoorPanels.TryGetValue(key, out GeneratedDoorPanel cached))
@@ -818,7 +820,7 @@ public partial class ViewportLayoutEditor
 
     Color32[] panelPixels = panel.GetPixels32();
     // Composite before the existing panel lift and clip so the ornament moves with the wood.
-    int firstRow = panel.height - rect.y - rect.height;
+    int firstRow = panel.height - rect.y - shift.y - rect.height;
     int stepX = DosSixBitStep(rule.ornamentWidth, rect.width);
     int stepY = DosSixBitStep(rule.ornamentHeight, rect.height);
     for (int y = 0; y < rect.height; y++)
@@ -829,7 +831,9 @@ public partial class ViewportLayoutEditor
       {
         int sourceX = DosSixBitSample(stepX, x, rule.ornamentWidth);
         Color32 nativePixel = nativePixels[sourceY * rule.ornamentWidth + sourceX];
-        int panelIndex = (firstRow + y) * panel.width + rect.x + x;
+        int panelX = rect.x + shift.x + x, panelY = firstRow + y;
+        if (panelX < 0 || panelX >= panel.width || panelY < 0 || panelY >= panel.height) continue;
+        int panelIndex = panelY * panel.width + panelX;
         if (rule.cutOutColor10 && nativePixel.r == 219 && nativePixel.g == 146 && nativePixel.b == 109)
           panelPixels[panelIndex] = new Color32(219, 146, 109, 0);
         else
@@ -1064,6 +1068,10 @@ public partial class ViewportLayoutEditor
       var reference = new Vector2Int(view.x + lateralX, view.y + lateralY);
       string caption = view.caption.StartsWith("Door ", System.StringComparison.Ordinal)
           ? view.caption.Substring(5) : view.caption;
+      // Owner 2027-01-01: "Wooden Door F2"; the decoration has its own row.
+      foreach (string material in new[] { "Wooden", "Iron" })
+        if (caption.StartsWith(material + " ", System.StringComparison.Ordinal))
+          caption = material + " Door F" + depth;
       if (IsPortcullisCalibrationCaption(caption))
         caption = "Portcullis " + ShortProjectionLabel("F" + depth + laneSuffix)
             + " " + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing);
@@ -1074,6 +1082,14 @@ public partial class ViewportLayoutEditor
       { caption = caption, featureKey = feature, offsetKey = key, reference = reference, offset = offset, inspectionSource = source, inspectionBottomClip = view.sourceBottomClipRows };
       renderedDosDoorFrameRows.Add(inspectionRow);
       Vector2Int dest = reference + offset;
+      try
+      {
+        source = AddDoorOrnamentRow(view, source, calibration, dest, depth, lane, cell,
+            graphicSet, ornament, artworkLevel);
+      }
+      catch (System.Exception ex)
+      { ReportDoorArtworkProblem("door ornament: " + ex.Message); }
+      inspectionRow.inspectionSource = source;
       int lift = 0;
       double fraction = GetQuantizedDoorFraction(door);
       bool sidewaysOpen = !door.OpensVertically && presentationState < 4;
@@ -1121,6 +1137,49 @@ public partial class ViewportLayoutEditor
         }
       }
     }
+  }
+
+  // Owner 2027-01-01: the decoration on a door (arched grid, lock, ...) is an
+  // object of its own in ViewEdit, with its own Set, X and Y. Returns the door
+  // picture as that row wants it: without the decoration, or with it moved.
+  private Texture2D AddDoorOrnamentRow(DosDoorPanelView view, Texture2D door,
+      OrnamentCalibrationJsonStore calibration, Vector2Int dest, int depth, int lane,
+      Viewport17Cell cell, int graphicSet, int ornament, int artworkLevel)
+  {
+    DosDoorArtworkRule rule = FindDosDoorArtworkRule(view);
+    if (door == null || rule.mode != "NativePerDistance" || string.IsNullOrEmpty(rule.ornamentPath))
+      return door;
+    string laneSuffix = lane == 0 ? "" : (lane < 0 ? ":Left" : ":Right");
+    string key = "DoorOrnamentProjection:Set" + graphicSet + ":L" + artworkLevel
+        + ":O" + ornament + ":F" + depth + laneSuffix;
+    string feature = MakePreviewFeatureKey("DoorOrnament:" + previewDungeonLevel + ":F" + depth
+        + laneSuffix, cell.MapX, cell.MapY, null);
+    if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return door;
+    // "Arched_Grid_30x19" is shown as "Arched Grid".
+    string name = System.Text.RegularExpressions.Regex.Replace(
+        Path.GetFileNameWithoutExtension(rule.ornamentPath), @"_\d+x\d+$", "").Replace('_', ' ');
+    string pictureKey = "ornament:" + rule.ornamentPath;
+    if (!generatedDoorPanels.TryGetValue(pictureKey, out GeneratedDoorPanel picture)
+        || picture.texture == null)
+    {
+      var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+      { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
+      texture.LoadImage(File.ReadAllBytes(rule.ornamentPath), false);
+      picture = new GeneratedDoorPanel { texture = texture };
+      generatedDoorPanels[pictureKey] = picture;
+    }
+    renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+    {
+      caption = name + " F" + depth + (lane == 0 ? "" : (lane < 0 ? " L" : " R")),
+      featureKey = feature, offsetKey = key,
+      reference = dest + new Vector2Int(view.ornament.x, view.ornament.y),
+      offset = offset, inspectionSource = picture.texture
+    });
+    bool shown = IsPreviewFeatureEnabled(feature);
+    if (shown && offset == Vector2Int.zero) return door;
+    Texture2D bare = LoadDoorFrameTexture(view.path, view.width, view.height);
+    if (bare == null) return door;
+    return shown ? CompositeDosDoorOrnament(bare, view, rule, generatedDoorPanels, offset) : bare;
   }
 
   // Sideways door, states 1-3 (CSBwin DrawDoor rect[4..9], values from
