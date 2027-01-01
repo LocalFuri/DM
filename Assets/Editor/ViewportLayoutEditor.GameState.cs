@@ -21,8 +21,9 @@ public partial class ViewportLayoutEditor
       EditorPrefs.SetBool(HallPortcullisKey, true);
   }
 
-  private static void ApplyRememberedDoors(DungeonMap map, int level)
+  private void ApplyRememberedDoors(DungeonMap map, int level)
   {
+    ApplyDosRefDoors(map, level);
     if (level != 0 || !HallPortcullisPassed) return;
     if (!map.SetDoorOpen(HallPortcullisX, HallPortcullisY))
       UnityEngine.Debug.LogError("GAME STATE: no door at the Hall portcullis square.");

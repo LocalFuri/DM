@@ -59,10 +59,47 @@ public sealed class DosRefWindow : EditorWindow
   private void OnEnable() => readTime = default(DateTime);
 
   // Also picks up a new DOS save and changes made in ViewEdit.
+  // Which save and which ViewEdit the doors were copied for. Not kept over a
+  // recompile, which reloads the maps, so they are copied again then.
+  [NonSerialized] private DateTime doorsRead;
+  [NonSerialized] private ViewportLayoutEditor doorsSource;
+
+  // Before the party moves: a level loaded by the move gets the doors too.
+  private void CopyDoorsIfChanged()
+  {
+    ReadIfChanged(SavePath);
+    ViewportLayoutEditor source = ViewportLayoutEditor.FindOverviewSource();
+    if (dos == null || source == null || Application.isPlaying
+        || (doorsRead == readTime && doorsSource == source)) return;
+    try
+    {
+      source.SetDosRefDoors(DosSave.ReadDoors(SavePath));
+      doorsRead = readTime;
+      doorsSource = source;
+    }
+    // Tried again at the next update: DOS may be writing the file.
+    catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
+    {
+      error = exception.Message;
+    }
+  }
+
   private void OnInspectorUpdate()
   {
+    CopyDoorsIfChanged();
     CopyIfChanged();
     Repaint();
+  }
+
+  private const string UndoPoseKey = "DM.DosRef.UndoPose"; // "level x y facing"
+
+  private static void UndoPosition(ViewportLayoutEditor source)
+  {
+    string[] parts = SessionState.GetString(UndoPoseKey, string.Empty).Split(' ');
+    if (parts.Length == 4
+        && source.MoveDosRefParty(int.Parse(parts[0]), int.Parse(parts[1]),
+            int.Parse(parts[2]), int.Parse(parts[3])))
+      SessionState.EraseString(UndoPoseKey);
   }
 
   // A new DOS save or another champion in the Unity party starts a copy.
@@ -83,6 +120,12 @@ public sealed class DosRefWindow : EditorWindow
     if (party.Length == 0) return;
     string state = readTime.Ticks + party;
     if (state == SessionState.GetString(CopiedKey, string.Empty)) return;
+    // Owner 2027-01-01: Unity also goes to the level, square and facing of the
+    // save. Not possible while paused; tried again.
+    string before = source.DosRefUnityPose;
+    if (dos.Length > 0 && !source.MoveDosRefParty(
+            dos[0].PartyLevel, dos[0].PartyX, dos[0].PartyY, dos[0].PartyFacing)) return;
+    if (source.DosRefUnityPose != before) SessionState.SetString(UndoPoseKey, before);
     try
     {
       source.CopyDosRefToUnity(dos, SavePath);
@@ -213,6 +256,7 @@ public sealed class DosRefWindow : EditorWindow
       if (GUILayout.Button("Undo copy", GUILayout.Width(100f)))
       {
         source.UndoDosRefCopy();
+        UndoPosition(source);
         GUIUtility.ExitGUI();
       }
     EditorGUILayout.EndHorizontal();

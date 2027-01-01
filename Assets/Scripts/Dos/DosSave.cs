@@ -51,6 +51,12 @@ namespace DM.Dos
     public int WaterServings = -1;
   }
 
+  // A door of the saved dungeon. State: 0 open, 4 closed, 5 destroyed.
+  public struct DosDoor
+  {
+    public int Level, X, Y, State;
+  }
+
   // Item names by the number DOS stores, and where the carried items are.
   internal static class DosItems
   {
@@ -102,8 +108,10 @@ namespace DM.Dos
     // The dungeon closes the save, followed by the sum of its bytes. It starts
     // where that sum matches and its own sizes end exactly at the end of the file.
     // lists[t] = where list t starts, counts[t] = its records. False: not found.
-    public static bool TryFindLists(byte[] file, int from, int[] lists, int[] counts)
+    public static bool TryFindLists(byte[] file, int from, int[] lists, int[] counts,
+        out int dungeon)
     {
+      dungeon = 0;
       int end = file.Length - 2, stored = Word(file, end), sum = 0;
       for (int start = end - 1; start >= from; --start)
       {
@@ -123,7 +131,11 @@ namespace DM.Dos
           counts[t] = Word(file, start + 12 + 2 * t);
           at += RecordBytes[t] * counts[t];
         }
-        if (at + Word(file, start + 2) == end) return true;
+        if (at + Word(file, start + 2) == end)
+        {
+          dungeon = start;
+          return true;
+        }
       }
       return false;
     }
@@ -162,16 +174,47 @@ namespace DM.Dos
   {
     private const int RecordSize = 319, ChampionBytes = 1404;
 
-    public static DosChampion[] Read(string path)
+    // Every door of the saved dungeon. The map squares close the file.
+    public static DosDoor[] ReadDoors(string path)
     {
-      byte[] file;
-      // The game may still have the file open.
+      byte[] file = ReadAll(path);
+      int[] lists = new int[16], counts = new int[16];
+      if (file.Length < 640 || !DosItems.TryFindLists(file, 640, lists, counts, out int dungeon))
+        throw new InvalidDataException("No dungeon found in the DOS save.");
+      var doors = new System.Collections.Generic.List<DosDoor>();
+      int levels = file[dungeon + 4];
+      int squares = file.Length - 2 - Word(file, dungeon + 2);
+      for (int level = 0; level < levels; level++)
+      {
+        int map = dungeon + 44 + 16 * level;
+        int columns = ((Word(file, map + 8) >> 6) & 31) + 1;
+        int rows = ((Word(file, map + 8) >> 11) & 31) + 1;
+        for (int x = 0; x < columns; x++)
+          for (int y = 0; y < rows; y++)
+          {
+            // Column by column; type in the top three bits, 4 is a door.
+            int square = file[squares + Word(file, map) + x * rows + y];
+            if (square >> 5 == 4)
+              doors.Add(new DosDoor { Level = level, X = x, Y = y, State = square & 7 });
+          }
+      }
+      return doors.ToArray();
+    }
+
+    // The game may still have the file open.
+    private static byte[] ReadAll(string path)
+    {
       using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
       using (var copy = new MemoryStream())
       {
         stream.CopyTo(copy);
-        file = copy.ToArray();
+        return copy.ToArray();
       }
+    }
+
+    public static DosChampion[] Read(string path)
+    {
+      byte[] file = ReadAll(path);
       if (file.Length < 640) throw new InvalidDataException("Not a DOS save game: too short.");
 
       byte[] header = Unscramble(file, 256, 256, Word(file, 20), null);
@@ -182,7 +225,7 @@ namespace DM.Dos
       var champions = new DosChampion[Math.Min((int)Word(block, 10), 4)];
       int[] lists = new int[16], counts = new int[16];
       bool hasItems = DosItems.TryFindLists(file,
-          640 + 16 * Word(block, 46) + ChampionBytes, lists, counts);
+          640 + 16 * Word(block, 46) + ChampionBytes, lists, counts, out _);
       for (int i = 0; i < champions.Length; i++)
       {
         int at = i * RecordSize;

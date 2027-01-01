@@ -63,6 +63,17 @@ namespace DM.Dungeon
       return _doors.TryGetValue(new Vector2Int(x, y), out door);
     }
 
+    // A DOS save says how far each door stands (0 open, 4 closed, 5 destroyed).
+    public bool SetDoorState(int x, int y, int state)
+    {
+      if (state < 0 || state > 5 || !TryGetDoorData(x, y, out DoorData door)) return false;
+      door.CurrentState = state;
+      door.Opening = false;
+      door.Closing = false;
+      door.OpeningElapsedSeconds = 0;
+      return true;
+    }
+
     // Remembered game state: put a door straight into the open state.
     public bool SetDoorOpen(int x, int y)
     {
