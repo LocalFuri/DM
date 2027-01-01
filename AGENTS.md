@@ -259,3 +259,5 @@ Also open: merge the three item lists into one; fillable floor flasks; poison bo
 ## History
 `Assets/Editor/Progression.json` holds only open work (pending entries) and `next_actions`. No code reads it.
 `Assets/Editor/Progression_Archive.json` holds all detailed entries. Search it by keyword (e.g. "door", "wand", "pit") only when working on that topic. Git log has every code change.
+
+- Owner 2027-01-01: walking into a wall or closed door damages the two champions on that side as in DOS and shows it, with no sound (`DamagePreviewPartyByBump`). This replaces the earlier no-damage rule for collisions.

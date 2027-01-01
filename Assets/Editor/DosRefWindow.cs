@@ -167,6 +167,18 @@ public sealed class DosRefWindow : EditorWindow
     if (source == null) EditorGUILayout.HelpBox("Open ViewEdit first (Alt+V).", MessageType.Info);
     if (dos == null || source == null) return;
 
+    // Owner 2027-01-01: level and coordinates as in the CSBwin overlay; red if apart.
+    if (dos.Length > 0)
+    {
+      string dosPosition = "LEVEL " + dos[0].PartyLevel + " - " + dos[0].PartyX + ","
+          + dos[0].PartyY + " - " + new[] { "NORTH", "EAST", "SOUTH", "WEST" }[dos[0].PartyFacing];
+      string unityPosition = source.DosRefUnityPosition;
+      GUIStyle style = dosPosition == unityPosition ? bold
+          : new GUIStyle(different) { alignment = TextAnchor.MiddleLeft };
+      GUILayout.Label("DOS (last save): " + dosPosition, style);
+      GUILayout.Label("Unity: " + unityPosition, style);
+    }
+
     if (ViewportLayoutEditor.OverviewWizardLevel >= 0 || ViewportLayoutEditor.OverviewMaxSkillOn)
       EditorGUILayout.HelpBox("Tools > Wizard or Raise Skills is ON: Unity levels are overridden.",
           MessageType.Warning);

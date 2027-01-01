@@ -691,7 +691,7 @@ public class DungeonFeatureEditor : EditorWindow
       return null;
 
     if (string.Equals(recordType, "Container", System.StringComparison.OrdinalIgnoreCase))
-      return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Chest_47x27.png");
+      return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Misc/Chest_closed_47x27.png");
 
     if (string.Equals(recordType, "Junk", System.StringComparison.OrdinalIgnoreCase))
     {

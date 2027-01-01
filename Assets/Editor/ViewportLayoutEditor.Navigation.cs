@@ -537,8 +537,8 @@ public partial class ViewportLayoutEditor
     if (!s_viewEditGlobalNavDispatch && focusedWindow != this)
       return;
 
-    // Numpad 8/2 move the party (owner 2026-12-30). 8 moves in the
-    // direction of the green facing triangle; 2 moves exactly opposite it.
+    // Numpad 8/5 move the party (owner 2027-01-01). 8 moves in the
+    // direction of the green facing triangle; 5 moves exactly opposite it.
     // Both go through TryPreviewNavigateRelative so a stair destination is
     // accepted the same way as the on-screen pad.
     int localY;
@@ -547,7 +547,7 @@ public partial class ViewportLayoutEditor
       case KeyCode.Keypad8:
         localY = 1;
         break;
-      case KeyCode.Keypad2:
+      case KeyCode.Keypad5:
         localY = -1;
         break;
       default:
@@ -1649,7 +1649,7 @@ private static void HandleGameViewPointerDown(
     switch (keyCode)
     {
       case KeyCode.Keypad8:
-      case KeyCode.Keypad2:
+      case KeyCode.Keypad5:
       case KeyCode.Keypad4:
       case KeyCode.Keypad6:
       case KeyCode.Keypad7:
@@ -2125,6 +2125,7 @@ private static void HandleGameViewPointerDown(
 
     if (!canEnterDestination)
     {
+      DamagePreviewPartyByBump(localX, localY, nextX, nextY);
       // Sound only for solid geometry or the map boundary, not a closed door.
       // Evaluate after the stairs exception so valid transitions remain silent.
       if (!previewMiniMap.IsInside(nextX, nextY)
@@ -2156,6 +2157,69 @@ private static void HandleGameViewPointerDown(
 
     RecordPreviewPartyFootstep(nextX, nextY);
     NavigatePreviewPoseOnly(nextX, nextY, previewFacing);
+  }
+
+  // Walking into a wall or closed door (DOS, ReDMCSB COMMAND.C F366): the two
+  // champions on that side of the party take the blow. Owner 2027-01-01: show
+  // the damage as in DOS, without the sound. Wounds are not built.
+  private void DamagePreviewPartyByBump(int localX, int localY, int x, int y)
+  {
+    if (previewMiniMap.IsInside(x, y)
+        && previewMiniMap.GetTile(x, y).Type != DungeonTileType.Wall
+        && previewMiniMap.GetTile(x, y).SourceType != DungeonSourceTileType.Door)
+      return;
+
+    // Movement forward 0, right 1, back 2, left 3; party cells FL 0, FR 1,
+    // BR 2, BL 3, so the side moved to is cells side and side + 1.
+    int side = localY > 0 ? 0 : localX > 0 ? 1 : localY < 0 ? 2 : 3;
+    var hit = new List<int>();
+    for (int i = 0; i < 2; i++)
+    {
+      int cell = (side + i) & 3;
+      int other = (side + 1 - i) & 3;
+      // An empty place passes the blow to the nearest living champion.
+      int slot = -1;
+      foreach (int at in new[] { cell, other, (other + 2) & 3, (cell + 2) & 3 })
+      {
+        slot = FindLivingChampionSlotAtCell(at);
+        if (slot >= 0) break;
+      }
+      if (slot >= 0 && !hit.Contains(slot)) hit.Add(slot);
+    }
+
+    bool shown = false;
+    foreach (int slot in hit)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      // Attack 1 on torso and legs; the defence counts half.
+      int defense = (GetPreviewArmourValue(hero, 3) + GetPreviewArmourValue(hero, 4)) / 2 >> 1;
+      int lost = (130 - defense) >> 6;
+      if (lost <= 0) continue;
+      int health = GetPreviewChampionHealth(hero);
+      previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
+      ShowChampionDamage(hero.Name, lost, 5 * DosMessageAreaSecondsPerTick);
+      shown = true;
+      if (previewChampionHealth[hero.Name] > 0) continue;
+      (pendingDeadDrops ??= new List<(HeroDefinition, int)>()).Add((hero, slot));
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
+    }
+    if (!shown) return;
+    damageSnapshotPending = false; // no screenshot for every bump
+    DropPendingDeadChampions();
+    RefreshEditModePreview();
+    RepaintGameViews();
+    Repaint();
+  }
+
+  private int FindLivingChampionSlotAtCell(int cell)
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      if (partyFormationPositions[slot] != cell) continue;
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources != null && GetPreviewChampionHealth(hero) > 0) return slot;
+    }
+    return -1;
   }
 
   // Turning or backing up on a staircase activates its link, independent

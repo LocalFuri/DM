@@ -50,7 +50,8 @@ public partial class ViewportLayoutEditor : EditorWindow
   private static double s_nextMovementAllowedTime;
   private static double s_nextTurningAllowedTime;
 
-  // D21/D22: temporary collision feedback only; never inflict party damage.
+  // Collision sounds. Bumping a wall or door damages the party without a sound
+  // (owner 2027-01-01, see DamagePreviewPartyByBump).
   private const bool DoorMotionBlockedSoundEnabled = true;
   private const bool WallBlockedSoundEnabled = false;
   private const string NavigationBlockedSoundPath = "Assets/Audio/Party_Damaged.wav";

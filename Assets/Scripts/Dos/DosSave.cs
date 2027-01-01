@@ -20,6 +20,7 @@ namespace DM.Dos
     // Illumulet. The same for all champions.
     public int MagicLight;
     public int PartyLevel; // dungeon level; the same for all champions
+    public int PartyX, PartyY, PartyFacing;
     // Place in the party: 0 front left, 1 front right, 2 back right, 3 back left.
     public int Position;
     // DOS slots: 0 ready hand, 1 action hand, 2 head, 3 torso, 4 legs, 5 feet,
@@ -211,6 +212,9 @@ namespace DM.Dos
         }
         // The first word after the four champion records (CSBwin A4-13282).
         champion.PartyLevel = Word(block, 18);
+        champion.PartyX = Word(block, 12);
+        champion.PartyY = Word(block, 14);
+        champion.PartyFacing = Word(block, 16) & 3; // 0 north, 1 east, 2 south, 3 west
         champion.MagicLight = (short)Word(data, 4 * RecordSize);
         // Map directions in DOS; kept relative to where the party faces.
         champion.Position = (data[at + 29] - Word(block, 16) + 4) & 3;

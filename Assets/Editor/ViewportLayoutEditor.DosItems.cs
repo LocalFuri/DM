@@ -43,6 +43,9 @@ public partial class ViewportLayoutEditor
 
   public int GetDosRefPlace(int slot) => partyFormationPositions[slot];
 
+  public string DosRefUnityPosition => "LEVEL " + previewDungeonLevel + " - " + previewX + ","
+      + previewY + " - " + previewFacing.ToString().ToUpperInvariant();
+
   // Empty: nothing in that place. dosSlot as in DosChampion.Items.
   public string GetDosRefItemName(int slot, int dosSlot)
   {
