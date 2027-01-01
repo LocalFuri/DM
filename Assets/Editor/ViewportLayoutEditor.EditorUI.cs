@@ -1969,12 +1969,12 @@ public partial class ViewportLayoutEditor
         Repaint();
       }
     }
-    bool canGiveKey = TryGetLastOpenedDoorKeyDrop(out FloorItemPlacement keyDrop);
-    using (new EditorGUI.DisabledScope(!canGiveKey))
+    using (new EditorGUI.DisabledScope(Application.isPlaying || previewMiniMap == null))
     {
-      if (GUILayout.Button(new GUIContent("Give Key", "Drop the last opened door's key on the floor beside its lock."),
+      if (GUILayout.Button(new GUIContent("Give Key",
+              "Drop the key for the lock straight ahead, or else the last opened door's key."),
           GUILayout.Width(75f)))
-        GiveDoorKey(keyDrop);
+        GiveKeyFromButton();
     }
     using (new EditorGUI.DisabledScope(!CanUndoLastKey()))
     {

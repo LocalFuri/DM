@@ -1858,6 +1858,26 @@ public partial class ViewportLayoutEditor
   [MenuItem("Tools/Give Key &y", true, 133)]
   private static bool CanGiveKeyMenu() => !Application.isPlaying;
 
+  // The button: the lock straight ahead first, then the last opened door's key.
+  // It stays clickable so that it can say why there is no key to give.
+  private void GiveKeyFromButton()
+  {
+    if (!championSheetVisible && previewMiniMap != null && !HasFrontLock()
+        && TryGetLastOpenedDoorKeyDrop(out FloorItemPlacement keyDrop))
+    {
+      GiveDoorKey(keyDrop);
+      return;
+    }
+    if (!GiveKeyForFrontLock()) ShowInfo("GIVE KEY: close the champion sheet first");
+  }
+
+  private bool HasFrontLock() => renderedDosWallOrnaments.Exists(IsFrontLock);
+
+  private static bool IsFrontLock(RenderedDosWallOrnament hit) =>
+      hit.view == 14 && hit.family != null
+      && (hit.family.EndsWith("Lock", System.StringComparison.OrdinalIgnoreCase)
+          || hit.family.EndsWith("Keyhole", System.StringComparison.OrdinalIgnoreCase));
+
   private bool GiveKeyForFrontLock()
   {
     if (championSheetVisible || previewMiniMap == null) return false;
@@ -1866,9 +1886,7 @@ public partial class ViewportLayoutEditor
     for (int i = renderedDosWallOrnaments.Count - 1; i >= 0 && !found; --i)
     {
       RenderedDosWallOrnament hit = renderedDosWallOrnaments[i];
-      if (hit.view != 14 || hit.family == null
-          || !(hit.family.EndsWith("Lock", System.StringComparison.OrdinalIgnoreCase)
-              || hit.family.EndsWith("Keyhole", System.StringComparison.OrdinalIgnoreCase))) continue;
+      if (!IsFrontLock(hit)) continue;
       point = hit.screenBounds.center;
       found = true;
     }

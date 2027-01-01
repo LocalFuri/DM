@@ -454,9 +454,11 @@ public partial class ViewportLayoutEditor
     if (now < monster.nextMoveTime) return false;
     if (!monster.lastDetectedParty.HasValue)
     {
-      if (scentRange <= 0) return false;
-      MonsterStepResult footstep = TryFollowPreviewPartyFootstep(monster, now);
-      if (footstep == MonsterStepResult.Blocked) return false;
+      MonsterStepResult footstep = scentRange > 0
+          ? TryFollowPreviewPartyFootstep(monster, now) : MonsterStepResult.Blocked;
+      // Owner 2027-01-01: an idle screamer wanders about, as in DOS.
+      if (footstep == MonsterStepResult.Blocked)
+        return monster.type == ScreamerMonsterType && TryWanderPreviewMonster(monster, delay, now);
       monster.nextMoveTime = footstep == MonsterStepResult.Turned ? now : now + delay;
       return true;
     }
@@ -480,6 +482,27 @@ public partial class ViewportLayoutEditor
     if (step == MonsterStepResult.Blocked || (monster.x == target.x && monster.y == target.y))
       monster.lastDetectedParty = null;
     return step != MonsterStepResult.Blocked;
+  }
+
+  private const int ScreamerMonsterType = 6;
+
+  // One step in a random open direction after each movement wait.
+  private bool TryWanderPreviewMonster(DosMonsterPlacementRow monster, double delay, double now)
+  {
+    bool firstWait = monster.nextMoveTime <= 0;
+    monster.nextMoveTime = now + delay * UnityEngine.Random.Range(0.5f, 1.5f);
+    if (firstWait) return false;
+    int first = UnityEngine.Random.Range(0, 4);
+    for (int i = 0; i < 4; i++)
+    {
+      int direction = (first + i) & 3; // 0 north, 1 east, 2 south, 3 west
+      int dx = direction == 1 ? 1 : direction == 3 ? -1 : 0;
+      int dy = direction == 2 ? 1 : direction == 0 ? -1 : 0;
+      if (!CanPreviewMonsterEnter(monster.x + dx, monster.y + dy)) continue;
+      monster.facing = GetMonsterStepFacing(dx, dy).ToString();
+      return TryStepPreviewMonster(monster, dx, dy, now) == MonsterStepResult.Moved;
+    }
+    return false;
   }
 
   private bool UpdateRestlessMonsterPatrol(DosMonsterPlacementRow monster, DungeonFacing facing,

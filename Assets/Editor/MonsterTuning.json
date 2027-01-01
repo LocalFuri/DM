@@ -2,13 +2,13 @@
     "rows": [
         {
             "type": 6,
-            "sightBonus": 0,
+            "sightBonus": 3,
             "healthBonus": 0,
-            "defenseBonus": 0,
-            "attackBonus": 0,
+            "defenseBonus": 5,
+            "attackBonus": 5,
             "poisonBonus": 0,
             "moveWaitTicks": 0,
-            "attackWaitTicks": 0,
+            "attackWaitTicks": 20,
             "damagePercent": 100,
             "doorDamageBonus": 0,
             "doorStays": 0
