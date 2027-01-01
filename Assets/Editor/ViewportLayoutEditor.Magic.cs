@@ -333,6 +333,12 @@ public partial class ViewportLayoutEditor
           out ItemInstance left))
         slots[slot * 2 + 1] = Mathf.Clamp(left.RemainingFuel, 0, 15);
     }
+    return DosLightOfTorches(slots);
+  }
+
+  // Light from the charges of the eight hand places; 0 where no torch is held.
+  private static int DosLightOfTorches(int[] slots)
+  {
     // "Find four brightest torches": four selection passes only, as in DOS.
     for (int i = 0; i < 4; i++)
       for (int j = i + 1; j < 8; j++)
@@ -443,6 +449,7 @@ public partial class ViewportLayoutEditor
           spellLight -= System.Math.Sign(timer.value)
               * DosLightPowerToLightAmount[Mathf.Abs(timer.value)];
     previewMagicBrightness = spellLight;
+    dosCopiedLight = int.MinValue;
     int palette = ComputeDosLightPalette();
     if (palette >= 0) previewDungeonLightStage = palette + 1;
     // Stage 6 stored = no click light after a recompile.
@@ -457,6 +464,7 @@ public partial class ViewportLayoutEditor
   {
     previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
     StowHeldTorches();
+    dosCopiedLight = int.MinValue;
     previewMagicBrightness = Mathf.Max(0,
         DosPaletteBrightnessThresholds[stage - 1] - ComputeDosIllumuletLight());
     if (GetDosLevelExperienceMultiplier(previewDungeonLevel) == 0)

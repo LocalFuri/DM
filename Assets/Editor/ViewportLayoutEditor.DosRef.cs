@@ -60,7 +60,10 @@ public partial class ViewportLayoutEditor
     public ChampionLiveState.Snapshot live, undoLive;
     public List<DosRefEntry> values, undoValues;
     public bool canUndo;
-    public string undoExperience;
+    public string undoExperience, undoItems;
+    public int[] formation, undoFormation;
+    public bool hasLight;
+    public int light, undoLight;
   }
 
   private static List<DosRefEntry> ToDosRefList(Dictionary<string, DosRefValues> from)
@@ -83,6 +86,9 @@ public partial class ViewportLayoutEditor
     {
       live = championState.Capture(previewGameTick),
       values = ToDosRefList(dosRefValues),
+      formation = (int[])partyFormationPositions.Clone(),
+      hasLight = dosCopiedLight != int.MinValue,
+      light = dosCopiedLight,
       canUndo = dosRefBackup != null
     };
     if (dosRefBackup != null)
@@ -90,6 +96,9 @@ public partial class ViewportLayoutEditor
       session.undoExperience = dosRefBackup.Experience;
       session.undoLive = dosRefBackup.Live;
       session.undoValues = ToDosRefList(dosRefBackup.Values);
+      session.undoItems = dosRefBackup.Items;
+      session.undoFormation = dosRefBackup.Formation;
+      session.undoLight = dosRefBackup.Light;
     }
     SessionState.SetString(DosRefSessionKey, JsonUtility.ToJson(session));
   }
@@ -103,6 +112,9 @@ public partial class ViewportLayoutEditor
     dosRefValues.Clear();
     foreach (DosRefEntry entry in session.values) dosRefValues[entry.name] = entry.values;
     dosRefBackup = null;
+    SetFormation(session.formation);
+    // After RestoreSessionPrefs, which puts back the light of a D1-D6 click.
+    if (session.hasLight) SetDosLight(session.light);
     if (!session.canUndo) return;
     var before = new Dictionary<string, DosRefValues>(StringComparer.OrdinalIgnoreCase);
     foreach (DosRefEntry entry in session.undoValues) before[entry.name] = entry.values;
@@ -110,7 +122,10 @@ public partial class ViewportLayoutEditor
     {
       Experience = session.undoExperience,
       Live = session.undoLive,
-      Values = before
+      Values = before,
+      Items = session.undoItems,
+      Formation = session.undoFormation,
+      Light = session.undoLight
     };
   }
 
@@ -120,23 +135,48 @@ public partial class ViewportLayoutEditor
     public string Experience; // Champion Overview restore point
     public ChampionLiveState.Snapshot Live;
     public Dictionary<string, DosRefValues> Values;
+    public string Items; // what the champions carried
+    public int[] Formation;
+    public int Light;
+    public List<PreviewSpellTimer> LightTimers; // lost on a script reload
+  }
+
+  // The spell light of the last copy, kept over a script reload.
+  [System.NonSerialized] private int dosCopiedLight = int.MinValue;
+
+  private void SetDosLight(int light)
+  {
+    dosCopiedLight = light;
+    previewMagicBrightness = light;
+    int palette = ComputeDosLightPalette();
+    if (palette >= 0) previewDungeonLightStage = palette + 1;
   }
 
   private static DosRefBackup dosRefBackup;
   public static bool CanUndoDosRefCopy => dosRefBackup != null;
 
-  // Experience, health, stamina, mana, attributes, food and water.
+  // Experience, health, stamina, mana, attributes, food, water, carried items
+  // the places in the party and the light from spells.
   public void CopyDosRefToUnity(DosChampion[] champions, string path)
   {
     ChampionLiveState.Snapshot live = championState.Capture(previewGameTick);
     var values = new Dictionary<string, DosRefValues>(dosRefValues, StringComparer.OrdinalIgnoreCase);
-    // Same as Tools > Import DOS Save; it also makes the restore point.
+    string carried = CaptureDosCarried();
+    int[] formation = (int[])partyFormationPositions.Clone();
+    int light = previewMagicBrightness;
+    List<PreviewSpellTimer> lightTimers = previewSpellTimers?.FindAll(
+        timer => timer.kind == PreviewSpellTimerKind.Light);
+    // Experience; it also makes the restore point.
     ImportDosSaveExperience(path);
     dosRefBackup = new DosRefBackup
     {
       Experience = SessionState.GetString(OverviewRestoreKey, string.Empty),
       Live = live,
-      Values = values
+      Values = values,
+      Items = carried,
+      Formation = formation,
+      Light = light,
+      LightTimers = lightTimers
     };
     previewRaisedValues = false;
 
@@ -180,7 +220,14 @@ public partial class ViewportLayoutEditor
       championState.Food[hero.Name] = dos.Food;
       championState.Water[hero.Name] = dos.Water;
     }
-    ShowInfo("DOS VALUES COPIED");
+    bool itemsCopied = CopyDosItemsAndPlaces(champions);
+    if (champions.Length > 0)
+    {
+      // DOS's own light spells are already in the value, so Unity's stop.
+      previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
+      SetDosLight(champions[0].MagicLight);
+    }
+    ShowInfo(itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE");
     RefreshOverviewSource();
   }
 
@@ -194,6 +241,12 @@ public partial class ViewportLayoutEditor
     championState.Restore(backup.Live, previewGameTick);
     dosRefValues.Clear();
     foreach (var pair in backup.Values) dosRefValues[pair.Key] = pair.Value;
+    RestoreDosCarried(backup.Items);
+    SetFormation(backup.Formation);
+    previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
+    if (backup.LightTimers != null && backup.LightTimers.Count > 0)
+      (previewSpellTimers ??= new List<PreviewSpellTimer>()).AddRange(backup.LightTimers);
+    SetDosLight(backup.Light);
     ShowInfo("DOS COPY UNDONE");
     RefreshOverviewSource();
   }

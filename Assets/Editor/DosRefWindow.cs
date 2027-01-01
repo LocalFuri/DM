@@ -23,6 +23,16 @@ public sealed class DosRefWindow : EditorWindow
   // The save time and party of the last copy. Kept over a script reload.
   private const string CopiedKey = "DM.DosRef.CopiedState";
 
+  private const string CopiedAtKey = "DM.DosRef.CopiedAt";
+  private static readonly string[] Places = { "Front left", "Front right", "Back right", "Back left" };
+  // DOS slot numbers in the order they are listed, and their names.
+  private static readonly int[] ItemSlots =
+      { 0, 1, 2, 10, 3, 4, 5, 11, 6, 12, 7, 8, 9,
+        13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 };
+  private static readonly string[] ItemSlotNames =
+      { "Ready hand", "Action hand", "Head", "Neck", "Torso", "Legs", "Feet",
+        "Pouch 1", "Pouch 2", "Quiver 1", "Quiver 2", "Quiver 3", "Quiver 4" };
+
   private Vector2 scroll;
   // Where the header put each champion's column; the body colour follows it.
   private readonly Rect[] columns = new Rect[4];
@@ -60,7 +70,8 @@ public sealed class DosRefWindow : EditorWindow
   {
     ReadIfChanged(SavePath);
     ViewportLayoutEditor source = ViewportLayoutEditor.FindOverviewSource();
-    if (dos == null || source == null) return;
+    // An item on the mouse pointer is put down first, so it is not lost.
+    if (dos == null || source == null || source.DosCopyMustWait) return;
     string party = string.Empty;
     for (int slot = 0; slot < 4; slot++)
     {
@@ -76,6 +87,7 @@ public sealed class DosRefWindow : EditorWindow
     {
       source.CopyDosRefToUnity(dos, SavePath);
       SessionState.SetString(CopiedKey, state);
+      SessionState.SetString(CopiedAtKey, DateTime.Now.ToString("HH:mm:ss"));
       error = null;
     }
     // Tried again at the next update: DOS may be writing the file.
@@ -238,6 +250,38 @@ public sealed class DosRefWindow : EditorWindow
           i => Pair(unity[i].Attribute[a], unity[i].AttributeNormal[a]));
     Row("Food", count, i => saved[i].Food.ToString(), i => FoodWater(source, slots[i], true));
     Row("Water", count, i => saved[i].Water.ToString(), i => FoodWater(source, slots[i], false));
+
+    // Owner 2027-01-01: what the copy moved, below Water.
+    string copiedAt = SessionState.GetString(CopiedAtKey, string.Empty);
+    Title("Status" + (copiedAt.Length > 0 ? "   (last copy " + copiedAt + ")" : string.Empty));
+    int savedStage = source.GetDosRefSavedLightStage(dos);
+    Row("Light level", count, i => savedStage > 0 ? "D" + savedStage : "-",
+        i => "D" + source.DosRefUnityLightStage);
+    Row("Place in party", count, i => Places[saved[i].Position],
+        i => Places[source.GetDosRefPlace(slots[i])]);
+
+    Title("Carried items");
+    for (int line = 0; line < ItemSlots.Length; line++)
+    {
+      int dosSlot = ItemSlots[line];
+      var dosNames = new string[count];
+      var unityNames = new string[count];
+      bool used = false;
+      for (int i = 0; i < count; i++)
+      {
+        dosNames[i] = saved[i].Items?[dosSlot]?.Name ?? string.Empty;
+        unityNames[i] = source.GetDosRefItemName(slots[i], dosSlot);
+        // The same item spelled another way is not a difference.
+        if (ViewportLayoutEditor.SameDosRefItem(dosNames[i], unityNames[i]))
+          unityNames[i] = dosNames[i];
+        used |= dosNames[i].Length > 0 || unityNames[i].Length > 0;
+      }
+      if (!used) continue;
+      Row(line < ItemSlotNames.Length ? ItemSlotNames[line]
+              : "Backpack " + (line - ItemSlotNames.Length + 1), count,
+          i => dosNames[i].Length > 0 ? dosNames[i] : "-",
+          i => unityNames[i].Length > 0 ? unityNames[i] : "-");
+    }
 
     Title("Spell success chance");
     Cells(count, 0.18f, PowerButton, i => { });

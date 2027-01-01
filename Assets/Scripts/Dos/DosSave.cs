@@ -3,7 +3,8 @@ using System.IO;
 using System.Text;
 using DM.Champions;
 
-// Reads the champions of a DOS DMSAVE.DAT (read only). Used by Tools > Dos Ref.
+// Reads the champions of a DOS DMSAVE.DAT (read only). Used by
+// Tools > Copy DOS to Unity.
 namespace DM.Dos
 {
   public sealed class DosChampion
@@ -14,6 +15,17 @@ namespace DM.Dos
     public readonly int[] Current = new int[7];        // luck, str, dex, wis, vit, anti-magic, anti-fire
     public readonly int[] Maximum = new int[7];
     public int Health, MaximumHealth, Stamina, MaximumStamina, Mana, MaximumMana, Food, Water;
+
+    // The party's light from spells (negative: darkness), without torches and
+    // Illumulet. The same for all champions.
+    public int MagicLight;
+    public int PartyLevel; // dungeon level; the same for all champions
+    // Place in the party: 0 front left, 1 front right, 2 back right, 3 back left.
+    public int Position;
+    // DOS slots: 0 ready hand, 1 action hand, 2 head, 3 torso, 4 legs, 5 feet,
+    // 6 pouch 2, 7-9 quiver 2-4, 10 neck, 11 pouch 1, 12 quiver 1, 13-29 backpack.
+    // Null when the items could not be read.
+    public DosItem[] Items;
 
     // CSBwin DetermineMastery without item bonuses.
     public int Mastery(int skill)
@@ -26,6 +38,123 @@ namespace DM.Dos
       }
       return ChampionRules.Mastery(experience);
     }
+  }
+
+  // One carried item of a DOS save.
+  public sealed class DosItem
+  {
+    public string Name;
+    public int Charges = -1;  // weapons; a torch's fuel. -1: none
+    public bool Lit;          // torch
+    public int PotionPower = -1;
+    public int WaterServings = -1;
+  }
+
+  // Item names by the number DOS stores, and where the carried items are.
+  internal static class DosItems
+  {
+    private static readonly string[] Weapons = {
+        "Eye Of Time (Full)", "Stormring (Full)", "Torch", "Flamitt (Full)",
+        "Staff Of Claws (Full)", "Bolt Blade (Full)", "Fury (Full)", "The Firestaff", "Dagger",
+        "Falchion", "Sword", "Rapier", "Sabre", "Samurai Sword", "Delta", "Diamond Edge",
+        "Vorpal Blade", "The Inquisitor", "Axe", "Hardcleave", "Mace", "Mace Of Order",
+        "Morningstar", "Club", "Stone Club", "Bow", "Crossbow", "Arrow", "Slayer", "Sling",
+        "Rock", "Poison Dart", "Throwing Star", "Stick", "Staff", "Wand", "Teowand",
+        "Yew Staff", "Staff Of Manar", "Snake Staff", "The Conduit", "Dragon Spit",
+        "Sceptre Of Lyf", "Horn Of Fear", "Speedbow", "The Firestaff (Complete)"
+    };
+    private static readonly string[] Armour = {
+        "Cape", "Cloak Of Night", "Barbarian Hide", "Sandals", "Leather Boots", "Robe (Body)",
+        "Robe (Legs)", "Fine Robe (Body)", "Fine Robe (Legs)", "Kirtle", "Silk Shirt",
+        "Tabard", "Gunna", "Elven Doublet", "Elven Huke", "Elven Boots", "Leather Jerkin",
+        "Leather Pants", "Suede Boots", "Blue Pants", "Tunic", "Ghi", "Ghi Trousers",
+        "Calista", "Crown Of Nerra", "Bezerker Helm", "Helmet", "Basinet", "Buckler",
+        "Hide Shield", "Wooden Shield", "Small Shield", "Mail Aketon", "Leg Mail",
+        "Mithral Aketon", "Mithral Mail", "Casque'n Coif", "Hosen", "Armet", "Torso Plate",
+        "Leg Plate", "Foot Plate", "Large Shield", "Helm Of Lyte", "Plate Of Lyte",
+        "Poleyn Of Lyte", "Greave Of Lyte", "Shield Of Lyte", "Helm Of Darc", "Plate Of Darc",
+        "Poleyn Of Darc", "Greave Of Darc", "Shield Of Darc", "Dexhelm", "Flamebain",
+        "Powertowers", "Boots Of Speed", "Halter"
+    };
+    private static readonly string[] Potions = {
+        "Mon Potion", "Um Potion", "Des Potion", "Ven Potion", "Sar Potion", "Zo Potion",
+        "Ros Potion", "Ku Potion", "Dane Potion", "Neta Potion", "Bro Potion", "Ma Potion",
+        "Ya Potion", "Ee Potion", "Vi Potion", "Water Flask", "Kath Bomb", "Pew Bomb",
+        "Ra Bomb", "Ful Bomb", "Empty Flask"
+    };
+    private static readonly string[] Junk = {
+        "Compass", "Waterskin", "Jewel Symal", "Illumulet", "Ashes", "Bones", "Copper Coin",
+        "Silver Coin", "Gold Coin", "Iron Key", "Key of B", "Solid Key", "Square Key",
+        "Tourquoise Key", "Cross Key", "Onyx Key", "Skeleton Key", "Gold Key", "Winged Key",
+        "Topaz Key", "Sapphire Key", "Emerald Key", "Ruby Key", "Ra Key", "Master Key",
+        "Boulder", "Blue Gem", "Orange Gem", "Green Gem", "Apple", "Corn", "Bread", "Cheese",
+        "Screamer Slice", "Worm Round", "Drumstick", "Dragon Steak", "Gem Of Ages",
+        "Ekkhard Cross", "Moonstone", "The Hellion", "Pendant Feral", "Magical Box (Blue)",
+        "Magical Box (Green)", "Mirror Of Dawn", "Rope", "Rabbit's Foot", "Corbamite",
+        "Choker", "Lock Picks", "Magnifier", "Zokathra Spell", "Bones"
+    };
+    // Bytes of one record in each of the 16 object lists of the dungeon.
+    private static readonly int[] RecordBytes = { 4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4 };
+
+    private static int Word(byte[] data, int offset) => data[offset] | data[offset + 1] << 8;
+
+    // The dungeon closes the save, followed by the sum of its bytes. It starts
+    // where that sum matches and its own sizes end exactly at the end of the file.
+    // lists[t] = where list t starts, counts[t] = its records. False: not found.
+    public static bool TryFindLists(byte[] file, int from, int[] lists, int[] counts)
+    {
+      int end = file.Length - 2, stored = Word(file, end), sum = 0;
+      for (int start = end - 1; start >= from; --start)
+      {
+        sum = (sum + file[start]) & 0xffff;
+        if (sum != stored || start + 44 > end) continue;
+        int levels = file[start + 4];
+        int at = start + 44;
+        if (levels == 0 || at + 16 * levels > end) continue;
+        int columns = 0;
+        for (int level = 0; level < levels; level++)
+          columns += ((Word(file, at + 16 * level + 8) >> 6) & 31) + 1;
+        at += 16 * levels + 2 * columns
+            + 2 * Word(file, start + 10) + 2 * Word(file, start + 6);
+        for (int t = 0; t < 16; t++)
+        {
+          lists[t] = at;
+          counts[t] = Word(file, start + 12 + 2 * t);
+          at += RecordBytes[t] * counts[t];
+        }
+        if (at + Word(file, start + 2) == end) return true;
+      }
+      return false;
+    }
+
+    // Null for an empty slot.
+    public static DosItem Read(byte[] file, int[] lists, int[] counts, int reference)
+    {
+      if (reference >= 0xff80) return null;
+      int type = (reference >> 10) & 15, index = reference & 1023;
+      if (type < 5 || type > 10 || index >= counts[type])
+        throw new InvalidDataException("Unknown item in the DOS save: " + reference.ToString("X4"));
+      int value = Word(file, lists[type] + RecordBytes[type] * index + 2);
+      int number = value & 127;
+      switch (type)
+      {
+        case 5:
+          return new DosItem { Name = Name(Weapons, number), Charges = (value >> 10) & 15,
+              Lit = (value & 0x8000) != 0 };
+        case 6: return new DosItem { Name = Name(Armour, number) };
+        case 7: return new DosItem { Name = "Scroll" };
+        case 8:
+          return new DosItem { Name = Name(Potions, (value >> 8) & 127), PotionPower = value & 255 };
+        case 9: return new DosItem { Name = "Chest" };
+        default:
+          return new DosItem { Name = Name(Junk, number),
+              WaterServings = Name(Junk, number) == "Waterskin" ? (value >> 14) & 3 : -1 };
+      }
+    }
+
+    private static string Name(string[] names, int number) =>
+        number < names.Length ? names[number]
+        : throw new InvalidDataException("Unknown item number in the DOS save: " + number);
   }
 
   public static class DosSave
@@ -50,6 +179,9 @@ namespace DM.Dos
           Word(header, 58), Word(header, 90));
 
       var champions = new DosChampion[Math.Min((int)Word(block, 10), 4)];
+      int[] lists = new int[16], counts = new int[16];
+      bool hasItems = DosItems.TryFindLists(file,
+          640 + 16 * Word(block, 46) + ChampionBytes, lists, counts);
       for (int i = 0; i < champions.Length; i++)
       {
         int at = i * RecordSize;
@@ -76,6 +208,18 @@ namespace DM.Dos
         {
           champion.Temporary[skill] = (short)Word(data, at + 91 + 6 * skill);
           champion.Experience[skill] = BitConverter.ToInt32(data, at + 93 + 6 * skill);
+        }
+        // The first word after the four champion records (CSBwin A4-13282).
+        champion.PartyLevel = Word(block, 18);
+        champion.MagicLight = (short)Word(data, 4 * RecordSize);
+        // Map directions in DOS; kept relative to where the party faces.
+        champion.Position = (data[at + 29] - Word(block, 16) + 4) & 3;
+        if (hasItems)
+        {
+          champion.Items = new DosItem[30];
+          for (int slot = 0; slot < 30; slot++)
+            champion.Items[slot] = DosItems.Read(file, lists, counts,
+                Word(data, at + 211 + 2 * slot));
         }
         champions[i] = champion;
       }
