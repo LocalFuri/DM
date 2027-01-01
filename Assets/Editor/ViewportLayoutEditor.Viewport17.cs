@@ -2316,7 +2316,7 @@ public partial class ViewportLayoutEditor
       int sourceMaxX,
       int destinationStartX,
       int destinationY,
-      bool mirrorHorizontally, byte[] wallDepths)
+      bool mirrorHorizontally, byte[] wallDepths, bool keepClearPixels = false)
   {
     if (dest == null || source == null || !source.isReadable)
       return;
@@ -2349,6 +2349,8 @@ public partial class ViewportLayoutEditor
             : sourceMinX + i;
 
         Color32 colour = sourcePixels[sourceRow + sourceX];
+        if (keepClearPixels && colour.a == 0)
+          continue; // the floor or ceiling behind stays visible
         colour.a = 255;
         int index = destRow + targetX;
         dest[index] = colour;
@@ -2802,7 +2804,7 @@ public partial class ViewportLayoutEditor
     int x = left ? 0 : DungeonViewportWidth - source.width;
     // No wall depth: it is the backdrop and hides nothing on the squares before it.
     BlitViewport17SourceStripPreview(pixels, source, 0, source.width - 1,
-        x, DisplayYToUnityY(58, height), mirror, null);
+        x, DisplayYToUnityY(58, height), mirror, null, keepClearPixels: true);
   }
 
   private bool HasViewport17OuterD3Wall(Viewport17Inspection inspection, int side)
@@ -2830,7 +2832,8 @@ public partial class ViewportLayoutEditor
     int x = left ? 0 : DungeonViewportWidth - edgeWidth;
     int y = DisplayYToUnityY(58, height);
     BlitViewport17SourceStripPreview(
-        pixels, source, sourceX, sourceX + edgeWidth - 1, x, y, mirror, paintedWallDepths);
+        pixels, source, sourceX, sourceX + edgeWidth - 1, x, y, mirror, paintedWallDepths,
+        keepClearPixels: true);
     RecordV17DrawnWall(left ? "LeftD3 edge" : "RightD3 edge", x, y, edgeWidth);
   }
 

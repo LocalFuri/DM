@@ -1796,6 +1796,10 @@ public partial class ViewportLayoutEditor
       {
         previewDisableAllWalls = false;
         showOnlyWallsNeededForCurrentPose = true;
+        // Boxes ticked or unticked while hidden must not carry over.
+        previewEnabledOverrideByPiece.Clear();
+        previewShownWhileHidden.Clear();
+        hideFarOuterWallLeft = hideFarOuterWallRight = false;
       }
       else
       {
