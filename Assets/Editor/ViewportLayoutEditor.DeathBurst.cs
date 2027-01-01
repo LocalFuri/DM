@@ -206,6 +206,7 @@ public partial class ViewportLayoutEditor
   // Over the spell pictures, so a fireball explosion does not hide the burst.
   private void BlitScreamerBursts(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     foreach (MonsterDeathCloud cloud in monsterDeathClouds)
       if (IsScreamerBurstShowing(cloud) && cloud.level == previewDungeonLevel
           && cloud.facing == previewFacing && cloud.playerTile.x == previewX

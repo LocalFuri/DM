@@ -97,6 +97,7 @@ public partial class ViewportLayoutEditor
   // IsFloorPixelOccluded hides footprints behind nearer walls.
   private void BlitMagicFootprintsIntoPreview(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     TrackPreviewFootprints();
     if (pixels == null || previewMagicFootprints <= 0
         || previewFootprintTiles == null || previewMiniMap == null) return;
@@ -1103,6 +1104,7 @@ public partial class ViewportLayoutEditor
 
   private void PaintFluxcage(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (fluxcages == null || championSheetVisible) return;
     GetFloorItemViewBasis(previewFacing, out int fx, out int fy, out int rx, out int ry);
     long tick = (long)(GameTime / FluxcageFrameSeconds);
@@ -1902,6 +1904,7 @@ public partial class ViewportLayoutEditor
   // Drawn only when the party looks along the missile's own line.
   private void BlitSpellMissiles(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (spellMissiles == null) return;
     foreach (SpellMissile missile in spellMissiles)
     {

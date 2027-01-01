@@ -1199,6 +1199,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitMonsterDeathCloud(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (monsterDeathClouds.Count == 0) return;
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(MonsterDeathCloudPath);
     if (texture == null || !texture.isReadable || texture.width != 147 || texture.height != 91)

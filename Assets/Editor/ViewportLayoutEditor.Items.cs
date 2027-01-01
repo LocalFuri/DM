@@ -2153,6 +2153,7 @@ public partial class ViewportLayoutEditor
   // Visual overlay only. Never put suspended items in the floor collection.
   private void BlitSuspendedThrownItemsIntoPreview(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null) return;
     for (int i = 0; i < suspendedThrownItems.Count; ++i)
     {
@@ -2514,6 +2515,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitDroppedTorchesIntoPreview(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if(pixels == null) return;
     foreach(string id in previewDroppedTorchOrder) {
       if(!previewDroppedTorches.TryGetValue(id, out DroppedTorch item) || !TryGetDroppedTorchFloorSlot(item, out FloorItemDepth depth, out bool right)) continue;

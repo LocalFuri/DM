@@ -2569,6 +2569,7 @@ private static void HandleGameViewPointerDown(
 
   private void BlitVisibleTeleportHaze(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     bool center = HasTeleportHazeAt(0, 1);
     bool left = HasTeleportHazeAt(-1, 0);
     bool right = HasTeleportHazeAt(1, 0);

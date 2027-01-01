@@ -508,6 +508,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitPressurePadF1IntoPreview(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null || !IsPressurePadF1ReferencePose() || !pressurePadF1Enabled)
       return;
     const string assetPath =
@@ -689,6 +690,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitPressurePadF2IntoPreview(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null || !IsPressurePadF2ReferencePose() || !pressurePadF2Enabled)
       return;
     const string assetPath =
@@ -861,6 +863,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitPressurePadF3IntoPreview(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null || !IsPressurePadF3ReferencePose() || !pressurePadF3Enabled)
       return;
     const string assetPath =
@@ -1244,6 +1247,7 @@ public partial class ViewportLayoutEditor
 
   private void DrawStairProjections(Color32[] pixels, StairProjectionPhase phase)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null) return;
     EnsurePreviewMiniMapLoaded();
     if (previewMiniMap == null) return;

@@ -1784,9 +1784,13 @@ public partial class ViewportLayoutEditor
     // Caption is the next action. Hide blanks every wall. Show clears that
     // blank before refresh so the current pose's needed walls come back in
     // both the viewport and the ViewEdit list.
-    if (GUILayout.Button(
-            previewDisableAllWalls ? "Show Walls" : "Hide Walls",
-            GUILayout.Width(90f)))
+    Color colorBeforeHideWalls = GUI.backgroundColor;
+    GUI.backgroundColor = Color.yellow;
+    bool hideWallsClicked = GUILayout.Button(
+        previewDisableAllWalls ? "Show Walls" : "Hide Walls",
+        GUILayout.Width(90f));
+    GUI.backgroundColor = colorBeforeHideWalls;
+    if (hideWallsClicked)
     {
       if (previewDisableAllWalls)
       {
@@ -2165,6 +2169,8 @@ public partial class ViewportLayoutEditor
     previewEnabledOverrideByPiece.Clear();
     previewGraphicOverrideByPiece.Clear();
     previewDisableAllWalls = false;
+    hideFarOuterWallLeft = false;
+    hideFarOuterWallRight = false;
     ResetStairsDownF1PreviewControls();
 
     showOnlyWallsNeededForCurrentPose = true;
@@ -3101,7 +3107,8 @@ public partial class ViewportLayoutEditor
     renderedDosFacing = previewFacing;
     renderedDosComposed = true;
     v17DrawnWalls.Clear();
-    coveredOuterD2Walls.Clear();
+    if (!previewDisableAllWalls)
+      coveredOuterD2Walls.Clear();
     System.Array.Clear(paintedWallDepths, 0, paintedWallDepths.Length);
     System.Array.Clear(paintedLateralDoorDepths, 0, paintedLateralDoorDepths.Length);
     EnsureEditModePreviewTexture();
@@ -3665,6 +3672,19 @@ public partial class ViewportLayoutEditor
         if (texture == null)
           continue;
 
+        // Owner 2027-01-01 (DOS capture, 4,16 East): where the far-outer wall
+        // is already drawn at X=0, LeftD3 must not paint over it. Ticking
+        // LeftD3 Set by hand still draws it. The row stays listed.
+        if (viewport17WallAuthorityActive && !previewDisableAllWalls
+            && IsLeftD3Piece(piece)
+            && HasViewport17OuterD3Wall(viewport17Inspection, -1)
+            && !(TryGetPreviewEnabledOverrideForPieceOrFamily(piece, out bool showLeftD3)
+                && showLeftD3))
+        {
+          RecordV17DrawnWall("LeftD3", resolvedX, resolvedY, texture.width);
+          continue;
+        }
+
         if (D3R2NarrowWidthTest.ShouldReplace(piece.Graphic))
         {
           // No coordinate-specific (0,5) North RightD3 draw. Use the same
@@ -3762,6 +3782,7 @@ public partial class ViewportLayoutEditor
 
     // Near stair artwork includes calibrated wall replacement crops. Keep
     // their established composition order until DOS layer comparisons pass.
+    BlitHandTickedOuterWalls(pixels);
     DrawStairProjections(pixels, StairProjectionPhase.Near);
     DrawStairProjections(pixels, StairProjectionPhase.NearAfterPads);
     BlitDosOccupiedDoorWall(pixels);
@@ -4085,8 +4106,13 @@ public partial class ViewportLayoutEditor
     return (y << 8) | (x & 0xFF);
   }
 
+  // While walls are hidden, only features ticked by hand are drawn.
+  private readonly HashSet<string> previewShownWhileHidden = new HashSet<string>();
+
   private bool IsPreviewFeatureEnabled(string key)
   {
+    if (previewDisableAllWalls)
+      return !string.IsNullOrEmpty(key) && previewShownWhileHidden.Contains(key);
     if (IsAltarInscriptionF1Key(key)) return altarInscriptionSet;
     return string.IsNullOrEmpty(key)
         || !previewDisabledFeatureKeys.Contains(key);
@@ -4096,6 +4122,12 @@ public partial class ViewportLayoutEditor
   {
     if (string.IsNullOrEmpty(key))
       return;
+    if (previewDisableAllWalls)
+    {
+      if (enabled) previewShownWhileHidden.Add(key);
+      else previewShownWhileHidden.Remove(key);
+      return;
+    }
     if (IsAltarInscriptionF1Key(key))
     {
       altarInscriptionSet = enabled;

@@ -210,6 +210,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitDosDoorButtonF1(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null || !TryGetFrontDoorCell(1, out Viewport17Cell cell)
         || !previewMiniMap.TryGetDoorData(cell.MapX, cell.MapY, out DungeonMap.DoorData door)
         || !door.HasButton || door.CurrentState < 0 || door.CurrentState > 4) return;
@@ -242,12 +243,14 @@ public partial class ViewportLayoutEditor
 
   private void BlitDosDoorButtonF2(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     renderedDoorButtonF2 = BlitDosScaledDoorButton(pixels, 2,
         DosDoorButtonF2Rect, DosDoorButtonMediumPalette, out renderedDoorButtonF2Tile);
   }
 
   private void BlitDosDoorButtonF3(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     renderedDoorButtonF3 = BlitDosScaledDoorButton(pixels, 3,
         DosDoorButtonF3Rect, DosFloorFarPalette, out renderedDoorButtonF3Tile);
   }
@@ -1443,6 +1446,7 @@ public partial class ViewportLayoutEditor
   // The supplied artwork is asymmetric; opposite facing still needs DOS verification.
   private void BlitDosOccupiedDoorWall(Color32[] pixels)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     if (pixels == null || previewMiniMap == null
         || !previewMiniMap.IsInside(previewX, previewY)) return;
     DungeonTile tile = previewMiniMap.GetTile(previewX, previewY);
@@ -1769,6 +1773,7 @@ public partial class ViewportLayoutEditor
 
   private void BlitClosingDoorOccupants(Color32[] pixels, int depth)
   {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
     foreach (var pixel in doorwayMonsterPixels)
     {
       if (pixel.depth != depth) continue;

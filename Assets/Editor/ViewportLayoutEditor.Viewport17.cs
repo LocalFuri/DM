@@ -2788,9 +2788,8 @@ public partial class ViewportLayoutEditor
   private void BlitViewport17OuterD3Wall(
       Color32[] pixels, Viewport17Inspection inspection, int side, bool mirror)
   {
-    if (inspection.Cells == null
-        || IsViewport17Solid(FindViewport17Cell(inspection.Cells, side, 3))
-        || !IsViewport17Solid(FindViewport17Cell(inspection.Cells, side * 2, 3)))
+    if (!HasViewport17OuterD3Wall(inspection, side)
+        || (side < 0 ? hideFarOuterWallLeft : hideFarOuterWallRight))
       return;
 
     const int height = 49;
@@ -2804,6 +2803,13 @@ public partial class ViewportLayoutEditor
     // No wall depth: it is the backdrop and hides nothing on the squares before it.
     BlitViewport17SourceStripPreview(pixels, source, 0, source.width - 1,
         x, DisplayYToUnityY(58, height), mirror, null);
+  }
+
+  private bool HasViewport17OuterD3Wall(Viewport17Inspection inspection, int side)
+  {
+    return inspection.Cells != null
+        && !IsViewport17Solid(FindViewport17Cell(inspection.Cells, side, 3))
+        && IsViewport17Solid(FindViewport17Cell(inspection.Cells, side * 2, 3));
   }
 
   private void BlitViewport17OuterD3Edge(

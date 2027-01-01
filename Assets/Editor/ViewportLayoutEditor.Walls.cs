@@ -709,6 +709,7 @@ public partial class ViewportLayoutEditor
     // Start a fresh manual wall-selection session. Geometry/pose rules remain
     // blocked, but the user can explicitly re-enable individual walls.
     previewEnabledOverrideByPiece.Clear();
+    previewShownWhileHidden.Clear();
     previewDisableAllWalls = true;
   }
 
@@ -1953,6 +1954,55 @@ public partial class ViewportLayoutEditor
     return SampleViewport17Cell(side * 2, 2).State == Viewport17CellState.Wall;
   }
 
+  // Preview-only switches for the two far outer walls (drawn at X=0 / X=180).
+  private bool hideFarOuterWallLeft;
+  private bool hideFarOuterWallRight;
+
+  // The wall loop skips these while walls are hidden, so hand-ticked ones draw here.
+  private void BlitHandTickedOuterWalls(Color32[] pixels)
+  {
+    if (!previewDisableAllWalls || graphics == null || !IsViewport17WallAuthorityActive())
+      return;
+
+    Viewport17Inspection inspection = BuildViewport17Inspection();
+    bool mirror = GetSideWallMirrorFromPose();
+    for (int side = -1; side <= 1; side += 2)
+    {
+      if (previewShownWhileHidden.Contains("FarWall" + side))
+        BlitViewport17OuterD3Wall(pixels, inspection, side, mirror);
+      BlitOuterD2Wall(pixels, side);
+    }
+  }
+
+  private void DrawFarOuterWallRow(int side)
+  {
+    if (!IsViewport17WallAuthorityActive()
+        || !HasViewport17OuterD3Wall(BuildViewport17Inspection(), side))
+      return;
+
+    string handKey = "FarWall" + side;
+    bool hidden = previewDisableAllWalls ? !previewShownWhileHidden.Contains(handKey)
+        : side < 0 ? hideFarOuterWallLeft : hideFarOuterWallRight;
+    EditorGUILayout.BeginHorizontal();
+    GUILayout.Label(side < 0 ? "Far Wall L" : "Far Wall R",
+        EditorStyles.boldLabel, GUILayout.Width(110f));
+    bool shown = DrawCompactMouseOnlyToggle("Set", !hidden, false);
+    GUILayout.FlexibleSpace();
+    EditorGUILayout.EndHorizontal();
+
+    if (shown != hidden)
+      return;
+    if (previewDisableAllWalls)
+    {
+      SetPreviewFeatureEnabled(handKey, shown);
+      if (shown) { if (side < 0) hideFarOuterWallLeft = false; else hideFarOuterWallRight = false; }
+    }
+    else if (side < 0) hideFarOuterWallLeft = !shown;
+    else hideFarOuterWallRight = !shown;
+    RefreshTemporaryNormalWallPreview();
+    Repaint();
+  }
+
   private void DrawOuterD2WallCard(int side)
   {
     if (!IsViewport17WallAuthorityActive() || !HasOuterD2Wall(side))
@@ -1972,7 +2022,19 @@ public partial class ViewportLayoutEditor
     }
     EditorGUILayout.BeginHorizontal();
     GUILayout.Label(side < 0 ? "D2L2" : "D2R2", EditorStyles.boldLabel, GUILayout.Width(110f));
-    state.enabled = DrawCompactMouseOnlyToggle("Set", state.enabled, false);
+    string handKey = "OuterD2" + side;
+    if (previewDisableAllWalls)
+    {
+      bool ticked = previewShownWhileHidden.Contains(handKey);
+      bool tick = DrawCompactMouseOnlyToggle("Set", ticked, false);
+      if (tick != ticked)
+      {
+        SetPreviewFeatureEnabled(handKey, tick);
+        if (tick) { state.enabled = true; previous.enabled = false; }
+        else { RefreshTemporaryNormalWallPreview(); Repaint(); }
+      }
+    }
+    else state.enabled = DrawCompactMouseOnlyToggle("Set", state.enabled, false);
     DrawIntStepperInline("X", ref state.x, 1, state.x != applied.x, true, 19f, 34f);
     DrawIntStepperInline("Y", ref state.y, 1, state.y != applied.y, true, 19f, 34f);
     Color previousColor = GUI.contentColor;
@@ -2020,7 +2082,9 @@ public partial class ViewportLayoutEditor
     int editY = FrontF3Left16ReferenceY + previewFrontF3Left16YOffset;
     EditorGUILayout.BeginHorizontal();
     GUILayout.Label("FrontF3", EditorStyles.boldLabel, GUILayout.Width(110f));
-    bool newLeft16 = DrawCompactMouseOnlyToggle("Set", previewAllowFrontF3Left16, false);
+    bool newLeft16 = DrawCompactMouseOnlyToggle(
+        "Set", !previewDisableAllWalls && previewAllowFrontF3Left16, false);
+    if (previewDisableAllWalls) newLeft16 = previewAllowFrontF3Left16;
     DrawIntStepperInline("X", ref editX, 1,
         previewFrontF3Left16X != frontF3AppliedX, true, 19f, 34f);
     DrawIntStepperInline("Y", ref editY, 1, editY != frontF3AppliedY, true, 19f, 34f);
@@ -2282,7 +2346,8 @@ public partial class ViewportLayoutEditor
   /// </summary>
   private void BlitOuterD2Wall(Color32[] pixels, int side)
   {
-    if (previewDisableAllWalls || !HasOuterD2Wall(side))
+    if (!HasOuterD2Wall(side)
+        || (previewDisableAllWalls && !previewShownWhileHidden.Contains("OuterD2" + side)))
       return;
 
     var state = GetOuterD2WallState(side);

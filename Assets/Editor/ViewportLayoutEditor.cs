@@ -655,6 +655,7 @@ public partial class ViewportLayoutEditor : EditorWindow
   private bool showWallsActivFilter;
   private bool showOnlyWallsNeededForCurrentPose;
   private bool previewDisableAllWalls;
+  private readonly HashSet<ViewportPiece> piecesListedBeforeHide = new HashSet<ViewportPiece>();
 
   // A wall card that the user touches in ViewEdit stays listed for the whole
   // current pose, even if its Enabled toggle is turned OFF and geometry would
@@ -2508,13 +2509,20 @@ public partial class ViewportLayoutEditor : EditorWindow
       for (int i = 0; i < layout.Pieces.Count; i++)
       {
         ViewportPiece piece = layout.Pieces[i];
-        if (IsHiddenFromEditorPieceList(piece))
-          continue;
-
-        if (!PieceMatchesSearchFilter(piece))
+        // Hide Walls keeps every row that was listed before it, unticked.
+        bool keptByHideWalls = previewDisableAllWalls && piecesListedBeforeHide.Contains(piece);
+        if (!keptByHideWalls
+            && (IsHiddenFromEditorPieceList(piece) || !PieceMatchesSearchFilter(piece)))
           continue;
 
         displayIndices.Add(i);
+      }
+
+      if (!previewDisableAllWalls)
+      {
+        piecesListedBeforeHide.Clear();
+        foreach (int index in displayIndices)
+          piecesListedBeforeHide.Add(layout.Pieces[index]);
       }
 
       displayIndices.Sort(CompareViewEditPieceDisplayOrder);
@@ -2542,6 +2550,8 @@ public partial class ViewportLayoutEditor : EditorWindow
 
       DrawOuterD2WallCard(-1);
       DrawOuterD2WallCard(1);
+      DrawFarOuterWallRow(-1);
+      DrawFarOuterWallRow(1);
 
       // Non-wall map features are always listed directly below the wall rows
       // for the current pose. X/Y come first and the temporary Enabled switch
