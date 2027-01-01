@@ -644,7 +644,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
         if (Columns(row).SequenceEqual(Columns(standard)))
         {
           pending.Remove(type);
-          MonsterTuningStore.Reset(type);
+          MonsterTuningStore.Set(row);
         }
         else if (Columns(row).SequenceEqual(Columns(MonsterTuningStore.Get(type))))
           pending.Remove(type);
@@ -665,8 +665,8 @@ public sealed class MonsterOverviewWindow : EditorWindow
           || tuned.doorDamageBonus != standard.doorDamageBonus
           || tuned.doorStays != standard.doorStays;
       bool resetPressed = false;
-      // A CodeRed proposal alone has nothing to reset.
-      if (deviates && (pending.ContainsKey(type) || MonsterTuningStore.IsTuned(type)))
+      // Owner 2027-01-01: also on a CodeRed proposal; Reset applies the DOS values.
+      if (deviates && !rowDos)
         resetPressed = GUILayout.Button("Reset", White(GUI.skin.button), GUILayout.Width(50));
       else if (deviates || pending.ContainsKey(type))
         GUILayout.Space(50 + GUI.skin.button.margin.horizontal); // Apply keeps its column
@@ -687,7 +687,7 @@ public sealed class MonsterOverviewWindow : EditorWindow
       if (resetPressed)
       {
         pending.Remove(type);
-        MonsterTuningStore.Reset(type);
+        MonsterTuningStore.Set(MonsterTuningStore.DefaultOf(type));
         // A field still being edited would write its old number back.
         refocusName = null;
         EditorGUIUtility.editingTextField = false;

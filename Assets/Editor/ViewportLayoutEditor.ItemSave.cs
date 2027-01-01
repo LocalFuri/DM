@@ -203,6 +203,18 @@ public partial class ViewportLayoutEditor
         RemoveItemEverywhere(id);
   }
 
+  // Owner 2027-01-01: after a recompile every dead champion lives again, with
+  // full health (also when a saved Dos Ref state still had him dead).
+  private void ReviveDeadChampionsAfterReload()
+  {
+    foreach (string name in new List<string>(previewChampionHealth.Keys))
+    {
+      if (previewChampionHealth[name] > 0) continue;
+      previewChampionHealth.Remove(name);
+      CurePreviewPoison(name);
+    }
+  }
+
   private const string PrefsDeadDropsKey = "ViewportLayoutEditor.DeadDrops";
 
   // One line per dropped item: id, x, y, level, hero, slot x, slot y.

@@ -2019,6 +2019,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     RestoreOriginalFloorTestItemsAfterReload();
     RestoreItemSession();
     RestoreDosRefSession();
+    ReviveDeadChampionsAfterReload();
     EditorApplication.delayCall += ReturnClubToWuuf; // after the assets are back
     EditorApplication.delayCall += ResurrectPartyOnce; // TEMPORARY
     LoadPressurePadF1AcceptedCalibration();
