@@ -1606,7 +1606,7 @@ public partial class ViewportLayoutEditor
       initial.switchOneShot = initialOneShot;
       alternate.switchOneShot = alternateOneShot;
       initial.alternateSwitchState = alternate;
-      initial.switchInitialState = IsLevelOnePortcullisLever(initial) && initial.type == "LeverUp";
+      initial.switchInitialState = false; // the last authored lever art, up at 4,10
       initial.switchStateActive = initial.switchInitialState;
       ornaments.RemoveAt(alternateIndex);
       i--;
