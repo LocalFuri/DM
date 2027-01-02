@@ -38,6 +38,61 @@ public partial class ViewportLayoutEditor
     dosRefDoors.RemoveAll(door => door.Level == level);
   }
 
+  // The switches of the last copy and the levels not given them yet.
+  [System.NonSerialized] private DM.Dos.DosSwitches dosRefSwitches;
+  [System.NonSerialized] private System.Collections.Generic.HashSet<int> dosRefSwitchLevels;
+
+  // Wall switches, levers, used locks and switch pits as the DOS save has them:
+  // on the loaded level now, on another level when it is next entered.
+  private int SetDosRefSwitches(DM.Dos.DosSwitches switches)
+  {
+    dosRefSwitches = switches;
+    dosRefSwitchLevels = new System.Collections.Generic.HashSet<int>();
+    for (int level = 0; level < switches.Levels; level++) dosRefSwitchLevels.Add(level);
+    if (previewMiniMap != null) ApplyDosRefSwitches(previewDungeonLevel);
+    return switches.Walls.Length;
+  }
+
+  private void ApplyDosRefSwitches(int level)
+  {
+    if (dosRefSwitchLevels == null || !dosRefSwitchLevels.Remove(level)) return;
+    foreach (WallOrnamentPlacement control in previewWallOrnaments)
+    {
+      if (control.alternateSwitchState == null
+          || !System.Enum.TryParse(control.wall, out DungeonFacing face)) continue;
+      DM.Dos.DosSwitch dos = System.Array.Find(dosRefSwitches.Walls, w => w.Level == level
+          && w.X == control.x && w.Y == control.y && w.Face == (int)face);
+      bool used = dos != null && dos.UsedOrdinals.Length > 0;
+      control.switchSpent = used;
+      // A pressed once-only button shows the alcove behind it.
+      control.switchStateActive = dos != null
+          && (dos.Flipped || used && control.alternateSwitchState.type == "SquareAlcove");
+    }
+    previewMiniMap.SetUsedKeyLocks((x, y, cell, ordinal) => System.Array.Exists(
+        dosRefSwitches.Walls, w => w.Level == level && w.X == x && w.Y == y && w.Face == cell
+            && System.Array.IndexOf(w.UsedOrdinals, ordinal) >= 0));
+    foreach (DM.Dos.DosPit pit in dosRefSwitches.Pits)
+      if (pit.Level == level) previewMiniMap.SetSwitchPit(pit.X, pit.Y, pit.OpenBit);
+  }
+
+  // Undo Copy: switches, locks and pits as before. Doors are left as they are.
+  private void RestoreDosRefSwitches(System.Collections.Generic.List<LevelState> before)
+  {
+    dosRefSwitchLevels = null;
+    if (before == null) return;
+    foreach (LevelState old in before)
+    {
+      bool loaded = previewMiniMap != null && old.level == previewDungeonLevel;
+      LevelState target;
+      if (loaded) target = CaptureCurrentLevel();
+      else if (!rememberedLevels.TryGetValue(old.level, out target)) continue;
+      target.switches = old.switches;
+      target.map.pits = old.map.pits;
+      target.map.usedLocks = old.map.usedLocks;
+      if (loaded) ApplyLevelState(target);
+    }
+  }
+
   public string DosRefUnityPose =>
       previewDungeonLevel + " " + previewX + " " + previewY + " " + (int)previewFacing;
 

@@ -126,6 +126,25 @@ namespace DM.Dungeon
       return saved;
     }
 
+    // Which key locks of this level have been used (Copy DOS to Unity).
+    public void SetUsedKeyLocks(Func<int, int, int, int, bool> used)
+    {
+      _usedKeyDoorSensors.Clear();
+      foreach (var sensors in _keyDoorSensors.Values)
+        foreach (DoorExportLocation record in sensors)
+          if (used(record.x, record.y, record.cell, record.thing.OrnamentOrdinal))
+            _usedKeyDoorSensors.Add(record);
+    }
+
+    // A pit or teleporter; other squares are left alone.
+    public void SetSwitchPit(int x, int y, int openBit)
+    {
+      var position = new Vector2Int(x, y);
+      if (!_initialSwitchPitOpenBits.ContainsKey(position)) return;
+      DungeonTile pit = GetTile(x, y);
+      pit.Raw = (pit.Raw & ~0x08) | openBit;
+    }
+
     public void Restore(Snapshot saved)
     {
       _openingKeySensors.Clear();
@@ -534,6 +553,12 @@ namespace DM.Dungeon
       var root = JsonUtility.FromJson<DoorExportRoot>(json);
       if (root == null || root.map_info == null || root.located_things == null) return;
       _originalDungeonLevel = root.map_info.Level;
+      // The open bit of every pit and teleporter is saved with the level.
+      for (int x = 0; x < Width; x++)
+        for (int y = 0; y < Height; y++)
+          if (_tiles[x, y]?.SourceType == DungeonSourceTileType.Pit
+              || _tiles[x, y]?.SourceType == DungeonSourceTileType.Teleporter)
+            _initialSwitchPitOpenBits[new Vector2Int(x, y)] = _tiles[x, y].Raw & 0x08;
       foreach (var record in root.located_things)
       {
         if (record == null) continue;

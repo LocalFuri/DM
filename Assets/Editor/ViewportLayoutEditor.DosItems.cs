@@ -7,7 +7,7 @@ using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Owner 2027-01-01: Copy DOS to
 // Unity also copies what each champion carries and his place in the party.
-// Items lying in the dungeon are copied too. A chest's contents are not copied.
+// Items lying in the dungeon are copied too, and what is inside chests.
 public partial class ViewportLayoutEditor
 {
   // Sheet slot of each of the 30 DOS slots (see DosChampion.Items).
@@ -206,8 +206,33 @@ public partial class ViewportLayoutEditor
   private static string DosTextMark(DosItem item) =>
       item != null && item.Text >= 0 ? ":t" + item.Text : string.Empty;
 
+  // Replaces what is inside a chest. Null: the chest is left without contents.
+  private void SetDosChestContents(string chestId, DosItem[] contents)
+  {
+    foreach (ItemInstance old in new List<ItemInstance>(previewItemInstances.Values))
+    {
+      if (old.Location != "Chest" || old.ContainerId != chestId) continue;
+      previewItemInstances.Remove(old.InstanceId);
+      previewItemCharges.Remove(old.InstanceId);
+      previewPotionPower?.Remove(old.InstanceId);
+    }
+    if (contents == null) return;
+    for (int place = 0; place < contents.Length; place++)
+    {
+      DosItem item = contents[place];
+      if (item == null) continue;
+      string id = "dos-chest:" + (++previewItemInstanceSerial) + DosTextMark(item);
+      ItemInstance instance = EnsureWorldItemInstance(id, item.Name, "Chest", -1, -1, -1, null);
+      if (instance == null) continue;
+      instance.ContainerId = chestId;
+      instance.SlotX = place;
+      SetDosItemState(instance, id, item.Name, item);
+    }
+  }
+
   private void SetDosItemState(ItemInstance instance, string id, string name, DosItem item)
   {
+    if (item.Contents != null) SetDosChestContents(id, item.Contents);
     if (name == "Torch")
     {
       instance.HasTorchState = true;
@@ -282,6 +307,7 @@ public partial class ViewportLayoutEditor
       MoveItemInstance(item, "Consumed");
       // Items of an earlier copy are not kept; Undo copy has its own record.
       if (!item.InstanceId.StartsWith("dos-item:", System.StringComparison.Ordinal)) continue;
+      SetDosChestContents(item.InstanceId, null);
       previewItemInstances.Remove(item.InstanceId);
       previewItemCharges.Remove(item.InstanceId);
       previewPotionPower?.Remove(item.InstanceId);
@@ -307,6 +333,7 @@ public partial class ViewportLayoutEditor
       y = previewY, cell = "N", instanceId = id
     });
     MoveItemInstance(instance, "ChampionSlot", hero.Name, slot.x, slot.y);
+    if (item.Contents != null) SetDosChestContents(id, item.Contents);
     if (item.Name == "Torch")
     {
       instance.HasTorchState = true;

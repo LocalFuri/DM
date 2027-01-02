@@ -40,6 +40,22 @@ namespace DM.Champions
         RemovedStartingItems.TryGetValue(heroName, out var removed)
         && removed.Contains(itemIndex);
 
+    // Weight of what is inside the chests the champion carries (CSBwin
+    // GetObjectWeight: a chest weighs itself plus its contents).
+    public int ChestContentsLoadTenths(string heroName,
+        System.Func<string, int> worldWeightTenths)
+    {
+      int total = 0;
+      foreach (ItemInstance item in Instances.Values)
+        if (item.Location == "Chest" && !string.IsNullOrEmpty(item.ContainerId)
+            && Instances.TryGetValue(item.ContainerId, out ItemInstance chest)
+            && chest.Location == "ChampionSlot"
+            && string.Equals(chest.OwnerChampion, heroName,
+                System.StringComparison.OrdinalIgnoreCase))
+          total += worldWeightTenths(item.ItemType);
+      return total;
+    }
+
     // Weight of everything the champion carries, in tenths of a kilogram.
     public int CurrentLoadTenths(HeroDefinition hero,
         System.Func<string, int, string> sourceKeyOf,

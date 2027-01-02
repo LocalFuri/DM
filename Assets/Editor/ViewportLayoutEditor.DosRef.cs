@@ -140,9 +140,11 @@ public partial class ViewportLayoutEditor
     public string Items; // what the champions carried
     public string Floor; // what lay in the dungeon
     public List<SavedMonster> Monsters; // lost on a script reload, as the copy is
+    public List<LevelState> Switches; // lost on a script reload too
     public int[] Formation;
     public int Light;
-    public List<PreviewSpellTimer> LightTimers; // lost on a script reload
+    public List<PreviewSpellTimer> SpellTimers; // lost on a script reload
+    public int[] Spells; // party, fire and spell shield, see through, invisible, footprints
   }
 
   // The spell light of the last copy, kept over a script reload.
@@ -168,10 +170,13 @@ public partial class ViewportLayoutEditor
     string carried = CaptureDosCarried();
     string floor = CaptureDosFloor();
     List<SavedMonster> monsters = CaptureMonsters();
+    List<LevelState> switches = CaptureAllLevels();
     int[] formation = (int[])partyFormationPositions.Clone();
     int light = previewMagicBrightness;
-    List<PreviewSpellTimer> lightTimers = previewSpellTimers?.FindAll(
-        timer => timer.kind == PreviewSpellTimerKind.Light);
+    List<PreviewSpellTimer> spellTimers = previewSpellTimers == null
+        ? null : new List<PreviewSpellTimer>(previewSpellTimers);
+    int[] spells = { previewPartyShield, previewFireShield, previewSpellShield,
+        previewSeeThruWalls, previewInvisible, previewMagicFootprints };
     // Experience; it also makes the restore point.
     ImportDosSaveExperience(path);
     dosRefBackup = new DosRefBackup
@@ -182,9 +187,11 @@ public partial class ViewportLayoutEditor
       Items = carried,
       Floor = floor,
       Monsters = monsters,
+      Switches = switches,
       Formation = formation,
       Light = light,
-      LightTimers = lightTimers
+      SpellTimers = spellTimers,
+      Spells = spells
     };
     previewRaisedValues = false;
 
@@ -235,6 +242,18 @@ public partial class ViewportLayoutEditor
       previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
       SetDosLight(champions[0].MagicLight);
     }
+    string effectResult;
+    try
+    {
+      effectResult = ", " + CopyDosEffects(DosSave.ReadTimers(path), champions)
+          + " SPELL AND POISON EFFECTS";
+    }
+    catch (Exception exception) when (exception is System.IO.IOException
+        || exception is System.IO.InvalidDataException || exception is IndexOutOfRangeException)
+    {
+      effectResult = ", EFFECTS NOT COPIED";
+      Debug.LogWarning("COPY DOS TO UNITY: spells and poison not copied. " + exception.Message);
+    }
     string floorResult;
     try
     {
@@ -257,11 +276,92 @@ public partial class ViewportLayoutEditor
       monsterResult = ", CREATURES NOT COPIED";
       Debug.LogWarning("COPY DOS TO UNITY: creatures not copied. " + exception.Message);
     }
+    string switchResult;
+    try
+    {
+      switchResult = ", " + SetDosRefSwitches(DosSave.ReadSwitches(path)) + " SWITCHES AND LOCKS";
+    }
+    catch (Exception exception) when (exception is System.IO.IOException
+        || exception is System.IO.InvalidDataException || exception is IndexOutOfRangeException)
+    {
+      switchResult = ", SWITCHES NOT COPIED";
+      Debug.LogWarning("COPY DOS TO UNITY: switches not copied. " + exception.Message);
+    }
     ShowInfo((itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE")
-        + floorResult + monsterResult);
+        + floorResult + monsterResult + switchResult + effectResult);
     RefreshEditModePreview();
     RepaintGameViews();
     RefreshOverviewSource();
+  }
+
+  // Poison, shields and running spells as in the DOS save, each ending when it
+  // does in DOS. DOS light timers make the copied light fade as there.
+  private int CopyDosEffects(DosTimer[] timers, DosChampion[] champions)
+  {
+    previewSpellTimers?.Clear();
+    previewPartyShield = previewFireShield = previewSpellShield = 0;
+    previewSeeThruWalls = previewInvisible = previewMagicFootprints = 0;
+    var party = new HeroDefinition[champions.Length];
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero == null) continue;
+      int i = Array.FindIndex(champions,
+          c => string.Equals(c.Name, hero.Name, StringComparison.OrdinalIgnoreCase));
+      if (i < 0) continue;
+      party[i] = hero;
+      championState.ClearPoisonAndShield(hero.Name);
+    }
+
+    int copied = 0;
+    foreach (DosTimer timer in timers)
+    {
+      long due = previewGameTick + timer.TicksLeft;
+      HeroDefinition hero = timer.Champion < party.Length ? party[timer.Champion] : null;
+      switch (timer.Function)
+      {
+        case 70:
+          if (timer.Value == 0 || Math.Abs(timer.Value) >= DosLightPowerToLightAmount.Length)
+            continue;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.Light, timer.Value, timer.TicksLeft);
+          continue; // part of the light, not counted
+        case 71:
+          previewInvisible++;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.Invisibility, 1, timer.TicksLeft);
+          break;
+        case 72:
+          if (hero == null) continue;
+          championState.AddRunningShield(hero.Name, timer.Value, due);
+          break;
+        case 73:
+          previewSeeThruWalls++;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.SeeThruWalls, 1, timer.TicksLeft);
+          break;
+        case 74:
+          previewPartyShield += timer.Value;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.PartyShield, timer.Value, timer.TicksLeft);
+          break;
+        case 75:
+          if (hero == null) continue;
+          championState.AddRunningPoison(hero.Name, timer.Value, due);
+          break;
+        case 77:
+          previewSpellShield += timer.Value;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.SpellShield, timer.Value, timer.TicksLeft);
+          break;
+        case 78:
+          previewFireShield += timer.Value;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.FireShield, timer.Value, timer.TicksLeft);
+          break;
+        case 79:
+          previewMagicFootprints++;
+          AddPreviewSpellTimer(PreviewSpellTimerKind.MagicFootprints, 1, timer.TicksLeft);
+          break;
+        default: continue;
+      }
+      copied++;
+    }
+    return copied;
   }
 
   public void UndoDosRefCopy()
@@ -277,10 +377,15 @@ public partial class ViewportLayoutEditor
     RestoreDosCarried(backup.Items);
     RestoreDosFloor(backup.Floor);
     if (backup.Monsters != null && backup.Monsters.Count > 0) RestoreMonsters(backup.Monsters);
+    RestoreDosRefSwitches(backup.Switches);
     SetFormation(backup.Formation);
-    previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
-    if (backup.LightTimers != null && backup.LightTimers.Count > 0)
-      (previewSpellTimers ??= new List<PreviewSpellTimer>()).AddRange(backup.LightTimers);
+    previewSpellTimers?.Clear();
+    if (backup.SpellTimers != null && backup.SpellTimers.Count > 0)
+      (previewSpellTimers ??= new List<PreviewSpellTimer>()).AddRange(backup.SpellTimers);
+    if (backup.Spells != null) // null after a script reload
+      (previewPartyShield, previewFireShield, previewSpellShield, previewSeeThruWalls,
+          previewInvisible, previewMagicFootprints) = (backup.Spells[0], backup.Spells[1],
+          backup.Spells[2], backup.Spells[3], backup.Spells[4], backup.Spells[5]);
     SetDosLight(backup.Light);
     ShowInfo("DOS COPY UNDONE");
     RefreshOverviewSource();

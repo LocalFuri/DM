@@ -45,6 +45,7 @@ public partial class ViewportLayoutEditor
   private void ReturnToLevel(int level)
   {
     if (rememberedLevels.TryGetValue(level, out LevelState state)) ApplyLevelState(state);
+    ApplyDosRefSwitches(level); // newer than what is remembered
   }
 
   private LevelState CaptureCurrentLevel()

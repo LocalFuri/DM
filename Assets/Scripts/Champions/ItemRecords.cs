@@ -11,7 +11,8 @@ namespace DM.Champions
   {
     public string InstanceId;
     public string ItemType;
-    public string Location; // ChampionSlot, Cursor, Floor, Holder, Flight
+    public string Location; // ChampionSlot, Cursor, Floor, Holder, Flight, Chest
+    public string ContainerId; // Chest: instance ID of the chest; SlotX is the place
     public string OwnerChampion;
     public int SlotX = -1, SlotY = -1;
     public int Level = -1, TileX = -1, TileY = -1;

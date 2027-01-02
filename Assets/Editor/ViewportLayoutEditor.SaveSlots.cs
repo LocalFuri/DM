@@ -222,6 +222,7 @@ public partial class ViewportLayoutEditor
     dosRefValues.Clear();
     foreach (DosRefEntry entry in saved.dosValues) dosRefValues[entry.name] = entry.values;
     dosRefBackup = null;
+    dosRefSwitchLevels = null; // the slot's switches stay
     previewChampionLuck = new Dictionary<string, int>();
     foreach (ChampionLiveState.Value luck in saved.luck) previewChampionLuck[luck.name] = luck.value;
 

@@ -50,6 +50,7 @@ namespace DM.Dos
     public int PotionPower = -1;
     public int WaterServings = -1;
     public int Text = -1;     // scroll: number of its text in the dungeon
+    public DosItem[] Contents; // chest: up to 8 items, in their order
   }
 
   // A door of the saved dungeon. State: 0 open, 4 closed, 5 destroyed.
@@ -77,6 +78,36 @@ namespace DM.Dos
   }
 
   // Item names by the number DOS stores, and where the carried items are.
+  // A wall side whose switches or lock DOS has changed since the dungeon began.
+  public sealed class DosSwitch
+  {
+    public int Level, X, Y, Face; // face: 0 north, 1 east, 2 south, 3 west
+    public bool Flipped; // another switch art is on top now (lever, button)
+    public int[] UsedOrdinals; // wall art ordinals of used once-only switches and locks
+  }
+
+  // The open bit of a pit or teleporter square.
+  public sealed class DosPit
+  {
+    public int Level, X, Y, OpenBit; // 0x08 open, 0 closed
+  }
+
+  public sealed class DosSwitches
+  {
+    public int Levels;
+    public DosSwitch[] Walls;
+    public DosPit[] Pits;
+  }
+
+  // A running effect of the DOS save. Function (CSBwin TIMER): 70 light, 71
+  // invisibility, 72 champion shield, 73 see through walls, 74 party shield,
+  // 75 poison, 77 spell shield, 78 fire shield, 79 magic footprints.
+  public struct DosTimer
+  {
+    public int Function, Champion, Value; // Champion: for 72 and 75
+    public long TicksLeft;
+  }
+
   internal static class DosItems
   {
     private static readonly string[] Weapons = {
@@ -177,7 +208,18 @@ namespace DM.Dos
         case 7: return new DosItem { Name = "Scroll", Text = value & 1023 };
         case 8:
           return new DosItem { Name = Name(Potions, (value >> 8) & 127), PotionPower = value & 255 };
-        case 9: return new DosItem { Name = "Chest" };
+        case 9:
+          // The chest's second word starts its list; each item's first word is
+          // the next one. CSBwin ShowChestContents shows 8 places.
+          var contents = new System.Collections.Generic.List<DosItem>();
+          for (int next = value; next < 0xff80 && contents.Count < 8; )
+          {
+            int inside = (next >> 10) & 15, at = next & 1023;
+            if (inside == 9) throw new InvalidDataException("A chest inside a chest in the DOS save.");
+            contents.Add(Read(file, lists, counts, next));
+            next = Word(file, lists[inside] + RecordBytes[inside] * at);
+          }
+          return new DosItem { Name = "Chest", Contents = contents.ToArray() };
         default:
           return new DosItem { Name = Name(Junk, number),
               WaterServings = Name(Junk, number) == "Waterskin" ? (value >> 14) & 3 : -1 };
@@ -349,6 +391,132 @@ namespace DM.Dos
             }
           }
         }
+      }
+      return found.ToArray();
+    }
+
+    // Owner 2027-01-02: switches, levers and used locks. The save is compared
+    // with the starting dungeon (DATA\DUNGEON.DAT beside it, read only). DOS
+    // sets the type of a used once-only actuator to 0 (CSBwin Timer.cpp) and
+    // turns a switch by reordering the actuators of the wall side.
+    public static DosSwitches ReadSwitches(string savePath)
+    {
+      string dungeonPath = Path.Combine(Path.GetDirectoryName(savePath), "DATA", "DUNGEON.DAT");
+      var pits = new System.Collections.Generic.List<DosPit>();
+      var now = ReadWallActuators(ReadAll(savePath), 640, pits, out int levels);
+      var start = ReadWallActuators(ReadAll(dungeonPath), 0, null, out int startLevels);
+      if (levels != startLevels)
+        throw new InvalidDataException("DUNGEON.DAT is not the dungeon of the DOS save.");
+
+      var walls = new System.Collections.Generic.List<DosSwitch>();
+      foreach (var side in start)
+      {
+        if (!now.TryGetValue(side.Key, out var current) || current.Count == 0) continue;
+        var used = new System.Collections.Generic.List<int>();
+        foreach (var before in side.Value)
+        {
+          // 127 is a champion mirror; champions are copied on their own.
+          if (before.type == 0 || before.type == 127) continue;
+          foreach (var after in current)
+            if (after.index == before.index && after.type == 0) used.Add(before.ordinal);
+        }
+        bool flipped = current[current.Count - 1].index != side.Value[side.Value.Count - 1].index;
+        if (!flipped && used.Count == 0) continue;
+        walls.Add(new DosSwitch {
+          Level = side.Key.level, X = side.Key.x, Y = side.Key.y, Face = side.Key.face,
+          Flipped = flipped, UsedOrdinals = used.ToArray()
+        });
+      }
+      return new DosSwitches { Levels = levels, Walls = walls.ToArray(), Pits = pits.ToArray() };
+    }
+
+    // The actuators on each wall side in their list order; also every pit.
+    private static System.Collections.Generic.Dictionary<(int level, int x, int y, int face),
+        System.Collections.Generic.List<(int index, int type, int ordinal)>> ReadWallActuators(
+        byte[] file, int from, System.Collections.Generic.List<DosPit> pits, out int levels)
+    {
+      int[] lists = new int[16], counts = new int[16];
+      if (file.Length < 640 || !DosItems.TryFindLists(file, from, lists, counts, out int dungeon))
+        throw new InvalidDataException("No dungeon found in the DOS file.");
+      int[] recordBytes = { 4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4 };
+      var sides = new System.Collections.Generic.Dictionary<(int, int, int, int),
+          System.Collections.Generic.List<(int, int, int)>>();
+      levels = file[dungeon + 4];
+      int squares = file.Length - 2 - Word(file, dungeon + 2);
+      int columnTable = dungeon + 44 + 16 * levels;
+      int allColumns = 0;
+      for (int level = 0; level < levels; level++)
+        allColumns += ((Word(file, dungeon + 44 + 16 * level + 8) >> 6) & 31) + 1;
+      int firstThings = columnTable + 2 * allColumns;
+
+      int column = 0;
+      for (int level = 0; level < levels; level++)
+      {
+        int map = dungeon + 44 + 16 * level;
+        int columns = ((Word(file, map + 8) >> 6) & 31) + 1;
+        int rows = ((Word(file, map + 8) >> 11) & 31) + 1;
+        for (int x = 0; x < columns; x++, column++)
+        {
+          int next = Word(file, columnTable + 2 * column);
+          for (int y = 0; y < rows; y++)
+          {
+            int square = file[squares + Word(file, map) + x * rows + y];
+            if (square >> 5 == 2 || square >> 5 == 5) // pit or teleporter
+              pits?.Add(new DosPit { Level = level, X = x, Y = y, OpenBit = square & 8 });
+            if ((square & 0x10) == 0) continue;
+            int reference = Word(file, firstThings + 2 * next++);
+            for (int guard = 0; reference < 0xfffe && guard < 1000; guard++)
+            {
+              int type = (reference >> 10) & 15, index = reference & 1023;
+              if (recordBytes[type] == 0 || index >= counts[type])
+                throw new InvalidDataException("Unknown object in the DOS file: "
+                    + reference.ToString("X4"));
+              int record = lists[type] + recordBytes[type] * index;
+              if (type == 3 && square >> 5 == 0)
+              {
+                var key = (level, x, y, reference >> 14);
+                if (!sides.TryGetValue(key, out var side))
+                  sides.Add(key, side = new System.Collections.Generic.List<(int, int, int)>());
+                side.Add((index, Word(file, record + 2) & 127, Word(file, record + 4) >> 12));
+              }
+              reference = Word(file, record);
+            }
+          }
+        }
+      }
+      return sides;
+    }
+
+    // The running timers 70-79. The timer list and its order list follow the
+    // champion data (CSBwin SaveGame.cpp), 10 bytes per timer.
+    public static DosTimer[] ReadTimers(string path)
+    {
+      byte[] file = ReadAll(path);
+      if (file.Length < 640) throw new InvalidDataException("Not a DOS save game: too short.");
+      byte[] header = Unscramble(file, 256, 256, Word(file, 20), null);
+      byte[] block = Unscramble(file, 512, 128, Word(header, 54), Word(header, 86));
+      long time = BitConverter.ToInt32(block, 0) & 0xffffff;
+      int running = Word(block, 24), maximum = Word(block, 28);
+      int at = 640 + 16 * Word(block, 46) + ChampionBytes;
+      byte[] timers = Unscramble(file, at, 10 * maximum, Word(header, 60), Word(header, 92));
+      byte[] order = Unscramble(file, at + 10 * maximum, 2 * maximum,
+          Word(header, 62), Word(header, 94));
+
+      var found = new System.Collections.Generic.List<DosTimer>();
+      for (int i = 0; i < running && i < maximum; i++)
+      {
+        int index = Word(order, 2 * i);
+        if (index >= maximum) throw new InvalidDataException("Unknown timer in the DOS save.");
+        int record = 10 * index;
+        int function = timers[record + 4];
+        if (function < 70 || function > 79) continue;
+        found.Add(new DosTimer {
+          Function = function,
+          Champion = timers[record + 5],
+          Value = (short)Word(timers, record + 6),
+          TicksLeft = Math.Max(0,
+              (BitConverter.ToInt32(timers, record) & 0xffffff) - time)
+        });
       }
       return found.ToArray();
     }

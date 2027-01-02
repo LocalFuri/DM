@@ -206,6 +206,32 @@ namespace DM.Champions
       return gain;
     }
 
+    // ---------------------------------------------------------------- DOS copy
+
+    // Copy DOS to Unity: poison and shield are replaced by those of the save.
+    public void ClearPoisonAndShield(string champion)
+    {
+      CurePoison(champion);
+      Shield.Remove(champion);
+      timers.RemoveAll(timer => timer.kind == TimerKind.Shield
+          && string.Equals(timer.champion, champion, System.StringComparison.OrdinalIgnoreCase));
+    }
+
+    // A poisoning already under way: its next damage is due at dueTick.
+    public void AddRunningPoison(string champion, int strength, long dueTick)
+    {
+      if (strength <= 0) return;
+      Poisoned.Add(champion);
+      AddTimer(TimerKind.Poison, champion, strength, dueTick);
+    }
+
+    public void AddRunningShield(string champion, int amount, long dueTick)
+    {
+      Shield.TryGetValue(champion, out int shield);
+      Shield[champion] = shield + amount;
+      AddTimer(TimerKind.Shield, champion, amount, dueTick);
+    }
+
     // ---------------------------------------------------------------- save game
 
     [System.Serializable] public struct Value { public string name; public int value; }

@@ -172,7 +172,9 @@ public partial class ViewportLayoutEditor
 
   private int GetChampionCurrentLoadTenths(HeroDefinition hero) =>
       itemState.CurrentLoadTenths(hero, ChampionItemSourceKey, GetWorldItemLoadTenths,
-          message => Debug.LogError(message));
+          message => Debug.LogError(message))
+      + (hero == null ? 0
+          : itemState.ChestContentsLoadTenths(hero.Name, GetWorldItemLoadTenths));
 
   // Includes the bonus of the action hand item and of a worn Moonstone.
   private int GetPreviewChampionMaximumMana(HeroDefinition hero)
