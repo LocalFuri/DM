@@ -79,9 +79,9 @@ public partial class ViewportLayoutEditor
   }
 
   // DOS FlashAttackDamage: a burst with the damage number covers the action
-  // area (icons or menu), then the action icons come back. Time set by the
-  // owner. DOS draws a smaller burst up to 40 damage; only the one size is built.
-  private const double ActionDamageBurstSeconds = 2.0;
+  // area (icons or menu), then the action icons come back. Owner 2027-01-02: time
+  // and sizes as CSBwin (15 vertical blanks, about 0.25 s; three sizes).
+  private const double ActionDamageBurstSeconds = 0.25;
   [System.NonSerialized] private Texture2D actionDamageBurstArt;
   [System.NonSerialized] private int actionDamageShown;
   [System.NonSerialized] private double actionDamageUntil;
@@ -120,13 +120,42 @@ public partial class ViewportLayoutEditor
           97, cyan, screenX: actionDamageShown == -2 ? 248 : 242);
       return;
     }
-    // The art is 88 wide, one more than the menu: it starts one pixel further left.
-    BlitPartyHudTexture(pixels, LoadSpellArt(ref actionDamageBurstArt,
-        "Assets/Art/Effects/Damage_burst_outline_88x45.png"),
-        PreviewActionAreaX - 1, PreviewActionAreaY);
+    Texture2D art = LoadSpellArt(ref actionDamageBurstArt,
+        "Assets/Art/Effects/Damage_burst_outline_88x45.png");
+    if (actionDamageShown > 40)
+      // The art is 88 wide, one more than the menu: it starts one pixel further left.
+      BlitPartyHudTexture(pixels, art, PreviewActionAreaX - 1, PreviewActionAreaY);
+    else
+      PaintShrunkDamageBurst(pixels, art, actionDamageShown > 15);
     string number = actionDamageShown.ToString();
     DrawPreviewStatusLine(pixels, glyphs, number, 97, cyan,
         screenX: 274 - 3 * number.Length);
+  }
+
+  // CSBwin shrinks the 96 x 45 burst to 64 x 37 (16 to 40 damage) or 42 x 37
+  // (up to 15). The 88 wide art lacks the 8 black columns on the left.
+  private void PaintShrunkDamageBurst(Color32[] pixels, Texture2D texture, bool medium)
+  {
+    if (texture == null || !texture.isReadable) return;
+    const int sourceWidth = 96, sourceHeight = 45, leftMargin = 8, height = 37;
+    int width = medium ? 64 : 42, left = medium ? 242 : 251, top = 81;
+    Color32 black = new Color32(0, 0, 0, 255);
+    for (int y = 0; y < PreviewActionAreaHeight; y++)
+      for (int x = 0; x < PreviewActionAreaWidth; x++)
+        SetChampionSheetPixel(pixels, PreviewActionAreaX + x, PreviewActionAreaY + y, black);
+    Color32[] art = texture.GetPixels32();
+    int stepX = DosSixBitStep(sourceWidth, width), stepY = DosSixBitStep(sourceHeight, height);
+    for (int y = 0; y < height; y++)
+    {
+      int sourceY = DosSixBitSample(stepY, y, sourceHeight);
+      for (int x = 0; x < width; x++)
+      {
+        int sourceX = DosSixBitSample(stepX, x, sourceWidth) - leftMargin;
+        if (sourceX < 0) continue;
+        Color32 pixel = art[(sourceHeight - 1 - sourceY) * texture.width + sourceX];
+        if (pixel.a != 0) SetChampionSheetPixel(pixels, left + x, top + y, pixel);
+      }
+    }
   }
 
   private bool IsLivingChampionAtPlace(int place)

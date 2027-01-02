@@ -1021,32 +1021,7 @@ public partial class ViewportLayoutEditor
         cloudAnchor.burst = CaptureScreamerBurst(item, left, top, width / (float)sprite.width,
             depth, mirrorSprite, data, descriptor, art, width, height);
         renderedMonsterCloudAnchors[(item, position)] = cloudAnchor;
-        // Owner 2026-12-18: a side-lane creature at depth 2 or 3 of which less than 85% of the
-        // opaque pixels remain visible (viewport edge or wall occlusion) is not shown at all.
-        if (lane != 0 && depth >= 2)
-        {
-          int opaqueTotal = 0, opaqueVisible = 0;
-          for (int sy = 0; sy < height; sy++)
-          {
-            int dy = top + sy;
-            int sourceY = depth == 1 ? sy : DosSixBitSample(stepY, sy, sprite.height);
-            int sourceRow = (sprite.height - 1 - sourceY) * sprite.width;
-            for (int sx = 0; sx < width; sx++)
-            {
-              int sampleX = mirrorSprite ? width - 1 - sx : sx;
-              int sourceX = depth == 1 ? sampleX : DosSixBitSample(stepX, sampleX, sprite.width);
-              if (source[sourceRow + sourceX].a == 0) continue;
-              opaqueTotal++;
-              int dx = left + sx;
-              if (dy < 0 || dy >= DungeonViewportHeight || dx < 0 || dx >= DungeonViewportWidth) continue;
-              int idx = (PreviewHeight - 1 - dungeonScreenTop - dy) * PreviewWidth + dx;
-              if (IsWallPixelOccluding(paintedWallDepths[idx], depth + 1)
-                  || IsWallPixelOccluding(paintedLateralDoorDepths[idx], depth)) continue;
-              opaqueVisible++;
-            }
-          }
-          if (opaqueVisible * 100 < opaqueTotal * 85) continue;
-        }
+        // Owner 2027-01-02: as DOS, a side-lane creature shows however little of it is visible.
         F1MonsterHit hit = depth == 1 && monsterEnabled && item.count == 1 ? new F1MonsterHit
         {
           monster = item, anchor = cloudAnchor

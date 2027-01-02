@@ -156,6 +156,8 @@ public partial class ViewportLayoutEditor
           BurnPartyTorches();
         if (previewGameTick % ExperienceRules.TemporaryDecayTicks == 0)
           championState.DecayTemporaryExperience();
+        if (previewGameTick % RecoveryRules.AwakeIntervalTicks == 0)
+          RecoverPreviewParty();
       }
     }
     AdvancePreviewShieldFrames();

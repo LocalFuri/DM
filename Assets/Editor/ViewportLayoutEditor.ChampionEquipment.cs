@@ -2468,7 +2468,8 @@ public partial class ViewportLayoutEditor
     if (owner != null)
       owner.ClearStaleHeldTorchState();
     if (gameView == null || owner == null
-        || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null)
+        || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null
+            && !owner.HasDosPointer)
         || Application.isPlaying)
     {
       HideHeldItemPointerOverlay();
@@ -2505,7 +2506,10 @@ public partial class ViewportLayoutEditor
     }
     // Refresh the texture even when the overlay already exists: picking up
     // a different inventory item must replace the previous held sprite.
-    Texture2D heldCursor = owner.GetHeldItemCursorTexture();
+    // Nothing held: the DOS hand or arrow.
+    bool hand = owner.HasDosPointer;
+    Texture2D heldCursor = hand ? owner.GetDosPointerTexture(gameView, pointerPosition)
+        : owner.GetHeldItemCursorTexture();
     if (heldCursor == null)
     {
       LogMissingArtworkCyan("HELD ITEM CURSOR: held item has no inventory sprite.");
@@ -2555,11 +2559,11 @@ public partial class ViewportLayoutEditor
     float displayHeight = heldCursor.height / renderPixelsPerPoint;
     s_heldItemPointerOverlay.style.width = displayWidth;
     s_heldItemPointerOverlay.style.height = displayHeight;
-    s_heldItemPointerOverlay.style.left = pointerPosition.x - displayWidth * 0.5f;
-    s_heldItemPointerOverlay.style.top = pointerPosition.y - displayHeight * 0.5f;
+    s_heldItemPointerOverlay.style.left = pointerPosition.x - (hand ? 0f : displayWidth * 0.5f);
+    s_heldItemPointerOverlay.style.top = pointerPosition.y - (hand ? 0f : displayHeight * 0.5f);
     if (s_heldItemHotspotOverlay != null)
     {
-      s_heldItemHotspotOverlay.style.display = owner.partyFormationCursor == null
+      s_heldItemHotspotOverlay.style.display = !hand && owner.partyFormationCursor == null
           ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
       float pixelWidth = displayWidth / heldCursor.width;
       float pixelHeight = displayHeight / heldCursor.height;
@@ -2583,8 +2587,9 @@ public partial class ViewportLayoutEditor
       owner.SetChampionHeldItemOverEye(false);
     // The cursor must disappear only for the duration of the pressed Eye
     // inspection, and reappear as soon as the button is released.
+    Vector2 cursorLogical = Vector2.zero;
     bool overGameplay = mouseOverWindow == gameView
-        && owner.TryGetLogical320x200FromGameView(gameView, pointerPosition, out Vector2 cursorLogical)
+        && owner.TryGetLogical320x200FromGameView(gameView, pointerPosition, out cursorLogical)
         && cursorLogical.x >= 0f && cursorLogical.x < PreviewWidth
         && cursorLogical.y >= 0f && cursorLogical.y < PreviewHeight;
     overGameplay = overGameplay && IsHeldItemCursorApplicationActive();
@@ -2604,7 +2609,7 @@ public partial class ViewportLayoutEditor
   {
     logical = Vector2.zero;
     UpdateHeldItemPointerOverlay(gameView, windowMouse);
-    if (owner == null || gameView == null
+    if (owner == null || gameView == null || owner.HasDosPointer
         || s_heldItemHotspotOverlay == null
         || s_heldItemPointerOverlay == null)
       return false;
@@ -2669,7 +2674,8 @@ public partial class ViewportLayoutEditor
     ViewportLayoutEditor owner = FindOpenViewEditWindow();
     if (owner != null)
       owner.ClearStaleHeldTorchState();
-    if (owner == null || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null))
+    if (owner == null || (!owner.HasAnyItemOnCursor() && owner.partyFormationCursor == null
+        && !owner.HasDosPointer))
     {
       if (owner != null) owner.SetChampionHeldItemOverEye(false);
       HideHeldItemPointerOverlay();

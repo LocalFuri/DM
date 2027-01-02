@@ -707,13 +707,6 @@ public partial class ViewportLayoutEditor
     }
     // The same resolved clip that was played determines the animation length.
     championEatAnimationDurationSeconds = System.Math.Max(ChampionMinimumChewSeconds, (double)sound.length);
-    int actualNutritionGained = updatedFood - oldFood;
-    Debug.Log("EATING: " + championSheetName + " ate " + foodName
-        + " [" + physical.InstanceId + "]"
-        + " | Nutrition gained: +" + actualNutritionGained
-        + " (food value: +" + nutrition + ")"
-        + " | FOOD: " + oldFood + " -> " + updatedFood
-        + (actualNutritionGained < nutrition ? " (maximum reached)" : ""));
     return true;
   }
 

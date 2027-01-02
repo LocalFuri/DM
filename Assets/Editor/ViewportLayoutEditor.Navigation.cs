@@ -56,6 +56,7 @@ public partial class ViewportLayoutEditor
 
   private int ApplyPreviewPartyStepStamina()
   {
+    previewLastPartyMoveTick = previewGameTick;
     int slowestTicks = 1;
     bool hasChampion = false;
     for (int slot = 0; slot < 4; slot++)
