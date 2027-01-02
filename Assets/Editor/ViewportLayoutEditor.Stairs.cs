@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using DM.Champions;
 using DM.Dungeon;
 using DM.Heroes;
 using DM.Rendering;
@@ -20,6 +21,29 @@ public partial class ViewportLayoutEditor
   {
     return tile != null && tile.SourceType == DungeonSourceTileType.Pit
         && (tile.Raw & 0x09) == 0x08;
+  }
+
+  // Damage for each level fallen; the rule is in PitFallRules.
+  private void DamagePreviewPartyByFall(int levelsFallen)
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero?.Resources == null) continue;
+      int health = GetPreviewChampionHealth(hero);
+      if (health <= 0) continue;
+      int lost = 0;
+      for (int fall = 0; fall < levelsFallen; fall++)
+        lost += PitFallRules.Damage(part => GetPreviewArmourValue(hero, part),
+            count => UnityEngine.Random.Range(0, count));
+      if (lost <= 0) continue;
+      previewChampionHealth[hero.Name] = Mathf.Max(0, health - lost);
+      ShowChampionDamage(hero.Name, lost, 5 * DosMessageAreaSecondsPerTick);
+      if (previewChampionHealth[hero.Name] == 0)
+        (pendingDeadDrops ??= new List<(HeroDefinition, int)>()).Add((hero, slot));
+    }
+    damageSnapshotPending = false; // no screenshot for a fall
+    if (pendingDeadDrops != null && pendingDeadDrops.Count > 0) DropPendingDeadChampions();
   }
 
   private bool TryPreviewPitFall()
@@ -49,6 +73,7 @@ public partial class ViewportLayoutEditor
           throw new System.InvalidOperationException("Invalid landing tile on level " + level + ".");
         if (IsOpenFallThroughPit(destination.GetTile(x, y)))
           continue;
+        int levelsFallen = level - previewDungeonLevel;
         if (!TryLoadPreviewLevel(level, new Vector2Int(x, y), followParty: true))
           throw new System.InvalidOperationException("Could not load landing level " + level + ".");
 
@@ -59,6 +84,7 @@ public partial class ViewportLayoutEditor
         previewPartyFootsteps.Clear();
         SaveSessionPrefs();
         PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Scream.wav"));
+        DamagePreviewPartyByFall(levelsFallen);
         return true;
       }
 
@@ -882,6 +908,46 @@ public partial class ViewportLayoutEditor
     BlitGroundDecoration(pixels, sprite, pressurePadF3X, pressurePadF3Y, pressurePadF3Mirror, 3);
   }
 
+  // Three squares ahead, one to the side. The native art is the left lane.
+  private void BlitPressurePadF3SideIntoPreview(Color32[] pixels)
+  {
+    if (previewDisableAllWalls) return; // Hide Walls: ceiling and floor only
+    if (pixels == null || previewMiniMap == null || previewPressurePadFloors.Count == 0) return;
+    const string assetPath =
+        "Assets/Art/Ornaments/Square_Pressure_Pad_F3_side_40x6.png";
+    for (int lane = -1; lane <= 1; lane += 2)
+    {
+      Viewport17Cell cell = SampleViewport17Cell(lane, 3);
+      if (!cell.IsInside || !IsFloorOrnamentProjectionVisibleInCurrentPose(
+          previewPressurePadFloors, cell.MapX, cell.MapY, 3, lane, true)) continue;
+      Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+      if (sprite == null || !sprite.isReadable || sprite.width != 40 || sprite.height != 6)
+      {
+        LogMissingArtworkCyan("PRESSURE PAD F3 side: expected readable 40x6 image: " + assetPath);
+        return;
+      }
+      if (!TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration)) return;
+      string side = lane < 0 ? "Left" : "Right";
+      string key = "FloorOrnamentProjection:SquarePressurePad:F3Side:" + side;
+      if (!TryGetDosDoorFrameOffset(calibration, key, out Vector2Int offset)) return;
+      string feature = MakePreviewFeatureKey("SquarePressurePad", cell.MapX, cell.MapY, null);
+      // Starting position estimated from the nearer lanes; adjust in ViewEdit.
+      var reference = new Vector2Int(lane < 0 ? 42 : DungeonViewportWidth - sprite.width - 42,
+          pressurePadF3Y);
+      bool mirror = lane > 0;
+      renderedDosDoorFrameRows.Add(new DosDoorFramePreviewRow
+      {
+        caption = "PressurePad F3 " + (lane < 0 ? "L " : "R ") + cell.MapX + "," + cell.MapY
+            + " " + ShortFacingLabel(previewFacing),
+        featureKey = feature, offsetKey = key, reference = reference, offset = offset,
+        inspectionSource = sprite, inspectionMirror = mirror
+      });
+      if (!IsPreviewFeatureEnabled(feature)) continue;
+      Vector2Int dest = reference + offset;
+      BlitGroundDecoration(pixels, sprite, dest.x, dest.y, mirror, 3);
+    }
+  }
+
   private bool SavePressurePadF3Calibration()
   {
     string sourcePath = GetThisEditorSourceAssetPath();
@@ -1044,7 +1110,7 @@ public partial class ViewportLayoutEditor
         previewPressurePadFloors, right.MapX, right.MapY, 2, 1);
     if (!drawLeft && !hasRight) return;
     const string assetPath =
-        "Assets/Art/Ornaments/Square_Pressure_Pad_S1_60x11.png";
+        "Assets/Art/Ornaments/Square_Pressure_Pad_S2_60x11.png";
     Texture2D sprite = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     if (sprite == null)
     {
@@ -1191,7 +1257,7 @@ public partial class ViewportLayoutEditor
     style.normal.textColor = Color.magenta;
     string caption = GetPressurePadViewEditCaption("S1:Left", 2, -1);
     DrawFeatureInspectionCaption(caption, style, AssetDatabase.LoadAssetAtPath<Texture2D>(
-        "Assets/Art/Ornaments/Square_Pressure_Pad_S1_60x11.png"), pressurePadS1Mirror);
+        "Assets/Art/Ornaments/Square_Pressure_Pad_S2_60x11.png"), pressurePadS1Mirror);
     GUILayout.Space(8f);
     float setWidth = EditorStyles.label.CalcSize(new GUIContent("Set")).x;
     EditorGUIUtility.labelWidth = setWidth;

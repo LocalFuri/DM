@@ -54314,32 +54314,6 @@
       }
     },
     {
-      "id": "O00204",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00370",
-      "level": 2,
-      "localX": 4,
-      "localY": 16,
-      "globalX": 9,
-      "globalY": 26,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 4,
-      "normalisedY": 15,
-      "normalisedGlobalX": 9,
-      "normalisedGlobalY": 25,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00205",
       "source": "explicitRecord",
       "sourcePlacementId": "P00380",
@@ -55038,32 +55012,6 @@
         "sourceId": 16,
         "type": "BlueSwitchOut",
         "sourceName": "Blue Switch Out",
-        "category": "WallOrnament"
-      }
-    },
-    {
-      "id": "O00232",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00456",
-      "level": 2,
-      "localX": 17,
-      "localY": 4,
-      "globalX": 22,
-      "globalY": 14,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 17,
-      "normalisedY": 3,
-      "normalisedGlobalX": 22,
-      "normalisedGlobalY": 13,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
         "category": "WallOrnament"
       }
     },
@@ -61699,32 +61647,6 @@
       }
     },
     {
-      "id": "O00495",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00863",
-      "level": 5,
-      "localX": 9,
-      "localY": 25,
-      "globalX": 14,
-      "globalY": 30,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 3,
-      "domain": "Wall",
-      "normalisedX": 9,
-      "normalisedY": 24,
-      "normalisedGlobalX": 14,
-      "normalisedGlobalY": 29,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00496",
       "source": "explicitRecord",
       "sourcePlacementId": "P00865",
@@ -62089,32 +62011,6 @@
       }
     },
     {
-      "id": "O00510",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00913",
-      "level": 5,
-      "localX": 14,
-      "localY": 26,
-      "globalX": 19,
-      "globalY": 31,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 14,
-      "normalisedY": 25,
-      "normalisedGlobalX": 19,
-      "normalisedGlobalY": 30,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 4,
-        "type": "Hook",
-        "sourceName": "Hook",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00511",
       "source": "explicitRecord",
       "sourcePlacementId": "P00915",
@@ -62371,32 +62267,6 @@
         "sourceId": 7,
         "type": "SmallSwitch",
         "sourceName": "Small Switch",
-        "category": "WallOrnament"
-      }
-    },
-    {
-      "id": "O00521",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00942",
-      "level": 5,
-      "localX": 18,
-      "localY": 8,
-      "globalX": 23,
-      "globalY": 13,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 18,
-      "normalisedY": 7,
-      "normalisedGlobalX": 23,
-      "normalisedGlobalY": 12,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 4,
-        "type": "Hook",
-        "sourceName": "Hook",
         "category": "WallOrnament"
       }
     },
@@ -62683,58 +62553,6 @@
         "sourceId": 7,
         "type": "SmallSwitch",
         "sourceName": "Small Switch",
-        "category": "WallOrnament"
-      }
-    },
-    {
-      "id": "O00533",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00974",
-      "level": 5,
-      "localX": 22,
-      "localY": 8,
-      "globalX": 27,
-      "globalY": 13,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 22,
-      "normalisedY": 7,
-      "normalisedGlobalX": 27,
-      "normalisedGlobalY": 12,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 4,
-        "type": "Hook",
-        "sourceName": "Hook",
-        "category": "WallOrnament"
-      }
-    },
-    {
-      "id": "O00534",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P00975",
-      "level": 5,
-      "localX": 22,
-      "localY": 8,
-      "globalX": 27,
-      "globalY": 13,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 22,
-      "normalisedY": 7,
-      "normalisedGlobalX": 27,
-      "normalisedGlobalY": 12,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 4,
-        "type": "Hook",
-        "sourceName": "Hook",
         "category": "WallOrnament"
       }
     },
@@ -66545,32 +66363,6 @@
       }
     },
     {
-      "id": "O00685",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01138",
-      "level": 7,
-      "localX": 4,
-      "localY": 30,
-      "globalX": 24,
-      "globalY": 41,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 4,
-      "domain": "Wall",
-      "normalisedX": 4,
-      "normalisedY": 29,
-      "normalisedGlobalX": 24,
-      "normalisedGlobalY": 40,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 54,
-        "type": "BigSwitchIn",
-        "sourceName": "Big Switch In",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00686",
       "source": "explicitRecord",
       "sourcePlacementId": "P01144",
@@ -67052,32 +66844,6 @@
         "sourceId": 7,
         "type": "SmallSwitch",
         "sourceName": "Small Switch",
-        "category": "WallOrnament"
-      }
-    },
-    {
-      "id": "O00706",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01204",
-      "level": 7,
-      "localX": 24,
-      "localY": 30,
-      "globalX": 44,
-      "globalY": 41,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 4,
-      "domain": "Wall",
-      "normalisedX": 24,
-      "normalisedY": 29,
-      "normalisedGlobalX": 44,
-      "normalisedGlobalY": 40,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 54,
-        "type": "BigSwitchIn",
-        "sourceName": "Big Switch In",
         "category": "WallOrnament"
       }
     },
@@ -68276,32 +68042,6 @@
       }
     },
     {
-      "id": "O00754",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01261",
-      "level": 8,
-      "localX": 18,
-      "localY": 3,
-      "globalX": 30,
-      "globalY": 8,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 3,
-      "domain": "Wall",
-      "normalisedX": 18,
-      "normalisedY": 2,
-      "normalisedGlobalX": 30,
-      "normalisedGlobalY": 7,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00755",
       "source": "explicitRecord",
       "sourcePlacementId": "P01262",
@@ -68349,32 +68089,6 @@
       }
     },
     {
-      "id": "O00757",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01267",
-      "level": 8,
-      "localX": 19,
-      "localY": 3,
-      "globalX": 31,
-      "globalY": 8,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 3,
-      "domain": "Wall",
-      "normalisedX": 19,
-      "normalisedY": 2,
-      "normalisedGlobalX": 31,
-      "normalisedGlobalY": 7,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00758",
       "source": "explicitRecord",
       "sourcePlacementId": "P01268",
@@ -68394,32 +68108,6 @@
       "normalisedFace": "N",
       "classificationBasis": "unclassified",
       "resolved": null
-    },
-    {
-      "id": "O00759",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01270",
-      "level": 8,
-      "localX": 20,
-      "localY": 3,
-      "globalX": 32,
-      "globalY": 8,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 3,
-      "domain": "Wall",
-      "normalisedX": 20,
-      "normalisedY": 2,
-      "normalisedGlobalX": 32,
-      "normalisedGlobalY": 7,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
-      }
     },
     {
       "id": "O00760",
@@ -72746,32 +72434,6 @@
       }
     },
     {
-      "id": "O00933",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01527",
-      "level": 10,
-      "localX": 10,
-      "localY": 25,
-      "globalX": 20,
-      "globalY": 35,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 10,
-      "normalisedY": 24,
-      "normalisedGlobalX": 20,
-      "normalisedGlobalY": 34,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O00934",
       "source": "explicitRecord",
       "sourcePlacementId": "P01528",
@@ -72795,32 +72457,6 @@
         "type": "BlockLock",
         "sourceName": "Block Lock",
         "category": "DoorOrnament"
-      }
-    },
-    {
-      "id": "O00935",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01531",
-      "level": 10,
-      "localX": 11,
-      "localY": 23,
-      "globalX": 21,
-      "globalY": 33,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 11,
-      "normalisedY": 22,
-      "normalisedGlobalX": 21,
-      "normalisedGlobalY": 32,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
-        "category": "WallOrnament"
       }
     },
     {
@@ -73002,32 +72638,6 @@
         "sourceId": 23,
         "type": "CrossLock",
         "sourceName": "Cross Lock",
-        "category": "WallOrnament"
-      }
-    },
-    {
-      "id": "O00943",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01545",
-      "level": 10,
-      "localX": 17,
-      "localY": 20,
-      "globalX": 27,
-      "globalY": 30,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 17,
-      "normalisedY": 19,
-      "normalisedGlobalX": 27,
-      "normalisedGlobalY": 29,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 11,
-        "type": "WallCrack",
-        "sourceName": "Crack",
         "category": "WallOrnament"
       }
     },
@@ -76368,32 +75978,6 @@
       }
     },
     {
-      "id": "O01077",
-      "source": "explicitRecord",
-      "sourcePlacementId": "P01741",
-      "level": 12,
-      "localX": 2,
-      "localY": 18,
-      "globalX": 27,
-      "globalY": 48,
-      "direction": "N",
-      "recordType": "Sensor",
-      "ornamentOrdinal": 1,
-      "domain": "Wall",
-      "normalisedX": 2,
-      "normalisedY": 17,
-      "normalisedGlobalX": 27,
-      "normalisedGlobalY": 47,
-      "normalisedFace": "S",
-      "classificationBasis": "Geometry heuristic: floor sensor points at adjacent wall",
-      "resolved": {
-        "sourceId": 37,
-        "type": "GhoulsHead",
-        "sourceName": "Ghoul's Head",
-        "category": "WallOrnament"
-      }
-    },
-    {
       "id": "O01078",
       "source": "explicitRecord",
       "sourcePlacementId": "P01745",
@@ -78724,8 +78308,8 @@
   ],
   "summary": {
     "explicitPlacementCount": 1839,
-    "ornamentPlacementCount": 1171,
-    "resolvedOrnamentPlacementCount": 1121,
+    "ornamentPlacementCount": 1155,
+    "resolvedOrnamentPlacementCount": 1105,
     "unresolvedOrnamentPlacementCount": 50
   }
 }

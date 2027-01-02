@@ -412,73 +412,146 @@ public partial class ViewportLayoutEditor
     }
   }
 
+  // DOS floor pit graphics 49-63, named as DOS_Graphics_Named/index.html saves
+  // them (owner 2027-01-02). Right lanes are the left artwork mirrored.
+  // Rows 66/65 (F3) and 76 (F2 side) are estimates; adjust in ViewEdit.
+  private readonly struct FloorPitView
+  {
+    public readonly int Depth, Lane, Top;
+    public readonly string Projection, Open, Invisible;
+
+    public FloorPitView(int depth, int lane, string projection, int top, string open, string invisible)
+    {
+      Depth = depth;
+      Lane = lane;
+      Projection = projection;
+      Top = top;
+      Open = open;
+      Invisible = invisible;
+    }
+  }
+
+  // Far to near. Lane is the distance to the side; 0 is straight ahead.
+  private static readonly FloorPitView[] FloorPitViews =
+  {
+    new FloorPitView(3, 2, "FarS3", 65,
+        "Floor_Pit_F3_far_side_22x10.png",
+        null),
+    new FloorPitView(3, 1, "S3", 66,
+        "Floor_Pit_F3_side_78x8.png",
+        null),
+    new FloorPitView(3, 0, "F3", 66,
+        "Floor_Pit_F3_center_64x8.png",
+        null),
+    new FloorPitView(2, 1, "S2", 76,
+        "Floor_Pit_F2_side_72x13.png",
+        "Invisible_Floor_Pit_F2_side_72x12.png"),
+    new FloorPitView(2, 0, "F2", 77,
+        "Floor_Pit_F2_center_92x12.png",
+        "Invisible_Floor_Pit_F2_center_92x12.png"),
+    new FloorPitView(1, 1, "S1", 93,
+        "Floor_Pit_F1_side_57x24.png",
+        "Invisible_Floor_Pit_F1_side_52x24.png"),
+    new FloorPitView(1, 0, "F1", 93,
+        "Floor_Pit_F1_center_139x24.png",
+        "Invisible_Floor_Pit_F1_center_144x24.png"),
+    new FloorPitView(0, 1, "S0", 126,
+        "Floor_Pit_F0_side_24x10.png",
+        "Invisible_Floor_Pit_F0_side_18x12.png"),
+    new FloorPitView(0, 0, "F0", 127,
+        "Floor_Pit_F0_center_170x9.png",
+        "Invisible_Floor_Pit_F0_center_174x12.png"),
+  };
+
   private void BlitNearFloorPits(Color32[] pixels)
   {
     if (previewMiniMap == null) return;
-
-    const string root = "Assets/Art/Walls/Pits/";
-    const int top = 93;
-    const int height = 24;
-    for (int lane = -1; lane <= 1; lane++)
+    foreach (FloorPitView view in FloorPitViews)
     {
-      Viewport17Cell cell = SampleViewport17Cell(lane, 1);
-      if (!cell.IsInside) continue;
-
-      DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
-      // The supplied artwork is for open pits with the obscure bit clear.
-      if (tile.SourceType != DungeonSourceTileType.Pit || (tile.Raw & 0x0C) != 0x08)
-        continue;
-
-      string path = root + (lane == 0 ? "Floor_pit_F1_55_139x24.png" : "Floor_pit_S1_57x24.png");
-      int width = lane == 0 ? 139 : 57;
-      Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-      if (texture == null || !texture.isReadable || texture.width != width || texture.height != height)
+      if (view.Lane == 0) BlitFloorPit(pixels, view, 0);
+      else
       {
-        LogMissingArtworkCyan("FLOOR PIT: missing or invalid artwork " + path);
-        continue;
+        BlitFloorPit(pixels, view, -view.Lane);
+        BlitFloorPit(pixels, view, view.Lane);
       }
+    }
+  }
 
-      string projection = lane == 0 ? "F1" : lane < 0 ? "S1:Left" : "S1:Right";
-      string feature = MakePreviewFeatureKey("FloorPit:" + previewDungeonLevel + ":" + projection,
-          cell.MapX, cell.MapY, null);
-      string key = "FloorPitProjection:" + projection;
-      if (!dosOrnamentOffsetDrafts.TryGetValue(key, out Vector2Int offset)
-          && TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration))
-      {
-        var entry = calibration.offsets.Find(item =>
-            item != null && string.Equals(item.key, key, System.StringComparison.OrdinalIgnoreCase));
-        if (entry != null)
-          offset = new Vector2Int(entry.dx, entry.dy);
-      }
+  private void BlitFloorPit(Color32[] pixels, FloorPitView view, int lane)
+  {
+    Viewport17Cell cell = SampleViewport17Cell(lane, view.Depth);
+    if (!cell.IsInside) return;
 
-      int baseLeft = lane < 0 ? 0 : lane == 0 ? (DungeonViewportWidth - width) / 2 : DungeonViewportWidth - width;
-      renderedDosFloorRows.Add(new DosFloorPreviewRow
-      {
-        caption = "Floor Pit " + ShortProjectionLabel(projection) + " "
-            + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing),
-        featureKey = feature,
-        offsetKey = key,
-        offset = offset,
-        coordinateOrigin = new Vector2Int(baseLeft, top),
-        inspectionSource = texture,
-        inspectionMirror = lane > 0
-      });
-      if (!IsPreviewFeatureEnabled(feature)) continue;
+    DungeonTile tile = previewMiniMap.GetTile(cell.MapX, cell.MapY);
+    // 0x08 open, 0x04 invisible (drawn as an outline only).
+    if (tile.SourceType != DungeonSourceTileType.Pit || (tile.Raw & 0x08) == 0) return;
+    string file = (tile.Raw & 0x04) != 0 ? view.Invisible : view.Open;
+    if (file == null) return;
+    // Every nearer square of this lane must be open.
+    for (int nearer = 1; nearer < view.Depth; nearer++)
+    {
+      Viewport17Cell between = SampleViewport17Cell(System.Math.Sign(lane), nearer);
+      if (!PreviewTileIsOpen(between.MapX, between.MapY)) return;
+    }
 
-      int left = baseLeft + offset.x;
-      int destinationTop = top + offset.y;
-      Color32[] art = texture.GetPixels32();
-      for (int sy = Mathf.Max(0, -destinationTop); sy < Mathf.Min(height, DungeonViewportHeight - destinationTop); sy++)
+    string path = "Assets/Art/Walls/Pits/" + file;
+    Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    if (texture == null || !texture.isReadable)
+    {
+      LogMissingArtworkCyan("FLOOR PIT: missing or invalid artwork " + path);
+      return;
+    }
+    int width = texture.width, height = texture.height;
+
+    string projection = lane == 0 ? view.Projection
+        : view.Projection + (lane < 0 ? ":Left" : ":Right");
+    string feature = MakePreviewFeatureKey("FloorPit:" + previewDungeonLevel + ":" + projection,
+        cell.MapX, cell.MapY, null);
+    string key = "FloorPitProjection:" + projection;
+    if (!dosOrnamentOffsetDrafts.TryGetValue(key, out Vector2Int offset)
+        && TryReadOrnamentOffsets(out OrnamentCalibrationJsonStore calibration))
+    {
+      var entry = calibration.offsets.Find(item =>
+          item != null && string.Equals(item.key, key, System.StringComparison.OrdinalIgnoreCase));
+      if (entry != null)
+        offset = new Vector2Int(entry.dx, entry.dy);
+    }
+
+    int baseLeft = lane < 0 ? 0 : lane == 0 ? (DungeonViewportWidth - width) / 2 : DungeonViewportWidth - width;
+    int baseTop = view.Top;
+    // DOS view at level 1: the middle pit one square ahead sits at 43,94.
+    if (view.Depth == 1 && lane == 0 && file == view.Open)
+    {
+      baseLeft++;
+      baseTop++;
+    }
+    renderedDosFloorRows.Add(new DosFloorPreviewRow
+    {
+      caption = "Floor Pit " + ShortProjectionLabel(projection) + " "
+          + cell.MapX + "," + cell.MapY + " " + ShortFacingLabel(previewFacing),
+      featureKey = feature,
+      offsetKey = key,
+      offset = offset,
+      coordinateOrigin = new Vector2Int(baseLeft, baseTop),
+      inspectionSource = texture,
+      inspectionMirror = lane > 0
+    });
+    if (!IsPreviewFeatureEnabled(feature)) return;
+
+    int left = baseLeft + offset.x;
+    int destinationTop = baseTop + offset.y;
+    int depthCode = view.Depth == 0 ? 1 : view.Depth == 3 ? 3 : 2;
+    Color32[] art = texture.GetPixels32();
+    for (int sy = Mathf.Max(0, -destinationTop); sy < Mathf.Min(height, DungeonViewportHeight - destinationTop); sy++)
+    {
+      int row = DisplayYToUnityY(33 + destinationTop + sy, 1) * PreviewWidth + left;
+      int sourceRow = (height - 1 - sy) * width;
+      for (int x = Mathf.Max(0, -left); x < Mathf.Min(width, DungeonViewportWidth - left); x++)
       {
-        int row = DisplayYToUnityY(33 + destinationTop + sy, 1) * PreviewWidth + left;
-        int sourceRow = (height - 1 - sy) * width;
-        for (int x = Mathf.Max(0, -left); x < Mathf.Min(width, DungeonViewportWidth - left); x++)
-        {
-          int sourceX = lane > 0 ? width - 1 - x : x;
-          Color32 pixel = art[sourceRow + sourceX];
-          if (pixel.a != 0 && !IsFloorPixelOccluded(row + x, 2))
-            pixels[row + x] = pixel;
-        }
+        int sourceX = lane > 0 ? width - 1 - x : x;
+        Color32 pixel = art[sourceRow + sourceX];
+        if (pixel.a == 0 || IsFloorPixelOccluded(row + x, depthCode)) continue;
+        pixels[row + x] = pixel;
       }
     }
   }

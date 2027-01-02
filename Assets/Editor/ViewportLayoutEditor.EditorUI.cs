@@ -3843,6 +3843,7 @@ public partial class ViewportLayoutEditor
     BlitPressurePadF1IntoPreview(pixels);
     BlitPressurePadF2IntoPreview(pixels);
     BlitPressurePadF3IntoPreview(pixels);
+    BlitPressurePadF3SideIntoPreview(pixels);
     BlitPressurePadS1IntoPreview(pixels);
     BlitPressurePadF1LateralIntoPreview(pixels);
     BlitMagicFootprintsIntoPreview(pixels);
