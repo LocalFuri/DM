@@ -41,6 +41,32 @@ public partial class ViewportLayoutEditor
 
   private readonly Dictionary<int, LevelState> rememberedLevels = new Dictionary<int, LevelState>();
 
+  // A script reload reads the dungeon's own creature groups again, so the
+  // current ones are kept while the editor runs (owner 2027-01-02).
+  private const string MonsterSessionKey = "DM.ViewEdit.Monsters";
+
+  [Serializable] private sealed class MonsterSession
+  {
+    public List<SavedMonster> monsters;
+  }
+
+  private void SaveMonsterSession()
+  {
+    List<SavedMonster> monsters = CaptureMonsters();
+    if (monsters.Count > 0)
+      UnityEditor.SessionState.SetString(MonsterSessionKey,
+          JsonUtility.ToJson(new MonsterSession { monsters = monsters }));
+  }
+
+  private void RestoreMonsterSession()
+  {
+    string json = UnityEditor.SessionState.GetString(MonsterSessionKey, string.Empty);
+    if (json.Length == 0) return;
+    MonsterSession session = JsonUtility.FromJson<MonsterSession>(json);
+    if (session?.monsters != null && session.monsters.Count > 0)
+      RestoreMonsters(session.monsters);
+  }
+
   // Call before the map and ornaments of the current level are replaced.
   private void LeaveLevelForLoad(int newLevel)
   {

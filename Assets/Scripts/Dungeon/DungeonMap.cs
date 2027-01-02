@@ -323,6 +323,7 @@ namespace DM.Dungeon
       public int Type, Vertical, Button, OrnamentOrdinal, MeleeDestructible, MagicDestructible;
       public int Direction;
       public int Type_Data, LocalEffect, Value, Audible, RevertEffect, Effect, OnceOnly, TargetMapX, TargetMapY, TargetCell;
+      public int Scope, Rotation, AbsoluteRotation; // teleporters
     }
 
     // Immediate party-entry door effects. SET opens, CLEAR closes, and TOGGLE reverses.
@@ -548,6 +549,77 @@ namespace DM.Dungeon
 
     public IReadOnlyDictionary<Vector2Int, DungeonFacing> OriginalMonsterFacings => _originalMonsterFacings;
 
+    private readonly Dictionary<Vector2Int, DoorExportThing> _teleporters =
+        new Dictionary<Vector2Int, DoorExportThing>();
+
+    // The open teleporter on a square. False: none, or it is closed.
+    public bool TryGetTeleporter(int x, int y, out Teleporter teleporter)
+    {
+      teleporter = default(Teleporter);
+      DungeonTile tile = IsInside(x, y) ? GetTile(x, y) : null;
+      if (tile == null || tile.SourceType != DungeonSourceTileType.Teleporter || (tile.Raw & 0x08) == 0
+          || !_teleporters.TryGetValue(new Vector2Int(x, y), out DoorExportThing thing))
+        return false;
+      teleporter = new Teleporter {
+        Level = TeleporterRules.TargetLevel(_originalDungeonLevel, x, y),
+        X = thing.TargetMapX, Y = thing.TargetMapY, Rotation = thing.Rotation & 3,
+        AbsoluteRotation = thing.AbsoluteRotation != 0,
+        MovesParty = (thing.Scope & 2) != 0, Audible = thing.Audible != 0
+      };
+      return true;
+    }
+
+    // Owner 2027-01-02: floor plates that work pits, as in DOS.
+    private sealed class PitPlate
+    {
+      public Vector2Int At, Pit;
+      public DoorExportThing Sensor;
+      public bool Known, Weighted;
+    }
+
+    private readonly List<PitPlate> _pitPlates = new List<PitPlate>();
+    public bool HasPitPlates => _pitPlates.Count > 0;
+
+    // What lies on a plate.
+    public const int PlateParty = 1, PlateCreature = 2, PlateItem = 4;
+
+    // Sensor types: 1 party, creature or item; 2 party or creature; 3 party.
+    // Effects: 0 open, 1 close, 2 toggle, 3 hold (open while the plate is
+    // weighted, closed when it is freed; "revert" swaps the two).
+    // True: a pit changed. click: one of those plates is audible.
+    public bool UpdatePitPlates(Func<Vector2Int, int> weightAt, out bool click)
+    {
+      click = false;
+      bool changed = false;
+      foreach (PitPlate plate in _pitPlates)
+      {
+        int type = plate.Sensor.Type_Data & 127;
+        int on = weightAt(plate.At);
+        bool weighted = (on & (type == 3 ? PlateParty
+            : type == 2 ? PlateParty | PlateCreature
+            : PlateParty | PlateCreature | PlateItem)) != 0;
+        // Things already lying there when the level loads do not act again,
+        // except on a hold plate, where that changes nothing.
+        bool settled = !plate.Known && weighted && (on & PlateParty) == 0
+            && plate.Sensor.Effect != 3;
+        bool moved = weighted != plate.Weighted;
+        plate.Known = true;
+        plate.Weighted = weighted;
+        if (!moved || settled) continue;
+        bool trigger = weighted != (plate.Sensor.RevertEffect != 0);
+        int effect = plate.Sensor.Effect;
+        if (effect == 3) effect = trigger ? 0 : 1;
+        else if (!trigger) continue;
+        int now = GetTile(plate.Pit.x, plate.Pit.y).Raw & 0x08;
+        int next = effect == 0 ? 0x08 : effect == 1 ? 0 : now ^ 0x08;
+        if (next == now) continue;
+        SetSwitchPit(plate.Pit.x, plate.Pit.y, next);
+        changed = true;
+        click |= plate.Sensor.Audible != 0;
+      }
+      return changed;
+    }
+
     private void LoadOriginalDoorData(string json)
     {
       var root = JsonUtility.FromJson<DoorExportRoot>(json);
@@ -562,6 +634,8 @@ namespace DM.Dungeon
       foreach (var record in root.located_things)
       {
         if (record == null) continue;
+        if (record.type == "Teleporter" && record.thing != null && IsInside(record.x, record.y))
+          _teleporters[new Vector2Int(record.x, record.y)] = record.thing;
         if (record.type == "Creature" && record.thing != null && IsInside(record.x, record.y))
           _originalMonsterFacings[new Vector2Int(record.x, record.y)] =
               (DungeonFacing)(record.thing.Direction & 3);
@@ -586,6 +660,17 @@ namespace DM.Dungeon
           MeleeDestructible = thing.MeleeDestructible != 0,
           MagicDestructible = thing.MagicDestructible != 0
         });
+      }
+      foreach (var record in root.located_things)
+      {
+        if (record == null || record.type != "Sensor" || record.thing == null || !IsInside(record.x, record.y)) continue;
+        int plateType = record.thing.Type_Data & 127;
+        var pit = new Vector2Int(record.thing.TargetMapX, record.thing.TargetMapY);
+        if (plateType >= 1 && plateType <= 3 && IsInside(pit.x, pit.y)
+            && GetTile(record.x, record.y).SourceType != DungeonSourceTileType.Wall
+            && GetTile(pit.x, pit.y).SourceType == DungeonSourceTileType.Pit)
+          _pitPlates.Add(new PitPlate {
+            At = new Vector2Int(record.x, record.y), Pit = pit, Sensor = record.thing });
       }
       foreach (var record in root.located_things)
       {

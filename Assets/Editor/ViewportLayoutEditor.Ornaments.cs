@@ -1081,15 +1081,14 @@ public partial class ViewportLayoutEditor
     y = depth == 1 ? 92 : depth == 2 ? 106 : 112;
     // INS1: verified reference THE VAULT, Level 02 (11,14) S, F1.
     // Saved class calibration, when present, still takes precedence.
+    // x stays centred on the longest line, as DOS does.
     if (depth == 1 && lines.Length == 1)
     {
-      x = 76;
       y = 111;
     }
     // INS2: verified reference HALL OF CHAMPIONS, Level 00 (8,4) S, F1.
     if (depth == 1 && lines.Length == 2)
     {
-      x = 76;
       y = 118;
     }
     if ((sideView >= 0 || depth >= 2)
@@ -1238,6 +1237,11 @@ public partial class ViewportLayoutEditor
       int longestLine = 0;
       foreach (string inscriptionLine in lines)
         longestLine = System.Math.Max(longestLine, inscriptionLine.Length);
+      // Rows and columns of the whole block, with a small margin.
+      int textBottom = y - (lines.Length - 1) * (glyphWidth + 3)
+          - (lines.Length == 3 ? 3 : 0);
+      PaintOutInscriptionJoints(entry, pixels, x - 2, x + longestLine * glyphWidth + 1,
+          textBottom - 1, y + glyphWidth);
       for (int row = 0; row < lines.Length; row++)
       {
         string line = lines[row];
@@ -1320,11 +1324,14 @@ public partial class ViewportLayoutEditor
       bool newEnabled = EditorGUILayout.ToggleLeft("Set", enabled, GUILayout.Width(39f));
       GUILayout.Label("X", GUILayout.Width(11f));
       bool xMinus = GUILayout.Button("-", GUILayout.Width(19f));
-      int newX = EditorGUILayout.IntField(x, GUILayout.Width(ViewEditCoordinateInputWidth));
+      // Red while it differs from the applied value.
+      int newX = EditorGUILayout.IntField(x, InscriptionFieldStyle(x != baseX),
+          GUILayout.Width(ViewEditCoordinateInputWidth));
       bool xPlus = GUILayout.Button("+", GUILayout.Width(19f));
       GUILayout.Label("Y", GUILayout.Width(11f));
       bool yMinus = GUILayout.Button("-", GUILayout.Width(19f));
-      int newY = EditorGUILayout.IntField(y, GUILayout.Width(ViewEditCoordinateInputWidth));
+      int newY = EditorGUILayout.IntField(y, InscriptionFieldStyle(y != baseY),
+          GUILayout.Width(ViewEditCoordinateInputWidth));
       bool yPlus = GUILayout.Button("+", GUILayout.Width(19f));
       if (xMinus) newX--;
       if (xPlus) newX++;
@@ -1334,6 +1341,12 @@ public partial class ViewportLayoutEditor
       NoteContentRight();
       EditorGUILayout.EndHorizontal();
       bool changed = false;
+      if (depth == 1 && sideView < 0)
+      {
+        changed = DrawInscriptionJointRow(entry);
+        // Before the X/Y save, which can recompile and drop the draft.
+        if (apply) SaveInscriptionJoints(entry);
+      }
       if (enabled != newEnabled)
       {
         SetPreviewFeatureEnabled(key, newEnabled);

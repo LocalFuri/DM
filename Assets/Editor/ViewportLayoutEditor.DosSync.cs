@@ -1,3 +1,4 @@
+using DM.Champions;
 using DM.Dungeon;
 using UnityEngine;
 
@@ -73,6 +74,38 @@ public partial class ViewportLayoutEditor
             && System.Array.IndexOf(w.UsedOrdinals, ordinal) >= 0));
     foreach (DM.Dos.DosPit pit in dosRefSwitches.Pits)
       if (pit.Level == level) previewMiniMap.SetSwitchPit(pit.X, pit.Y, pit.OpenBit);
+  }
+
+  // Torch holders as in DOS (owner 2027-01-02). Returns the number emptied.
+  private int SetDosRefTorches(DM.Dos.DosWallTorch[] torches)
+  {
+    string[] faces = { "NORTH", "EAST", "SOUTH", "WEST" };
+    int taken = 0;
+    foreach (DM.Dos.DosWallTorch torch in torches)
+    {
+      // Same key as MakeTorchHolderInstanceKey, for any level.
+      string id = torch.Level + ":" + torch.X + ":" + torch.Y + ":" + faces[torch.Face]
+          + ":Weapon:2";
+      if (previewHeldTorchId == id)
+      {
+        previewHeldTorchId = null;
+        previewHeldTorchCursor = null;
+        Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+        HideHeldItemPointerOverlay();
+      }
+      if (torch.Taken)
+      {
+        previewRemovedTorchHolderKeys.Add(id);
+        taken++;
+        continue;
+      }
+      previewRemovedTorchHolderKeys.Remove(id);
+      // A torch Unity had taken from here goes back into the holder.
+      if (previewItemInstances.TryGetValue(id, out ItemInstance old)
+          && (old.Location == "Cursor" || old.Location == "Consumed"))
+        previewItemInstances.Remove(id);
+    }
+    return taken;
   }
 
   // Undo Copy: switches, locks and pits as before. Doors are left as they are.

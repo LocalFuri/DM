@@ -10,6 +10,22 @@ using UnityEngine;
 public partial class DungeonFeatureEditor
 {
   private System.DateTime dosSaveStamp;
+  // Wall markers of the starting dungeon, and the wall sides that hold a torch
+  // in the DOS save (null: no save read).
+  private OriginalWallOrnamentMarker[] startingWallOrnaments;
+  private HashSet<(int x, int y, WallSide side)> dosTorchFaces;
+  private Texture2D emptyTorchHolderMapIcon;
+
+  // A torch holder is shown once: full with its torch in DOS, else empty.
+  private void ApplyDosTorchHolders()
+  {
+    if (startingWallOrnaments == null) return;
+    resolvedWallOrnaments = dosTorchFaces == null ? startingWallOrnaments
+        : System.Array.FindAll(startingWallOrnaments, marker =>
+            !IsTorchHolderOrnamentType(marker.Type)
+            || (marker.Type == "FullTorchHolder")
+                == dosTorchFaces.Contains((marker.X, marker.Y, marker.Side)));
+  }
 
   private static System.DateTime DosSaveTime() => File.Exists(DosRefWindow.SavePath)
       ? File.GetLastWriteTimeUtc(DosRefWindow.SavePath) : default(System.DateTime);
@@ -18,6 +34,7 @@ public partial class DungeonFeatureEditor
   {
     if (map == null || DosSaveTime() == dosSaveStamp) return false;
     LoadFloorItemMapLayer();
+    ApplyDosTorchHolders();
     RebuildFeatureSearch();
     return true;
   }
@@ -26,6 +43,7 @@ public partial class DungeonFeatureEditor
   {
     // DOS still writing the file changes its time again, which reloads.
     dosSaveStamp = DosSaveTime();
+    dosTorchFaces = null;
     if (dosSaveStamp == default(System.DateTime)) return;
     DosFloorItem[] items;
     DosMonster[] monsters;
@@ -56,6 +74,12 @@ public partial class DungeonFeatureEditor
           originals.Add(key, same = new Queue<FloorItemPlacementRecord>());
         same.Enqueue(record);
       }
+
+    dosTorchFaces = new HashSet<(int x, int y, WallSide side)>();
+    foreach (DosFloorItem item in items)
+      if (item.Level == currentDungeonLevel && item.InWall && item.Item?.Name == "Torch"
+          && TryParseWallSide("NESW".Substring(item.Cell, 1), out WallSide face))
+        dosTorchFaces.Add((item.X, item.Y, face));
 
     resolvedFloorItems.Clear();
     monsterGroups.Clear();

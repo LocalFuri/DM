@@ -189,6 +189,16 @@ public partial class ViewportLayoutEditor
     return monsters.ToArray();
   }
 
+  // The creatures as they are now, kept while the monster data is read again.
+  // Only Monster Reset returns to the dungeon's own groups (owner 2027-01-02).
+  [System.NonSerialized] private DosMonsterPlacementRow[] keptDungeonMonsters;
+
+  private void KeepDungeonMonsters()
+  {
+    if (dosMonsterPreviewData?.dungeonPlacements != null)
+      keptDungeonMonsters = dosMonsterPreviewData.dungeonPlacements;
+  }
+
   private bool TryGetDosMonsterPreviewData(out DosMonsterPreviewRoot data)
   {
     data = null;
@@ -203,6 +213,7 @@ public partial class ViewportLayoutEditor
       System.DateTime stamp = File.GetLastWriteTimeUtc(DosMonsterPreviewDataPath);
       if (dosMonsterPreviewData == null || stamp != dosMonsterPreviewWriteTime)
       {
+        KeepDungeonMonsters();
         dosMonsterPreviewData = null;
         DosMonsterPreviewRoot parsed = JsonUtility.FromJson<DosMonsterPreviewRoot>(File.ReadAllText(DosMonsterPreviewDataPath));
         if (parsed == null || (parsed.schemaVersion != 2 && parsed.schemaVersion != 3) || parsed.geometry == null
@@ -213,7 +224,7 @@ public partial class ViewportLayoutEditor
           ReportDosMonsterPreview("invalid original descriptor/geometry/placement data; not drawn (no fallback)");
           return false;
         }
-        parsed.dungeonPlacements = LoadDungeonMonsterPlacements();
+        parsed.dungeonPlacements = keptDungeonMonsters ?? LoadDungeonMonsterPlacements();
         pendingStairPursuers.Clear();
         dosMonsterPreviewData = parsed;
         dosMonsterPreviewWriteTime = stamp;
@@ -254,6 +265,7 @@ public partial class ViewportLayoutEditor
     previewPartyFootsteps.Clear();
     pendingStairPursuers.Clear();
     monsterDeathClouds.Clear();
+    KeepDungeonMonsters();
     dosMonsterPreviewData = null;
     DosMonsterBehaviourPreview.Reset();
   }

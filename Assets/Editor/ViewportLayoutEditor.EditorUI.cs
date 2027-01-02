@@ -2070,6 +2070,8 @@ public partial class ViewportLayoutEditor
       if (resetEncounter)
       {
         ResetDosMonsterPreview();
+        keptDungeonMonsters = null;
+        UnityEditor.SessionState.EraseString(MonsterSessionKey);
         RefreshEditModePreview();
         LogMonsterReset();
         RepaintGameViews();

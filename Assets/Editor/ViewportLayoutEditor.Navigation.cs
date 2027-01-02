@@ -2264,35 +2264,35 @@ private static void HandleGameViewPointerDown(
 
   private void HandlePreviewTeleportEntry()
   {
-    if (previewMiniMap == null || !previewMiniMap.IsInside(previewX, previewY))
-      return;
-
-    DungeonTile tile = previewMiniMap.GetTile(previewX, previewY);
-    if (tile.SourceType != DungeonSourceTileType.Teleporter || (tile.Raw & 0x08) == 0)
-      return;
-
-    if (previewDungeonLevel == 2 && previewX == 2 && previewY == 11)
+    if (previewMiniMap == null) return;
+    // A destination may be a teleporter again; each square acts once.
+    var visited = new System.Collections.Generic.HashSet<(int, int, int)>();
+    bool moved = false, audible = false;
+    while (visited.Add((previewDungeonLevel, previewX, previewY))
+        && previewMiniMap.TryGetTeleporter(previewX, previewY, out Teleporter teleporter)
+        && teleporter.MovesParty)
     {
-      // The DOS return teleporter has relative rotation zero.
-      // Its destination level comes from the original teleporter record.
-      const int destinationLevel = 1;
-      var arrival = new Vector2Int(7, 7);
-      if (FindPreviewMonsterAt(destinationLevel, arrival.x, arrival.y) != null)
-        return;
-      if (!TryLoadPreviewLevel(destinationLevel, arrival, followParty: true))
-        return;
+      var arrival = new Vector2Int(teleporter.X, teleporter.Y);
+      if (FindPreviewMonsterAt(teleporter.Level, arrival.x, arrival.y) != null) break;
+      if (teleporter.Level != previewDungeonLevel)
+      {
+        if (!TryLoadPreviewLevel(teleporter.Level, arrival, followParty: true)) break;
+        previewLevelJumpText = teleporter.Level.ToString();
+      }
+      else if (!previewMiniMap.CanEnter(arrival.x, arrival.y)) break;
 
+      previewFacing = TeleporterRules.FacingAfter(previewFacing, teleporter);
       previewX = arrival.x;
       previewY = arrival.y;
       previewMiniMap.SetPlayerPose(previewX, previewY, previewFacing);
-      previewLevelJumpText = destinationLevel.ToString();
-      previewPartyFootsteps.Clear();
-      SaveSessionPrefs();
+      moved = true;
+      audible |= teleporter.Audible;
     }
-    else if (!tile.HasVisibleTeleportHaze)
-      return;
-
-    PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzz.wav"));
+    if (!moved) return;
+    previewPartyFootsteps.Clear();
+    SaveSessionPrefs();
+    if (audible)
+      PlayEditorPreviewClip(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Buzz.wav"));
   }
 
   private void MaintainMovementArrowsPreview()
@@ -2574,7 +2574,10 @@ private static void HandleGameViewPointerDown(
     bool center = HasTeleportHazeAt(0, 1);
     bool left = HasTeleportHazeAt(-1, 0);
     bool right = HasTeleportHazeAt(1, 0);
-    if (!center && !left && !right)
+    // One square ahead to either side (owner 2027-01-02, DOS picture).
+    bool aheadLeft = HasTeleportHazeAt(-1, 1);
+    bool aheadRight = HasTeleportHazeAt(1, 1);
+    if (!center && !left && !right && !aheadLeft && !aheadRight)
       return;
 
     Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TeleportHazePath);
@@ -2596,6 +2599,10 @@ private static void HandleGameViewPointerDown(
     Color32[] art = texture.GetPixels32();
     if (center)
       BlitTeleportHaze(pixels, art, 32, 9, 160, 111, 62, 0);
+    if (aheadLeft)
+      BlitTeleportHaze(pixels, art, 0, 9, 60, 111, 63, 0, aheadSide: -1);
+    if (aheadRight)
+      BlitTeleportHaze(pixels, art, 164, 9, 60, 111, 63, 0, aheadSide: 1);
     if (left)
       BlitTeleportHaze(pixels, art, 0, 0, 32, DungeonViewportHeight, 63, -1);
     if (right)
@@ -2603,7 +2610,7 @@ private static void HandleGameViewPointerDown(
   }
 
   private void BlitTeleportHaze(Color32[] pixels, Color32[] art, int left, int top,
-      int width, int height, int baseBlockCount, int side)
+      int width, int height, int baseBlockCount, int side, int aheadSide = 0)
   {
     var hazeBlue = new Color32(0, 0, 218, 255);
     var hazeCyan = new Color32(0, 218, 218, 255);
@@ -2620,11 +2627,21 @@ private static void HandleGameViewPointerDown(
           Color32 ink = art[source + pixel];
           if (ink.a == 0) continue;
 
+          if (x + pixel >= left + width) continue;
+          if (aheadSide != 0)
+          {
+            // Past the front face the side face narrows with distance (DOS).
+            int fromEdge = aheadSide < 0 ? x + pixel : DungeonViewportWidth - 1 - (x + pixel);
+            if (fromEdge >= 32 && (y < 9 + (fromEdge - 32) * 11 / 27
+                || y > 119 - (fromEdge - 32) * 28 / 27)) continue;
+          }
+
           int localX = x + pixel - left;
           int index = row + x + pixel;
           if (side == 0)
           {
-            if (IsWallPixelOccluding(paintedWallDepths[index], 1)) continue;
+            // A wall straight ahead also hides a field ahead and to the side.
+            if (IsWallPixelOccluding(paintedWallDepths[index], aheadSide != 0 ? 2 : 1)) continue;
           }
           else
           {

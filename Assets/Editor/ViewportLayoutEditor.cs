@@ -2020,6 +2020,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     RestoreOriginalFloorTestItemsAfterReload();
     RestoreItemSession();
     RestoreDosRefSession();
+    RestoreMonsterSession();
     ReviveDeadChampionsAfterReload();
     EditorApplication.delayCall += ReturnClubToWuuf; // after the assets are back
     EditorApplication.delayCall += ResurrectPartyOnce; // TEMPORARY
@@ -2091,6 +2092,7 @@ public partial class ViewportLayoutEditor : EditorWindow
     SaveSessionPrefs();
     SaveItemSession();
     SaveDosRefSession();
+    SaveMonsterSession(); // before the monster preview is reset
 
     EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
     EditorApplication.update -= UpdateChampionEatAnimation;

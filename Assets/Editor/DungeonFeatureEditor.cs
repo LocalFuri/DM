@@ -1798,6 +1798,7 @@ public partial class DungeonFeatureEditor : EditorWindow
       mapLoadError = null;
 
       resolvedWallOrnaments = new OriginalWallOrnamentMarker[0];
+      startingWallOrnaments = null;
       resolvedPressurePadFloors.Clear();
       resolvedPuddleFloors.Clear();
       resolvedMossFloors.Clear();
@@ -3702,7 +3703,8 @@ public partial class DungeonFeatureEditor : EditorWindow
                 true));
       }
 
-      resolvedWallOrnaments = wallMarkers.ToArray();
+      startingWallOrnaments = wallMarkers.ToArray();
+      ApplyDosTorchHolders();
       return true;
     }
     catch (System.Exception ex)
@@ -3953,7 +3955,8 @@ public partial class DungeonFeatureEditor : EditorWindow
         GUI.DrawTexture(
             iconRect,
             texture,
-            ScaleMode.StretchToFill,
+            // The narrow holder keeps its shape.
+            marker.Type == "EmptyTorchHolder" ? ScaleMode.ScaleToFit : ScaleMode.StretchToFill,
             true);
 
         if (string.Equals(marker.Type, "ViAltar",
@@ -4078,6 +4081,7 @@ public partial class DungeonFeatureEditor : EditorWindow
     grateMapIcon = FindBestOrnamentTexture("Grate");
     manaclesMapIcon = FindExactTextureByName("Manacles_F1");
     fullTorchHolderMapIcon = FindExactTextureByName("Torch_Lit_16x16");
+    emptyTorchHolderMapIcon = FindExactTextureByName("Torch_Holder_Empty_F1_24x54");
     pressurePadMapIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(PressurePadF1AssetPath);
     puddleMapIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(
         PuddleF1AssetPath);
@@ -4141,8 +4145,10 @@ public partial class DungeonFeatureEditor : EditorWindow
         return manaclesMapIcon;
 
       case "FullTorchHolder":
-      case "EmptyTorchHolder":
         return fullTorchHolderMapIcon;
+
+      case "EmptyTorchHolder":
+        return emptyTorchHolderMapIcon;
 
       default:
         return null;

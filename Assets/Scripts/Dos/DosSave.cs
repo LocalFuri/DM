@@ -62,6 +62,12 @@ namespace DM.Dos
 
   // One item lying in the saved dungeon. Type and Number are those of
   // DUNGEON.DAT; Cell is 0 north, 1 east, 2 south, 3 west.
+  public struct DosWallTorch
+  {
+    public int Level, X, Y, Face; // face: 0 north, 1 east, 2 south, 3 west
+    public bool Taken;
+  }
+
   public struct DosFloorItem
   {
     public int Level, X, Y, Cell, Number;
@@ -266,12 +272,35 @@ namespace DM.Dos
 
     // Every item lying on a square of the saved dungeon, bottom of a pile first.
     // What champions and creatures carry and what is in a chest is not listed.
-    public static DosFloorItem[] ReadFloorItems(string path)
+    public static DosFloorItem[] ReadFloorItems(string path) => ReadSquareItems(path, 640);
+
+    // Owner 2027-01-02: torch holders. Every wall side that has a torch in the
+    // starting dungeon (DATA\DUNGEON.DAT beside the save, read only), and
+    // whether the save still has one there.
+    public static DosWallTorch[] ReadWallTorches(string savePath)
+    {
+      string dungeonPath = Path.Combine(Path.GetDirectoryName(savePath), "DATA", "DUNGEON.DAT");
+      bool Torch(DosFloorItem item) => item.InWall && item.Item != null && item.Item.Name == "Torch";
+      var now = new System.Collections.Generic.HashSet<(int, int, int, int)>();
+      foreach (DosFloorItem item in ReadSquareItems(savePath, 640))
+        if (Torch(item)) now.Add((item.Level, item.X, item.Y, item.Cell));
+      var sides = new System.Collections.Generic.List<DosWallTorch>();
+      foreach (DosFloorItem item in ReadSquareItems(dungeonPath, 0))
+        if (Torch(item))
+          sides.Add(new DosWallTorch {
+            Level = item.Level, X = item.X, Y = item.Y, Face = item.Cell,
+            Taken = !now.Contains((item.Level, item.X, item.Y, item.Cell))
+          });
+      return sides.ToArray();
+    }
+
+    // from: where the search for the dungeon may start; 640 in a save game.
+    private static DosFloorItem[] ReadSquareItems(string path, int from)
     {
       byte[] file = ReadAll(path);
       int[] lists = new int[16], counts = new int[16];
-      if (file.Length < 640 || !DosItems.TryFindLists(file, 640, lists, counts, out int dungeon))
-        throw new InvalidDataException("No dungeon found in the DOS save.");
+      if (file.Length < 640 || !DosItems.TryFindLists(file, from, lists, counts, out int dungeon))
+        throw new InvalidDataException("No dungeon found in the DOS file.");
       string[] types = { "Weapon", "Armour", "Scroll", "Potion", "Container", "Junk" };
       // Bytes of one record in each object list, as in DosItems.
       int[] recordBytes = { 4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4 };

@@ -152,6 +152,7 @@ public partial class ViewportLayoutEditor
     public string Floor; // what lay in the dungeon
     public List<SavedMonster> Monsters; // lost on a script reload, as the copy is
     public List<LevelState> Switches; // lost on a script reload too
+    public string[] Torches; // emptied torch holders
     public int[] Formation;
     public int Light;
     public int Leader; // party slot
@@ -186,6 +187,7 @@ public partial class ViewportLayoutEditor
     string floor = CaptureDosFloor();
     List<SavedMonster> monsters = CaptureMonsters();
     List<LevelState> switches = CaptureAllLevels();
+    string[] torches = new List<string>(previewRemovedTorchHolderKeys).ToArray();
     int[] formation = (int[])partyFormationPositions.Clone();
     int light = previewMagicBrightness;
     List<PreviewSpellTimer> spellTimers = previewSpellTimers == null
@@ -209,6 +211,7 @@ public partial class ViewportLayoutEditor
       Floor = floor,
       Monsters = monsters,
       Switches = switches,
+      Torches = torches,
       Formation = formation,
       Light = light,
       Leader = leader,
@@ -313,8 +316,19 @@ public partial class ViewportLayoutEditor
       switchResult = ", SWITCHES NOT COPIED";
       Debug.LogWarning("COPY DOS TO UNITY: switches not copied. " + exception.Message);
     }
+    string torchResult;
+    try
+    {
+      torchResult = ", " + SetDosRefTorches(DosSave.ReadWallTorches(path)) + " TORCHES TAKEN";
+    }
+    catch (Exception exception) when (exception is System.IO.IOException
+        || exception is System.IO.InvalidDataException || exception is IndexOutOfRangeException)
+    {
+      torchResult = ", TORCHES NOT COPIED";
+      Debug.LogWarning("COPY DOS TO UNITY: torch holders not copied. " + exception.Message);
+    }
     ShowInfo((itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE")
-        + floorResult + monsterResult + switchResult + effectResult
+        + floorResult + monsterResult + switchResult + torchResult + effectResult
         + (recruited.Length > 0 ? ", RECRUITED" + recruited : string.Empty));
     RefreshEditModePreview();
     RepaintGameViews();
@@ -464,6 +478,11 @@ public partial class ViewportLayoutEditor
     RestoreDosFloor(backup.Floor);
     if (backup.Monsters != null && backup.Monsters.Count > 0) RestoreMonsters(backup.Monsters);
     RestoreDosRefSwitches(backup.Switches);
+    if (backup.Torches != null)
+    {
+      previewRemovedTorchHolderKeys.Clear();
+      foreach (string id in backup.Torches) previewRemovedTorchHolderKeys.Add(id);
+    }
     SetFormation(backup.Formation);
     if (backup.Party != null && backup.Taken != null)
     {
