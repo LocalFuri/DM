@@ -379,6 +379,7 @@ public partial class ViewportLayoutEditor
     if (monster.cells != 255) monster.cells = survivorCells;
     monster.count = survivors;
     monster.defeated = survivors == 0;
+    if (monster.defeated) DropPreviewMonsterCarried(monster);
     monster.retreatFromDoor = survivors > 0 && (tookDamage || monster.retreatFromDoor);
     if (monster.retreatFromDoor) monster.lastDetectedParty = null;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);

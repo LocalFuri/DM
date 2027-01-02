@@ -64,6 +64,9 @@ public partial class ViewportLayoutEditor
     public int[] formation, undoFormation;
     public bool hasLight;
     public int light, undoLight;
+    public int undoLeader;
+    public string undoCaster;
+    public string[] undoParty, undoTaken;
   }
 
   private static List<DosRefEntry> ToDosRefList(Dictionary<string, DosRefValues> from)
@@ -100,6 +103,10 @@ public partial class ViewportLayoutEditor
       session.undoFloor = dosRefBackup.Floor;
       session.undoFormation = dosRefBackup.Formation;
       session.undoLight = dosRefBackup.Light;
+      session.undoLeader = dosRefBackup.Leader;
+      session.undoCaster = dosRefBackup.Caster;
+      session.undoParty = dosRefBackup.Party;
+      session.undoTaken = dosRefBackup.Taken;
     }
     SessionState.SetString(DosRefSessionKey, JsonUtility.ToJson(session));
   }
@@ -127,7 +134,11 @@ public partial class ViewportLayoutEditor
       Items = session.undoItems,
       Floor = session.undoFloor,
       Formation = session.undoFormation,
-      Light = session.undoLight
+      Light = session.undoLight,
+      Leader = session.undoLeader,
+      Caster = session.undoCaster,
+      Party = session.undoParty,
+      Taken = session.undoTaken
     };
   }
 
@@ -143,6 +154,9 @@ public partial class ViewportLayoutEditor
     public List<LevelState> Switches; // lost on a script reload too
     public int[] Formation;
     public int Light;
+    public int Leader; // party slot
+    public string Caster;
+    public string[] Party, Taken; // who was in the party, whose mirror was used
     public List<PreviewSpellTimer> SpellTimers; // lost on a script reload
     public int[] Spells; // party, fire and spell shield, see through, invisible, footprints
   }
@@ -163,7 +177,8 @@ public partial class ViewportLayoutEditor
 
   // Experience, health, stamina, mana, attributes, food, water, carried items
   // the places in the party and the light from spells.
-  public void CopyDosRefToUnity(DosChampion[] champions, string path)
+  // recruit: also take the save's champions who are not in the Unity party.
+  public void CopyDosRefToUnity(DosChampion[] champions, string path, bool recruit)
   {
     ChampionLiveState.Snapshot live = championState.Capture(previewGameTick);
     var values = new Dictionary<string, DosRefValues>(dosRefValues, StringComparer.OrdinalIgnoreCase);
@@ -177,6 +192,12 @@ public partial class ViewportLayoutEditor
         ? null : new List<PreviewSpellTimer>(previewSpellTimers);
     int[] spells = { previewPartyShield, previewFireShield, previewSpellShield,
         previewSeeThruWalls, previewInvisible, previewMagicFootprints };
+    int leader = partyLeaderIndex;
+    string caster = previewSpellcasterName;
+    string[] party = recruitedChampionNames?.ToArray() ?? new string[0];
+    string[] taken = new List<string>(resurrectedChampionNames).ToArray();
+    // Before the experience, which is only read for the party.
+    string recruited = recruit ? RecruitDosChampions(champions) : string.Empty;
     // Experience; it also makes the restore point.
     ImportDosSaveExperience(path);
     dosRefBackup = new DosRefBackup
@@ -190,6 +211,10 @@ public partial class ViewportLayoutEditor
       Switches = switches,
       Formation = formation,
       Light = light,
+      Leader = leader,
+      Caster = caster,
+      Party = party,
+      Taken = taken,
       SpellTimers = spellTimers,
       Spells = spells
     };
@@ -236,6 +261,7 @@ public partial class ViewportLayoutEditor
       championState.Water[hero.Name] = dos.Water;
     }
     bool itemsCopied = CopyDosItemsAndPlaces(champions);
+    CopyDosLeaderAndCaster(champions);
     if (champions.Length > 0)
     {
       // DOS's own light spells are already in the value, so Unity's stop.
@@ -288,10 +314,70 @@ public partial class ViewportLayoutEditor
       Debug.LogWarning("COPY DOS TO UNITY: switches not copied. " + exception.Message);
     }
     ShowInfo((itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE")
-        + floorResult + monsterResult + switchResult + effectResult);
+        + floorResult + monsterResult + switchResult + effectResult
+        + (recruited.Length > 0 ? ", RECRUITED" + recruited : string.Empty));
     RefreshEditModePreview();
     RepaintGameViews();
     RefreshOverviewSource();
+  }
+
+  // Owner 2027-01-02: a champion of the save who is not in the Unity party
+  // joins it, as if resurrected at his mirror. His values and items are then
+  // copied like the others'. Returns the names of those who joined.
+  private string RecruitDosChampions(DosChampion[] champions)
+  {
+    string joined = string.Empty;
+    recruitedChampionNames ??= new List<string>(4);
+    foreach (DosChampion dos in champions)
+    {
+      HeroDefinition hero = HeroDatabase.GetByName(dos.Name);
+      if (hero == null)
+      {
+        // Reincarnated under another name.
+        Debug.LogWarning("COPY DOS TO UNITY: no champion called " + dos.Name + "; not recruited.");
+        continue;
+      }
+      bool listed = recruitedChampionNames.Exists(
+          n => string.Equals(n, hero.Name, StringComparison.OrdinalIgnoreCase));
+      if (listed && IsPreviewChampionTaken(hero.Name)) continue;
+      if (!listed && recruitedChampionNames.Count >= 4)
+      {
+        Debug.LogWarning("COPY DOS TO UNITY: the Unity party is full; " + hero.Name
+            + " not recruited.");
+        continue;
+      }
+      string key = NormalizeChampionAssetKey(hero.Name);
+      EditorPrefs.DeleteKey(PrefsReincarnatedFlagPrefix + key);
+      EditorPrefs.DeleteKey(PrefsReincarnatedNamePrefix + key);
+      EditorPrefs.DeleteKey(PrefsReincarnatedTitlePrefix + key);
+      resurrectedChampionNames.Add(key);
+      RestoreChampionStartingItems(hero);
+      DeleteChampionEarnedClassExperience(hero.Name);
+      ClearDosRefValues(hero.Name);
+      championState.ClearTemporaryExperience(hero.Name);
+      if (!listed) recruitedChampionNames.Add(hero.Name);
+      championSheetVisible = false;
+      joined += " " + hero.Name.ToUpperInvariant();
+    }
+    if (joined.Length > 0) SaveChampionPartySession();
+    return joined;
+  }
+
+  // The party leader and the champion whose spell panel is open, as in DOS.
+  // One who is not in the Unity party leaves Unity's choice as it is.
+  private void CopyDosLeaderAndCaster(DosChampion[] champions)
+  {
+    for (int slot = 0; slot < 4; slot++)
+    {
+      HeroDefinition hero = GetResurrectedPartyChampion(slot);
+      if (hero == null) continue;
+      DosChampion dos = Array.Find(champions,
+          c => string.Equals(c.Name, hero.Name, StringComparison.OrdinalIgnoreCase));
+      if (dos == null) continue;
+      if (dos.Leader) partyLeaderIndex = slot;
+      if (dos.SpellCaster) previewSpellcasterName = hero.Name;
+    }
+    SaveChampionPartySession();
   }
 
   // Poison, shields and running spells as in the DOS save, each ending when it
@@ -379,6 +465,16 @@ public partial class ViewportLayoutEditor
     if (backup.Monsters != null && backup.Monsters.Count > 0) RestoreMonsters(backup.Monsters);
     RestoreDosRefSwitches(backup.Switches);
     SetFormation(backup.Formation);
+    if (backup.Party != null && backup.Taken != null)
+    {
+      recruitedChampionNames = new List<string>(backup.Party);
+      resurrectedChampionNames.Clear();
+      foreach (string key in backup.Taken) resurrectedChampionNames.Add(key);
+      championSheetVisible = false;
+    }
+    partyLeaderIndex = backup.Leader;
+    previewSpellcasterName = backup.Caster;
+    SaveChampionPartySession();
     previewSpellTimers?.Clear();
     if (backup.SpellTimers != null && backup.SpellTimers.Count > 0)
       (previewSpellTimers ??= new List<PreviewSpellTimer>()).AddRange(backup.SpellTimers);

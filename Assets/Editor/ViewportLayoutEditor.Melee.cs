@@ -236,7 +236,11 @@ public partial class ViewportLayoutEditor
     }
     if (monster.cells != 255) monster.cells = cells;
     monster.count = survivors;
-    if (survivors == 0) DefeatPreviewMonster(monster);
+    if (survivors == 0)
+    {
+      DefeatPreviewMonster(monster);
+      DropPreviewMonsterCarried(monster);
+    }
     lastDoorVisualSignature = null;
     RefreshEditModePreview();
   }

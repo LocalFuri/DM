@@ -24,4 +24,27 @@ public partial class ViewportLayoutEditor
       previewMovedFloorItemOrder.Add(id);
     }
   }
+
+  // Call when the last member of a group has died. What the group carried lies
+  // on its square, each item in a random corner (CSBwin DropMonsterRemains).
+  private void DropPreviewMonsterCarried(DosMonsterPlacementRow monster)
+  {
+    if (monster.carried == null) return;
+    string[] corners = { "N", "E", "S", "W" }; // NW, NE, SE, SW
+    foreach (DM.Dos.DosItem item in monster.carried)
+    {
+      string id = "monster-drop:" + (++previewItemInstanceSerial) + DosTextMark(item);
+      string corner = corners[Random.Range(0, 4)];
+      var instance = EnsureWorldItemInstance(id, item.Name, "Floor",
+          monster.level, monster.x, monster.y, corner);
+      if (instance == null) continue;
+      previewMovedFloorItems.Add(id, new FloorItemPlacement {
+        level = monster.level, type = item.Name, x = monster.x, y = monster.y,
+        cell = corner, instanceId = id
+      });
+      previewMovedFloorItemOrder.Add(id);
+      SetDosItemState(instance, id, item.Name, item);
+    }
+    monster.carried = null;
+  }
 }

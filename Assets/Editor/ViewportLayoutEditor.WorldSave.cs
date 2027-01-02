@@ -23,12 +23,20 @@ public partial class ViewportLayoutEditor
     public List<SavedSwitch> switches = new List<SavedSwitch>();
   }
 
+  [Serializable] private struct SavedCarried
+  {
+    public string name;
+    public int charges, potionPower, water, text;
+    public bool lit;
+  }
+
   [Serializable] private struct SavedMonster
   {
     public string name, facing;
     public int type, level, x, y, count, cells, healthBonus, originalLevel, originalX, originalY;
     public bool attacking, stationary, defeated;
     public int[] health;
+    public List<SavedCarried> carried;
   }
 
   private readonly Dictionary<int, LevelState> rememberedLevels = new Dictionary<int, LevelState>();
@@ -98,7 +106,10 @@ public partial class ViewportLayoutEditor
           originalLevel = m.originalLevel,
           originalX = m.originalPosition.x, originalY = m.originalPosition.y,
           attacking = m.attacking, stationary = m.stationary, defeated = m.defeated,
-          health = m.health == null ? null : (int[])m.health.Clone()
+          health = m.health == null ? null : (int[])m.health.Clone(),
+          carried = m.carried == null ? null : new List<DM.Dos.DosItem>(m.carried).ConvertAll(
+              i => new SavedCarried { name = i.Name, charges = i.Charges, lit = i.Lit,
+                  potionPower = i.PotionPower, water = i.WaterServings, text = i.Text })
         });
     return saved;
   }
@@ -121,7 +132,10 @@ public partial class ViewportLayoutEditor
         originalLevel = m.originalLevel,
         originalPosition = new Vector2Int(m.originalX, m.originalY),
         attacking = m.attacking, stationary = m.stationary, defeated = m.defeated,
-        health = m.health
+        health = m.health,
+        carried = m.carried == null ? null : m.carried.ConvertAll(
+            c => new DM.Dos.DosItem { Name = c.name, Charges = c.charges, Lit = c.lit,
+                PotionPower = c.potionPower, WaterServings = c.water, Text = c.text }).ToArray()
       };
     }
     data.dungeonPlacements = rows;

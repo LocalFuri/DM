@@ -63,7 +63,7 @@ public sealed class DosRefWindow : EditorWindow
         if (SessionState.GetString(CopiedKey, string.Empty).Length == 0)
           Debug.LogWarning("COPY DOS TO UNITY: " + (copier.error
               ?? "nothing copied. Leave Play mode or pause, put down an item on the mouse "
-              + "pointer, and have a champion of the save in the Unity party."));
+              + "pointer, and check that the DOS save has champions."));
       }
       finally { DestroyImmediate(copier); }
     };
@@ -132,28 +132,22 @@ public sealed class DosRefWindow : EditorWindow
     ReadIfChanged(SavePath);
     ViewportLayoutEditor source = ViewportLayoutEditor.FindOverviewSource();
     // An item on the mouse pointer is put down first, so it is not lost.
-    if (dos == null || source == null || source.DosCopyMustWait) return;
-    string party = string.Empty;
-    for (int slot = 0; slot < 4; slot++)
-    {
-      ViewportLayoutEditor.OverviewChampion champion = source.GetOverviewChampion(slot);
-      if (champion != null && Array.Exists(dos,
-              d => string.Equals(d.Name, champion.Name, StringComparison.OrdinalIgnoreCase)))
-        party += " " + champion.Name;
-    }
-    if (party.Length == 0) return;
-    string state = readTime.Ticks + party;
-    if (state == SessionState.GetString(CopiedKey, string.Empty)) return;
+    if (dos == null || dos.Length == 0 || source == null || source.DosCopyMustWait) return;
+    string state = CopyState(source);
+    string copied = SessionState.GetString(CopiedKey, string.Empty);
+    if (state == copied) return;
+    // Champions are recruited once per save, so one dismissed in Unity stays out.
+    bool recruit = !copied.StartsWith(readTime.Ticks.ToString(), StringComparison.Ordinal);
     // Owner 2027-01-01: Unity also goes to the level, square and facing of the
     // save. Not possible while paused; tried again.
     string before = source.DosRefUnityPose;
-    if (dos.Length > 0 && !source.MoveDosRefParty(
+    if (!source.MoveDosRefParty(
             dos[0].PartyLevel, dos[0].PartyX, dos[0].PartyY, dos[0].PartyFacing)) return;
     if (source.DosRefUnityPose != before) SessionState.SetString(UndoPoseKey, before);
     try
     {
-      source.CopyDosRefToUnity(dos, SavePath);
-      SessionState.SetString(CopiedKey, state);
+      source.CopyDosRefToUnity(dos, SavePath, recruit);
+      SessionState.SetString(CopiedKey, CopyState(source));
       SessionState.SetString(CopiedAtKey, DateTime.Now.ToString("HH:mm:ss"));
       error = null;
     }
@@ -162,6 +156,20 @@ public sealed class DosRefWindow : EditorWindow
     {
       error = exception.Message;
     }
+  }
+
+  // The save and which of its champions are in the Unity party.
+  private string CopyState(ViewportLayoutEditor source)
+  {
+    string state = readTime.Ticks.ToString();
+    for (int slot = 0; slot < 4; slot++)
+    {
+      ViewportLayoutEditor.OverviewChampion champion = source.GetOverviewChampion(slot);
+      if (champion != null && dos != null && Array.Exists(dos,
+              d => string.Equals(d.Name, champion.Name, StringComparison.OrdinalIgnoreCase)))
+        state += " " + champion.Name;
+    }
+    return state;
   }
 
   private void ReadIfChanged(string path)
@@ -281,6 +289,8 @@ public sealed class DosRefWindow : EditorWindow
       {
         source.UndoDosRefCopy();
         UndoPosition(source);
+        // The undone party must not start the copy again.
+        SessionState.SetString(CopiedKey, CopyState(source));
         GUIUtility.ExitGUI();
       }
     EditorGUILayout.EndHorizontal();

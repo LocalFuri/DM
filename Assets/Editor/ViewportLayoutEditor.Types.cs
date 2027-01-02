@@ -553,6 +553,7 @@ public partial class ViewportLayoutEditor
     public bool attacking, stationary;
     [System.NonSerialized] public int cells = 255;
     [System.NonSerialized] public int[] health;
+    [System.NonSerialized] public DM.Dos.DosItem[] carried; // from the DOS save
     [System.NonSerialized] public int healthBonus; // tuning already added to health
     [System.NonSerialized] public Vector2Int? lastDetectedParty;
     [System.NonSerialized] public double nextRestlessPoseTime;

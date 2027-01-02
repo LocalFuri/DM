@@ -16,7 +16,11 @@ public partial class ViewportLayoutEditor
     // Start from the dungeon's own groups: one not in the save is dead.
     var rows = new List<DosMonsterPlacementRow>(LoadDungeonMonsterPlacements());
     var unused = new List<DosMonsterPlacementRow>(rows);
-    foreach (DosMonsterPlacementRow row in rows) row.defeated = true;
+    foreach (DosMonsterPlacementRow row in rows)
+    {
+      row.defeated = true;
+      row.carried = null;
+    }
 
     int copied = 0;
     foreach (DosMonster monster in monsters)
@@ -49,6 +53,7 @@ public partial class ViewportLayoutEditor
       match.cells = monster.Cells;
       match.count = monster.Health.Length;
       match.health = (int[])monster.Health.Clone();
+      match.carried = monster.Carried;
       match.defeated = false;
       // DOS health is the whole value: the CodeRed health bonus is not added.
       match.healthBonus = aggressiveMonsterAi ? MonsterTuningStore.Get(monster.Type).healthBonus : 0;

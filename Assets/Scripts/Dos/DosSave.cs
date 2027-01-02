@@ -23,6 +23,7 @@ namespace DM.Dos
     public int PartyX, PartyY, PartyFacing;
     // Place in the party: 0 front left, 1 front right, 2 back right, 3 back left.
     public int Position;
+    public bool Leader, SpellCaster; // the champion DOS has selected as such
     // DOS slots: 0 ready hand, 1 action hand, 2 head, 3 torso, 4 legs, 5 feet,
     // 6 pouch 2, 7-9 quiver 2-4, 10 neck, 11 pouch 1, 12 quiver 1, 13-29 backpack.
     // Null when the items could not be read.
@@ -75,6 +76,7 @@ namespace DM.Dos
   {
     public int Level, X, Y, Type, Facing, Cells;
     public int[] Health; // one per living member
+    public DosItem[] Carried; // what the group leaves when its last member dies
   }
 
   // Item names by the number DOS stores, and where the carried items are.
@@ -385,6 +387,19 @@ namespace DM.Dos
                 }
                 for (int member = 0; member < monster.Health.Length; member++)
                   monster.Health[member] = Word(file, record + 6 + 2 * member);
+                // The group's second word starts the list of what it carries.
+                var carried = new System.Collections.Generic.List<DosItem>();
+                int item = Word(file, record + 2);
+                for (int n = 0; item < 0xfffe && n < 30; n++)
+                {
+                  int itemType = (item >> 10) & 15, at = item & 1023;
+                  if (recordBytes[itemType] == 0 || at >= counts[itemType])
+                    throw new InvalidDataException("Unknown creature item in the DOS save.");
+                  if (itemType >= 5 && itemType <= 10)
+                    carried.Add(DosItems.Read(file, lists, counts, item & 0x3fff));
+                  item = Word(file, lists[itemType] + recordBytes[itemType] * at);
+                }
+                monster.Carried = carried.ToArray();
                 found.Add(monster);
               }
               reference = Word(file, record);
@@ -575,6 +590,8 @@ namespace DM.Dos
         }
         // The first word after the four champion records (CSBwin A4-13282).
         champion.PartyLevel = Word(block, 18);
+        champion.Leader = (short)Word(block, 20) == i;
+        champion.SpellCaster = (short)Word(block, 22) == i;
         champion.PartyX = Word(block, 12);
         champion.PartyY = Word(block, 14);
         champion.PartyFacing = Word(block, 16) & 3; // 0 north, 1 east, 2 south, 3 west

@@ -1449,6 +1449,7 @@ public partial class ViewportLayoutEditor
     if (monster.cells != 255) monster.cells = survivorCells;
     monster.count = survivors;
     monster.defeated = survivors == 0;
+    if (monster.defeated) DropPreviewMonsterCarried(monster);
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
     ShowInfo("WEAKEN NONMATERIAL hit for " + damage + (survivors == 0 ? ", destroyed" : ""));
     // The hit flash is a play-mode overlay; edit-mode preview only shows the message.
