@@ -7,7 +7,7 @@
             "defenseBonus": 5,
             "attackBonus": 5,
             "poisonBonus": 0,
-            "moveWaitTicks": 0,
+            "moveWaitTicks": 39,
             "attackWaitTicks": 20,
             "damagePercent": 100,
             "doorDamageBonus": 0,

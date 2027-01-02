@@ -1,3 +1,16 @@
+# Handoff 2027-01-02, 12:11 (newest; the older notes follow below)
+
+## Done this session
+- Checked Tools > Copy DOS to Unity (Alt+D): it reads DMSAVE.DAT directly from the D-Fend
+  "Dungeon Master" folder (fixed path in DosRefWindow.cs). No copy into the project is needed.
+- DMSAVE.DAT passes the champion data checksums. Party: Tiggy, Wuuf, Mophus, Gothmog.
+- No code or save files changed.
+
+## Not checked
+- The copy itself was not run in Unity.
+
+---
+
 # Handoff 2026-12-28, 22:40, end of day (newest; the older notes follow below)
 
 Read AGENTS.md first (rules and approved features). No git commit by the agent; the owner commits.
