@@ -1359,28 +1359,7 @@ public partial class ViewportLayoutEditor
     try
     {
       WriteVolumePreviewWave(samples, source.channels, source.frequency);
-      AssetDatabase.ImportAsset(VolumePreviewAssetPath,
-          ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-      if (AssetImporter.GetAtPath(VolumePreviewAssetPath) is not AudioImporter importer)
-        throw new System.InvalidOperationException("The generated WAV has no AudioImporter.");
-
-      AudioImporterSampleSettings settings = importer.defaultSampleSettings;
-      if (settings.loadType != AudioClipLoadType.DecompressOnLoad
-          || settings.compressionFormat != AudioCompressionFormat.PCM
-          || settings.sampleRateSetting != AudioSampleRateSetting.PreserveSampleRate
-          || !settings.preloadAudioData || importer.forceToMono || importer.loadInBackground)
-      {
-        settings.loadType = AudioClipLoadType.DecompressOnLoad;
-        settings.compressionFormat = AudioCompressionFormat.PCM;
-        settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
-        settings.preloadAudioData = true;
-        importer.defaultSampleSettings = settings;
-        importer.forceToMono = false;
-        importer.loadInBackground = false;
-        importer.SaveAndReimport();
-      }
-
-      imported = AssetDatabase.LoadAssetAtPath<AudioClip>(VolumePreviewAssetPath);
+      imported = ImportVolumePreviewClip();
     }
     catch (System.Exception exception)
     {
@@ -1414,6 +1393,72 @@ public partial class ViewportLayoutEditor
     cachedPreviewClip = imported;
     cachedPreviewVolume = volume;
     return cachedPreviewClip;
+  }
+
+  // Creatures behind the party (owner 2027-01-02). Lower is duller; set by ear.
+  private const float MonsterBehindCutoffHz = 600f;
+
+  private static AudioClip ImportVolumePreviewClip()
+  {
+    AssetDatabase.ImportAsset(VolumePreviewAssetPath,
+        ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+    if (AssetImporter.GetAtPath(VolumePreviewAssetPath) is not AudioImporter importer)
+      throw new System.InvalidOperationException("The generated WAV has no AudioImporter.");
+
+    AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+    if (settings.loadType != AudioClipLoadType.DecompressOnLoad
+        || settings.compressionFormat != AudioCompressionFormat.PCM
+        || settings.sampleRateSetting != AudioSampleRateSetting.PreserveSampleRate
+        || !settings.preloadAudioData || importer.forceToMono || importer.loadInBackground)
+    {
+      settings.loadType = AudioClipLoadType.DecompressOnLoad;
+      settings.compressionFormat = AudioCompressionFormat.PCM;
+      settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+      settings.preloadAudioData = true;
+      importer.defaultSampleSettings = settings;
+      importer.forceToMono = false;
+      importer.loadInBackground = false;
+      importer.SaveAndReimport();
+    }
+    return AssetDatabase.LoadAssetAtPath<AudioClip>(VolumePreviewAssetPath);
+  }
+
+  // A left/right version of a sound. The preview player plays imported clips,
+  // so it goes through the same generated file as the volume preview.
+  private static AudioClip GetStereoPreviewClip(AudioClip source, Vector2 gains,
+      bool muffle)
+  {
+    if (source.loadState != AudioDataLoadState.Loaded) source.LoadAudioData();
+    float[] samples = new float[source.samples * source.channels];
+    if (!source.GetData(samples, 0)) return null;
+    var stereo = new float[source.samples * 2];
+    // Muffled: two low-pass stages take away the high tones.
+    float pass = 1f - Mathf.Exp(-2f * Mathf.PI * MonsterBehindCutoffHz / source.frequency);
+    float low1 = 0f, low2 = 0f;
+    for (int i = 0; i < source.samples; i++)
+    {
+      float sample = samples[i * source.channels];
+      if (muffle)
+      {
+        low1 += pass * (sample - low1);
+        low2 += pass * (low1 - low2);
+        sample = low2;
+      }
+      stereo[2 * i] = sample * gains.x;
+      stereo[2 * i + 1] = sample * gains.y;
+    }
+    volumePreviewCache = default; // the shared file is overwritten
+    try
+    {
+      WriteVolumePreviewWave(stereo, 2, source.frequency);
+      return ImportVolumePreviewClip();
+    }
+    catch (System.Exception exception)
+    {
+      Debug.LogError("AUDIO PREVIEW: Could not write the stereo sound for '"
+          + source.name + "'. " + exception.Message);
+      return null;
+    }
   }
 
   private static void WriteVolumePreviewWave(float[] samples, int channels, int frequency)

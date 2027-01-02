@@ -583,16 +583,16 @@ public partial class ViewportLayoutEditor
       return;
     }
     gains *= clipVolume;
-    AudioClip generated = stereo && !enhanced ? DosMonsterSound.CreateStereoClip(clip, gains) : null;
-    if (stereo && !enhanced && generated == null)
+    AudioClip generated = stereo ? GetStereoPreviewClip(clip, gains, muffleBehind) : null;
+    if (stereo && generated == null)
     {
       ReportDosMonsterPreview("unable to read mono samples for monster stereo sound " + soundPath);
       return;
     }
     // Owner 2026-12-18: the hidden AudioSource played silently in Edit Mode (log said
     // isPlaying True, nothing audible). Use the same editor preview player as every
-    // other sound. It has no pan, so the loudest channel sets the volume; the
-    // stereo-only clip is played when the plain Amiga stereo mode is on.
+    // other sound. It has no pan, so in stereo (plain and enhanced, owner
+    // 2027-01-02) left and right are written into the clip itself.
     float playVolume = Mathf.Clamp01(Mathf.Max(gains.x, gains.y));
     AudioClip toPlay = generated != null
         ? generated
@@ -627,15 +627,7 @@ public partial class ViewportLayoutEditor
       }
       catch (System.Exception e) { playing = "error " + e.Message; }
     }
-    // Keep the clip alive while it plays; free the one before it.
-    if (generated != null)
-    {
-      if (lastMonsterStereoClip != null) Object.DestroyImmediate(lastMonsterStereoClip);
-      lastMonsterStereoClip = generated;
-    }
   }
-
-  private static AudioClip lastMonsterStereoClip;
 
   private static void ApplyLiveMonsterSoundDirection(AudioSource source, AudioLowPassFilter rearFilter,
       Vector2 gains, bool muffleBehind)
@@ -1100,6 +1092,7 @@ public partial class ViewportLayoutEditor
     bool changed = false;
     bool currentRender = renderedDosLevel == previewDungeonLevel && renderedDosX == previewX
         && renderedDosY == previewY && renderedDosFacing == previewFacing;
+    DosMonsterPlacementRow unseenScreamer = null;
     foreach (DosMonsterPlacementRow monster in GetViewEditMonsterPlacements(data))
     {
       if (monster.level != previewDungeonLevel || monster.count <= 0
@@ -1108,11 +1101,17 @@ public partial class ViewportLayoutEditor
 
       DefeatPreviewMonster(monster);
       changed = true;
+      bool seen = false;
       if (currentRender)
         foreach (var cloud in renderedMonsterCloudAnchors)
           if (cloud.Key.Item1 == monster)
+          {
             SpawnMonsterDeathCloud(cloud.Value);
+            seen = true;
+          }
+      if (!seen && monster.type == 6) unseenScreamer = monster; // 6: Screamer
     }
+    if (unseenScreamer != null) PlayUnseenScreamerDeathSound(unseenScreamer);
 
     if (!changed) return;
     RefreshEditModePreview();
@@ -1124,6 +1123,27 @@ public partial class ViewportLayoutEditor
   {
     monster.defeated = true;
     DosMonsterBehaviourPreview.ForgetAttack(monster.level, monster.x, monster.y, monster.type);
+  }
+
+  // Owner 2027-01-02: a Screamer killed out of view has no death animation, so
+  // its thud is played here, from its side. Direction as for its attack sound.
+  private void PlayUnseenScreamerDeathSound(DosMonsterPlacementRow monster)
+  {
+    AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Wooden_Thud.wav");
+    DungeonAudioSettings settings = GetDungeonAudioSettings();
+    bool stereo = settings?.amigaStereoMonsterSound == true;
+    if (clip == null || !DosMonsterSound.TryGetGains("Attack_Screamer_-_Oitu",
+        monster.x - previewX, monster.y - previewY, previewFacing, stereo,
+        stereo && settings.enhancedDirectionalMonsterSound,
+        out Vector2 gains, out bool muffleBehind))
+      return;
+    float volume = 1f;
+    clip = ResolvePreviewClip(clip, ref volume);
+    if (clip == null || volume <= 0f) return;
+    if (stereo)
+      PlayResolvedEditorPreviewClip(GetStereoPreviewClip(clip, gains * volume, muffleBehind));
+    else
+      PlayEditorPreviewClip(clip, Mathf.Max(gains.x, gains.y));
   }
 
   private void SpawnMonsterDeathCloud(MonsterCloudAnchor anchor)

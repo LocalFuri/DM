@@ -77,7 +77,15 @@ internal static class DungeonOriginalItemLoader
   {
     const string dungeonPath = "Assets/Data/Extraction/DUNGEON.DAT";
     Record scroll = Array.Find(Load(), record => record.id == instanceId && record.recordType == "Scroll");
-    if (scroll == null) return null;
+    // A scroll copied from DOS (ID ending ":t<number>") has no record here.
+    int index = -1;
+    if (scroll != null) index = scroll.thing.TextStringThingIndex;
+    else if (instanceId != null && instanceId.StartsWith("dos-", StringComparison.Ordinal))
+    {
+      int mark = instanceId.LastIndexOf(":t", StringComparison.Ordinal);
+      if (mark < 0 || !int.TryParse(instanceId.Substring(mark + 2), out index)) index = -1;
+    }
+    if (index < 0) return null;
     try
     {
       byte[] dungeon = File.ReadAllBytes(dungeonPath);
@@ -90,8 +98,7 @@ internal static class DungeonOriginalItemLoader
       int textWords = Word(6);
       int textStart = 44 + levels * 16 + (columns + Word(10)) * 2;
       int textRecords = textStart + textWords * 2 + Word(12) * 4 + Word(14) * 6;
-      int index = scroll.thing.TextStringThingIndex;
-      if (index < 0 || index >= Word(16)) return null;
+      if (index >= Word(16)) return null;
       int firstWord = Word(textRecords + index * 4 + 2) >> 3;
       var text = new System.Text.StringBuilder();
       int escape = 0;

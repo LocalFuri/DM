@@ -49,6 +49,7 @@ namespace DM.Dos
     public bool Lit;          // torch
     public int PotionPower = -1;
     public int WaterServings = -1;
+    public int Text = -1;     // scroll: number of its text in the dungeon
   }
 
   // A door of the saved dungeon. State: 0 open, 4 closed, 5 destroyed.
@@ -65,6 +66,14 @@ namespace DM.Dos
     public string Type;
     public bool InWall;
     public DosItem Item; // charges, torch, potion and water state
+  }
+
+  // One creature group of the saved dungeon. Facing: 0 north, 1 east, 2 south,
+  // 3 west. Cells: two bits per member, 255 is the centre of the square.
+  public sealed class DosMonster
+  {
+    public int Level, X, Y, Type, Facing, Cells;
+    public int[] Health; // one per living member
   }
 
   // Item names by the number DOS stores, and where the carried items are.
@@ -165,7 +174,7 @@ namespace DM.Dos
           return new DosItem { Name = Name(Weapons, number), Charges = (value >> 10) & 15,
               Lit = (value & 0x8000) != 0 };
         case 6: return new DosItem { Name = Name(Armour, number) };
-        case 7: return new DosItem { Name = "Scroll" };
+        case 7: return new DosItem { Name = "Scroll", Text = value & 1023 };
         case 8:
           return new DosItem { Name = Name(Potions, (value >> 8) & 127), PotionPower = value & 255 };
         case 9: return new DosItem { Name = "Chest" };
@@ -263,6 +272,78 @@ namespace DM.Dos
                   Type = types[type - 5], Number = number, InWall = square >> 5 == 0,
                   Item = DosItems.Read(file, lists, counts, reference & 0x3fff)
                 });
+              }
+              reference = Word(file, record);
+            }
+          }
+        }
+      }
+      return found.ToArray();
+    }
+
+    // Every creature group of the saved dungeon. On the party's level the game
+    // keeps positions and facings in its table of active groups, which follows
+    // the 128-byte block (CSBwin ITEM16, 16 bytes each).
+    public static DosMonster[] ReadMonsters(string path)
+    {
+      byte[] file = ReadAll(path);
+      int[] lists = new int[16], counts = new int[16];
+      if (file.Length < 640 || !DosItems.TryFindLists(file, 640, lists, counts, out int dungeon))
+        throw new InvalidDataException("No dungeon found in the DOS save.");
+      byte[] header = Unscramble(file, 256, 256, Word(file, 20), null);
+      byte[] block = Unscramble(file, 512, 128, Word(header, 54), Word(header, 86));
+      int activeCount = Word(block, 46), partyLevel = Word(block, 18);
+      byte[] active = Unscramble(file, 640, 16 * activeCount, Word(header, 56), Word(header, 88));
+
+      int levels = file[dungeon + 4];
+      int squares = file.Length - 2 - Word(file, dungeon + 2);
+      int columnTable = dungeon + 44 + 16 * levels;
+      int allColumns = 0;
+      for (int level = 0; level < levels; level++)
+        allColumns += ((Word(file, dungeon + 44 + 16 * level + 8) >> 6) & 31) + 1;
+      int firstThings = columnTable + 2 * allColumns;
+      int[] recordBytes = { 4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4 };
+
+      var found = new System.Collections.Generic.List<DosMonster>();
+      int column = 0;
+      for (int level = 0; level < levels; level++)
+      {
+        int map = dungeon + 44 + 16 * level;
+        int columns = ((Word(file, map + 8) >> 6) & 31) + 1;
+        int rows = ((Word(file, map + 8) >> 11) & 31) + 1;
+        for (int x = 0; x < columns; x++, column++)
+        {
+          int next = Word(file, columnTable + 2 * column);
+          for (int y = 0; y < rows; y++)
+          {
+            if ((file[squares + Word(file, map) + x * rows + y] & 0x10) == 0) continue;
+            int reference = Word(file, firstThings + 2 * next++);
+            for (int guard = 0; reference < 0xfffe && guard < 1000; guard++)
+            {
+              int type = (reference >> 10) & 15, index = reference & 1023;
+              if (recordBytes[type] == 0 || index >= counts[type])
+                throw new InvalidDataException("Unknown object in the DOS save: "
+                    + reference.ToString("X4"));
+              int record = lists[type] + recordBytes[type] * index;
+              if (type == 4)
+              {
+                int flags = Word(file, record + 14);
+                var monster = new DosMonster {
+                  Level = level, X = x, Y = y, Type = file[record + 4] & 31,
+                  Cells = file[record + 5], Facing = (flags >> 8) & 3,
+                  Health = new int[((flags >> 5) & 3) + 1]
+                };
+                if (level == partyLevel)
+                {
+                  int entry = 16 * file[record + 5];
+                  if (file[record + 5] >= activeCount || Word(active, entry) != index)
+                    throw new InvalidDataException("Active creature group not found in the DOS save.");
+                  monster.Facing = active[entry + 2] & 3; // the first member's
+                  monster.Cells = active[entry + 3];
+                }
+                for (int member = 0; member < monster.Health.Length; member++)
+                  monster.Health[member] = Word(file, record + 6 + 2 * member);
+                found.Add(monster);
               }
               reference = Word(file, record);
             }

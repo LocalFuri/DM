@@ -139,6 +139,7 @@ public partial class ViewportLayoutEditor
     public Dictionary<string, DosRefValues> Values;
     public string Items; // what the champions carried
     public string Floor; // what lay in the dungeon
+    public List<SavedMonster> Monsters; // lost on a script reload, as the copy is
     public int[] Formation;
     public int Light;
     public List<PreviewSpellTimer> LightTimers; // lost on a script reload
@@ -166,6 +167,7 @@ public partial class ViewportLayoutEditor
     var values = new Dictionary<string, DosRefValues>(dosRefValues, StringComparer.OrdinalIgnoreCase);
     string carried = CaptureDosCarried();
     string floor = CaptureDosFloor();
+    List<SavedMonster> monsters = CaptureMonsters();
     int[] formation = (int[])partyFormationPositions.Clone();
     int light = previewMagicBrightness;
     List<PreviewSpellTimer> lightTimers = previewSpellTimers?.FindAll(
@@ -179,6 +181,7 @@ public partial class ViewportLayoutEditor
       Values = values,
       Items = carried,
       Floor = floor,
+      Monsters = monsters,
       Formation = formation,
       Light = light,
       LightTimers = lightTimers
@@ -243,8 +246,19 @@ public partial class ViewportLayoutEditor
       floorResult = ", FLOOR ITEMS NOT COPIED";
       Debug.LogWarning("COPY DOS TO UNITY: floor items not copied. " + exception.Message);
     }
+    string monsterResult;
+    try
+    {
+      monsterResult = ", " + CopyDosMonsters(DosSave.ReadMonsters(path)) + " CREATURE GROUPS";
+    }
+    catch (Exception exception) when (exception is System.IO.IOException
+        || exception is System.IO.InvalidDataException || exception is IndexOutOfRangeException)
+    {
+      monsterResult = ", CREATURES NOT COPIED";
+      Debug.LogWarning("COPY DOS TO UNITY: creatures not copied. " + exception.Message);
+    }
     ShowInfo((itemsCopied ? "DOS VALUES AND ITEMS COPIED" : "DOS VALUES COPIED, ITEMS NOT READABLE")
-        + floorResult);
+        + floorResult + monsterResult);
     RefreshEditModePreview();
     RepaintGameViews();
     RefreshOverviewSource();
@@ -262,6 +276,7 @@ public partial class ViewportLayoutEditor
     foreach (var pair in backup.Values) dosRefValues[pair.Key] = pair.Value;
     RestoreDosCarried(backup.Items);
     RestoreDosFloor(backup.Floor);
+    if (backup.Monsters != null && backup.Monsters.Count > 0) RestoreMonsters(backup.Monsters);
     SetFormation(backup.Formation);
     previewSpellTimers?.RemoveAll(timer => timer.kind == PreviewSpellTimerKind.Light);
     if (backup.LightTimers != null && backup.LightTimers.Count > 0)

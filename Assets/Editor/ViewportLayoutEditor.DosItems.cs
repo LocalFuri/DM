@@ -7,8 +7,7 @@ using UnityEngine;
 
 // Part of ViewportLayoutEditor (partial class). Owner 2027-01-01: Copy DOS to
 // Unity also copies what each champion carries and his place in the party.
-// Items lying in the dungeon are copied too. A chest's contents and a scroll's
-// text are not copied.
+// Items lying in the dungeon are copied too. A chest's contents are not copied.
 public partial class ViewportLayoutEditor
 {
   // Sheet slot of each of the 30 DOS slots (see DosChampion.Items).
@@ -185,7 +184,7 @@ public partial class ViewportLayoutEditor
         // On a wall only an alcove or a scroll shows an item.
         if (item.InWall && item.Type != "Scroll" && !DungeonOriginalItemLoader.IsAlcoveFace(
                 item.Level, item.X, item.Y, cell)) continue;
-        do id = "dos-floor:" + (++previewItemInstanceSerial);
+        do id = "dos-floor:" + (++previewItemInstanceSerial) + DosTextMark(item.Item);
         while (previewItemInstances.ContainsKey(id));
         previewMovedFloorItems.Add(id, new FloorItemPlacement {
           level = item.Level, type = name, x = item.X, y = item.Y, cell = cell,
@@ -202,6 +201,10 @@ public partial class ViewportLayoutEditor
     SaveItemSession();
     return copied;
   }
+
+  // A copied scroll has no dungeon record: its ID carries the number of its text.
+  private static string DosTextMark(DosItem item) =>
+      item != null && item.Text >= 0 ? ":t" + item.Text : string.Empty;
 
   private void SetDosItemState(ItemInstance instance, string id, string name, DosItem item)
   {
@@ -295,7 +298,7 @@ public partial class ViewportLayoutEditor
 
   private void GiveDosItem(HeroDefinition hero, Vector2Int slot, DosItem item)
   {
-    string id = "dos-item:" + (++previewItemInstanceSerial);
+    string id = "dos-item:" + (++previewItemInstanceSerial) + DosTextMark(item);
     ItemInstance instance = EnsureWorldItemInstance(id, item.Name, "Floor",
         previewDungeonLevel, previewX, previewY, "N");
     if (instance == null) return;

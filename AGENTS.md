@@ -93,6 +93,7 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 19. **One download folder (owner, 2026-12-14):** `C:\download` is the only download folder.
 20. **Commit timing (owner, 2026-12-30):** never ask or remind the owner when to commit.
 21. **No backup copies (owner, 2027-01-02):** do not create `Backup_*` folders or `.bak` copies in the project.
+22. **Done sound (owner, 2027-01-02):** Claude only (ChatGPT has its own signal): as the very last action of every answer, including one that ends with a question, write `Library/ClaudeDone.txt` (any content). `Assets/Editor/CompileDoneSound.cs` watches it and beeps.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file
