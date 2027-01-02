@@ -92,6 +92,7 @@ Other: `DungeonFeatureEditor.cs` (map editor), `EditorLayoutShortcut.cs`, `ItemA
 18. **Rules apart from the editor (owner, 2026-12-12):** new game rules and game state go in `Assets/Scripts/` as plain C# (no `UnityEditor`, no EditorPrefs); ViewEdit calls them and keeps menus, buttons, input and (for now) drawing. Move old code in small steps, mainly when working on it anyway, one step per commit, with no behaviour change.
 19. **One download folder (owner, 2026-12-14):** `C:\download` is the only download folder.
 20. **Commit timing (owner, 2026-12-30):** never ask or remind the owner when to commit.
+21. **No backup copies (owner, 2027-01-02):** do not create `Backup_*` folders or `.bak` copies in the project.
 Full rule texts: `Assets/Editor/Progression_Rules.json`. Read them only when a task touches that topic.
 
 ## Updating this file
