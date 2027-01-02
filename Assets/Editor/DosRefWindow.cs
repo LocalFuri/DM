@@ -13,7 +13,7 @@ using UnityEngine;
 public sealed class DosRefWindow : EditorWindow
 {
   // Owner 2026-12-28: the DOS save is always this file.
-  private const string SavePath =
+  internal const string SavePath =
       @"C:\Users\Localghost\D-Fend Reloaded\VirtualHD\Dungeon Master\DMSAVE.DAT";
   private const float LabelWidth = 290f, CellWidth = 95f, ColumnWidth = 2f * CellWidth + 16f;
   private static readonly string[] Powers = { "Lo", "Um", "On", "Ee", "Pal", "Mon" };
@@ -67,6 +67,46 @@ public sealed class DosRefWindow : EditorWindow
       }
       finally { DestroyImmediate(copier); }
     };
+  }
+
+  // Owner 2027-01-02: puts the DOS party on Unity's square (same level). DOS
+  // must then load the save again. Unity is not changed by this.
+  [MenuItem("Tools/Teleport DOS Party to Unity Square", false, 106)]
+  private static void TeleportDosParty()
+  {
+    ViewportLayoutEditor source = ViewportLayoutEditor.FindOverviewSource();
+    if (source == null)
+    {
+      EditorUtility.DisplayDialog("Teleport DOS party", "Open ViewEdit first.", "OK");
+      return;
+    }
+    string[] pose = source.DosRefUnityPose.Split(' '); // level x y facing
+    int level = int.Parse(pose[0]), x = int.Parse(pose[1]), y = int.Parse(pose[2]);
+    if (!EditorUtility.DisplayDialog("Teleport DOS party",
+            "Move the party in the DOS save to level " + level + ", square " + x + "," + y
+            + "?\n\nSave and quit the game in DOS first. The save as it is now is kept as \""
+            + DosTeleport.BackupName + "\".", "Teleport", "Cancel")) return;
+    try
+    {
+      DosTeleport.MoveParty(SavePath, level, x, y);
+    }
+    catch (Exception exception) when (exception is IOException
+        || exception is InvalidDataException || exception is UnauthorizedAccessException
+        || exception is IndexOutOfRangeException)
+    {
+      EditorUtility.DisplayDialog("Teleport DOS party", exception.Message, "OK");
+      return;
+    }
+    // Only the position is new: do not copy this save back over Unity's game.
+    var reader = CreateInstance<DosRefWindow>();
+    try
+    {
+      reader.ReadIfChanged(SavePath);
+      SessionState.SetString(CopiedKey, reader.CopyState(source));
+    }
+    finally { DestroyImmediate(reader); }
+    EditorUtility.DisplayDialog("Teleport DOS party",
+        "Done. Start DOS and resume the saved game.", "OK");
   }
 
   [MenuItem("Tools/Copy DOS to Unity (show values)", false, 105)]
@@ -147,6 +187,7 @@ public sealed class DosRefWindow : EditorWindow
     try
     {
       source.CopyDosRefToUnity(dos, SavePath, recruit);
+      KeepSaveCopy();
       SessionState.SetString(CopiedKey, CopyState(source));
       SessionState.SetString(CopiedAtKey, DateTime.Now.ToString("HH:mm:ss"));
       error = null;
@@ -155,6 +196,20 @@ public sealed class DosRefWindow : EditorWindow
     catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
     {
       error = exception.Message;
+    }
+  }
+
+  // The save that was just transferred, kept in the project folder.
+  private static void KeepSaveCopy()
+  {
+    try
+    {
+      DosSaveCopy.Keep(SavePath, Path.GetDirectoryName(Application.dataPath));
+    }
+    catch (Exception exception) when (exception is IOException
+        || exception is UnauthorizedAccessException)
+    {
+      Debug.LogWarning("COPY DOS TO UNITY: the save was not kept. " + exception.Message);
     }
   }
 

@@ -4,7 +4,7 @@ using DM.Dungeon;
 using UnityEditor;
 using UnityEngine;
 
-public class DungeonFeatureEditor : EditorWindow
+public partial class DungeonFeatureEditor : EditorWindow
 {
   private const string HallOfChampionsMapPath =
       "Assets/Data/Maps/DungeonMaster_Level00.json";
@@ -505,6 +505,7 @@ public class DungeonFeatureEditor : EditorWindow
       monsterGroups.Clear();
       Debug.LogError("Dungeon Features: Could not read floor-item database: " + ex);
     }
+    ApplyDosSaveToMapLayer();
     LoadMonsterMapIcons();
   }
 
@@ -1743,6 +1744,7 @@ public class DungeonFeatureEditor : EditorWindow
   {
     bool changed = SyncLevelFromViewEdit();
     changed |= SyncSelectionFromViewEdit();
+    changed |= ReloadForNewDosSave();
     if (changed || searchOverviewActive || (map != null && TryGetSelectedSearchTile(out Vector2Int doorTile) && map.TryGetDoorData(doorTile.x, doorTile.y, out _)))
       Repaint();
   }
